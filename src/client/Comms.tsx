@@ -13,6 +13,8 @@ import { useAgentList } from './RoomView.js';
 import { chooseCommsTab, COMMS_TABS, openConsole, setCommsAgent, showRoom, useStore } from './store.js';
 import type { CommsTab } from './store.js';
 import './comms.css';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 // THREADS is the shadcn pilot: its libraries (Radix, Nexus UI, motion) load with the tab, not with the first screen
 const PartyLine = lazy(() => import('./PartyLine.js').then((m) => ({ default: m.PartyLine })));
@@ -47,12 +49,12 @@ export function Comms(): ReactElement {
       <div className="comms-bar">
         <div className="tabs" role="tablist" aria-label="Comms" onKeyDown={move}>
           {COMMS_TABS.map((t) => (
-            <button
+            <Button
               key={t}
               id={`${id}-${t}`}
               type="button"
               role="tab"
-              className="btn tab"
+              className="tab"
               data-kind={tab === t ? 'primary' : 'quiet'}
               aria-label={t === 'inbox' && unread > 0 ? `INBOX, ${unreadText(unread)}` : undefined}
               aria-selected={tab === t}
@@ -62,11 +64,11 @@ export function Comms(): ReactElement {
             >
               {COMMS_TAB_TEXT[t].label}
               {t === 'inbox' && unread > 0 && (
-                <span className="chip" data-tone="amber" aria-hidden="true">
+                <Badge data-tone="amber" aria-hidden="true">
                   {unread}
-                </span>
+                </Badge>
               )}
-            </button>
+            </Button>
           ))}
         </div>
         <span className="hint comms-hint">{COMMS_TAB_TEXT[tab].hint}</span>

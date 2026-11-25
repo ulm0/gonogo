@@ -24,6 +24,8 @@ import './uplink.css';
 import './relay.css';
 import { Checkbox } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const selectAll = (event: { currentTarget: HTMLInputElement }): void => event.currentTarget.select();
@@ -154,12 +156,11 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
         </p>
       </div>
       <div className="rl-keys">
-        <button type="submit" className="btn" data-kind="primary" aria-label={`Save target for ${label}`} aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" aria-label={`Save target for ${label}`} aria-disabled={busy || undefined}>
           {busy ? 'Saving…' : 'Save target'}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn"
           aria-label={`Test the ${label} target`}
           aria-disabled={saved === null || acting || undefined}
           onClick={() =>
@@ -172,11 +173,10 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
           }
         >
           Test
-        </button>
+        </Button>
         {saved !== null && (
-          <button
+          <Button
             type="button"
-            className="btn"
             data-kind="danger"
             aria-label={`Remove the ${label} target`}
             aria-disabled={acting || undefined}
@@ -189,7 +189,7 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
             }
           >
             Remove
-          </button>
+          </Button>
         )}
       </div>
       <p className="win-last">
@@ -197,9 +197,9 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
         {last !== null && (
           <>
             {' '}
-            <span className="chip" data-tone={last.ok ? 'go' : 'nogo'}>
+            <Badge data-tone={last.ok ? 'go' : 'nogo'}>
               {last.ok ? 'sent' : 'failed'}
-            </span>
+            </Badge>
           </>
         )}
       </p>
@@ -251,15 +251,15 @@ function Card({ info, ...shared }: Shared & { info: ServiceInfo }): ReactElement
                 <h4 className="win-name">{u.name}</h4>
                 <div className="up-url">
                   <Input readOnly className="up-value" aria-label={`Address of ${u.name}`} value={url} spellCheck={false} onFocus={selectAll} />
-                  <button type="button" className="btn" aria-label={`Copy address of ${u.name}`} onClick={() => void copyText(url).then((ok) => onNotice(ok ? `Address of ${u.name} copied.` : 'Could not copy. Select the address and copy it.'))}>
+                  <Button type="button" aria-label={`Copy address of ${u.name}`} onClick={() => void copyText(url).then((ok) => onNotice(ok ? `Address of ${u.name} copied.` : 'Could not copy. Select the address and copy it.'))}>
                     Copy
-                  </button>
+                  </Button>
                 </div>
                 <p className="win-last">
                   {deliveryText(u, now)}{' '}
-                  <button type="button" className="btn" data-kind="quiet" aria-label={`History of ${u.name}`} onClick={() => showHistory({ source: u.id })}>
+                  <Button type="button" data-kind="quiet" aria-label={`History of ${u.name}`} onClick={() => showHistory({ source: u.id })}>
                     History
-                  </button>
+                  </Button>
                 </p>
               </li>
             );
@@ -277,9 +277,9 @@ function Card({ info, ...shared }: Shared & { info: ServiceInfo }): ReactElement
         />
       )}
       {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(() => setShown(null))} onNotice={onNotice} />}
-      <button type="button" ref={add} className="btn rl-make" aria-label={`Make a ${info.label} uplink`} onClick={() => setMaking(true)}>
+      <Button type="button" ref={add} className="rl-make" aria-label={`Make a ${info.label} uplink`} onClick={() => setMaking(true)}>
         Make uplink
-      </button>
+      </Button>
     </article>
   );
 }

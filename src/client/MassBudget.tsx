@@ -11,6 +11,7 @@ import { askedText, canAsk, hasBudget, overText, resultText, sizeLine } from './
 import { useNow } from './store.js';
 import { useRun } from './WallView.js';
 import './mass.css';
+import { Button } from '@/ui/button.js';
 
 export function MassBudget({ agent }: { agent: AgentView }): ReactElement | null {
   const now = useNow();
@@ -47,9 +48,8 @@ export function MassBudget({ agent }: { agent: AgentView }): ReactElement | null
         <p className="mass-size">
           <code>memory.md</code> {view === null ? (problem === null ? 'reading…' : 'unknown') : sizeLine(view)}
         </p>
-        <button
+        <Button
           type="button"
-          className="btn"
           data-kind="quiet"
           aria-disabled={busy || !asking || view === null || !view.exists || undefined}
           onClick={() => {
@@ -63,7 +63,7 @@ export function MassBudget({ agent }: { agent: AgentView }): ReactElement | null
           }}
         >
           Reflect
-        </button>
+        </Button>
       </div>
       {over !== null && <p className="mass-over">{over}. Reflect asks {agent.name} to condense it.</p>}
       {asked !== null && <p className="hint">{asked}</p>}

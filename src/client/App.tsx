@@ -35,6 +35,7 @@ import { ExposureBanner } from './ExposureBanner.js';
 import { SetupStrip } from './SetupStrip.js';
 import { PhoneBar, TopBar } from './TopBar.js';
 import './shell.css';
+import { Button } from '@/ui/button.js';
 
 /* ---- system states (System.dc.html) ---- */
 
@@ -54,9 +55,9 @@ function Unauthorized(): ReactElement {
           {oldLink ? 'A login exists now: sign in with your name and password. The address with # in it opens gonogo only until the login is set up.' : 'Log in with your account. Before an account is set up, open the address gonogo printed when it started: the part after # is the key.'}
         </p>
         <p className="system-actions">
-          <a className="btn" data-kind="primary" href="/login">
+          <Button asChild><a data-kind="primary" href="/login">
             {oldLink ? 'SIGN IN' : 'LOG IN'}
-          </a>
+          </a></Button>
         </p>
       </section>
     </main>
@@ -102,9 +103,9 @@ function ServerGone(): ReactElement {
         </p>
         <p className="system-text">{`Is gonogo still running? ${retryText(failed)}`}</p>
         <div>
-          <button type="button" className="btn" data-kind="primary" data-size="big" onClick={api.retryNow}>
+          <Button type="button" data-kind="primary" data-size="big" onClick={api.retryNow}>
             Retry now
-          </button>
+          </Button>
         </div>
       </section>
     </main>
@@ -125,12 +126,12 @@ function ClientError({ error }: { error: { message: string; details: string } })
         <p className="system-lead" role="alert">{`CLIENT ERROR: ${error.message}`}</p>
         <p className="system-text">The server answered, but this page failed to show it. Copy the details into a report.</p>
         <p className="system-actions">
-          <button type="button" className="btn" data-kind="primary" onClick={() => void copyText(error.details).then(setCopied)}>
+          <Button type="button" data-kind="primary" onClick={() => void copyText(error.details).then(setCopied)}>
             {copied === true ? 'Copied' : copied === false ? 'Copy failed' : 'Copy details'}
-          </button>{' '}
-          <button type="button" className="btn" data-kind="quiet" onClick={api.retryNow}>
+          </Button>{' '}
+          <Button type="button" data-kind="quiet" onClick={api.retryNow}>
             Retry now
-          </button>
+          </Button>
         </p>
       </section>
     </main>
@@ -145,9 +146,9 @@ function GoneStrip(): ReactElement | null {
     <p className="gone-strip flood" data-tone="amber" role="status">
       <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
       {SERVER_GONE_TEXT}{' '}
-      <button type="button" className="btn" data-kind="quiet" onClick={api.retryNow}>
+      <Button type="button" data-kind="quiet" onClick={api.retryNow}>
         Retry now
-      </button>
+      </Button>
     </p>
   );
 }
@@ -167,19 +168,18 @@ function OtherRoomStrip(): ReactElement | null {
       <span>
         gonogo {latest} is out (this is {info.version}). Update it from the main room.
       </span>
-      <a className="btn" href={`${MAIN_PATH}?update`}>
+      <Button asChild><a href={`${MAIN_PATH}?update`}>
         Open main to update
-      </a>
-      <button
+      </a></Button>
+      <Button
         type="button"
-        className="btn"
         data-kind="quiet"
         onClick={() => {
           setRolloutDismissed(latest);
         }}
       >
         Dismiss
-      </button>
+      </Button>
     </aside>
   );
 }
@@ -252,22 +252,21 @@ function RolloutStrip(): ReactElement | null {
       )}
       {rollout.canUpdate !== true && <code ref={code}>{command}</code>}
       {rollout.canUpdate === true && rollout.newer && failedVerify === null && !confirming && (
-        <button type="button" className="btn" aria-disabled={busy || undefined} onClick={press}>
+        <Button type="button" aria-disabled={busy || undefined} onClick={press}>
           Update to {latest}
-        </button>
+        </Button>
       )}
       {confirming && !busy && (
         <div className="rollout-confirm" role="alertdialog" aria-label={`Update to ${latest}`}>
           <p>{updateDialogText(latest, agentCounts(Object.values(agents).map((a) => a.state)), policy)}</p>
           <details className="rollout-fold">
-            <summary className="btn" data-kind="quiet">
+            <Button asChild><summary data-kind="quiet">
               What this runs
-            </summary>
+            </summary></Button>
             <p>{UPDATE_TRUST_TEXT}</p>
           </details>
-          <button
+          <Button
             type="button"
-            className="btn"
             data-kind="primary"
             onClick={() => {
               setConfirming(false);
@@ -275,10 +274,10 @@ function RolloutStrip(): ReactElement | null {
             }}
           >
             Update now
-          </button>
-          <button type="button" className="btn" data-kind="quiet" onClick={() => setConfirming(false)}>
+          </Button>
+          <Button type="button" data-kind="quiet" onClick={() => setConfirming(false)}>
             Cancel
-          </button>
+          </Button>
         </div>
       )}
       {failedVerify !== null && panelText !== null && (
@@ -286,26 +285,25 @@ function RolloutStrip(): ReactElement | null {
           <p>{panelText.problem}</p>
           {panelText.fix !== null && (
             <details className="rollout-fix">
-              <summary className="btn" data-kind="quiet">
+              <Button asChild><summary data-kind="quiet">
                 How to fix
-              </summary>
+              </summary></Button>
               <p>{panelText.fix}</p>
             </details>
           )}
-          <button type="button" className="btn" onClick={() => api.startUpdate(latest, true).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+          <Button type="button" onClick={() => api.startUpdate(latest, true).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
             {panelText.button}
-          </button>
+          </Button>
         </div>
       )}
       {update?.undo === true && (
-        <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => api.undoUpdate().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+        <Button type="button" aria-disabled={busy || undefined} onClick={() => api.undoUpdate().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
           UNDO
-        </button>
+        </Button>
       )}
       {rollout.canUpdate !== true && (
-        <button
+        <Button
           type="button"
-          className="btn"
           data-kind="quiet"
           onClick={() =>
             // Without a clipboard (plain http from another machine) the command is selected, to copy by hand.
@@ -316,23 +314,22 @@ function RolloutStrip(): ReactElement | null {
           }
         >
           {copied === null ? 'Copy' : copied ? 'Copied' : 'Not copied'}
-        </button>
+        </Button>
       )}
-      <button
+      <Button
         type="button"
-        className="btn"
         data-kind="quiet"
         onClick={() => {
           setRolloutDismissed(latest);
         }}
       >
         Dismiss
-      </button>
+      </Button>
       {rollout.installNote !== undefined && rollout.installNote !== '' && (
         <details className="rollout-fold rollout-note">
-          <summary className="btn" data-kind="quiet">
+          <Button asChild><summary data-kind="quiet">
             About this install
-          </summary>
+          </summary></Button>
           <p>{rollout.installNote}</p>
         </details>
       )}

@@ -9,6 +9,7 @@ import { NeedsYou } from './NeedsYou.js';
 import { Consoles, ConsoleRail, SelectedConsole, YourConsole } from './RoomView.js';
 import { StatusStrip } from './StatusStrip.js';
 import { useRoomPrefs } from './roomPrefs.js';
+import { Button } from '@/ui/button.js';
 
 /** A phone's room: the selected console's terminal under the list (the first console when none is picked), with the same toolbar and Select. */
 function PhoneTerminal(): ReactElement | null {
@@ -23,9 +24,9 @@ function PhoneTerminal(): ReactElement | null {
       <div className="lay-ops-head">
         <h2 className="label">{name.toUpperCase()}</h2>
         <span className="topbar-grow" />
-        <button type="button" className="btn" data-kind="quiet" onClick={() => openConsole(name)}>
+        <Button type="button" data-kind="quiet" onClick={() => openConsole(name)}>
           Open console
-        </button>
+        </Button>
       </div>
       <TerminalBar phone />
       <TerminalPane agent={agents[name]} />

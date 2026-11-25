@@ -14,6 +14,7 @@ import { skillRows } from './registry.js';
 import { openEdit, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 export function SkillsBlock(): ReactElement {
   const id = useId();
@@ -75,9 +76,8 @@ export function SkillsBlock(): ReactElement {
               Skill folder
             </label>
             <Input id={`${id}-folder`} type="text" value={folder} placeholder="/Users/you/skills/my-skill" autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(event) => setFolder(event.target.value)} />
-            <button
+            <Button
               type="button"
-              className="btn"
               aria-disabled={folder.trim() === '' || add.busy || undefined}
               onClick={() =>
                 folder.trim() !== '' &&
@@ -89,7 +89,7 @@ export function SkillsBlock(): ReactElement {
               }
             >
               Add folder
-            </button>
+            </Button>
             {add.error !== null && (
               <p className="error" role="alert">
                 {add.error}
@@ -107,9 +107,9 @@ export function SkillsBlock(): ReactElement {
                   <span className="rules-call">{r.name}</span>
                   <span className="hint">{r.paths.join(', ')}</span>
                   {r.own.map((name) => (
-                    <button key={name} type="button" className="btn" data-kind="quiet" aria-label={`Edit ${name} to change its skills`} onClick={() => openEdit(name)}>
+                    <Button key={name} type="button" data-kind="quiet" aria-label={`Edit ${name} to change its skills`} onClick={() => openEdit(name)}>
                       {name}: Edit
-                    </button>
+                    </Button>
                   ))}
                 </li>
               ))}

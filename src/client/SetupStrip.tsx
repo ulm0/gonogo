@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as api from './api.js';
+import { Button } from '@/ui/button.js';
 
 export function SetupStrip(): ReactElement | null {
   const [fresh, setFresh] = useState(false);
@@ -25,9 +26,9 @@ export function SetupStrip(): ReactElement | null {
       <p>
         <strong>Step one: set up your login.</strong> There is none yet, so anyone who has this address can use gonogo. The setup asks for the setup token: it was printed where gonogo started, and it is in the file <code>setup-token</code> in gonogo&apos;s home folder.
       </p>
-      <a className="btn" data-kind="primary" href="/setup">
+      <Button asChild><a data-kind="primary" href="/setup">
         Set up your login
-      </a>
+      </a></Button>
     </aside>
   );
 }

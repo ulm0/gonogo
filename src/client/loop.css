@@ -32,8 +32,8 @@
   gap: 6px;
 }
 
-.btn.loop-filter,
-.btn.loop-room {
+[data-slot=button].loop-filter,
+[data-slot=button].loop-room {
   font-size: 11px;
 }
 
@@ -211,7 +211,7 @@
   gap: 10px;
 }
 
-.btn.loop-link {
+[data-slot=button].loop-link {
   min-height: 44px;
   padding: 0 12px;
   font-size: 10.5px;
@@ -295,13 +295,13 @@
   cursor: not-allowed;
 }
 
-.btn.brief-send {
+[data-slot=button].brief-send {
   min-height: 46px;
   padding: 0 22px;
 }
 
 /* Missions: the brief's text can become a mission; the key sits quietly after Send. */
-.btn.brief-mission {
+[data-slot=button].brief-mission {
   min-height: 46px;
 }
 
@@ -339,7 +339,7 @@
     gap: 5px;
   }
 
-  .btn.loop-filter {
+  [data-slot=button].loop-filter {
     padding: 0 10px;
     font-size: 10px;
   }
@@ -349,7 +349,7 @@
     font-size: 14px;
   }
 
-  .btn.loop-room {
+  [data-slot=button].loop-room {
     padding: 0 12px;
     font-size: 10.5px;
   }
@@ -440,7 +440,7 @@
     padding: 11px 12px;
   }
 
-  .btn.brief-send {
+  [data-slot=button].brief-send {
     flex: none;
     padding: 0 16px;
   }

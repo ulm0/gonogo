@@ -11,6 +11,7 @@ import { store, useStore } from './store.js';
 import { findLine, lastAnswer } from './terminalText.js';
 import type { ClientState } from './store.js';
 import { SERVER_GONE_TEXT } from './wording.js';
+import { Button } from '@/ui/button.js';
 
 const MONO_FONT = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 /** xterm measures its character cell after open(); if that is not done yet, look again a few times before attaching without a size. */
@@ -393,9 +394,9 @@ export function TerminalPane({ agent }: { agent: AgentView | null }): ReactEleme
             {notice}
           </div>
           {sizeHint && (
-            <button type="button" className="btn" data-kind="quiet" onClick={() => controller.current?.claimSize()}>
+            <Button type="button" data-kind="quiet" onClick={() => controller.current?.claimSize()}>
               Size set by another window. Click to use this window's size.
-            </button>
+            </Button>
           )}
         </div>
       )}

@@ -12,6 +12,8 @@ import { RegistryPicker } from './RegistryPicker.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
 import { Textarea } from '@/ui/textarea.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 const SERVER_EXAMPLE = '{"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path"]}';
 
@@ -21,13 +23,13 @@ export function Item({ name, chip, detail, remove, onSaved }: { name: string; ch
   return (
     <li className="rules-model">
       <span className="rules-call">{name}</span>
-      <span className="chip" data-tone="quiet">
+      <Badge data-tone="quiet">
         {chip}
-      </span>
+      </Badge>
       <span className="hint">{detail}</span>
-      <button type="button" className="btn" data-kind="danger" aria-label={`Remove ${name}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await remove()))}>
+      <Button type="button" data-kind="danger" aria-label={`Remove ${name}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await remove()))}>
         Remove
-      </button>
+      </Button>
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -137,9 +139,9 @@ export function PayloadDefaultsBlock(): ReactElement {
               aria-describedby={parseError !== null ? `${id}-config-error` : undefined}
               onChange={(event) => setConfig(event.target.value)}
             />
-            <button type="button" className="btn" aria-disabled={name.trim() === '' || config.trim() === '' || addServer.busy || undefined} onClick={() => name.trim() !== '' && config.trim() !== '' && !addServer.busy && saveServer()}>
+            <Button type="button" aria-disabled={name.trim() === '' || config.trim() === '' || addServer.busy || undefined} onClick={() => name.trim() !== '' && config.trim() !== '' && !addServer.busy && saveServer()}>
               Set server
-            </button>
+            </Button>
             {parseError !== null && (
               <p className="error" id={`${id}-config-error`}>
                 {parseError}

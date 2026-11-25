@@ -5,6 +5,7 @@ import type { AutoUpdateView, AutoUpdateWindow } from '../shared/protocol.js';
 import * as api from './api.js';
 import { Checkbox } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -81,9 +82,9 @@ export function AutoUpdateBlock(): ReactElement | null {
       {view.enabled && view.plan !== null && (
         <p className="hint" role="status">
           Updates to {view.plan.version} at about {hour(view.plan.startsAt)} if nothing changes.{' '}
-          <button type="button" className="btn" onClick={() => apply(api.skipAutoUpdate(view.plan?.version ?? ''))}>
+          <Button type="button" onClick={() => apply(api.skipAutoUpdate(view.plan?.version ?? ''))}>
             SKIP THIS VERSION
-          </button>
+          </Button>
         </p>
       )}
       {view.enabled && view.plan === null && view.waiting !== null && newest !== null && <p className="hint">Next: {newest} waits ({view.waiting}).</p>}

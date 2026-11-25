@@ -11,6 +11,8 @@ import { setHistoryFilter, useNow, useStore } from './store.js';
 import { KIND_LABEL, lineOf, NO_FILTER, OUTCOMES, queryOf, sourcesOf, toneOf } from './triggers.js';
 import { atText } from './uplink.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const REFRESH_MS = 10_000;
 
@@ -89,12 +91,12 @@ export function TriggerHistory(): ReactElement {
             </option>
           ))}
         </NativeSelect>
-        <button type="button" className="btn" data-kind="quiet" aria-disabled={!filtered || undefined} onClick={() => filtered && setHistoryFilter(NO_FILTER)}>
+        <Button type="button" data-kind="quiet" aria-disabled={!filtered || undefined} onClick={() => filtered && setHistoryFilter(NO_FILTER)}>
           Clear filters
-        </button>
-        <button type="button" className="btn" onClick={load}>
+        </Button>
+        <Button type="button" onClick={load}>
           Refresh
-        </button>
+        </Button>
       </div>
       {problem !== null && (
         <p className="error" role="alert">
@@ -107,13 +109,13 @@ export function TriggerHistory(): ReactElement {
           {entries.map((e, i) => (
             <li key={`${e.at}-${i}`} className="trg-row" data-outcome={e.outcome}>
               <span className="lcd-num trg-at">{atText(e.at, now)}</span>
-              <span className="chip" data-tone="quiet">
+              <Badge data-tone="quiet">
                 {KIND_LABEL[e.kind]}
-              </span>
+              </Badge>
               <span className="trg-name">{e.name}</span>
-              <span className="chip" data-tone={toneOf(e.outcome)}>
+              <Badge data-tone={toneOf(e.outcome)}>
                 {e.outcome}
-              </span>
+              </Badge>
               <span className="trg-what">{lineOf(e)}</span>
               {e.note !== undefined && <span className="hint trg-note">{e.note}</span>}
             </li>

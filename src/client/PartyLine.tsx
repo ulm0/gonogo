@@ -33,6 +33,7 @@ import { Thread, ThreadContent, ThreadScrollToBottom } from '@/ui/nexus/thread.j
 import { TextShimmer } from '@/ui/motion/text-shimmer.js';
 import './loop.css';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Badge } from '@/ui/badge.js';
 
 /** The page draws at most this many threads; the store keeps the newest 200 messages, so it is rarely reached. */
 const MAX_ROWS = 100;
@@ -50,9 +51,9 @@ function Said({ item, agents, now }: { item: ActivityItem; agents: Readonly<Reco
           <span className="font-mono text-[11px] leading-normal font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
           <span className="font-mono text-[11.5px] text-muted-foreground">{whenText(item.at, now)}</span>
           {chip.tone !== 'quiet' && (
-            <span className="chip" data-tone={chip.tone}>
+            <Badge data-tone={chip.tone}>
               {chip.text}
-            </span>
+            </Badge>
           )}
         </p>
         {note !== '' && chip.tone !== 'quiet' && <p className="px-2 text-xs text-muted-foreground">{note}</p>}
@@ -122,7 +123,7 @@ function Answer({ item, agents }: { item: Pick<ActivityItem, 'id' | 'from' | 'su
           </span>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button type="submit" size="sm" className="rounded-full" aria-disabled={busy || empty}>
+              <Button type="submit" variant="default" size="sm" className="rounded-full" aria-disabled={busy || empty}>
                 <HugeiconsIcon icon={SentIcon} strokeWidth={1.8} aria-hidden="true" />
                 Send
               </Button>
@@ -203,12 +204,12 @@ export function PartyLine(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title focus-visible:outline-none">
           PARTY LINE
         </h1>
-        <span className="chip" data-tone="quiet">
+        <Badge data-tone="quiet">
           {threads.length} {threads.length === 1 ? 'thread' : 'threads'}
-        </span>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        </Badge>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <div className="module overflow-hidden">
         {rows.length === 0 ? (
@@ -239,16 +240,16 @@ export function PartyLine(): ReactElement {
                     <span className="col-start-2 flex min-w-0 flex-col gap-1 sm:col-start-auto">
                       <span className="loop-subject break-words">{thread.title}</span>
                       {link !== undefined && (
-                        <span className="chip self-start" data-tone="quiet">
+                        <Badge className="self-start" data-tone="quiet">
                           LINK · {linkLine(link as LinkItem)}
-                        </span>
+                        </Badge>
                       )}
                       <span className="loop-note">{countText(thread.items.length)}</span>
                     </span>
                     {chip.tone !== 'quiet' && (
-                      <span className="chip col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto" data-tone={chip.tone}>
+                      <Badge className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto" data-tone={chip.tone}>
                         {chip.text}
-                      </span>
+                      </Badge>
                     )}
                   </button>
                   {open && <Open thread={thread} agents={agents} now={now} />}

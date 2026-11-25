@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import * as api from './api.js';
 import { PermissionsEditor } from './PermissionsEditor.js';
 import { parseRulesText, rulesOf, rulesToText } from './permissions.js';
+import { Button } from '@/ui/button.js';
 
 export function PermissionDefaultsBlock(): ReactElement {
   const id = useId();
@@ -36,9 +37,8 @@ export function PermissionDefaultsBlock(): ReactElement {
       {saved !== null && (
         <>
           <PermissionsEditor id={id} value={text} onChange={setText} error={invalid ?? undefined} />
-          <button
+          <Button
             type="button"
-            className="btn"
             aria-disabled={busy || invalid !== null || text === saved || undefined}
             onClick={() => {
               if (busy || invalid !== null || text === saved) return;
@@ -58,7 +58,7 @@ export function PermissionDefaultsBlock(): ReactElement {
             }}
           >
             Save
-          </button>
+          </Button>
         </>
       )}
       {problem !== null && (

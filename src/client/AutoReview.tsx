@@ -4,6 +4,8 @@ import type { AutoReviewDraft, AutoReviewJob, AutoReviewSettings, AutoReviewView
 import * as api from './api.js';
 import { Switch } from '@/ui/checkbox.js';
 import { Textarea } from '@/ui/textarea.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 const STATUS_TEXT: Record<AutoReviewJob['status'], string> = { queued: 'queued', running: 'reviewers working', done: 'draft ready', posted: 'posted', skipped: 'skipped', superseded: 'superseded by a new commit', failed: 'failed' };
 /** Lists are typed one per line or separated by commas. */
@@ -25,9 +27,9 @@ export function DraftView({ draft }: { draft: AutoReviewDraft }): ReactElement {
                 <code>
                   {f.file}:{f.line}
                 </code>{' '}
-                <span className="chip" data-tone={f.severity === 'high' ? 'alert' : 'quiet'}>
+                <Badge data-tone={f.severity === 'high' ? 'alert' : 'quiet'}>
                   {f.severity}
-                </span>{' '}
+                </Badge>{' '}
                 {f.text}
               </li>
             ))}
@@ -107,12 +109,12 @@ export function AutoReviewBlock(): ReactElement {
             <label htmlFor={`${id}-authors`}>Authors to review (GitHub logins; empty means only the login this room uses)</label>
             <Textarea variant="field" id={`${id}-authors`} rows={2} value={authors} autoComplete="off" spellCheck={false} onChange={(e) => setAuthors(e.target.value)} />
           </div>
-          <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => !busy && save({ repos: lines(repos), authors: lines(authors) })}>
+          <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && save({ repos: lines(repos), authors: lines(authors) })}>
             Save the lists
-          </button>{' '}
-          <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || !view.settings.enabled || undefined} onClick={() => !busy && view.settings.enabled && act(api.pollAutoReview())}>
+          </Button>{' '}
+          <Button type="button" data-kind="quiet" aria-disabled={busy || !view.settings.enabled || undefined} onClick={() => !busy && view.settings.enabled && act(api.pollAutoReview())}>
             Look now
-          </button>
+          </Button>
           <p className="hint">
             Up to ${view.settings.maxUsdPerPr} a pull request and ${view.settings.maxUsdPerDay} a day (estimates); larger than {view.settings.maxFiles} files or {view.settings.maxLines} lines is skipped. {view.lastPoll === null ? 'Not looked yet.' : view.lastPoll.error === null ? `Last look ${new Date(view.lastPoll.at).toLocaleTimeString()}.` : `Last look failed: ${view.lastPoll.error}`}
           </p>
@@ -126,14 +128,14 @@ export function AutoReviewBlock(): ReactElement {
                     {job.repo}#{job.pr}
                   </span>{' '}
                   <span className="hint">{job.title}</span>{' '}
-                  <span className="chip" data-tone={job.status === 'failed' ? 'alert' : 'quiet'}>
+                  <Badge data-tone={job.status === 'failed' ? 'alert' : 'quiet'}>
                     {STATUS_TEXT[job.status]}
                     {job.reason !== undefined ? `: ${job.reason}` : ''}
-                  </span>{' '}
+                  </Badge>{' '}
                   {(job.status === 'done' || job.status === 'running' || job.status === 'posted') && (
-                    <button type="button" className="btn" data-kind="quiet" onClick={() => show(job)}>
+                    <Button type="button" data-kind="quiet" onClick={() => show(job)}>
                       {job.status === 'done' ? 'Read the draft' : 'View'}
-                    </button>
+                    </Button>
                   )}{' '}
                   {job.url !== undefined && /^https:\/\/github\.com\//.test(job.url) && (
                     <a href={job.url} target="_blank" rel="noreferrer noopener">
@@ -148,18 +150,18 @@ export function AutoReviewBlock(): ReactElement {
             <div className="module" role="region" aria-label="Draft review">
               {open.draft === null ? <p className="hint">Nothing written yet.</p> : <DraftView draft={open.draft} />}
               {view.jobs.find((j) => j.id === open.job)?.status === 'done' && (
-                <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => !busy && act(api.postReview(open.job))}>
+                <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && act(api.postReview(open.job))}>
                   POST to the pull request
-                </button>
+                </Button>
               )}{' '}
               {['done', 'running', 'queued'].includes(view.jobs.find((j) => j.id === open.job)?.status ?? '') && (
-                <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => !busy && act(api.skipReview(open.job))}>
+                <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => !busy && act(api.skipReview(open.job))}>
                   Skip this job
-                </button>
+                </Button>
               )}{' '}
-              <button type="button" className="btn" data-kind="quiet" onClick={() => setOpen(null)}>
+              <Button type="button" data-kind="quiet" onClick={() => setOpen(null)}>
                 Close
-              </button>
+              </Button>
             </div>
           )}
         </>

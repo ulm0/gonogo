@@ -10,6 +10,7 @@ import type { StepUpAnswer } from './api.js';
 import { passkeysSupported } from './passkey.js';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 interface Asking {
   needsCode: boolean;
@@ -64,9 +65,9 @@ export function StepUpDialog(): ReactElement {
           <DialogTitle className="label leading-normal">CONFIRM IT IS YOU</DialogTitle>
           <p>{asking?.message ?? ''}</p>
           {asking?.passkey === true && (
-            <button type="button" className="btn" onClick={usePasskey}>
+            <Button type="button" onClick={usePasskey}>
               USE A PASSKEY
-            </button>
+            </Button>
           )}
           {problem !== null && (
             <p className="error" role="alert">
@@ -76,12 +77,12 @@ export function StepUpDialog(): ReactElement {
           <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" placeholder="Password" autoFocus={asking?.passkey !== true} required />
           {asking?.needsCode === true && <Input value={code} onChange={(e) => setCode(e.target.value)} aria-label="Code from your authenticator, or a recovery code" placeholder="Code or recovery code" autoComplete="one-time-code" required spellCheck={false} />}
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn" onClick={() => finish(null)}>
+            <Button type="button" onClick={() => finish(null)}>
               CANCEL
-            </button>
-            <button type="submit" className="btn" data-kind="primary">
+            </Button>
+            <Button type="submit" data-kind="primary">
               CONFIRM
-            </button>
+            </Button>
           </div>
         </form>
       </DialogContent>

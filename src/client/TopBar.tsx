@@ -19,6 +19,8 @@ import { showComms, showLivery, showLog, showLoop, showMissions, showPlan, showR
 import { noStripFor } from './selfupdate.js';
 import { versionLabel } from './topbarModel.js';
 import logo from '../../docs/brand/lockup.svg';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 function LinkLamp(): ReactElement {
   const connection = useStore((s) => s.connection);
@@ -37,9 +39,9 @@ function PlanCount(): ReactElement | null {
   const active = activeOf(tasks);
   if (active.doing + active.blocked === 0) return null;
   return (
-    <span className="chip" data-tone={active.blocked > 0 ? 'amber' : 'quiet'} aria-label={activeText(active)}>
+    <Badge data-tone={active.blocked > 0 ? 'amber' : 'quiet'} aria-label={activeText(active)}>
       {active.doing + active.blocked}
-    </span>
+    </Badge>
   );
 }
 
@@ -53,9 +55,9 @@ function UnreadCount(): ReactElement | null {
   const shown = n > 0 ? n : unread;
   if (shown === 0) return null;
   return (
-    <span className="chip" data-tone="amber" aria-hidden="true">
+    <Badge data-tone="amber" aria-hidden="true">
       {shown}
-    </span>
+    </Badge>
   );
 }
 
@@ -85,7 +87,7 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
         return (
         <div className="lay-version-pop">
           <p className="lay-pop-title">
-            gonogo {info.version} <span className="chip" data-tone={newer === null ? 'go' : 'amber'}>{newer === null ? 'up to date' : 'update available'}</span>
+            gonogo {info.version} <Badge data-tone={newer === null ? 'go' : 'amber'}>{newer === null ? 'up to date' : 'update available'}</Badge>
           </p>
           {newer !== null && <p className="hint">{newer} is out.{noStrip ? ' Updating stops every agent while it installs, and it can be undone.' : ' The Update key is in the strip under the top bar.'}</p>}
           {inMain && <CheckNow />}
@@ -102,9 +104,8 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
                   : `Update to ${newer}? It installs the new version and reloads gonogo; the agents stop while it reloads unless gonogo runs with --pty-host.`}
               </p>
               <div className="lay-pop-keys">
-                <button
+                <Button
                   type="button"
-                  className="btn"
                   data-kind="primary"
                   onClick={() => {
                     setAsk(null);
@@ -118,19 +119,18 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
                   }}
                 >
                   {ask === 'undo' ? 'UNDO now' : 'Update now'}
-                </button>
-                <button type="button" className="btn" data-kind="quiet" onClick={() => setAsk(null)}>
+                </Button>
+                <Button type="button" data-kind="quiet" onClick={() => setAsk(null)}>
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}
           <div className="lay-pop-keys" hidden={ask !== null}>
             {newer !== null && noStrip && (
               inMain ? (
-                <button
+                <Button
                   type="button"
-                  className="btn"
                   data-kind="primary"
                   onClick={() => {
                     if (canUpdate && !selfUpdate) {
@@ -142,26 +142,25 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
                   }}
                 >
                   {canUpdate ? `Update to ${newer}` : 'How to update'}
-                </button>
+                </Button>
               ) : (
-                <a className="btn" data-kind="primary" href={`${MAIN_PATH}?update`}>
+                <Button asChild><a data-kind="primary" href={`${MAIN_PATH}?update`}>
                   Open main to update
-                </a>
+                </a></Button>
               )
             )}
             {canUndo && inMain && (
-              <button
+              <Button
                 type="button"
-                className="btn"
                 data-kind="quiet"
                 onClick={() => setAsk('undo')}
               >
                 UNDO the last update
-              </button>
+              </Button>
             )}
-            <a className="btn" data-kind="quiet" href={CHANGELOG_URL} target="_blank" rel="noreferrer noopener">
+            <Button asChild><a data-kind="quiet" href={CHANGELOG_URL} target="_blank" rel="noreferrer noopener">
               What&apos;s new
-            </a>
+            </a></Button>
           </div>
         </div>
         );
@@ -173,9 +172,9 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
 /** A key of a menu: it shows its view and closes the menu. */
 function Item({ label, run, close, aria, count }: { label: string; run(): void; close(): void; aria?: string; count?: ReactElement | null }): ReactElement {
   return (
-    <button
+    <Button
       type="button"
-      className="btn lay-item"
+      className="lay-item"
       data-kind="quiet"
       aria-label={aria}
       onClick={() => {
@@ -185,7 +184,7 @@ function Item({ label, run, close, aria, count }: { label: string; run(): void; 
     >
       {label}
       {count}
-    </button>
+    </Button>
   );
 }
 
@@ -219,9 +218,9 @@ function MoreMenu({ up = false }: { up?: boolean }): ReactElement {
         <div className="lay-menu" role="group" aria-label="More">
           <Item label="Flight Rules" run={showRules} close={close} />
           {!off.includes('livery') && <Item label="Livery" run={showLivery} close={close} />}
-          <a className="btn lay-item" data-kind="quiet" href={DOCS_URL} target="_blank" rel="noreferrer noopener">
+          <Button asChild><a className="lay-item" data-kind="quiet" href={DOCS_URL} target="_blank" rel="noreferrer noopener">
             Docs
-          </a>
+          </a></Button>
         </div>
       )}
     </Pop>
@@ -242,26 +241,26 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
       <LinkLamp />
       {/* a round key on a phone: the bar has no room for the word beside the logo, the version, the lamp and Jump */}
       {phone ? (
-        <a className="btn topbar-plus" data-kind="quiet" href={ROOMS_PATH} aria-label="Rooms" title="Rooms">
+        <Button asChild><a className="topbar-plus" data-kind="quiet" href={ROOMS_PATH} aria-label="Rooms" title="Rooms">
           <span className="rooms-mark" aria-hidden="true" />
-        </a>
+        </a></Button>
       ) : (
         <>
-          <a className="btn" data-kind="quiet" href={ROOMS_PATH}>
+          <Button asChild><a data-kind="quiet" href={ROOMS_PATH}>
             Rooms
-          </a>
-          <button type="button" className="btn" data-kind="quiet" aria-label={commsName(unread, needs)} aria-current={view === 'comms' ? 'page' : undefined} onClick={() => showComms()}>
+          </a></Button>
+          <Button type="button" data-kind="quiet" aria-label={commsName(unread, needs)} aria-current={view === 'comms' ? 'page' : undefined} onClick={() => showComms()}>
             Comms
             <UnreadCount />
-          </button>
+          </Button>
           <WorkMenu phone={false} />
         </>
       )}
-      <button type="button" className="btn lay-jump" data-kind="quiet" aria-label="Jump to… a console, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
+      <Button type="button" className="lay-jump" data-kind="quiet" aria-label="Jump to… a console, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
         <HugeiconsIcon icon={Search01Icon} className="size-3.5" aria-hidden="true" />
         <span className="lay-jump-text">{phone ? 'Jump' : 'Jump to…'}</span>
         <kbd className="lay-kbd">⌘K</kbd>
-      </button>
+      </Button>
       {!phone && <MoreMenu />}
     </header>
   );
@@ -274,13 +273,13 @@ export function PhoneBar(): ReactElement {
   const { n: needs } = useNeeds();
   return (
     <nav className="phone-bar lay-phone-bar" aria-label="Sections">
-      <button type="button" className="btn" data-kind={view === 'room' ? 'primary' : undefined} aria-current={view === 'room' ? 'page' : undefined} onClick={showRoom}>
+      <Button type="button" data-kind={view === 'room' ? 'primary' : undefined} aria-current={view === 'room' ? 'page' : undefined} onClick={showRoom}>
         Room
-      </button>
-      <button type="button" className="btn" data-kind={view === 'comms' ? 'primary' : undefined} aria-label={commsName(unread, needs)} aria-current={view === 'comms' ? 'page' : undefined} onClick={() => showComms()}>
+      </Button>
+      <Button type="button" data-kind={view === 'comms' ? 'primary' : undefined} aria-label={commsName(unread, needs)} aria-current={view === 'comms' ? 'page' : undefined} onClick={() => showComms()}>
         Comms
         <UnreadCount />
-      </button>
+      </Button>
       <WorkMenu phone up />
       <MoreMenu up />
     </nav>

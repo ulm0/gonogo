@@ -18,6 +18,8 @@ import './loop.css';
 import './livery.css';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current: boolean; onNotice(text: string): void; onGone(): void }): ReactElement {
   const agents = useStore((s) => s.agents);
@@ -45,9 +47,9 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
           {current && (
             <>
               {' '}
-              <span className="chip" data-tone="go">
+              <Badge data-tone="go">
                 In use
-              </span>
+              </Badge>
             </>
           )}
         </h3>
@@ -60,9 +62,8 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
         )}
       </div>
       <div className="liv-actions">
-        <button
+        <Button
           type="button"
-          className="btn"
           data-kind={current ? undefined : 'primary'}
           aria-label={`Apply ${entry.name}`}
           aria-disabled={busy || current || undefined}
@@ -75,19 +76,18 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
           }}
         >
           Apply
-        </button>
+        </Button>
         {!entry.builtin &&
           (confirming ? (
             <div className="liv-confirm flood" data-tone="nogo" role="group" aria-label={`Delete ${entry.name}?`}>
               <p>
                 <strong>Delete {entry.name}?</strong> The file goes with it.
               </p>
-              <button type="button" className="btn" ref={keep} onClick={() => setConfirming(false)}>
+              <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
                 Keep
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn"
                 data-kind="primary"
                 aria-disabled={busy || undefined}
                 onClick={() => {
@@ -101,12 +101,12 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
                 }}
               >
                 Delete
-              </button>
+              </Button>
             </div>
           ) : (
-            <button type="button" ref={del} className="btn" data-kind="danger" aria-label={`Delete ${entry.name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+            <Button type="button" ref={del} data-kind="danger" aria-label={`Delete ${entry.name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
               Delete
-            </button>
+            </Button>
           ))}
       </div>
     </li>
@@ -179,9 +179,9 @@ function Design({ onNotice }: { onNotice(text: string): void }): ReactElement {
         </NativeSelect>
       </div>
       <div className="liv-actions">
-        <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
           Ask for a livery
-        </button>
+        </Button>
       </div>
       {error !== null && (
         <p className="error" role="alert">
@@ -206,9 +206,9 @@ export function Livery(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title liv-title">
           LIVERY
         </h1>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <p className="hint">The look of gonogo. It is kept on the server, so every device that opens this room shows the one you apply.</p>
       <ul className="liv-list" aria-label="Liveries">

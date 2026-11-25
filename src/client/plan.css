@@ -47,7 +47,7 @@
   gap: 8px;
 }
 
-.plan-actions .btn {
+.plan-actions [data-slot=button] {
   flex: 1 1 0;
 }
 
@@ -189,7 +189,7 @@
   gap: 6px;
 }
 
-.plan-moves .btn {
+.plan-moves [data-slot=button] {
   flex: 1 1 auto;
   padding: 0 10px;
   font-size: 10.5px;

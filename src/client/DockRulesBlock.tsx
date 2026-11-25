@@ -7,6 +7,7 @@ import { patchOf, RULE_FIELDS, STALE_HELP, staleProblem, valueOf } from './dockR
 import { useRun } from './WallView.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 export function DockRulesBlock({ dock }: { dock: DockView }): ReactElement {
   const id = useId();
@@ -71,9 +72,9 @@ export function DockRulesBlock({ dock }: { dock: DockView }): ReactElement {
             <label htmlFor={`${id}-stale`}>Tell my boss when a task is quiet for (hours)</label>
             <div className="dk-handoff">
               <Input id={`${id}-stale`} type="text" inputMode="numeric" value={stale} aria-invalid={staleError !== undefined} aria-describedby={`${id}-stale-h`} onChange={(e) => setStale(e.target.value)} />
-              <button type="submit" className="btn" aria-label={`Set the quiet time for ${dock.name}`} aria-disabled={busy || undefined}>
+              <Button type="submit" aria-label={`Set the quiet time for ${dock.name}`} aria-disabled={busy || undefined}>
                 Set
-              </button>
+              </Button>
             </div>
             <p className={staleError === undefined ? 'hint' : 'error'} id={`${id}-stale-h`}>
               {staleError ?? STALE_HELP(dock.name)}

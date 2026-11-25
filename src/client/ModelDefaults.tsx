@@ -14,6 +14,7 @@ import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Checkbox } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
 
 const MODEL_RE = new RegExp(MODEL_PATTERN);
 
@@ -55,9 +56,9 @@ function Row({ label, names, saved, set, onSaved, status, provider }: { label: s
           <option key={name} value={name} />
         ))}
       </datalist>
-      <button type="button" className="btn" aria-label={`${value === '' && saved !== '' ? 'Clear' : 'Set'} the model of ${label}`} aria-disabled={!changed || bad || busy || undefined} onClick={() => changed && !bad && !busy && save(value === '' ? null : value)}>
+      <Button type="button" aria-label={`${value === '' && saved !== '' ? 'Clear' : 'Set'} the model of ${label}`} aria-disabled={!changed || bad || busy || undefined} onClick={() => changed && !bad && !busy && save(value === '' ? null : value)}>
         {value === '' && saved !== '' ? 'Clear' : 'Set'}
-      </button>
+      </Button>
       {bad && (
         <p className="error" id={`${id}-bad`}>
           Use letters, digits and . _ : / @ + -, starting with a letter or digit.
@@ -136,9 +137,9 @@ function ModePick({ saved, onSaved }: { saved: PermissionMode | undefined; onSav
         <div className="staff-check" role="group" aria-label="Confirm bypass">
           <Checkbox id={`${id}-ok`} checked={ok} onChange={(event) => setOk(event.target.checked)} />
           <label htmlFor={`${id}-ok`}>Hires from the form start in bypass: every tool runs without asking. Agents that hire (hire_agent, Relief) never get bypass from this.</label>
-          <button type="button" className="btn" aria-disabled={!ok || busy || undefined} onClick={() => ok && !busy && run(async () => { onSaved(await api.setDefaultMode('bypassPermissions', true)); setAsking(false); })}>
+          <Button type="button" aria-disabled={!ok || busy || undefined} onClick={() => ok && !busy && run(async () => { onSaved(await api.setDefaultMode('bypassPermissions', true)); setAsking(false); })}>
             Set
-          </button>
+          </Button>
         </div>
       )}
       {error !== null && (

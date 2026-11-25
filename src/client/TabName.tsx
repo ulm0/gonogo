@@ -10,6 +10,7 @@ import { tabTitle } from '../shared/protocol.js';
 import { useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 export function TabNameBlock(): ReactElement {
   const id = useId();
@@ -41,9 +42,9 @@ export function TabNameBlock(): ReactElement {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && save()}
         />
-        <button type="button" className="btn" aria-disabled={!changed || busy || undefined} onClick={save}>
+        <Button type="button" aria-disabled={!changed || busy || undefined} onClick={save}>
           {text.trim() === '' && view.name !== null ? 'Clear' : 'Set'}
-        </button>
+        </Button>
       </div>
       <p className="hint">{`The tab says: ${tabTitle({ name: text.trim() === '' ? null : text.trim(), fallback: view.fallback })}`}</p>
       {error !== null && (

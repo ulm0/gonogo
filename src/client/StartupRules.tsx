@@ -7,6 +7,7 @@ import * as api from './api.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
 import { Checkbox, Switch } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
 
 const TEXT: Record<StartupPolicy, string> = { boss: 'The boss only', running: 'Every console that was running', off: 'Nobody' };
 const HINT: Record<StartupPolicy, string> = {
@@ -32,12 +33,12 @@ export function AllStopBlock(): ReactElement {
       </h2>
       <p className="hint">Holds every console that can be held: its turn is interrupted and its mail waits, as with the Hold key. A console at a dialog, without hooks or stopped is left as it is. ALL RESUME lets the held ones go on; a console that tripped the Redline is resumed by its own key.</p>
       <div className="rules-buttons">
-        <button type="button" className="btn" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(async () => { const r = await api.holdAll(); return `${r.held.length} held${r.skipped.length > 0 ? `; left alone: ${r.skipped.join(', ')}` : ''}.`; })}>
+        <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(async () => { const r = await api.holdAll(); return `${r.held.length} held${r.skipped.length > 0 ? `; left alone: ${r.skipped.join(', ')}` : ''}.`; })}>
           ALL STOP
-        </button>
-        <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => run(async () => `${(await api.resumeAll()).resumed.length} resumed.`)}>
+        </Button>
+        <Button type="button" aria-disabled={busy || undefined} onClick={() => run(async () => `${(await api.resumeAll()).resumed.length} resumed.`)}>
           ALL RESUME
-        </button>
+        </Button>
       </div>
       {note !== null && <p className="hint" role="status">{note}</p>}
     </section>

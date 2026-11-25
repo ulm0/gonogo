@@ -7,15 +7,16 @@ import type { Provider } from '../shared/protocol.js';
 import { providerInfo } from '../shared/protocol.js';
 import type { EngineModelsState } from './models.js';
 import { loadEngineModels, modelListText } from './models.js';
+import { Button } from '@/ui/button.js';
 
 export function ModelListStatus({ provider, state }: { provider: Provider; state: EngineModelsState }): ReactElement {
   const loading = state.state === 'loading';
   return (
     <span className="model-list-status" data-state={state.state === 'ready' ? state.list.source : state.state}>
       <span aria-live="polite">{modelListText(provider, state)}</span>{' '}
-      <button type="button" className="btn" aria-label={`Refresh the models of ${providerInfo(provider).label}`} aria-disabled={loading || undefined} onClick={() => !loading && void loadEngineModels(provider, true)}>
+      <Button type="button" aria-label={`Refresh the models of ${providerInfo(provider).label}`} aria-disabled={loading || undefined} onClick={() => !loading && void loadEngineModels(provider, true)}>
         {loading ? 'Loading…' : 'Refresh'}
-      </button>
+      </Button>
     </span>
   );
 }

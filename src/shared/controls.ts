@@ -18,3 +18,32 @@ export const TEXTAREA_FIELD_CLASS = `${FIELD} resize-y py-3 font-mono text-[12.5
 export const CHECKBOX_CLASS = `${BOX} size-[22px] rounded-[5px] after:top-[3px] after:left-[3px] after:h-[5px] after:w-[11px] after:-rotate-45 after:border-0 after:border-b-[3px] after:border-l-[3px] after:border-solid after:border-secondary indeterminate:after:top-[7px] indeterminate:after:h-0 indeterminate:after:w-[10px] indeterminate:after:rotate-0 indeterminate:after:border-l-0 indeterminate:after:opacity-100 forced-colors:checked:after:border-[Canvas]`;
 export const RADIO_CLASS = `${BOX} size-[22px] rounded-full after:inset-[3px] after:rounded-full after:bg-secondary forced-colors:after:bg-[CanvasText] forced-colors:checked:after:bg-[Canvas]`;
 export const SWITCH_CLASS = `${BOX} h-[26px] w-11 rounded-[13px] bg-muted after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-muted-foreground after:opacity-100 after:transition-transform after:duration-150 checked:after:translate-x-[18px] checked:after:bg-secondary forced-colors:after:bg-[CanvasText] forced-colors:checked:after:bg-[Canvas]`;
+
+/**
+ * A key (the Instrument's button): mono capitals on --key, a 3 px bottom edge that a press flattens. The caller says what kind it is with the
+ * data attributes it had as a .btn: data-kind (primary, quiet, danger), data-size="big" and data-shape="round".
+ */
+export const BUTTON_CLASS = [
+  'inline-flex min-h-11 cursor-pointer appearance-none items-center justify-center gap-2 rounded-sm border border-b-[3px] border-border bg-secondary px-4 font-mono text-[11.5px] leading-[normal] tracking-[0.06em] text-foreground uppercase no-underline',
+  'active:not-disabled:not-aria-disabled:translate-y-[2px] active:not-disabled:not-aria-disabled:border-b',
+  // a kind colours a key only while it can be used: a disabled key looks the same whatever its kind (the rules below)
+  'data-[kind=primary]:not-disabled:not-aria-disabled:border-foreground data-[kind=primary]:not-disabled:not-aria-disabled:bg-foreground data-[kind=primary]:not-disabled:not-aria-disabled:text-card',
+  'data-[kind=quiet]:not-disabled:not-aria-disabled:text-[var(--text-2)]',
+  'data-[kind=danger]:not-disabled:not-aria-disabled:text-destructive-foreground',
+  'data-[size=big]:min-h-14 data-[size=big]:rounded-lg data-[size=big]:not-active:not-disabled:not-aria-disabled:border-b-4 data-[size=big]:text-[13px] data-[size=big]:font-semibold',
+  'data-[shape=round]:w-11 data-[shape=round]:rounded-full data-[shape=round]:p-0 data-[shape=round]:text-[16px]',
+  // disabled (cannot be used) and aria-disabled (busy: it keeps the keyboard focus) look the same: dashed and flat
+  'disabled:border-dashed disabled:border-b disabled:border-[var(--edge-2)] disabled:bg-transparent disabled:text-muted-foreground disabled:cursor-not-allowed',
+  'aria-disabled:border-dashed aria-disabled:border-b aria-disabled:border-[var(--edge-2)] aria-disabled:bg-transparent aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed',
+].join(' ');
+
+/** A chip: a status in a few letters, mono capitals in a pill. The caller gives its tone as data-tone (lit, amber, go, nogo, quiet, ink). */
+export const CHIP_CLASS = [
+  'inline-block rounded-full border border-transparent px-2 py-[3px] font-mono text-[10px] font-medium tracking-[0.06em] whitespace-nowrap uppercase',
+  'data-[tone=lit]:border-[var(--work)] data-[tone=lit]:text-[var(--work)]',
+  'data-[tone=amber]:bg-accent data-[tone=amber]:text-accent-foreground',
+  'data-[tone=go]:bg-[var(--go-tint)] data-[tone=go]:text-[var(--go-ink)]',
+  'data-[tone=nogo]:bg-destructive data-[tone=nogo]:text-destructive-foreground',
+  'data-[tone=quiet]:border-border data-[tone=quiet]:text-muted-foreground',
+  'data-[tone=ink]:bg-foreground data-[tone=ink]:text-card',
+].join(' ');

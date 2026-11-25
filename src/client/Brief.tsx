@@ -9,6 +9,7 @@ import { openNewMission } from './store.js';
 import { briefSentText } from './wording.js';
 import './loop.css';
 import { Textarea } from '@/ui/textarea.js';
+import { Button } from '@/ui/button.js';
 
 /** Enter sends, Shift+Enter makes a newline; Enter that confirms an input-method composition is not a send. Every box that sends on Enter asks this. */
 export const enterSends = (event: Pick<KeyboardEvent<HTMLTextAreaElement>, 'key' | 'shiftKey' | 'nativeEvent'>): boolean => event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing;
@@ -88,17 +89,17 @@ export function Brief({ boss, onLeave, draft }: { boss: AgentView | null; onLeav
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
       />
-      <button type="submit" className="btn brief-send" data-kind="primary" aria-disabled={blocked || body === ''}>
+      <Button type="submit" className="brief-send" data-kind="primary" aria-disabled={blocked || body === ''}>
         {busy ? 'Sending…' : 'Send'}
-      </button>
+      </Button>
       {body !== '' && (
-        <button type="button" className="btn brief-mission" data-kind="quiet" onClick={() => {
+        <Button type="button" className="brief-mission" data-kind="quiet" onClick={() => {
             const draft = draftFromBrief(text, MISSION_NAME_MAX_CHARS);
             onLeave?.();
             openNewMission(draft);
           }}>
           Make this a mission
-        </button>
+        </Button>
       )}
       <p id={`${id}-long`} className={long?.tone === 'danger' ? 'error brief-note brief-long' : 'hint brief-note brief-long'}>
         {long?.text}

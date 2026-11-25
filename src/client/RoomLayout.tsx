@@ -20,6 +20,7 @@ import { useRun } from './WallView.js';
 import { Wall, WALL_BLOCKS } from './WallView.js';
 import './room.css';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -52,9 +53,9 @@ function RoomGrid({ blocks }: { blocks: readonly Block[] }): ReactElement {
           {strips.map((strip) => (
             <p key={strip.block} className="flood room-strip" data-tone="amber" role="status">
               {strip.text}{' '}
-              <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => run(() => api.saveRoom({ rev, blocks: restore([...blocks], strip.block), desks: currentDesks() }))}>
+              <Button type="button" aria-disabled={busy || undefined} onClick={() => run(() => api.saveRoom({ rev, blocks: restore([...blocks], strip.block), desks: currentDesks() }))}>
                 SHOW
-              </button>
+              </Button>
             </p>
           ))}
           {error !== null && (
@@ -239,15 +240,15 @@ function RoomEditor(): ReactElement {
           Drag a block by its title, or focus it and press M to move and R to resize (arrows, Enter drops, Escape cancels). H hides it. Nothing changes until you SAVE.
         </p>
         <div className="re-bar-keys">
-          <button type="button" className="btn" data-kind="primary" aria-disabled={busy || !dirty || undefined} onClick={() => void save()}>
+          <Button type="button" data-kind="primary" aria-disabled={busy || !dirty || undefined} onClick={() => void save()}>
             SAVE
-          </button>
-          <button type="button" className="btn" onClick={() => setEditingRoom(false)}>
+          </Button>
+          <Button type="button" onClick={() => setEditingRoom(false)}>
             CANCEL
-          </button>
-          <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+          </Button>
+          <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
             RESET TO DEFAULT
-          </button>
+          </Button>
         </div>
         {error !== null && (
           <p className="error" role="alert">
@@ -259,15 +260,15 @@ function RoomEditor(): ReactElement {
             <h3 className="disp">RESET THE ROOM?</h3>
             <p>Today&apos;s page comes back. The consoles, the notes and the settings are not touched.</p>
             <div className="remove-buttons">
-              <button type="button" className="btn" data-size="big" autoFocus onClick={() => setConfirming(false)}>
+              <Button type="button" data-size="big" autoFocus onClick={() => setConfirming(false)}>
                 KEEP EDITING
-              </button>
-              <button type="button" className="btn" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('desks')}>
+              </Button>
+              <Button type="button" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('desks')}>
                 ONLY THE ORDER OF THE DESKS
-              </button>
-              <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
+              </Button>
+              <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
                 RESET EVERYTHING
-              </button>
+              </Button>
             </div>
           </section>
         )}
@@ -282,9 +283,9 @@ function RoomEditor(): ReactElement {
             blockIsOff(b, off) ? (
               <span key={b.id} className="hint re-off">{`${CATALOGUE[b.id].label}: off in Features`}</span>
             ) : (
-              <button key={b.id} type="button" className="btn" onClick={() => restoreBlock(b.id)}>
+              <Button key={b.id} type="button" onClick={() => restoreBlock(b.id)}>
                 {`RESTORE ${CATALOGUE[b.id].label}`}
-              </button>
+              </Button>
             ),
           )}
         </div>
@@ -305,9 +306,9 @@ function RoomEditor(): ReactElement {
               <span className="re-title">{CATALOGUE[b.id].label}</span>
               <span className="hint">{`${b.w} × ${b.h}`}</span>
               {!CATALOGUE[b.id].fixed && (
-                <button type="button" className="btn re-hide" data-kind="quiet" aria-label={`Hide ${CATALOGUE[b.id].label}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => hideBlock(b.id)}>
+                <Button type="button" className="re-hide" data-kind="quiet" aria-label={`Hide ${CATALOGUE[b.id].label}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => hideBlock(b.id)}>
                   Hide
-                </button>
+                </Button>
               )}
             </div>
             {b.id === 'operations' ? (

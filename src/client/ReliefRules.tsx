@@ -9,6 +9,7 @@ import { Checkbox, Switch } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Textarea } from '@/ui/textarea.js';
+import { Button } from '@/ui/button.js';
 
 const ENGINES = PROVIDERS.filter((p) => p !== 'custom');
 const text = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -115,12 +116,12 @@ export function ReliefRulesBlock(): ReactElement {
         Allow auto mode outside a Clean Room (agents the boss hires can then change anything your user can, without asking)
       </label>
       <div className="rules-buttons">
-        <button type="button" className="btn" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(() => api.setReliefRules(draft), 'Saved.')}>
+        <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(() => api.setReliefRules(draft), 'Saved.')}>
           SAVE RULES
-        </button>
-        <button type="button" className="btn" data-kind="danger" aria-disabled={busy || undefined} onClick={() => run(() => api.stopCrew(), 'Crew stopped, automatic hires are off.')}>
+        </Button>
+        <Button type="button" data-kind="danger" aria-disabled={busy || undefined} onClick={() => run(() => api.stopCrew(), 'Crew stopped, automatic hires are off.')}>
           STOP CREW
-        </button>
+        </Button>
       </div>
       <p className="hint">STOP CREW stops every agent the boss hired by rule and turns automatic hires off. It asks for no password.</p>
       {crew.length > 0 && (

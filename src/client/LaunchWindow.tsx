@@ -19,6 +19,7 @@ import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Textarea } from '@/ui/textarea.js';
 import { Checkbox, Switch } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 /** The zone of this browser; `fallback` when it cannot tell, which leaves no note. */
@@ -206,12 +207,12 @@ function Editor({ schedule, onDone }: { schedule: ScheduleView | null; onDone():
         </p>
       )}
       <div className="win-actions">
-        <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
           {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="btn" data-size="big" data-kind="quiet" onClick={onDone}>
+        </Button>
+        <Button type="button" data-size="big" data-kind="quiet" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -245,9 +246,9 @@ function Row({ schedule, now, onEdit, onNotice }: { schedule: ScheduleView; now:
       </p>
       <p className="win-last">
         {lastText(schedule)}{' '}
-        <button type="button" className="btn" data-kind="quiet" aria-label={`History of ${name}`} onClick={() => showHistory({ kind: 'schedule', source: schedule.id })}>
+        <Button type="button" data-kind="quiet" aria-label={`History of ${name}`} onClick={() => showHistory({ kind: 'schedule', source: schedule.id })}>
           History
-        </button>
+        </Button>
       </p>
       <div className="win-buttons">
         <label className="win-switch">
@@ -260,33 +261,31 @@ function Row({ schedule, now, onEdit, onNotice }: { schedule: ScheduleView; now:
           />
           <span>Enabled</span>
         </label>
-        <button
+        <Button
           type="button"
-          className="btn"
           aria-label={`Run now: ${name}`}
           aria-disabled={busy || undefined}
           onClick={() => run(async () => onNotice(`${name}: ${(await api.runSchedule(schedule.id)).lastResult ?? 'sent'}`))}
         >
           Run now
-        </button>
-        <button type="button" className="btn" data-kind="quiet" aria-label={`Edit ${name}`} onClick={onEdit}>
+        </Button>
+        <Button type="button" data-kind="quiet" aria-label={`Edit ${name}`} onClick={onEdit}>
           Edit
-        </button>
-        <button type="button" ref={del} className="btn" data-kind="danger" aria-label={`Delete ${name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+        </Button>
+        <Button type="button" ref={del} data-kind="danger" aria-label={`Delete ${name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
           Delete
-        </button>
+        </Button>
       </div>
       {confirming && (
         <div className="win-confirm flood" data-tone="nogo" role="group" aria-label={`Delete ${name}?`}>
           <p>
             <strong>Delete {name}?</strong> It will not send again.
           </p>
-          <button type="button" className="btn" ref={keep} onClick={() => setConfirming(false)}>
+          <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
             Keep
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
             data-kind="primary"
             aria-disabled={busy || undefined}
             onClick={() => {
@@ -295,7 +294,7 @@ function Row({ schedule, now, onEdit, onNotice }: { schedule: ScheduleView; now:
             }}
           >
             Delete
-          </button>
+          </Button>
         </div>
       )}
       {error !== null && (
@@ -333,9 +332,9 @@ export function SchedulesBlock(): ReactElement {
         <h2 id={titleId} className="disp loop-title win-title">
           SCHEDULES
         </h2>
-        <button type="button" ref={add} className="btn" data-kind="primary" aria-disabled={schedules.length >= SCHEDULES_MAX || undefined} onClick={() => schedules.length < SCHEDULES_MAX && setEditing('new')}>
+        <Button type="button" ref={add} data-kind="primary" aria-disabled={schedules.length >= SCHEDULES_MAX || undefined} onClick={() => schedules.length < SCHEDULES_MAX && setEditing('new')}>
           New schedule
-        </button>
+        </Button>
       </header>
       {zone !== '' && <p className="hint win-zone">{note ?? `Rules run in the server’s time zone: ${zone}.`}</p>}
       {open && <Editor key={editing} schedule={target} onDone={done} />}
@@ -370,17 +369,17 @@ export function LaunchWindow(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title win-title">
           LAUNCH WINDOW
         </h1>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <div className="trg-tabs" role="group" aria-label="Launch Window views">
-        <button type="button" className="btn" data-kind={tab === 'triggers' ? 'primary' : 'quiet'} aria-pressed={tab === 'triggers'} onClick={() => setLaunchTab('triggers')}>
+        <Button type="button" data-kind={tab === 'triggers' ? 'primary' : 'quiet'} aria-pressed={tab === 'triggers'} onClick={() => setLaunchTab('triggers')}>
           Schedules
-        </button>
-        <button type="button" className="btn" data-kind={tab === 'history' ? 'primary' : 'quiet'} aria-pressed={tab === 'history'} onClick={() => setLaunchTab('history')}>
+        </Button>
+        <Button type="button" data-kind={tab === 'history' ? 'primary' : 'quiet'} aria-pressed={tab === 'history'} onClick={() => setLaunchTab('history')}>
           History
-        </button>
+        </Button>
       </div>
       {tab === 'history' && <TriggerHistory />}
       {tab === 'triggers' && <SchedulesBlock />}

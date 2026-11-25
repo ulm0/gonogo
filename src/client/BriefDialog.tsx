@@ -10,6 +10,7 @@ import { Brief } from './Brief.js';
 import { useAgentList } from './RoomView.js';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog.js';
 import './patch.css';
+import { Button } from '@/ui/button.js';
 
 export function BriefDialog({ open, onClose }: { open: boolean; onClose(): void }): ReactElement {
   const back = useRef<HTMLElement | null>(null);
@@ -55,9 +56,9 @@ export function BriefDialog({ open, onClose }: { open: boolean; onClose(): void 
         <div className="patch-head">
           <DialogTitle className="label patch-title leading-normal">BRIEF FLIGHT</DialogTitle>
           {/* a touch screen has no Esc */}
-          <button type="button" className="btn" data-kind="quiet" onClick={onClose}>
+          <Button type="button" data-kind="quiet" onClick={onClose}>
             Close
-          </button>
+          </Button>
         </div>
         <Brief boss={boss} onLeave={leave} draft={draft} />
       </DialogContent>

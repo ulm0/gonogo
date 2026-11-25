@@ -44,6 +44,8 @@ import type { Filter, NoteValues, Thread } from './reviewModel.js';
 import './review.css';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 /** The console whose diff is under review: the pieces below read it instead of being passed it through every level. */
 const AgentContext = createContext('');
@@ -109,12 +111,12 @@ function NoteForm({ place, label, onSave, onCancel }: { place: Place; label: str
             </NativeSelect>
           </>
         )}
-        <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
           {busy ? 'Adding…' : reply ? 'Reply' : 'Add note'}
-        </button>
-        <button type="button" className="btn" data-kind="quiet" onClick={onCancel}>
+        </Button>
+        <Button type="button" data-kind="quiet" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
       {error !== null && (
         <p className="error" id={`${id}-error`} role="alert">
@@ -141,37 +143,37 @@ function NoteItem({ note, nested, onChanged }: { note: ReviewNote; nested?: bool
     <div className="rv-note" id={noteDomId(note.id)} tabIndex={-1} data-tone={note.tone} data-status={note.status} data-nested={nested || undefined}>
       <div className="rv-note-top">
         {note.tone !== undefined && (
-          <span className="chip" data-tone={TONE_CHIPS[note.tone]}>
+          <Badge data-tone={TONE_CHIPS[note.tone]}>
             {TONE_LABELS[note.tone]}
-          </span>
+          </Badge>
         )}
         <span className="rv-author">{authorText(note)}</span>
         {!nested && note.status !== 'open' && (
-          <span className="chip" data-tone="quiet">
+          <Badge data-tone="quiet">
             {STATUS_LABELS[note.status]}
-          </span>
+          </Badge>
         )}
         {note.place.state === 'moved' && (
-          <span className="chip" data-tone="quiet">
+          <Badge data-tone="quiet">
             MOVED
-          </span>
+          </Badge>
         )}
       </div>
       <p className="rv-body">{note.body}</p>
       <div className="rv-note-keys">
         {!nested && (
-          <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => act(() => api.reviewSetStatus(agent, note.id, note.status === 'resolved' ? 'open' : 'resolved'))}>
+          <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => act(() => api.reviewSetStatus(agent, note.id, note.status === 'resolved' ? 'open' : 'resolved'))}>
             {note.status === 'resolved' ? 'Reopen' : 'Resolve'}
-          </button>
+          </Button>
         )}
         {!nested && note.status === 'addressed' && (
-          <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => act(() => api.reviewSetStatus(agent, note.id, 'open'))}>
+          <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => act(() => api.reviewSetStatus(agent, note.id, 'open'))}>
             Reopen
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn" data-kind="quiet" aria-label={`Delete note ${note.id}`} aria-disabled={busy || undefined} onClick={() => act(() => api.reviewRemoveNote(agent, note.id))}>
+        <Button type="button" data-kind="quiet" aria-label={`Delete note ${note.id}`} aria-disabled={busy || undefined} onClick={() => act(() => api.reviewRemoveNote(agent, note.id))}>
           Delete
-        </button>
+        </Button>
       </div>
       {error !== null && (
         <p className="error" role="alert">
@@ -203,9 +205,9 @@ function ThreadView({ thread, onChanged }: { thread: Thread; onChanged(): void }
           }}
         />
       ) : (
-        <button type="button" className="btn rv-reply" data-kind="quiet" onClick={() => setReplying(true)}>
+        <Button type="button" className="rv-reply" data-kind="quiet" onClick={() => setReplying(true)}>
           Reply
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -218,9 +220,9 @@ function FileView({ file, byLine, adding, setAdding, onChanged }: { file: Review
     <details className="rv-file" open>
       <summary>
         <span className="rv-path">{label}</span>{' '}
-        <span className="chip" data-tone="quiet">
+        <Badge data-tone="quiet">
           {file.status}
-        </span>
+        </Badge>
       </summary>
       {file.binary && <p className="hint">A binary file: there are no lines to note.</p>}
       {file.hunks.map((hunk, h) => (
@@ -382,30 +384,29 @@ export function Review({ agent }: { agent: string }): ReactElement {
       <section ref={root} className="module rc-box rv" aria-label="Post-Flight Review" onKeyDown={onKeyDown}>
         <div className="rc-head">
           <h2 className="label">Post-Flight Review</h2>
-          <span className="chip" data-tone={counts.open > 0 ? 'amber' : 'quiet'}>
+          <Badge data-tone={counts.open > 0 ? 'amber' : 'quiet'}>
             {`${counts.open} open`}
-          </span>
-          <button type="button" className="btn" data-kind="quiet" onClick={load}>
+          </Badge>
+          <Button type="button" data-kind="quiet" onClick={load}>
             Refresh
-          </button>
+          </Button>
         </div>
         <p className="hint">The changes since the last commit, staged or not. Click a line or press c on it to add a note; n and p walk through the notes. The agents read them with review_read and answer with review_note.</p>
         <div className="rv-actions" role="group" aria-label="Review actions">
-          <button type="button" className="btn" data-kind="primary" aria-disabled={busy || problems.approve !== null || undefined} onClick={() => problems.approve === null && run(async () => (await api.reviewVerdict(agent, 'approved'), `Approved: ${agent} was told.`))}>
+          <Button type="button" data-kind="primary" aria-disabled={busy || problems.approve !== null || undefined} onClick={() => problems.approve === null && run(async () => (await api.reviewVerdict(agent, 'approved'), `Approved: ${agent} was told.`))}>
             APPROVE
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
             aria-disabled={busy || problems.changes !== null || undefined}
             aria-describedby={problems.changes === null ? undefined : `${id}-why`}
             onClick={() => problems.changes === null && run(async () => `Changes requested: ${(await api.reviewVerdict(agent, 'changes')).notes} open notes sent to ${agent}.`)}
           >
             REQUEST CHANGES
-          </button>
-          <button type="button" className="btn" aria-disabled={busy || problems.ask !== null || undefined} onClick={() => problems.ask === null && run(async () => (await api.reviewAsk(agent, { kind: 'walkthrough' }), `Asked ${agent} for a walkthrough of its diff.`))}>
+          </Button>
+          <Button type="button" aria-disabled={busy || problems.ask !== null || undefined} onClick={() => problems.ask === null && run(async () => (await api.reviewAsk(agent, { kind: 'walkthrough' }), `Asked ${agent} for a walkthrough of its diff.`))}>
             ASK WALKTHROUGH
-          </button>
+          </Button>
           <label htmlFor={`${id}-peer`} className="sr-only">
             Agent to review this diff
           </label>
@@ -417,9 +418,9 @@ export function Review({ agent }: { agent: string }): ReactElement {
               </option>
             ))}
           </NativeSelect>
-          <button type="button" className="btn" aria-disabled={busy || reviewer === '' || problems.ask !== null || undefined} onClick={() => reviewer !== '' && problems.ask === null && run(async () => (await api.reviewAsk(agent, { kind: 'peer', reviewer }), `Asked ${reviewer} to review ${agent}'s diff.`))}>
+          <Button type="button" aria-disabled={busy || reviewer === '' || problems.ask !== null || undefined} onClick={() => reviewer !== '' && problems.ask === null && run(async () => (await api.reviewAsk(agent, { kind: 'peer', reviewer }), `Asked ${reviewer} to review ${agent}'s diff.`))}>
             PEER REVIEW
-          </button>
+          </Button>
         </div>
         {problems.changes !== null && (
           <p className="hint" id={`${id}-why`}>
@@ -433,9 +434,9 @@ export function Review({ agent }: { agent: string }): ReactElement {
           </p>
         )}
         {notice !== '' && (
-          <p className="chip rc-made" data-tone="go" role="status">
+          <Badge asChild><p className="rc-made" data-tone="go" role="status">
             {notice}
-          </p>
+          </p></Badge>
         )}
         {error !== null && (
           <p className="error" role="alert">
@@ -450,9 +451,9 @@ export function Review({ agent }: { agent: string }): ReactElement {
               <h3 className="label">{`Notes (${threads.length})`}</h3>
               <div role="group" aria-label="Filter the notes" className="rv-filter">
                 {FILTERS.map((f) => (
-                  <button key={f.id} type="button" className="btn" data-kind={filter === f.id ? 'primary' : 'quiet'} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  <Button key={f.id} type="button" data-kind={filter === f.id ? 'primary' : 'quiet'} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
                     {f.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -461,22 +462,22 @@ export function Review({ agent }: { agent: string }): ReactElement {
                 <li key={r.id} data-current={current === r.id || undefined}>
                   {r.tone !== undefined && (
                     <>
-                      <span className="chip" data-tone={TONE_CHIPS[r.tone]}>
+                      <Badge data-tone={TONE_CHIPS[r.tone]}>
                         {TONE_LABELS[r.tone]}
-                      </span>{' '}
+                      </Badge>{' '}
                     </>
                   )}
                   <code>{placeText({ ...r, line: r.place.line })}</code> {authorText(r)}: {r.body.split('\n')[0]}
                   {replies.length > 0 && <span className="hint">{` · ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`}</span>}
                   {r.status !== 'open' && <span className="hint">{` · ${r.status}`}</span>}
                   {r.place.state === 'outdated' || r.place.state === 'unknown' ? (
-                    <span className="chip" data-tone="amber">
+                    <Badge data-tone="amber">
                       {r.place.state === 'outdated' ? 'OUTDATED' : 'NOT SHOWN'}
-                    </span>
+                    </Badge>
                   ) : (
-                    <button type="button" className="btn rv-jump" data-kind="quiet" aria-label={`Jump to ${placeText({ ...r, line: r.place.line })}`} onClick={() => jump(r)}>
+                    <Button type="button" className="rv-jump" data-kind="quiet" aria-label={`Jump to ${placeText({ ...r, line: r.place.line })}`} onClick={() => jump(r)}>
                       Jump
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}

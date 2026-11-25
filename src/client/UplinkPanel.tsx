@@ -21,6 +21,8 @@ import './uplink.css';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Checkbox, Switch } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const isField = (name: unknown): name is Field => typeof name === 'string' && (FIELDS as readonly string[]).includes(name);
@@ -178,12 +180,12 @@ export function Editor({
         </p>
       )}
       <div className="win-actions">
-        <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
           {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="btn" data-size="big" data-kind="quiet" onClick={onDone}>
+        </Button>
+        <Button type="button" data-size="big" data-kind="quiet" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -203,12 +205,12 @@ export function SecretPanel({ shown, onDone, onNotice }: { shown: Shown; onDone(
       </p>
       <Input ref={field} readOnly className="up-value" aria-label={`Secret of ${shown.name}`} value={shown.secret} spellCheck={false} onFocus={selectAll} />
       <div className="up-keys">
-        <button type="button" className="btn" onClick={() => void copyText(shown.secret).then((ok) => onNotice(ok ? 'Secret copied.' : 'Could not copy. Select the secret and copy it.'))}>
+        <Button type="button" onClick={() => void copyText(shown.secret).then((ok) => onNotice(ok ? 'Secret copied.' : 'Could not copy. Select the secret and copy it.'))}>
           Copy secret
-        </button>
-        <button type="button" className="btn" data-kind="primary" onClick={onDone}>
+        </Button>
+        <Button type="button" data-kind="primary" onClick={onDone}>
           I have it
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -244,15 +246,15 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
       </div>
       <div className="up-url">
         <Input readOnly className="up-value" aria-label={`Address of ${name}`} value={url} spellCheck={false} onFocus={selectAll} />
-        <button type="button" className="btn" aria-label={`Copy address of ${name}`} onClick={() => void copyText(url).then((ok) => onNotice(ok ? `Address of ${name} copied.` : 'Could not copy. Select the address and copy it.'))}>
+        <Button type="button" aria-label={`Copy address of ${name}`} onClick={() => void copyText(url).then((ok) => onNotice(ok ? `Address of ${name} copied.` : 'Could not copy. Select the address and copy it.'))}>
           Copy
-        </button>
+        </Button>
       </div>
       <p className="win-last">
         {lastText(uplink, now)}{' '}
-        <button type="button" className="btn" data-kind="quiet" aria-label={`History of ${name}`} onClick={() => showHistory({ source: uplink.id })}>
+        <Button type="button" data-kind="quiet" aria-label={`History of ${name}`} onClick={() => showHistory({ source: uplink.id })}>
           History
-        </button>
+        </Button>
       </p>
       {uplink.deliveries.length > 0 && (
         <details className="up-log">
@@ -261,9 +263,9 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
             {uplink.deliveries.map((d, i) => (
               <li key={`${d.at}-${i}`}>
                 <span className="up-at">{atText(d.at, now)}</span>
-                <span className="chip" data-tone={toneOf(d.status)}>
+                <Badge data-tone={toneOf(d.status)}>
                   {d.status}
-                </span>
+                </Badge>
                 <span className="up-note">{d.note}</span>
               </li>
             ))}
@@ -281,26 +283,25 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
           />
           <span>Enabled</span>
         </label>
-        <button
+        <Button
           type="button"
-          className="btn"
           aria-label={`Test: ${name}`}
           aria-disabled={busy || undefined}
           onClick={() => run(async () => onNotice(`${name}: ${(await api.testUplink(uplink.id)).deliveries[0]?.note ?? 'sent'}`))}
         >
           Test
-        </button>
+        </Button>
         {!needsSecret(uplink.kind) && (
-          <button type="button" ref={rotateKey} className="btn" aria-label={`Rotate secret: ${name}`} aria-disabled={busy || undefined} onClick={() => setConfirming('rotate')}>
+          <Button type="button" ref={rotateKey} aria-label={`Rotate secret: ${name}`} aria-disabled={busy || undefined} onClick={() => setConfirming('rotate')}>
             Rotate secret
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn" data-kind="quiet" aria-label={`Edit ${name}`} onClick={onEdit}>
+        <Button type="button" data-kind="quiet" aria-label={`Edit ${name}`} onClick={onEdit}>
           Edit
-        </button>
-        <button type="button" ref={deleteKey} className="btn" data-kind="danger" aria-label={`Delete ${name}`} aria-disabled={busy || undefined} onClick={() => setConfirming('delete')}>
+        </Button>
+        <Button type="button" ref={deleteKey} data-kind="danger" aria-label={`Delete ${name}`} aria-disabled={busy || undefined} onClick={() => setConfirming('delete')}>
           Delete
-        </button>
+        </Button>
       </div>
       {confirming !== null && (
         <div className="win-confirm flood" data-tone="nogo" role="group" aria-label={confirming === 'rotate' ? `Rotate the secret of ${name}?` : `Delete ${name}?`}>
@@ -315,12 +316,11 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
               </>
             )}
           </p>
-          <button type="button" className="btn" ref={keep} onClick={() => setConfirming(null)}>
+          <Button type="button" ref={keep} onClick={() => setConfirming(null)}>
             Keep
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
             data-kind="primary"
             aria-disabled={busy || undefined}
             onClick={() => {
@@ -331,7 +331,7 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
             }}
           >
             {confirming === 'rotate' ? 'Rotate' : 'Delete'}
-          </button>
+          </Button>
         </div>
       )}
       {error !== null && (
@@ -366,9 +366,9 @@ export function UplinkPanel(): ReactElement {
         <h2 id={titleId} className="disp loop-title up-title">
           UPLINK
         </h2>
-        <button type="button" ref={add} className="btn" data-kind="primary" aria-disabled={uplinks.length >= UPLINKS_MAX || undefined} onClick={() => uplinks.length < UPLINKS_MAX && setEditing('new')}>
+        <Button type="button" ref={add} data-kind="primary" aria-disabled={uplinks.length >= UPLINKS_MAX || undefined} onClick={() => uplinks.length < UPLINKS_MAX && setEditing('new')}>
           New uplink
-        </button>
+        </Button>
       </header>
       {open && <Editor key={editing} uplink={target} onDone={() => closeTo(setEditing)} onSecret={setShown} />}
       {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(setShown)} onNotice={setNotice} />}

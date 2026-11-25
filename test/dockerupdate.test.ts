@@ -898,7 +898,7 @@ describe('an image that cannot be checked', () => {
     const app = readFileSync('src/client/App.tsx', 'utf8');
     expect(app.match(/\{update\.note\}/g)).toHaveLength(1);
     expect(app).not.toMatch(/Update anyway/);
-    expect(app).toMatch(/<details className="rollout-fold rollout-note">\s*<summary[^>]*>\s*About this install\s*<\/summary>/);
+    expect(app).toMatch(/<details className="rollout-fold rollout-note">\s*(<Button asChild>)?<summary[^>]*>\s*About this install\s*<\/summary>/);
     // while the confirmation is open the Update key of the strip is not (it would be a second key for the same thing)
     expect(app).toMatch(/failedVerify === null && !confirming && \(/);
   });

@@ -54,6 +54,7 @@ import './rules.css';
 import { NativeSelect } from '@/ui/native-select.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { Button } from '@/ui/button.js';
 
 /** The checklist's marks, shared by every place that shows or resets it in this tab. */
 let marks = loadMarks();
@@ -145,9 +146,8 @@ function ReloadBlock(): ReactElement {
         RELOAD
       </h2>
       <p className="hint">After you updated gonogo, start the new version. Started with --pty-host, the agents keep running and the page reconnects in a moment.</p>
-      <button
+      <Button
         type="button"
-        className="btn"
         aria-disabled={busy || undefined}
         onClick={() => {
           if (busy) return;
@@ -160,7 +160,7 @@ function ReloadBlock(): ReactElement {
         }}
       >
         Reload gonogo
-      </button>
+      </Button>
       {note !== null && <p className="hint" role="status">{note}</p>}
       {error !== null && (
         <p className="error" role="alert">
@@ -244,9 +244,9 @@ export function FlightRules(): ReactElement {
       </h2>
       <p className="rules-value">{currentEntry(livery).name}</p>
       <p className="hint">The look of every device.</p>
-      <button type="button" className="btn" onClick={showLivery}>
+      <Button type="button" onClick={showLivery}>
         Choose a livery
-      </button>
+      </Button>
     </section>
   );
   const consolesBlock = (
@@ -261,9 +261,9 @@ export function FlightRules(): ReactElement {
             <span className="rules-call">{legendOf(legends, a.name)}</span>
             <span className="hint rules-name">{a.name}</span>
             <DetailChips agent={a} />
-            <button type="button" className="btn" data-kind="quiet" aria-label={`Edit ${legendOf(legends, a.name)}`} onClick={() => openEdit(a.name)}>
+            <Button type="button" data-kind="quiet" aria-label={`Edit ${legendOf(legends, a.name)}`} onClick={() => openEdit(a.name)}>
               Edit
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -277,9 +277,9 @@ export function FlightRules(): ReactElement {
       <Notifications />
       <PushBlock />
       <p className="hint">The Commissioning checklist shows on an empty room until you put it away. Only this browser remembers that.</p>
-      <button type="button" className="btn" aria-disabled={current.size === 0 || undefined} onClick={() => current.size > 0 && setMarks(new Set())}>
+      <Button type="button" aria-disabled={current.size === 0 || undefined} onClick={() => current.size > 0 && setMarks(new Set())}>
         Show Commissioning again
-      </button>
+      </Button>
     </section>
   );
   // The page replaces the room: the keyboard starts at its title.
@@ -291,15 +291,13 @@ export function FlightRules(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rules-title">
           FLIGHT RULES
         </h1>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           <HugeiconsIcon icon={ArrowLeft01Icon} className="size-3.5" aria-hidden="true" /> Back to the room
-        </button>
+        </Button>
       </header>
       <nav className="lay-group-nav" aria-label="Groups of settings">
         {GROUPS.map(([id, title]) => (
-          <a
-            key={id}
-            className="btn"
+          <Button asChild key={id}><a
             data-kind={openGroup === id ? 'primary' : 'quiet'}
             aria-current={openGroup === id ? 'true' : undefined}
             href={`#${titleId}-g-${id}`}
@@ -310,7 +308,7 @@ export function FlightRules(): ReactElement {
             }}
           >
             {title}
-          </a>
+          </a></Button>
         ))}
       </nav>
       <Group id="room" title="Room">
@@ -378,9 +376,8 @@ function Notifications(): ReactElement {
       <p className="hint" role="status">
         {STATUS_TEXT[status]}
       </p>
-      <button
+      <Button
         type="button"
-        className="btn"
         aria-pressed={on}
         aria-disabled={blocked || undefined}
         onClick={() => {
@@ -390,7 +387,7 @@ function Notifications(): ReactElement {
         }}
       >
         {status === 'on' ? 'Turn notifications off' : 'Turn notifications on'}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -421,14 +418,13 @@ export function Commissioning(): ReactElement | null {
   const open = asked ?? !(phone && steps[0]?.done === true);
   const action: Record<Step['id'], ReactElement | null> = {
     flight: boss === undefined ? null : (
-      <button type="button" className="btn" onClick={() => openConsole(boss.name)}>
+      <Button type="button" onClick={() => openConsole(boss.name)}>
         Open FLIGHT
-      </button>
+      </Button>
     ),
     brief: (
-      <button
+      <Button
         type="button"
-        className="btn"
         onClick={() => {
           // the box is in the room on a desk and at the foot of the loop on a phone (its field has the class `brief-input`)
           (phone ? showLoop : showRoom)();
@@ -436,24 +432,23 @@ export function Commissioning(): ReactElement | null {
         }}
       >
         Open the box
-      </button>
+      </Button>
     ),
     propellant: (
-      <button type="button" className="btn" aria-label="Flight Rules, to set the Propellant limit" onClick={showRules}>
+      <Button type="button" aria-label="Flight Rules, to set the Propellant limit" onClick={showRules}>
         Flight Rules
-      </button>
+      </Button>
     ),
     livery: (
-      <button
+      <Button
         type="button"
-        className="btn"
         onClick={() => {
           addMark('livery');
           showLivery();
         }}
       >
         Livery
-      </button>
+      </Button>
     ),
     note: null,
   };
@@ -464,17 +459,16 @@ export function Commissioning(): ReactElement | null {
           COMMISSIONING
         </h2>
         <span className="hint">{`${steps.filter((s) => s.done).length} of ${steps.length} done`}</span>
-        <a className="btn" data-kind="quiet" href={GLOSSARY_URL} target="_blank" rel="noreferrer noopener">
+        <Button asChild><a data-kind="quiet" href={GLOSSARY_URL} target="_blank" rel="noreferrer noopener">
           What do these words mean?
-        </a>
+        </a></Button>
         {phone && (
-          <button type="button" className="btn" data-kind="quiet" aria-expanded={open} onClick={() => setAsked(!open)}>
+          <Button type="button" data-kind="quiet" aria-expanded={open} onClick={() => setAsked(!open)}>
             {open ? 'Hide the steps' : 'Show the steps'}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
-          className="btn"
           data-kind="quiet"
           onClick={() => {
             addMark('away');
@@ -483,7 +477,7 @@ export function Commissioning(): ReactElement | null {
           }}
         >
           Put away
-        </button>
+        </Button>
       </div>
       <ol className="commission-steps" hidden={!open}>
         {steps.map((step) => (
@@ -496,9 +490,9 @@ export function Commissioning(): ReactElement | null {
               </h3>
               {step.id === 'note' ? (
                 <details className="commission-note" onToggle={(e) => e.currentTarget.open && addMark('note')}>
-                  <summary className="btn" data-kind="quiet">
+                  <Button asChild><summary data-kind="quiet">
                     Show the note
-                  </summary>
+                  </summary></Button>
                   <p>The address with #token= is the password of this room, and the server runs shells as you. Keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
                   <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Dock only with people you trust: their agents can write to yours.</p>
                 </details>
@@ -511,9 +505,9 @@ export function Commissioning(): ReactElement | null {
         ))}
       </ol>
       <p className="commission-extra" hidden={!open}>
-        <a className="btn" data-kind="quiet" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+        <Button asChild><a data-kind="quiet" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
           Read the docs
-        </a>
+        </a></Button>
       </p>
       <p className="hint commission-extra" hidden={!open}>Away from this tab a lot? Flight Rules can turn on notifications for messages to you, T-minus polls and Relief requests.</p>
     </section>

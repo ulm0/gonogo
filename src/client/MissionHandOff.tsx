@@ -10,6 +10,7 @@ import { useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 const PRIORITIES: ReadonlyArray<{ value: '' | LinkPriority; label: string }> = [
   { value: '', label: 'Normal' },
@@ -42,9 +43,9 @@ export function MissionHandOff({ mission }: { mission: Mission }): ReactElement 
   if (!open) {
     return (
       <div className="dk-handoff">
-        <button type="button" className="btn" data-kind="quiet" onClick={() => { setNotice(''); setOpen(true); }}>
+        <Button type="button" data-kind="quiet" onClick={() => { setNotice(''); setOpen(true); }}>
           Hand off to a station
-        </button>
+        </Button>
         {notice !== '' && (
           <p className="hint dk-hint" role="status">
             {notice}
@@ -79,12 +80,12 @@ export function MissionHandOff({ mission }: { mission: Mission }): ReactElement 
           ))}
         </NativeSelect>
       </div>
-      <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || undefined}>
+      <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
         {busy ? 'Handing off…' : 'Hand off'}
-      </button>
-      <button type="button" className="btn" data-kind="quiet" onClick={() => setOpen(false)}>
+      </Button>
+      <Button type="button" data-kind="quiet" onClick={() => setOpen(false)}>
         Cancel
-      </button>
+      </Button>
       {problems.due !== undefined && <p className="error dk-hint">{problems.due}</p>}
       {error !== null && (
         <p className="error dk-hint" role="alert">

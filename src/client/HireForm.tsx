@@ -45,6 +45,8 @@ import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Textarea } from '@/ui/textarea.js';
 import { Checkbox, Switch } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const MODES: ReadonlyArray<{ value: PermissionMode; label: string; hint: string }> = [
   { value: 'default', label: 'ASK', hint: 'Asks you for a go before a tool runs' },
@@ -165,9 +167,9 @@ function EngineNoteView({ note, id }: { note: EngineNote; id: string }): ReactEl
             Install command
           </label>
           <Input ref={field} id={`${id}-cmd`} type="text" readOnly value={install} spellCheck={false} onFocus={(event) => event.currentTarget.select()} />
-          <button type="button" className="btn" onClick={copy}>
+          <Button type="button" onClick={copy}>
             {copied === null ? 'Copy' : copied ? 'Copied' : 'Not copied'}
-          </button>
+          </Button>
         </div>
       )}
       {!note.found && (
@@ -217,9 +219,9 @@ function Page({ title, count, children }: { title: string; count: number | null;
             of {MAX_AGENTS} consoles staffed
           </p>
         )}
-        <button type="button" className="btn" data-kind="quiet" onClick={closeForm}>
+        <Button type="button" data-kind="quiet" onClick={closeForm}>
           Cancel
-        </button>
+        </Button>
       </header>
       {children}
     </main>
@@ -716,9 +718,9 @@ function Staff({ form }: { form: Target }): ReactElement {
           {confirmError}
         </p>
       )}
-      <button type="button" className="btn" data-kind="quiet" onClick={backFromBypass}>
+      <Button type="button" data-kind="quiet" onClick={backFromBypass}>
         Back
-      </button>
+      </Button>
     </section>
   );
   const sandboxSelect = values.cleanRoom && (
@@ -882,9 +884,9 @@ function Staff({ form }: { form: Target }): ReactElement {
             ) : (
               <span>{row.name}</span>
             )}{' '}
-            <span className="chip" data-tone="quiet">
+            <Badge data-tone="quiet">
               {row.from === 'global' ? 'GLOBAL' : row.from === 'room' ? 'ROOM' : 'THIS CONSOLE'} · {row.kind}
-            </span>
+            </Badge>
             {row.note !== '' && <span className="hint"> {row.note}</span>}
           </li>
         ))}
@@ -966,12 +968,12 @@ function Staff({ form }: { form: Target }): ReactElement {
               return (
                 <li key={name}>
                   <code>{name}</code>
-                  <span className="chip" data-tone={removed ? 'amber' : 'go'}>
+                  <Badge data-tone={removed ? 'amber' : 'go'}>
                     {removed ? 'REMOVED ON SAVE' : 'SET'}
-                  </span>
-                  <button type="button" className="btn" data-kind="quiet" aria-pressed={removed} aria-label={`${removed ? 'Keep' : 'Remove'} ${name}`} onClick={() => toggleRemoved(name)}>
+                  </Badge>
+                  <Button type="button" data-kind="quiet" aria-pressed={removed} aria-label={`${removed ? 'Keep' : 'Remove'} ${name}`} onClick={() => toggleRemoved(name)}>
                     {removed ? 'Keep' : 'Remove'}
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -1010,9 +1012,9 @@ function Staff({ form }: { form: Target }): ReactElement {
                 onBlur={touch('keys')}
               />
             </div>
-            <button type="button" className="btn" data-kind="quiet" aria-label={`Drop key row ${i + 1}`} onClick={() => setRows(values.keys.filter((_, j) => j !== i))}>
+            <Button type="button" data-kind="quiet" aria-label={`Drop key row ${i + 1}`} onClick={() => setRows(values.keys.filter((_, j) => j !== i))}>
               Drop
-            </button>
+            </Button>
           </div>
         ))}
         {values.keys.map((row, i) => {
@@ -1034,9 +1036,9 @@ function Staff({ form }: { form: Target }): ReactElement {
           </p>
         )}
         <div>
-          <button type="button" className="btn" onClick={() => setRows([...values.keys, { name: '', value: '' }])}>
+          <Button type="button" onClick={() => setRows([...values.keys, { name: '', value: '' }])}>
             Add a key
-          </button>
+          </Button>
         </div>
       </div>
     </details>
@@ -1076,12 +1078,12 @@ function Staff({ form }: { form: Target }): ReactElement {
             {original.pendingEngine != null && (
               <p className="staff-notice" data-lit="">
                 <span>{`Switches to ${providerInfo(original.pendingEngine).label} when its turn ends; its mail waits until then.`}</span>
-                <button type="button" className="btn" disabled={busy} onClick={() => void switchPending(true)}>
+                <Button type="button" disabled={busy} onClick={() => void switchPending(true)}>
                   SWITCH NOW
-                </button>
-                <button type="button" className="btn" disabled={busy} onClick={() => void switchPending(false)}>
+                </Button>
+                <Button type="button" disabled={busy} onClick={() => void switchPending(false)}>
                   CANCEL SWITCH
-                </button>
+                </Button>
               </p>
             )}
             <fieldset className="staff-fields" disabled={busy}>
@@ -1112,13 +1114,13 @@ function Staff({ form }: { form: Target }): ReactElement {
             {alert}
             <div className="staff-foot">
               <div className="staff-actions">
-                <button type="submit" className="btn" data-size="big" data-kind={running ? undefined : 'primary'} aria-disabled={!valid || busy}>
+                <Button type="submit" data-size="big" data-kind={running ? undefined : 'primary'} aria-disabled={!valid || busy}>
                   {busy ? 'SAVING…' : 'SAVE'}
-                </button>
+                </Button>
                 {running && (
-                  <button type="button" className="btn" data-size="big" data-kind="primary" aria-disabled={!valid || busy} onClick={() => void submit(true)}>
+                  <Button type="button" data-size="big" data-kind="primary" aria-disabled={!valid || busy} onClick={() => void submit(true)}>
                     SAVE AND RESTART
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -1217,16 +1219,16 @@ function Staff({ form }: { form: Target }): ReactElement {
           </fieldset>
           {alert}
           <div className="staff-foot">
-            <button
+            <Button
               type="submit"
-              className="btn staff-go"
+              className="staff-go"
               data-size="big"
               data-kind="primary"
               data-tone={confirming && valid ? 'nogo' : undefined}
               aria-disabled={!valid || busy}
             >
               {busy ? 'STAFFING…' : submitLabel(problems, call, confirming)}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { EDIT_MIN_WIDTH, EDIT_TOO_NARROW } from './roomedit.js';
 import { setEditingRoom } from './store.js';
 import { useRun } from './WallView.js';
+import { Button } from '@/ui/button.js';
 
 /** Can the room be edited here? */
 export const canEditHere = (): boolean => typeof matchMedia === 'function' && matchMedia(`(min-width: ${EDIT_MIN_WIDTH}px)`).matches;
@@ -20,9 +21,9 @@ export function EditRoomKey(): ReactElement {
   const { error, run } = useRun();
   return (
     <>
-      <button type="button" className="btn operations-edit" data-kind="quiet" onClick={() => run(async () => startEditing())}>
+      <Button type="button" className="operations-edit" data-kind="quiet" onClick={() => run(async () => startEditing())}>
         Edit room
-      </button>
+      </Button>
       {error !== null && (
         <span className="hint" role="alert">
           {error}

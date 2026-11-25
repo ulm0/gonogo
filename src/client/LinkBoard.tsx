@@ -6,6 +6,7 @@ import { boardRows, reviewCount, STATE_FILTERS } from './links.js';
 import { useLinks } from './linksData.js';
 import { useStore } from './store.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
 
 export function LinkBoard(): ReactElement | null {
   const id = useId();
@@ -26,9 +27,9 @@ export function LinkBoard(): ReactElement | null {
       <div className="dk-board-bar">
         <div role="group" aria-label="Direction" className="dk-board-dir">
           {(['out', 'in'] as const).map((d) => (
-            <button key={d} type="button" className="btn" data-kind={direction === d ? 'primary' : 'quiet'} aria-pressed={direction === d} onClick={() => setDirection(d)}>
+            <Button key={d} type="button" data-kind={direction === d ? 'primary' : 'quiet'} aria-pressed={direction === d} onClick={() => setDirection(d)}>
               {d === 'out' ? 'Sent' : 'Held'} {count(d)}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="field">

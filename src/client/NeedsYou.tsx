@@ -17,6 +17,7 @@ import { useStore } from './store.js';
 import { legendOf } from './wall.js';
 import { useRun } from './WallView.js';
 import './comms.css';
+import { Button } from '@/ui/button.js';
 
 function Ask({ item, agents }: { item: DownlinkMessage; agents: Readonly<Record<string, AgentView>> }): ReactElement {
   const id = useId();
@@ -41,19 +42,19 @@ function Ask({ item, agents }: { item: DownlinkMessage; agents: Readonly<Record<
         </p>
         {wantsGoNoGo(item) ? (
           <div className="go-buttons">
-            <button type="button" className="btn" data-kind="danger" data-size="big" aria-disabled={busy || undefined} aria-label={`NO-GO: ${title}`} onClick={() => answer('NO-GO')}>
+            <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} aria-label={`NO-GO: ${title}`} onClick={() => answer('NO-GO')}>
               NO-GO
-            </button>
-            <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined} aria-label={`GO: ${title}`} onClick={() => answer('GO')}>
+            </Button>
+            <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} aria-label={`GO: ${title}`} onClick={() => answer('GO')}>
               GO
-            </button>
+            </Button>
           </div>
         ) : (
           <Reply item={item} agents={agents} onSent={() => void done()} />
         )}
-        <button type="button" className="btn" data-kind="quiet" aria-label={`Mark handled: ${title}`} aria-disabled={busy || undefined} onClick={() => run(done)}>
+        <Button type="button" data-kind="quiet" aria-label={`Mark handled: ${title}`} aria-disabled={busy || undefined} onClick={() => run(done)}>
           Mark handled
-        </button>
+        </Button>
         {error !== null && (
           <p className="error" role="alert">
             {error}
@@ -88,9 +89,9 @@ export function NeedsYou({ room = false }: { room?: boolean }): ReactElement | n
       {failed !== null && (
         <section className="flood need" data-tone="nogo" role="alert">
           <p className="need-text relief-failed">{failed}</p>
-          <button type="button" className="btn" data-size="big" onClick={() => setFailed(null)}>
+          <Button type="button" data-size="big" onClick={() => setFailed(null)}>
             DISMISS
-          </button>
+          </Button>
         </section>
       )}
       {consoles.map((agent) => (
