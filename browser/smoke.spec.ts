@@ -116,8 +116,8 @@ test('setup, login with a second factor, styles, a room with a live link and a c
   await page.locator('form button[type=submit], form input[type=submit]').first().click();
   await page.locator('input[name=code]').fill(totp(secret, step + 1));
   await page.locator('form button[type=submit], form input[type=submit]').first().click();
-  // with one room "/" goes straight into it (main); the list is asked for
-  await page.waitForURL((url) => url.pathname === '/' || url.pathname === '/r/main/');
+  // with one room "/" goes straight into it (main), after a second factor too; the list is asked for
+  await page.waitForURL((url) => url.pathname === '/r/main/');
   await expect(page.locator('.topbar')).toBeVisible();
   expectClean('/');
   await page.goto(`${base}/?list`);

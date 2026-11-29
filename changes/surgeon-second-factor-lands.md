@@ -1,0 +1,1 @@
+- **A second factor lands in the room too.** Logging in with a TOTP code now opens the room when main is the only one, as the setup and a plain login do. Before, it opened the list of rooms.
