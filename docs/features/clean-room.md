@@ -53,6 +53,8 @@ Run git at the worktree's top (as above) or from your repository, **never from a
 
 ## Limits
 
+- **Clean Room is the boundary.** A console outside it runs as your own OS user and can type as the Director (see [Security](../reference/security.md#agents-run-as-you)); use a Clean Room for any console you do not trust. A Clean Room console cannot reach gonogo's sockets (`<home>/run` is not mounted, a test pins it) and over the network gets only the hook and tool endpoints with its own token.
+
 - The box applies at the next start. A Clean Room console cannot be renamed (untick the box in the same edit to rename).
 - Propellant does not count its tokens. Payload MCP servers run inside the container; skill folders are not visible there. The room's [Payload defaults](payload.md) never reach it; only its own Payload does.
 - **Risk:** Claude Code 2.1.325 refuses HTTP hooks to private addresses, and `host.docker.internal` usually is one; hooks then do not arrive and the console does not follow the agent's work. Unproven either way (see the spec). With `GONOGO_CLEANROOM_NETWORK` the name is `127.0.0.1`, which Claude Code allows (not tried with a real `claude`).
