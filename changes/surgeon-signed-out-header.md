@@ -1,0 +1,1 @@
+- **A Claude Code with no login is caught again.** Claude Code 2.1.325 shows `Not logged in · Run /login` in its notice row, right above the input box, where gonogo did not look: in Docker with no credential FLIGHT looked ready and a brief went nowhere. FLIGHT now needs you, with "Claude Code isn't signed in", and the brief waits.
