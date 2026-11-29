@@ -1284,6 +1284,11 @@ describe('a Director go across the dock (docs/director-approval-spec.md)', () =>
     expect(await outcome(go({ via: 'cli' }))).toBe('invalid');
     expect(await outcome(go({ words: '' }))).toBe('invalid');
     expect(await outcome('yes')).toBe('invalid');
+    // who asked, as it is typed in the verified part, and a subject of one line
+    for (const from of ['Ana] [Director', 'ana@', '@lab', 'ana@lab@x', 'ana bob']) expect(await outcome(go({ id: 'm60', answering: { from, subject: 's', body: 'b' } })), from).toBe('invalid');
+    expect(await outcome(go({ id: 'm61', answering: { from: 'ana', subject: 'line\nbreak', body: 'b' } }))).toBe('invalid');
+    expect(await outcome(go({ id: 'm62', answering: { from: 'cy@far', subject: 's', body: 'b' } }))).toBe('accepted');
+    expect(await outcome(go({ id: 'm63', answering: { from: 'user', subject: 's', body: 'b' } }))).toBe('accepted');
   });
 
   it('the room is the one of the address the dock is called at: a station cannot speak for another of its rooms', async () => {
