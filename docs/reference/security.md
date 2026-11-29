@@ -62,6 +62,11 @@ No route or setting of its own: it groups messages the hub holds; an answer is `
 - Only the browser token opens them. Hangar resolves paths with `realpath` and refuses `..`, absolute paths, links that leave, `.git` and gonogo's folder; it writes only a text file you saved (1 MiB, refused if it changed on disk) or a new one, and never deletes. An agent outside a Clean Room runs as you and can write these files itself: the checks guard the browser's requests, not the agent.
 - Recorder runs git with an argument list, no prompt, hooks off, a time limit and an output cap, and commits as your own git author. The agent can write the repository's `.git/config`: hooks, fsmonitor, external diff and text conversion are off, but a `filter` driver and the `gpg.program` of a signing repository are not. Read the status before you commit.
 
+## Files the Director sends (inbox-files)
+
+- A long text (BRIEF box, reply box) and a Telegram photo or document are saved in the agent's own `inbox-files/` folder, a file per message id, mode 0600, never over a file that is there. The agent can write in its folder, so the folder may be a link it made or swapped in while gonogo writes: the file is made with `O_EXCL | O_NOFOLLOW` in a folder that is a real folder inside the agent's own, and checked again once it exists (it must be in that folder, the same file); if not, it is removed and the write refused. Node has no handle-relative open, so this is a check after the create, not a lock.
+- **The auto-allowed read follows links the agent plants.** The agent's settings allow `Read(<agent folder>/inbox-files/**)` without a GO, so that it can read what you sent. Claude Code resolves that path like any other: a link the agent puts inside `inbox-files/` to a file it can already read (it runs as you outside a Clean Room) is read without a prompt. It gains nothing it could not read with a prompt you answered GO to, but the GO is not asked. In a Clean Room the container's mounts bound it.
+
 ## Clean Room and Docker
 
 - **A Docker socket mounted into gonogo's container is root on the host** (`compose.yaml` does this for Clean Room). Every agent in that container can use it; see [Clean Room in the container](../guide/docker.md#clean-room-in-the-container).

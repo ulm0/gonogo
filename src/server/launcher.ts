@@ -73,6 +73,7 @@ import { buildProviderStart, knowsEffort, shellQuote, STATUS_LINE_SHIM } from '.
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
 import { HANDOFF_FILE, handoffNote, handoffText, opencodeExporter, opencodeLister, readTranscript } from './handoff.js';
+import { writeNewFile } from './safewrite.js';
 import type { GatePolicy } from './toolgate.js';
 
 const NAME_RE = new RegExp(AGENT_NAME_PATTERN);
@@ -983,23 +984,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     memoryPath: (name) => join(agentDir(name), MEMORY_FILE),
     saveLongText: (name, id, text) => {
       if (!/^m\d+$/.test(id)) throw new Error('invalid message id');
-      const home = agentDir(name);
-      const dir = join(home, TELEGRAM_FILES_DIR);
-      // the agent writes in its own folder (a Clean Room one too): `inbox-files` may be a link it made, so only a real folder inside it (or none, made here) is used, as for Telegram files
-      const there = (() => {
-        try {
-          return lstatSync(dir);
-        } catch {
-          return null;
-        }
-      })();
-      if (there !== null && !there.isDirectory()) throw new Error(`${TELEGRAM_FILES_DIR} is not a folder`);
-      mkdirSync(dir, { recursive: true, mode: DIR_MODE });
-      if (!realpathSync(dir).startsWith(`${realpathSync(home)}${sep}`)) throw new Error(`${TELEGRAM_FILES_DIR} is not inside the agent's folder`);
-      const path = join(dir, `${id}-${LONG_TEXT_NAME}`);
-      // a new file per message id: never over one that is there
-      writeFileSync(path, text.endsWith('\n') ? text : `${text}\n`, { mode: FILE_MODE, flag: 'wx' });
-      return path;
+      // the agent writes in its own folder (a Clean Room one too): only a real folder inside it, checked again after the file exists (safewrite.ts); a new file per message id, never over one that is there
+      return writeNewFile(agentDir(name), TELEGRAM_FILES_DIR, `${id}-${LONG_TEXT_NAME}`, text.endsWith('\n') ? text : `${text}\n`, FILE_MODE);
     },
   };
 }
