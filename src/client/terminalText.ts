@@ -1,4 +1,4 @@
-/** Text out of a terminal's lines, for the toolbar of the console (Copy, Find). Pure, so it is tested without a terminal. */
+/** Text out of a terminal's lines: for the toolbar of the console (Copy, Find), and what the terminal reads in the output besides the screen (a copy request, links, a login URL). Pure, so it is tested without a terminal. */
 
 /** What follows the last line that starts with the prompt mark, as Claude Code draws it (`>` or `❯` and a space), trimmed. Without such a line, everything. */
 // shortcut: another engine's prompt is not known; when more engines are supported, give each its own mark.
@@ -25,3 +25,96 @@ export function findLine(lines: readonly string[], query: string, from: number, 
   }
   return null;
 }
+
+// ---- what the terminal reads in the output besides the screen: a copy request (OSC 52), links over wrapped rows, a login URL on screen ----
+
+/** The most an agent may put on the clipboard at once (a login URL is a few hundred characters). */
+export const OSC52_MAX_CHARS = 100_000;
+
+/**
+ * The text of an OSC 52 write, `ESC ] 52 ; <selection> ; <base64> BEL`, of which xterm hands over `<selection>;<base64>`.
+ * null for a read (`?`: the clipboard is never told to the agent), an empty write, bad base64 or a text over OSC52_MAX_CHARS.
+ */
+export function osc52Text(data: string): string | null {
+  const at = data.indexOf(';');
+  if (at < 0) return null;
+  const payload = data.slice(at + 1);
+  if (payload === '' || payload === '?' || payload.length > (OSC52_MAX_CHARS * 4) / 3 + 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(payload)) return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return text === '' || text.length > OSC52_MAX_CHARS ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+/** One row of the terminal: its text and whether xterm wrapped it from the row above. */
+export interface Row {
+  text: string;
+  wrapped: boolean;
+}
+
+/** A link in rows: the URL and where it starts and ends (row index, column; the end column inclusive). */
+export interface RowLink {
+  url: string;
+  start: { row: number; col: number };
+  end: { row: number; col: number };
+}
+
+const URL_RE = /https?:\/\/[^\s"'<>`\\|│]+/g;
+
+/**
+ * The rows that make one line of text with row `at`: rows xterm wrapped, and rows a program wrapped itself by filling the width
+ * (a TUI writes a long URL to the last column and goes on on the next row), joined while the row above is full to `cols`.
+ */
+export function lineAround(rows: readonly Row[], at: number, cols: number): { first: number; last: number } {
+  const full = (i: number): boolean => {
+    const text = rows[i]?.text ?? '';
+    return text.length >= cols && !/\s$/.test(text);
+  };
+  const joins = (i: number): boolean => i > 0 && i < rows.length && (rows[i]!.wrapped || (full(i - 1) && /^\S/.test(rows[i]!.text)));
+  let first = at;
+  while (joins(first)) first -= 1;
+  let last = at;
+  while (joins(last + 1)) last += 1;
+  return { first, last };
+}
+
+/** The http(s) links in rows `first`..`last` read as one line, with their places on the rows. */
+export function linksIn(rows: readonly Row[], first: number, last: number): RowLink[] {
+  const starts: number[] = [];
+  let line = '';
+  for (let i = first; i <= last; i += 1) {
+    starts.push(line.length);
+    line += rows[i]!.text;
+  }
+  const place = (offset: number): { row: number; col: number } => {
+    let i = starts.length - 1;
+    while (i > 0 && starts[i]! > offset) i -= 1;
+    return { row: first + i, col: offset - starts[i]! };
+  };
+  const links: RowLink[] = [];
+  for (const m of line.matchAll(URL_RE)) {
+    // a sentence ends after the URL: its full stop or closing bracket is not part of it
+    const url = m[0].replace(/[.,;:!?)\]}>]+$/, '');
+    if (url.length <= 'https://'.length) continue;
+    links.push({ url, start: place(m.index), end: place(m.index + url.length - 1) });
+  }
+  return links;
+}
+
+/**
+ * A login URL is on screen (Claude Code's sign-in prints an OAuth URL; other engines' logins say oauth in theirs too): a whole one, or the
+ * rest of one whose start has gone above the screen (a small console shows only the tail of a long URL, which is when EXPAND helps most).
+ */
+export const loginOnScreen = (rows: readonly Row[], cols: number): boolean => {
+  for (let i = 0; i < rows.length; i += 1) {
+    const { first, last } = lineAround(rows, i, cols);
+    if (linksIn(rows, first, last).some((l) => /oauth|\/login\b|\/authorize\b/i.test(l.url))) return true;
+    const text = rows.slice(first, last + 1).map((r) => r.text).join('');
+    if (/oauth\S*(authorize|callback|code_challenge)|(authorize|callback|code_challenge)\S*oauth/i.test(text)) return true;
+    i = last;
+  }
+  return false;
+};

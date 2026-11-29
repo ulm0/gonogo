@@ -389,6 +389,7 @@ let footer = '  ? for shortcuts';
 let footerTimer = null;
 let dialog = null; // { lines, resolve, kind, tool }: a permission-like dialog replaces the box
 let startup = null; // { kind, selected }: the trust or bypass dialog before the REPL
+let loginUrl = null; // the sign-in URL on screen after `@fake login`: c (with an empty box) copies it with OSC 52, as claude does
 let lastLoggedSize = '';
 let turn = null; // { aborted, wake }: a model turn or a shell command is running
 let workTimer = null;
@@ -847,6 +848,13 @@ async function directive(name, rest) {
       return permissionDirective(rest);
     case 'dialog':
       return dialogDirective();
+    // `@fake login`: claude's sign-in screen: a long OAuth URL that fills the width and goes on on the next rows, and c to copy it
+    case 'login': {
+      loginUrl = 'https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fconsole.anthropic.com%2Foauth%2Fcode%2Fcallback&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference&code_challenge=fake-challenge&state=fake-state';
+      say("Browser didn't open? Use the url below to sign in (c to copy)");
+      for (const part of loginUrl.match(new RegExp(`.{1,${columns()}}`, 'g')) ?? []) say(part);
+      return 'ok';
+    }
     case 'apierror':
       return 'failure';
     case 'exit': {
@@ -1039,6 +1047,11 @@ const isPrintable = (character) => {
 function onKey(key) {
   if (startup !== null) return startupKey(key);
   if (dialog !== null) return dialogKey(key);
+  if (key === 'c' && input === '' && loginUrl !== null) {
+    write(`${ESC}]52;c;${Buffer.from(loginUrl, 'utf8').toString('base64')}\x07`);
+    log({ e: 'osc52', text: loginUrl });
+    return undefined;
+  }
   if (key === '\r') return onEnter();
   if (key === ESC) return onEscape();
   if (key === '\x03') return onCtrlC();

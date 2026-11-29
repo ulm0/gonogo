@@ -1,0 +1,65 @@
+/** The console's terminal: the agent's copy request (OSC 52), links over wrapped rows, and a login URL on screen (terminalText.ts). */
+import { describe, expect, it } from 'vitest';
+import { linksIn, lineAround, loginOnScreen, OSC52_MAX_CHARS, osc52Text } from '../src/client/terminalText.js';
+import type { Row } from '../src/client/terminalText.js';
+
+const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64');
+/** Rows of `cols` columns as xterm gives them (padded with spaces); `wrapped` marks rows xterm wrapped itself. */
+const rows = (cols: number, lines: Array<string | [string, boolean]>): Row[] =>
+  lines.map((l) => (typeof l === 'string' ? { text: l.padEnd(cols), wrapped: false } : { text: l[0].padEnd(cols), wrapped: l[1] }));
+
+describe('OSC 52', () => {
+  it('reads a write to the clipboard, in UTF-8', () => {
+    expect(osc52Text(`c;${b64('https://claude.ai/oauth/authorize?code=1 é')}`)).toBe('https://claude.ai/oauth/authorize?code=1 é');
+    expect(osc52Text(`;${b64('x')}`)).toBe('x');
+  });
+
+  it('never answers a read, and refuses what is not a clean write', () => {
+    expect(osc52Text('c;?')).toBeNull();
+    expect(osc52Text('c;')).toBeNull();
+    expect(osc52Text('no separator')).toBeNull();
+    expect(osc52Text('c;not base64!')).toBeNull();
+    expect(osc52Text(`c;${Buffer.from([0xff, 0xfe]).toString('base64')}`)).toBeNull();
+    expect(osc52Text(`c;${b64('x'.repeat(OSC52_MAX_CHARS + 1))}`)).toBeNull();
+  });
+});
+
+describe('links in the rows', () => {
+  it('finds a URL in one row, without the full stop after it', () => {
+    const r = rows(40, ['see https://gonogo.ulm0.com/guide. ok']);
+    expect(linksIn(r, 0, 0)).toEqual([{ url: 'https://gonogo.ulm0.com/guide', start: { row: 0, col: 4 }, end: { row: 0, col: 32 } }]);
+  });
+
+  it('joins a URL that a program wrapped by filling the width, and one xterm wrapped', () => {
+    const url = 'https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a';
+    const parts = url.match(/.{1,20}/g) ?? [];
+    const byProgram = rows(20, ['Use the url below:', ...parts, 'Paste code here']);
+    const line = lineAround(byProgram, 2, 20);
+    expect(line).toEqual({ first: 1, last: parts.length });
+    expect(linksIn(byProgram, line.first, line.last)).toEqual([{ url, start: { row: 1, col: 0 }, end: { row: parts.length, col: (url.length - 1) % 20 } }]);
+    const byXterm = rows(20, parts.map((p, i): [string, boolean] => [p, i > 0]));
+    expect(lineAround(byXterm, 0, 20)).toEqual({ first: 0, last: parts.length - 1 });
+  });
+
+  it('does not join a short row to the next one', () => {
+    const r = rows(20, ['https://a.example/x', 'more text']);
+    expect(lineAround(r, 0, 20)).toEqual({ first: 0, last: 0 });
+  });
+
+  it('takes http and https only', () => {
+    expect(linksIn(rows(40, ['javascript:alert(1) file:///etc/passwd']), 0, 0)).toEqual([]);
+  });
+});
+
+describe('a login on screen', () => {
+  it('is seen when an OAuth URL is shown, wrapped or not', () => {
+    const url = 'https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a';
+    expect(loginOnScreen(rows(20, ['Browser did not open?', ...(url.match(/.{1,20}/g) ?? [])]), 20)).toBe(true);
+    expect(loginOnScreen(rows(40, ['see https://gonogo.ulm0.com/guide']), 40)).toBe(false);
+  });
+
+  it('is seen from the tail of the URL when its start has gone above the screen', () => {
+    expect(loginOnScreen(rows(40, ['Foauth%2Fcode%2Fcallback&scope=org%3Acrea', 'te_api_key&code_challenge=x&state=y']), 40)).toBe(true);
+    expect(loginOnScreen(rows(40, ['an oauth token was mentioned here']), 40)).toBe(false);
+  });
+});
