@@ -19,6 +19,7 @@
  */
 import type { TriggerInput } from './triggers.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
@@ -70,6 +71,7 @@ import {
   STATION_FILE,
 } from './constants.js';
 import { isRecord } from './hooks.js';
+import { MAIN_ROOM } from './rooms.js';
 import { HubError } from './hub.js';
 import type { Actor, Tasks } from './tasks.js';
 import { cleanLine, createLinks, LINK_ID_RE, readOffer } from './links.js';
@@ -92,16 +94,49 @@ const THREAD_RE = /^\[(dl_[0-9a-f]{16})\]/;
 
 export const DOCK_ROUTES: Readonly<Record<string, 'GET' | 'POST'>> = { pair: 'POST', roster: 'GET', message: 'POST', task: 'POST', link: 'POST', knowledge: 'POST', undock: 'POST' };
 
-/** The name of this station: GONOGO_STATION, else the first label of the host name, cut to the shape of a name. */
-export function stationName(raw: string | undefined, host: string): string {
-  const cut = (text: string): string =>
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+/, '')
-      .slice(0, 31)
-      .replace(/-+$/, '');
-  return cut(raw ?? '') || cut(host.split('.')[0] ?? '') || 'station';
+/** A text cut to the shape of a station name: lowercase letters, digits and inner dashes, at most max characters ('' when nothing is left). */
+const cut = (text: string, max = 31): string =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, max)
+    .replace(/-+$/, '');
+
+/**
+ * The name of this station: GONOGO_STATION (or the Station name setting), else the first label of the host name, cut to the shape of a name.
+ * A room other than main adds `-<room>` to the host name, so that two rooms of one machine can dock with each other; the room id is kept whole.
+ */
+export function stationName(raw: string | undefined, host: string, room: string = MAIN_ROOM): string {
+  const own = cut(raw ?? '');
+  if (own !== '') return own;
+  const base = cut(host.split('.')[0] ?? '') || 'station';
+  const suffix = room === MAIN_ROOM ? '' : cut(room);
+  if (suffix === '') return base;
+  const head = cut(base, 31 - suffix.length - 1);
+  return head === '' ? suffix : `${head}-${suffix}`;
+}
+
+/**
+ * A room other than main was once named after the host, like main. A room that has docks already and no name of its own keeps that
+ * name, written into its own Station name setting, so that no docked station ever sees it renamed. Returns the name it wrote, or null.
+ * A docking.json that cannot be read counts as docked: keeping the old name is the safe side.
+ */
+export function pinStationName(options: { dir: string; room: string; host: string; explicit: string | undefined; set: (name: string) => void }): string | null {
+  const { dir, room, host, explicit, set } = options;
+  // an explicit name that cuts to nothing (such as "!!!") is no name: stationName falls back to the default, so it is pinned too
+  if (room === MAIN_ROOM || cut(explicit ?? '') !== '') return null;
+  let docked: boolean;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(dir, DOCKING_FILE), 'utf8'));
+    docked = !isRecord(parsed) || !Array.isArray(parsed.docks) || parsed.docks.length > 0;
+  } catch (error) {
+    docked = (error as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
+  if (!docked) return null;
+  const name = stationName(undefined, host);
+  set(name);
+  return name;
 }
 
 /**

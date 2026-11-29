@@ -27,7 +27,7 @@ A flag beats its environment variable, which beats the default. `--port=7777` an
 | | `GONOGO_CLEANROOM_IMAGE` | Image for Clean Room consoles. Default `ghcr.io/ulm0/gonogo` (build it locally with `docker build -t ghcr.io/ulm0/gonogo .` if not published yet). A console's own image (API) wins. |
 | | `GONOGO_CLEANROOM_NETWORK` | Only in a container ([Docker](../guide/docker.md#clean-room-in-the-container)): `container:self` or `container:<name>`. Anything else is refused. `compose.yaml` sets it. |
 | | `TZ` | Time zone for Launch Window rules (machine's zone if unset). |
-| | `GONOGO_STATION` | Docking station name (`name@station`): lowercase letters, digits, `-`, at most 31. Default: first part of the host name. |
+| | `GONOGO_STATION` | Docking station name (`name@station`): lowercase letters, digits, `-`, at most 31. Default: first part of the host name in room main, `<host>-<room>` in another room (a room docked already keeps the host name). |
 | | `GONOGO_LOG_LEVEL` | `debug`, `info`, `warn` or `error`. Default `info`. |
 | | `GONOGO_SCRUB_ENV` | Extra variables removed from every agent (Claude Code session variables always are). Comma separated; a trailing `_` is a prefix (`HERDR_,TMUX_PANE`). Not `HOME`, `PATH` or credentials. Acts on gonogo's own environment only: per-agent [keys](../features/engine-bay.md#keys-clearance) are kept and win over a variable of the same name. |
 
