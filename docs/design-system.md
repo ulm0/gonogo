@@ -6,7 +6,8 @@ outline: [2, 3]
 import { ref } from 'vue';
 import { BUILTIN_LIVERIES, CONTRAST_PAIRS, LIVERY_TOKENS, contrast } from '../src/shared/livery';
 
-// Everything below is drawn by the app's own CSS (src/client/tokens.css and primitives.css, loaded by .vitepress/theme).
+// Everything below is drawn by the app's own CSS (src/client/tokens.css, primitives.css and shadcn.css, loaded by .vitepress/theme); keys, chips and controls
+// wear the class lists of src/client/ui (src/shared/controls.ts), given to this page as $ui.
 const look = ref('instrument');
 const tiles = [
   { kind: 'idle', name: 'FLIGHT', n: '01', lines: ['The boss: takes the brief', 'and runs the room'], state: 'Idle 9 m' },
@@ -32,12 +33,15 @@ screens. Colour is a small light, or a tint on the one module that needs you. Th
 | File | What it holds |
 |---|---|
 | [`src/client/tokens.css`](https://github.com/ulm0/gonogo/blob/main/src/client/tokens.css) | Every colour, font and radius. `:root` is the default livery (Instrument); each other livery is a block on `[data-livery='<slug>']`. |
-| [`src/client/primitives.css`](https://github.com/ulm0/gonogo/blob/main/src/client/primitives.css) | The classes everything is built from: type, LCD, module, LED, lamp, flood, key, field, chip, tile, console tile, the motion. Plain CSS and data attributes, no script. |
+| [`src/client/primitives.css`](https://github.com/ulm0/gonogo/blob/main/src/client/primitives.css) | The classes the hardware is built from: type, LCD, module, LED, lamp, flood, field (its label), tile, console tile, the motion. Plain CSS and data attributes, no script. |
+| [`src/client/ui/`](https://github.com/ulm0/gonogo/tree/main/src/client/ui) | The components of shadcn/ui, in the Instrument's look: `Button` (a key), `Badge` (a chip), `Input`, `NativeSelect`, `Textarea`, `Checkbox`, `Radio`, `Switch` (native elements), `Dialog`, `Popover`, `Tooltip`, `Kbd`, and the Party Line's `Thread`, `Message` and `PromptInput` (Nexus UI). Every key, chip and control of the app is one of them. |
+| [`src/shared/controls.ts`](https://github.com/ulm0/gonogo/blob/main/src/shared/controls.ts) | The class lists of the key, the chip and the controls (`BUTTON_CLASS`, `CHIP_CLASS`, `INPUT_CLASS`, ...) and of the top bar: one source for the components, the pages the server writes (login, rooms) and this site. |
+| [`src/client/shadcn.css`](https://github.com/ulm0/gonogo/blob/main/src/client/shadcn.css) | Tailwind's theme and utilities (no Preflight), and shadcn's colours as aliases of the livery tokens, so every livery recolours the components. |
 | [`src/client/base.css`](https://github.com/ulm0/gonogo/blob/main/src/client/base.css) | The app page only: box sizing, the 13 px body, no margins on headings, the focus ring, reduced motion. |
 | `src/client/shell.css`, `forms.css`, `loop.css`, ... | The layout of one view each (top bar, wall, room, staffing, comm loop, ...), built from the two files above. They declare no colour of their own. |
 | [`src/shared/livery.ts`](https://github.com/ulm0/gonogo/blob/main/src/shared/livery.ts) | The 28 colour tokens with the role of each, the contrast rule and the values of the six liveries. A test keeps it equal to `tokens.css`. |
 | `src/client/look.ts` | Puts a livery on the page: `data-livery` and `data-scheme` on `<html>`, and the values as properties of `:root` (how a livery an agent designed arrives). |
-| `.vitepress/theme/index.ts` | Loads `tokens.css` and `primitives.css` into this site. |
+| `.vitepress/theme/index.ts` | Loads `tokens.css`, `primitives.css` and `shadcn.css` into this site, and gives its pages and mocks the class lists as `$ui` (`:class="$ui.button"`). |
 | `docs/brand/` | The logo, as SVG. |
 | `docs/design/instrument/*.dc.html` | The mockups the sizes come from. |
 
@@ -50,7 +54,7 @@ with its `livery.ts` value.
 
 <div class="ds-liveries">
 <section v-for="l in BUILTIN_LIVERIES" :key="l.slug" class="ds-frame" :data-livery="l.slug">
-<div class="ds-livery-head"><span class="legend">{{ l.name }}</span><code class="ds-code">data-livery="{{ l.slug }}"</code><span class="chip" data-tone="quiet">lowest pair {{ lowest(l.tokens) }}:1</span></div>
+<div class="ds-livery-head"><span class="legend">{{ l.name }}</span><code class="ds-code">data-livery="{{ l.slug }}"</code><span class="chip" :class="$ui.badge" data-tone="quiet">lowest pair {{ lowest(l.tokens) }}:1</span></div>
 <span class="ds-livery-desc">{{ l.description }}</span>
 <div class="ds-swatches">
 <div v-for="t in LIVERY_TOKENS" :key="t.name" class="ds-swatch" :title="t.role"><span class="ds-chip" :style="{ background: `var(${t.name})` }"></span><span class="ds-swatch-name">{{ t.name }}</span><span class="ds-swatch-value">{{ l.tokens[t.name] }}</span></div>
@@ -93,7 +97,7 @@ Fuel (Propellant): go under the warning share, needs-you past it, no-go (blinkin
 Pick a livery for the previews:
 
 <div class="ds-row ds-picker" role="group" aria-label="Livery of the previews">
-<button v-for="l in BUILTIN_LIVERIES" :key="l.slug" type="button" class="btn" data-kind="quiet" :aria-pressed="look === l.slug" @click="look = l.slug">{{ l.name }}</button>
+<button v-for="l in BUILTIN_LIVERIES" :key="l.slug" type="button" class="btn" :class="$ui.button" data-kind="quiet" :aria-pressed="look === l.slug" @click="look = l.slug">{{ l.name }}</button>
 </div>
 
 ### Type
@@ -117,19 +121,19 @@ spacing; reading text is sentence case.
 
 <div class="ds-frame" :data-livery="look">
 <div class="ds-row">
-<button type="button" class="btn">Loop</button>
-<button type="button" class="btn" data-kind="primary">+ Staff a console</button>
-<button type="button" class="btn" data-kind="quiet">Cancel</button>
-<button type="button" class="btn" data-kind="danger">Stop</button>
-<button type="button" class="btn" disabled>Send</button>
-<button type="button" class="btn" data-shape="round" aria-label="Add">+</button>
+<button type="button" class="btn" :class="$ui.button">Loop</button>
+<button type="button" class="btn" :class="$ui.button" data-kind="primary">+ Staff a console</button>
+<button type="button" class="btn" :class="$ui.button" data-kind="quiet">Cancel</button>
+<button type="button" class="btn" :class="$ui.button" data-kind="danger">Stop</button>
+<button type="button" class="btn" :class="$ui.button" disabled>Send</button>
+<button type="button" class="btn" :class="$ui.button" data-shape="round" aria-label="Add">+</button>
 </div>
 <div class="ds-row" style="margin-top: 10px">
-<button type="button" class="btn" data-size="big" data-kind="primary" style="flex: 1">Staff FIDO</button>
+<button type="button" class="btn" :class="$ui.button" data-size="big" data-kind="primary" style="flex: 1">Staff FIDO</button>
 </div>
 </div>
 
-`.btn`: at least 44 px tall, 1 px edge with a 3 px bottom edge, Geist Mono capitals; pressed, it moves down 2 px. `data-kind`:
+`<Button>` (`ui/button.tsx`; a link or another element takes its look with `asChild`): at least 44 px tall, 1 px edge with a 3 px bottom edge, Geist Mono capitals; pressed, it moves down 2 px. `data-kind`:
 `primary` (dark face, one per view), `quiet`, `danger`. `data-size="big"`: 56 px form key. `data-shape="round"`: 44 px disc.
 Disabled (`disabled`, or `aria-disabled="true"` to keep focus while busy) is dashed and flat.
 
@@ -157,16 +161,16 @@ Disabled (`disabled`, or `aria-disabled="true"` to keep focus while busy) is das
 
 <div class="ds-frame" :data-livery="look">
 <div class="ds-row">
-<span class="chip" data-tone="lit">Working</span>
-<span class="chip" data-tone="amber">Permission</span>
-<span class="chip" data-tone="go">Go</span>
-<span class="chip" data-tone="nogo">Redline</span>
-<span class="chip" data-tone="quiet">Idle 9 m</span>
-<span class="chip" data-tone="ink">3</span>
+<span class="chip" :class="$ui.badge" data-tone="lit">Working</span>
+<span class="chip" :class="$ui.badge" data-tone="amber">Permission</span>
+<span class="chip" :class="$ui.badge" data-tone="go">Go</span>
+<span class="chip" :class="$ui.badge" data-tone="nogo">Redline</span>
+<span class="chip" :class="$ui.badge" data-tone="quiet">Idle 9 m</span>
+<span class="chip" :class="$ui.badge" data-tone="ink">3</span>
 </div>
 </div>
 
-Geist Mono 500, 10 px, capitals, a pill. `data-tone`: `lit`, `amber`, `go`, `nogo`, `quiet`, `ink`.
+`<Badge>` (`ui/badge.tsx`): Geist Mono 500, 10 px, capitals, a pill. `data-tone`: `lit`, `amber`, `go`, `nogo`, `quiet`, `ink`.
 
 ### Modules, floods and the LCD
 
@@ -205,25 +209,25 @@ stay up; its keys are the ordinary `.btn` (OPEN primary, REMOVE `danger`) and th
 
 <div class="ds-frame" :data-livery="look">
 <div class="ds-stack" style="max-width: 420px">
-<div class="field"><label for="ds-name">Name</label><input id="ds-name" class="input" value="fido" /><span class="hint">Lowercase letters, digits and hyphens.</span></div>
-<div class="field"><label for="ds-bad">Working directory</label><input id="ds-bad" class="input" aria-invalid="true" value="~/no/such/folder" /></div>
+<div class="field"><label for="ds-name">Name</label><input id="ds-name" class="input" :class="$ui.input" value="fido" /><span class="hint">Lowercase letters, digits and hyphens.</span></div>
+<div class="field"><label for="ds-bad">Working directory</label><input id="ds-bad" class="input" :class="$ui.input" aria-invalid="true" value="~/no/such/folder" /></div>
 <span class="error" role="note">That folder does not exist.</span>
-<div class="field"><label for="ds-role">Role</label><textarea id="ds-role" class="textarea" rows="2">Architect: picks the shape of the change.</textarea></div>
+<div class="field"><label for="ds-role">Role</label><textarea id="ds-role" class="textarea" :class="$ui.textarea" rows="2">Architect: picks the shape of the change.</textarea></div>
 </div>
 </div>
 
-`.field`: label, control, `.hint`. `.input`: 46 px on `--key`, `--well` when read-only; `aria-invalid="true"` draws a 2 px
-`--nogo` edge, reason in an `.error` below. `.textarea` is mono.
+`.field`: label, control, `.hint`. `<Input>` (`ui/input.tsx`): 46 px on `--key`, `--well` when read-only; `aria-invalid="true"` draws a 2 px
+`--nogo` edge, reason in an `.error` below. `<Textarea variant="field">` is mono.
 
 ### Tabs
 
 <div class="ds-frame" :data-livery="look">
 <div class="ds-stack" style="max-width: 420px">
-<span class="tabs" role="tablist" aria-label="Example"><button type="button" role="tab" class="btn tab" data-kind="primary" aria-selected="true" aria-label="INBOX, 2 unread">INBOX <span class="chip" data-tone="amber" aria-hidden="true">2</span></button><button type="button" role="tab" class="btn tab" data-kind="quiet" aria-selected="false" tabindex="-1">TRAFFIC</button><button type="button" role="tab" class="btn tab" data-kind="quiet" aria-selected="false" tabindex="-1">THREADS</button></span>
+<span class="tabs" role="tablist" aria-label="Example"><button type="button" role="tab" class="btn tab" :class="$ui.button" data-kind="primary" aria-selected="true" aria-label="INBOX, 2 unread">INBOX <span class="chip" :class="$ui.badge" data-tone="amber" aria-hidden="true">2</span></button><button type="button" role="tab" class="btn tab" :class="$ui.button" data-kind="quiet" aria-selected="false" tabindex="-1">TRAFFIC</button><button type="button" role="tab" class="btn tab" :class="$ui.button" data-kind="quiet" aria-selected="false" tabindex="-1">THREADS</button></span>
 </div>
 </div>
 
-`.tabs` holds `.btn.tab` keys with `role="tab"`: the chosen one `data-kind="primary"` and `aria-selected`, the others quiet with `tabindex="-1"`, so that Tab enters the bar once and the arrow keys, Home and End walk it. A count is an amber chip that is `aria-hidden`, and the key's `aria-label` says it in words ("INBOX, 2 unread"). Each key is 44 px; under 700 px they share the width. COMMS uses it.
+`.tabs` holds `<Button className="tab">` keys with `role="tab"`: the chosen one `data-kind="primary"` and `aria-selected`, the others quiet with `tabindex="-1"`, so that Tab enters the bar once and the arrow keys, Home and End walk it. A count is an amber chip that is `aria-hidden`, and the key's `aria-label` says it in words ("INBOX, 2 unread"). Each key is 44 px; under 700 px they share the width. COMMS uses it.
 
 ### Select, check, radio, switch and icons
 
@@ -231,21 +235,21 @@ Native controls, so the keyboard, the screen reader and the form come for free, 
 
 <div class="ds-frame" :data-livery="look">
 <div class="ds-stack" style="max-width: 420px">
-<div class="field"><label for="ds-sel">Engine</label><select id="ds-sel" class="input"><option>Claude Code</option><option>Gemini CLI</option><option>pi</option></select></div>
-<div class="field"><label for="ds-sel-bad">Model</label><select id="ds-sel-bad" class="input" aria-invalid="true"><option>pick one</option></select></div>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-c1" type="checkbox" class="check" checked /><label for="ds-c1">Own git worktree</label></span>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-c2" type="checkbox" class="check" /><label for="ds-c2">Also delete its folder</label></span>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-c3" type="checkbox" class="check" disabled /><label for="ds-c3">Disabled</label></span>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-r1" type="radio" name="ds-r" class="radio" checked /><label for="ds-r1">All changes</label></span>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-r2" type="radio" name="ds-r" class="radio" /><label for="ds-r2">Only what is staged</label></span>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-s1" type="checkbox" role="switch" class="switch" checked /><label for="ds-s1">Enabled</label></span>
-<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-s2" type="checkbox" role="switch" class="switch" /><label for="ds-s2">Off</label></span>
+<div class="field"><label for="ds-sel">Engine</label><select id="ds-sel" class="input" :class="$ui.select"><option>Claude Code</option><option>Gemini CLI</option><option>pi</option></select></div>
+<div class="field"><label for="ds-sel-bad">Model</label><select id="ds-sel-bad" class="input" :class="$ui.select" aria-invalid="true"><option>pick one</option></select></div>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-c1" type="checkbox" class="check" :class="$ui.checkbox" checked /><label for="ds-c1">Own git worktree</label></span>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-c2" type="checkbox" class="check" :class="$ui.checkbox" /><label for="ds-c2">Also delete its folder</label></span>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-c3" type="checkbox" class="check" :class="$ui.checkbox" disabled /><label for="ds-c3">Disabled</label></span>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-r1" type="radio" name="ds-r" class="radio" :class="$ui.radio" checked /><label for="ds-r1">All changes</label></span>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-r2" type="radio" name="ds-r" class="radio" :class="$ui.radio" /><label for="ds-r2">Only what is staged</label></span>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-s1" type="checkbox" role="switch" class="switch" :class="$ui.switch" checked /><label for="ds-s1">Enabled</label></span>
+<span style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input id="ds-s2" type="checkbox" role="switch" class="switch" :class="$ui.switch" /><label for="ds-s2">Off</label></span>
 <span class="label">Icons</span>
 <span style="display: flex; gap: 16px; font-size: 20px"><span class="icon" data-icon="lock" role="img" aria-label="lock"></span><span class="icon" data-icon="chevron-right" role="img" aria-label="closed"></span><span class="icon" data-icon="chevron-down" role="img" aria-label="open"></span><span class="icon" data-icon="half" role="img" aria-label="livery"></span></span>
 </div>
 </div>
 
-`select.input` is the field with a chevron of `--text-2` (4.5:1 and better on `--key`); `data-fit` makes it as wide as its longest option for a select that shares a line. `.check` and `.radio` are 22 px with a 2 px `--muted` edge and, when on, the dark `--go-ink` with a mark in `--key`; `.switch` is a 44 by 26 px track with a thumb, on a native checkbox with `role="switch"`. Give each a `<label>` that fills a 44 px row, so the row is the touch target. `.icon` is a shape drawn in the colour of the text around it (`lock`, `chevron-right`, `chevron-down`, `half`); under Windows forced colours the shapes take the system's colours (checked boxes and switches are Highlight with a Canvas mark; that was written from the CSS spec and not run on Windows), the app has no emoji, and an icon that carries meaning needs `role="img"` and a label, or a word next to it.
+`<NativeSelect>` is the field with a chevron of `--text-2` (4.5:1 and better on `--key`); `data-fit` makes it as wide as its longest option for a select that shares a line. `<Checkbox>` and `<Radio>` (`ui/checkbox.tsx`) are 22 px with a 2 px `--muted` edge and, when on, the dark `--go-ink` with a mark in `--key`; `<Switch>` is a 44 by 26 px track with a thumb, on a native checkbox with `role="switch"`. Give each a `<label>` that fills a 44 px row, so the row is the touch target. `.icon` is a shape drawn in the colour of the text around it (`lock`, `chevron-right`, `chevron-down`, `half`); under Windows forced colours the shapes take the system's colours (checked boxes and switches are Highlight with a Canvas mark; that was written from the CSS spec and not run on Windows), the app has no emoji, and an icon that carries meaning needs `role="img"` and a label, or a word next to it.
 
 ### Elements of the feature pages
 
@@ -254,36 +258,36 @@ Each is built from the keys, chips, lights, modules and fields above, so it foll
 <div class="ds-frame" :data-livery="look">
 <div class="ds-stack" style="max-width: 460px">
 <span class="label">Engine, model and effort chips</span>
-<span style="display: flex; flex-wrap: wrap; gap: 4px 6px"><span class="chip" data-tone="quiet">Claude Code</span><span class="chip" data-tone="quiet">opus · position default</span><span class="chip" data-tone="quiet">effort high · room default</span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px 6px"><span class="chip" :class="$ui.badge" data-tone="quiet">Claude Code</span><span class="chip" :class="$ui.badge" data-tone="quiet">opus · position default</span><span class="chip" :class="$ui.badge" data-tone="quiet">effort high · room default</span></span>
 <span class="label">Feature toggle row</span>
-<div style="display: grid; gap: 6px"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" class="switch" checked aria-label="Missions" /><span style="font-weight: 600">Missions</span><span class="hint">Groups tasks and the cost of a goal.</span><span class="chip" data-tone="quiet">needs Flight Plan</span></span><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" class="switch" aria-label="Review" /><span style="font-weight: 600; opacity: 0.6">Review</span><span class="hint">Post-Flight Review of a diff.</span></span><div style="border: 1px solid var(--edge); border-radius: 4px; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px" role="group" aria-label="Plan for Review"><span style="flex-basis: 100%">Turning Review on needs nothing else.</span><button type="button" class="btn">CANCEL</button><button type="button" class="btn" data-kind="primary">TURN ON</button></div></div>
-<div style="display: grid; gap: 6px"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" checked aria-label="Missions" /><span style="font-weight: 600">Missions</span><span class="hint">Groups tasks and the cost of a goal.</span><span class="chip" data-tone="quiet">needs Flight Plan</span></span><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" aria-label="Review" /><span style="font-weight: 600; opacity: 0.6">Review</span><span class="hint">Post-Flight Review of a diff.</span></span><div style="border: 1px solid var(--edge); border-radius: 4px; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px" role="group" aria-label="Plan for Review"><span style="flex-basis: 100%">Turning Review on needs nothing else.</span><button type="button" class="btn">CANCEL</button><button type="button" class="btn" data-kind="primary">TURN ON</button></div></div>
+<div style="display: grid; gap: 6px"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" class="switch" :class="$ui.switch" checked aria-label="Missions" /><span style="font-weight: 600">Missions</span><span class="hint">Groups tasks and the cost of a goal.</span><span class="chip" :class="$ui.badge" data-tone="quiet">needs Flight Plan</span></span><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" class="switch" :class="$ui.switch" aria-label="Review" /><span style="font-weight: 600; opacity: 0.6">Review</span><span class="hint">Post-Flight Review of a diff.</span></span><div style="border: 1px solid var(--edge); border-radius: 4px; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px" role="group" aria-label="Plan for Review"><span style="flex-basis: 100%">Turning Review on needs nothing else.</span><button type="button" class="btn" :class="$ui.button">CANCEL</button><button type="button" class="btn" :class="$ui.button" data-kind="primary">TURN ON</button></div></div>
+<div style="display: grid; gap: 6px"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" checked aria-label="Missions" /><span style="font-weight: 600">Missions</span><span class="hint">Groups tasks and the cost of a goal.</span><span class="chip" :class="$ui.badge" data-tone="quiet">needs Flight Plan</span></span><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><input type="checkbox" role="switch" aria-label="Review" /><span style="font-weight: 600; opacity: 0.6">Review</span><span class="hint">Post-Flight Review of a diff.</span></span><div style="border: 1px solid var(--edge); border-radius: 4px; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px" role="group" aria-label="Plan for Review"><span style="flex-basis: 100%">Turning Review on needs nothing else.</span><button type="button" class="btn" :class="$ui.button">CANCEL</button><button type="button" class="btn" :class="$ui.button" data-kind="primary">TURN ON</button></div></div>
 <span class="label">Version in the top bar</span>
 <span style="font-family: var(--font-mono); font-size: 11px; line-height: 1.4; display: inline-flex; gap: 6px"><span style="color: var(--text-2)">0.3.0</span><span style="color: var(--you-ink)">0.3.1 out</span></span>
 <span class="label">Verdict line and review note</span>
 <span style="font-weight: 600">Approved 2 minutes ago.</span>
 <span style="font-weight: 600; color: var(--you-ink)">Approved 2 minutes ago: an older diff (the changes have moved on since).</span>
-<div style="display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--edge); border-left: 4px solid var(--you-edge); border-radius: 4px; background: var(--well)"><span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="chip" data-tone="amber">WARNING</span><span style="font-weight: 600">GUIDO</span></span><span>Does urgent mail skip Hold?</span><span style="display: flex; gap: 8px"><span class="btn" data-kind="quiet">Resolve</span><span class="btn" data-kind="quiet">Delete</span></span></div>
+<div style="display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--edge); border-left: 4px solid var(--you-edge); border-radius: 4px; background: var(--well)"><span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="chip" :class="$ui.badge" data-tone="amber">WARNING</span><span style="font-weight: 600">GUIDO</span></span><span>Does urgent mail skip Hold?</span><span style="display: flex; gap: 8px"><span class="btn" :class="$ui.button" data-kind="quiet">Resolve</span><span class="btn" :class="$ui.button" data-kind="quiet">Delete</span></span></div>
 <span class="label">Mission: tasks and cost</span>
 <div style="display: grid; gap: 4px"><span class="label">Tasks</span><span class="lcd-num">3 / 7</span></div>
-<div style="display: grid; gap: 6px"><span class="label">Cost</span><span>$1.20 of $10.00</span><span style="display: flex; gap: 8px; align-items: center"><span class="hint">Budget in dollars</span><span class="input" style="flex: 1; padding: 6px 8px">$10.00</span><span class="btn">Set</span></span></div>
+<div style="display: grid; gap: 6px"><span class="label">Cost</span><span>$1.20 of $10.00</span><span style="display: flex; gap: 8px; align-items: center"><span class="hint">Budget in dollars</span><span class="input" :class="$ui.input" style="flex: 1; padding: 6px 8px">$10.00</span><span class="btn" :class="$ui.button">Set</span></span></div>
 <span class="label">Plan quota block</span>
 <div style="display: grid; gap: 6px"><span style="display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center"><span class="legend">WEEK</span><span style="height: 8px; border-radius: 4px; background: var(--key); overflow: hidden"><i style="display: block; width: 82%; height: 100%; background: var(--you)"></i></span></span><span class="lcd-num">82 %, resets in 28 h 0 min</span><span class="hint">from Claude Code: your plan's own number.</span></div>
 <span class="label">Update confirmation</span>
-<div style="display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--well)"><span class="hint">2 agents are working and 1 is idle: they will all stop. Autostart is on: they start again by themselves.</span><span style="display: flex; gap: 8px"><span class="btn" data-kind="primary">Update now</span><span class="btn" data-kind="quiet">Cancel</span></span></div>
+<div style="display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--well)"><span class="hint">2 agents are working and 1 is idle: they will all stop. Autostart is on: they start again by themselves.</span><span style="display: flex; gap: 8px"><span class="btn" :class="$ui.button" data-kind="primary">Update now</span><span class="btn" :class="$ui.button" data-kind="quiet">Cancel</span></span></div>
 <span class="label">Expose check lines</span>
 <pre class="lcd" style="margin: 0; font-size: 12px; overflow-x: auto">pass  /api/state answers 401 with no credential
 FAIL  /hook/x/Stop answered 200: it must be 404</pre>
 <span class="label">Exposed to (Flight Rules, LOGIN)</span>
 <span class="hint">Exposed to: gonogo.example.com (page), hooks.example.com (webhooks only). Login: ready (account and second factor).</span>
 <span class="label">History row (Launch Window)</span>
-<div style="display: grid; grid-template-columns: auto auto 1fr auto; gap: 4px 10px; align-items: center"><span class="lcd-num">08:12</span><span class="chip" data-tone="quiet">Webhook</span><b>Deploys</b><span class="chip" data-tone="nogo">refused</span><span class="hint" style="grid-column: 1 / -1">deploy finished · ana is not in the room</span></div>
+<div style="display: grid; grid-template-columns: auto auto 1fr auto; gap: 4px 10px; align-items: center"><span class="lcd-num">08:12</span><span class="chip" :class="$ui.badge" data-tone="quiet">Webhook</span><b>Deploys</b><span class="chip" :class="$ui.badge" data-tone="nogo">refused</span><span class="hint" style="grid-column: 1 / -1">deploy finished · ana is not in the room</span></div>
 <span class="label">Worktree line</span>
-<span style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span class="chip" data-tone="quiet">WORKTREE</span><span class="hint">Branch <code>gonogo/ana</code>, clean, merged into main.</span></span>
+<span style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span class="chip" :class="$ui.badge" data-tone="quiet">WORKTREE</span><span class="hint">Branch <code>gonogo/ana</code>, clean, merged into main.</span></span>
 <span class="label">Room editor: card, grip and tray</span>
-<div style="display: grid; gap: 8px"><div class="module" style="position: relative; display: grid; gap: 4px; min-height: 64px; padding: 8px 10px 14px"><span style="display: flex; gap: 8px; align-items: center"><span style="font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.06em">MAX Q</span><span class="hint">2 × 2</span><span class="btn" data-kind="quiet" style="margin-left: auto">Hide</span></span><span aria-hidden="true" style="position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-right: 3px solid var(--text-2); border-bottom: 3px solid var(--text-2); border-radius: 0 0 4px 0"></span></div><div class="module" style="display: flex; gap: 8px; align-items: center; padding: 8px 10px"><span class="label">Hidden</span><span class="btn">RESTORE SEQUENCE</span></div></div>
+<div style="display: grid; gap: 8px"><div class="module" style="position: relative; display: grid; gap: 4px; min-height: 64px; padding: 8px 10px 14px"><span style="display: flex; gap: 8px; align-items: center"><span style="font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.06em">MAX Q</span><span class="hint">2 × 2</span><span class="btn" :class="$ui.button" data-kind="quiet" style="margin-left: auto">Hide</span></span><span aria-hidden="true" style="position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-right: 3px solid var(--text-2); border-bottom: 3px solid var(--text-2); border-radius: 0 0 4px 0"></span></div><div class="module" style="display: flex; gap: 8px; align-items: center; padding: 8px 10px"><span class="label">Hidden</span><span class="btn" :class="$ui.button">RESTORE SEQUENCE</span></div></div>
 <span class="label">Notifications switch</span>
-<div style="display: flex; gap: 8px; justify-content: space-between; align-items: center"><span class="hint">On in this browser.</span><button type="button" class="btn" aria-pressed="true">Turn notifications off</button></div>
+<div style="display: flex; gap: 8px; justify-content: space-between; align-items: center"><span class="hint">On in this browser.</span><button type="button" class="btn" :class="$ui.button" aria-pressed="true">Turn notifications off</button></div>
 <span class="label">Terminal frame</span>
 <pre class="lcd" style="margin: 0; font-size: 12px; overflow-x: auto">gonogo   1 ROOM  2 INBOX 1  3 NEEDS 1  4 POLL  connected
 NEEDS 1: ana: permission request: Bash: git push (press 3)
@@ -293,7 +297,7 @@ ROOM
   . guido       idle      guido
   - retro       stopped</pre>
 <span class="label">Update strip</span>
-<span style="display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 8px 2px 14px; border: 1px solid var(--edge); border-radius: var(--radius-key); background: var(--well); color: var(--text-2); font-size: 12px">gonogo 0.3.0 is out (this is 0.2.0). To update, run: <code style="color: var(--text)">npm install -g @ulm0/gonogo</code><span class="btn" data-kind="quiet">Copy</span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 8px 2px 14px; border: 1px solid var(--edge); border-radius: var(--radius-key); background: var(--well); color: var(--text-2); font-size: 12px">gonogo 0.3.0 is out (this is 0.2.0). To update, run: <code style="color: var(--text)">npm install -g @ulm0/gonogo</code><span class="btn" :class="$ui.button" data-kind="quiet">Copy</span></span>
 </div>
 </div>
 
@@ -361,6 +365,7 @@ only, no font. On a dark livery the app inverts the light lockup (`filter: inver
 **Do**
 
 - Take every colour from a token (`var(--panel)`); a new view declares layout only.
+- Keys, chips and controls are the components of `src/client/ui`; new UI lays them out with Tailwind utilities when the layout is simple, and a view's existing CSS stays.
 - Keep colour small: a light, a chip, or the tint of the one module that needs you.
 - Counting numbers go in `.lcd-num` on an `.lcd`; names in Geist Mono capitals (`.label`, `.legend`).
 - Keys at least 44 px tall; every state also in words, never colour alone.

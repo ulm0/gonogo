@@ -16,8 +16,8 @@ const current = () => TABS.find((t) => t.id === tab.value) ?? TABS[0];
   <div class="module cm">
     <div class="cm-bar">
       <span class="tabs" role="tablist" aria-label="Comms">
-        <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="btn tab" :data-kind="tab === t.id ? 'primary' : 'quiet'" :aria-selected="tab === t.id" @click="tab = t.id">
-          {{ t.label }}<span v-if="t.id === 'inbox'" class="chip" data-tone="amber" aria-hidden="true">2</span>
+        <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="btn tab" :class="$ui.button" :data-kind="tab === t.id ? 'primary' : 'quiet'" :aria-selected="tab === t.id" @click="tab = t.id">
+          {{ t.label }}<span v-if="t.id === 'inbox'" class="chip" :class="$ui.badge" data-tone="amber" aria-hidden="true">2</span>
         </button>
       </span>
       <span class="hint">{{ current().hint }}</span>

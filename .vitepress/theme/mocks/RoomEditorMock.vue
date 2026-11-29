@@ -8,7 +8,7 @@ const BLOCKS = [['MISSION', '1 / 5', '1'], ['SEQUENCE', '5 / 9', '1'], ['T-MINUS
   <div class="module lp-visual re" role="img" aria-label="Room editor: six cards on a 12 column grid, MISSION, SEQUENCE, T-MINUS, MAX Q, PROPELLANT and OPERATIONS, with Save, Cancel and Reset to default.">
     <span class="label">Edit room · 12 columns</span>
     <div class="re-grid"><div v-for="b in BLOCKS" :key="b[0]" class="module re-card" :style="{ gridColumn: b[1], gridRow: b[2] }"><span class="re-title">{{ b[0] }}</span><span class="re-grip" aria-hidden="true"></span></div></div>
-    <span class="lp-row-keys"><span class="btn" data-kind="primary">Save</span><span class="btn" data-kind="quiet">Cancel</span><span class="btn" data-kind="quiet">Reset to default</span></span>
+    <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">Save</span><span class="btn" :class="$ui.button" data-kind="quiet">Cancel</span><span class="btn" :class="$ui.button" data-kind="quiet">Reset to default</span></span>
   </div>
 </template>
 

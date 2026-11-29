@@ -124,13 +124,13 @@ const SMALL = [
           Here the agents work the consoles, and the call is yours.
         </p>
         <div class="lp-actions">
-          <a class="btn" data-kind="primary" data-size="big" href="/guide/getting-started">Get started</a>
-          <a class="btn" data-size="big" href="https://github.com/ulm0/gonogo">GitHub</a>
+          <a class="btn" :class="$ui.button" data-kind="primary" data-size="big" href="/guide/getting-started">Get started</a>
+          <a class="btn" :class="$ui.button" data-size="big" href="https://github.com/ulm0/gonogo">GitHub</a>
         </div>
         <ul class="lp-install" aria-label="Install">
           <li v-for="line in INSTALL" :key="line" class="lcd">
             <code>{{ line }}</code>
-            <button type="button" class="btn" data-kind="quiet" @click="copy(line)">Copy<span class="visually-hidden"> {{ line }}</span></button>
+            <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="copy(line)">Copy<span class="visually-hidden"> {{ line }}</span></button>
           </li>
         </ul>
         <p class="lp-status" role="status">{{ copied }}</p>
@@ -152,7 +152,7 @@ const SMALL = [
       <div class="flood lp-visual" :data-tone="poll.tone ?? 'lit'">
         <div class="lp-row">
           <span class="label">T-minus · go/no-go poll</span>
-          <button type="button" class="btn" @click="startPoll">{{ polling ? 'Clear' : 'Start poll' }}</button>
+          <button type="button" class="btn" :class="$ui.button" @click="startPoll">{{ polling ? 'Clear' : 'Start poll' }}</button>
         </div>
         <p class="disp lp-word" aria-live="polite">{{ poll.word }}</p>
         <p class="lp-note">{{ poll.note }}</p>
@@ -160,8 +160,8 @@ const SMALL = [
           <li v-for="n in POLLED" :key="n">
             <span class="legend">{{ n }}</span>
             <span class="lp-row-keys" role="group" :aria-label="`${n} votes`">
-              <button type="button" class="btn" :aria-pressed="votes[n] === 'go'" @click="votes = { ...votes, [n]: 'go' }">Go</button>
-              <button type="button" class="btn" data-kind="danger" :aria-pressed="votes[n] === 'no-go'" @click="votes = { ...votes, [n]: 'no-go' }">No-go</button>
+              <button type="button" class="btn" :class="$ui.button" :aria-pressed="votes[n] === 'go'" @click="votes = { ...votes, [n]: 'go' }">Go</button>
+              <button type="button" class="btn" :class="$ui.button" data-kind="danger" :aria-pressed="votes[n] === 'no-go'" @click="votes = { ...votes, [n]: 'no-go' }">No-go</button>
             </span>
           </li>
         </ul>
@@ -196,9 +196,9 @@ const SMALL = [
         <a class="lp-more" href="/features/launch-window">Launch Window</a>
       </div>
       <ul class="module lp-visual lp-list">
-        <li><span class="legend">Stand-up</span><span class="chip" data-tone="ink">FLIGHT</span><code>0 9 * * mon-fri</code></li>
-        <li><span class="legend">Dependency check</span><span class="chip" data-tone="quiet">RETRO</span><code>30 2 * * sun</code></li>
-        <li><span class="legend">Inbox sweep</span><span class="chip" data-tone="quiet">INCO</span><code>*/15 9-17 * * *</code></li>
+        <li><span class="legend">Stand-up</span><span class="chip" :class="$ui.badge" data-tone="ink">FLIGHT</span><code>0 9 * * mon-fri</code></li>
+        <li><span class="legend">Dependency check</span><span class="chip" :class="$ui.badge" data-tone="quiet">RETRO</span><code>30 2 * * sun</code></li>
+        <li><span class="legend">Inbox sweep</span><span class="chip" :class="$ui.badge" data-tone="quiet">INCO</span><code>*/15 9-17 * * *</code></li>
       </ul>
     </section>
 
@@ -235,14 +235,14 @@ const SMALL = [
       <div class="module lp-visual">
         <div class="field">
           <label for="lp-q">Search the log</label>
-          <input id="lp-q" v-model="query" class="input" type="search" autocomplete="off" />
+          <input id="lp-q" v-model="query" class="input" :class="$ui.input" type="search" autocomplete="off" />
           <span class="hint" aria-live="polite">{{ results.length }} {{ results.length === 1 ? 'entry' : 'entries' }}</span>
         </div>
         <ul class="lp-list lp-hits">
           <li v-for="e in results" :key="e.id">
             <span class="lp-row"><span class="tile-num">{{ e.id }}</span><strong>{{ e.title }}</strong></span>
             <span class="lp-note">{{ e.body }}</span>
-            <span class="lp-row-keys"><span v-for="t in e.tags" :key="t" class="chip" data-tone="quiet">{{ t }}</span></span>
+            <span class="lp-row-keys"><span v-for="t in e.tags" :key="t" class="chip" :class="$ui.badge" data-tone="quiet">{{ t }}</span></span>
           </li>
         </ul>
       </div>
@@ -286,13 +286,13 @@ const SMALL = [
         <div class="module lp-station">
           <span class="label">Station · desk</span>
           <span class="lamp" data-link="up"><span class="led" data-on="true"></span>DOCKED</span>
-          <span class="lp-row-keys"><span class="chip" data-tone="quiet">FLIGHT</span><span class="chip" data-tone="quiet">FIDO</span></span>
+          <span class="lp-row-keys"><span class="chip" :class="$ui.badge" data-tone="quiet">FLIGHT</span><span class="chip" :class="$ui.badge" data-tone="quiet">FIDO</span></span>
         </div>
         <span class="lp-link" aria-hidden="true"></span>
         <div class="module lp-station">
           <span class="label">Station · lab</span>
           <span class="lamp" data-link="up"><span class="led" data-on="true"></span>DOCKED</span>
-          <span class="lp-row-keys"><span class="chip" data-tone="quiet">FLIGHT</span><span class="chip" data-tone="quiet">GUIDO</span></span>
+          <span class="lp-row-keys"><span class="chip" :class="$ui.badge" data-tone="quiet">FLIGHT</span><span class="chip" :class="$ui.badge" data-tone="quiet">GUIDO</span></span>
         </div>
       </div>
     </section>
@@ -312,7 +312,7 @@ const SMALL = [
         <li v-for="e in ENGINES" :key="e.bin" class="module">
           <span class="legend">{{ e.name }}</span>
           <code>{{ e.bin }}</code>
-          <span class="chip" :data-tone="e.checked.startsWith('tested') ? 'go' : 'quiet'">{{ e.checked }}</span>
+          <span class="chip" :class="$ui.badge" :data-tone="e.checked.startsWith('tested') ? 'go' : 'quiet'">{{ e.checked }}</span>
         </li>
       </ul>
     </section>
@@ -359,8 +359,8 @@ const SMALL = [
         <h2 id="lp-final" class="disp lp-word">Director, are you go?</h2>
         <p class="lp-note">Node 24, macOS or Linux, and one agent CLI that has run once and is signed in (Claude Code, Codex, Gemini CLI, Antigravity, opencode, pi, ...). Or Docker. New here? <a href="/guide/glossary">The words you will meet</a>.</p>
         <div class="lp-actions">
-          <a class="btn" data-kind="primary" data-size="big" href="/guide/getting-started">Go: get started</a>
-          <a class="btn" data-size="big" href="/reference/not-verified">Hold: read what is not verified</a>
+          <a class="btn" :class="$ui.button" data-kind="primary" data-size="big" href="/guide/getting-started">Go: get started</a>
+          <a class="btn" :class="$ui.button" data-size="big" href="/reference/not-verified">Hold: read what is not verified</a>
         </div>
       </div>
     </section>

@@ -23,14 +23,14 @@ const dirty = computed(() => text.value !== SAVED);
       <span class="mk-item"><span class="mk-mark" aria-hidden="true"><span class="icon" data-icon="chevron-down" /></span>src</span>
       <span v-for="f in FILES" :key="f.name" class="mk-item mk-file" :aria-current="f.name === 'index.ts' ? 'true' : undefined"><span>{{ f.name }}</span><span class="mk-size">{{ sizeText(f.size) }}</span></span>
       <span class="mk-item mk-file"><span>README.md</span><span class="mk-size">{{ sizeText(45) }}</span></span>
-      <span class="mk-item mk-file mk-quiet"><span>leak</span><span class="chip" data-tone="quiet">link</span></span>
+      <span class="mk-item mk-file mk-quiet"><span>leak</span><span class="chip" :class="$ui.badge" data-tone="quiet">link</span></span>
     </div>
     <div class="mk-edit">
       <div class="mk-bar">
         <strong class="mk-path">src/index.ts</strong>
-        <span class="chip" :data-tone="dirty ? 'amber' : 'quiet'" role="status">{{ dirty ? 'Unsaved changes' : 'No changes' }}</span>
+        <span class="chip" :class="$ui.badge" :data-tone="dirty ? 'amber' : 'quiet'" role="status">{{ dirty ? 'Unsaved changes' : 'No changes' }}</span>
         <span class="mk-size">{{ lines }} {{ lines === 1 ? 'line' : 'lines' }}</span>
-        <span class="btn" data-kind="primary" :aria-disabled="!dirty || undefined">Save</span>
+        <span class="btn" :class="$ui.button" data-kind="primary" :aria-disabled="!dirty || undefined">Save</span>
       </div>
       <div class="mk-box">
         <pre class="mk-gutter" aria-hidden="true">{{ numbers }}</pre>

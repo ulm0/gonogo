@@ -14,9 +14,9 @@ const shown = computed(() => (on.value ? prs : []));
 
 <template>
   <div class="module lp-visual ar">
-    <label class="staff-check"><input v-model="on" type="checkbox" class="switch" role="switch" /> Review pull requests of the linked repos (ulm0/gonogo)</label>
+    <label class="staff-check"><input v-model="on" type="checkbox" class="switch" :class="$ui.switch" role="switch" /> Review pull requests of the linked repos (ulm0/gonogo)</label>
     <ul class="ar-list" aria-label="What the poller found">
-      <li v-for="p in shown" :key="p.n"><b>#{{ p.n }}</b> {{ p.title }} <span class="chip" :data-tone="p.ok ? 'quiet' : undefined">{{ p.ok ? 'review queued' : 'skipped: ' + p.note }}</span></li>
+      <li v-for="p in shown" :key="p.n"><b>#{{ p.n }}</b> {{ p.title }} <span class="chip" :class="$ui.badge" :data-tone="p.ok ? 'quiet' : undefined">{{ p.ok ? 'review queued' : 'skipped: ' + p.note }}</span></li>
       <li v-if="!on" class="hint">Off: nothing is read from GitHub.</li>
     </ul>
     <span class="hint">Every 3 minutes, one job per head commit. Nothing is posted without your click.</span>

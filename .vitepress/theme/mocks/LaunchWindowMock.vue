@@ -18,11 +18,11 @@ const preview = computed(() => (now.value === null ? { times: [], problem: null 
     <span class="label">Launch Window · rule</span>
     <div class="lw-field">
       <label for="lw-rule">Rule</label>
-      <input id="lw-rule" v-model="rule" class="input lw-input" type="text" spellcheck="false" autocomplete="off" aria-describedby="lw-hint" />
+      <input id="lw-rule" v-model="rule" class="input lw-input" :class="$ui.input" type="text" spellcheck="false" autocomplete="off" aria-describedby="lw-hint" />
       <span id="lw-hint" class="hint">minute hour day-of-month month day-of-week</span>
     </div>
     <div class="lp-row-keys" role="group" aria-label="Examples">
-      <button v-for="r in EXAMPLES" :key="r" type="button" class="btn" :aria-pressed="rule === r" @click="rule = r">{{ r }}</button>
+      <button v-for="r in EXAMPLES" :key="r" type="button" class="btn" :class="$ui.button" :aria-pressed="rule === r" @click="rule = r">{{ r }}</button>
     </div>
     <div aria-live="polite">
       <span v-if="preview.problem !== null" class="hint lw-problem">{{ preview.problem }}</span>

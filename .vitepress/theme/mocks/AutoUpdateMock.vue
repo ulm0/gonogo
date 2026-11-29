@@ -9,9 +9,9 @@ import '../landing/landing.css';
     <span class="label">AUTO-UPDATE</span>
     <span class="au-row"><span class="led" data-on="true" aria-hidden="true" /> Update gonogo by itself, in the window below</span>
     <span class="label">WINDOWS (24 HOURS, LOCAL TIME)</span>
-    <span class="input au-input">02:00-05:00</span>
+    <span class="input au-input" :class="$ui.input">02:00-05:00</span>
     <span class="au-note">It takes only the next patch of the version that runs, one that has been out for a day, once per version, and only after nothing has been working or waiting for you for 10 minutes, in every room.</span>
-    <span>Updates to 0.6.2 at about 03:10 if nothing changes. <span class="btn">SKIP THIS VERSION</span></span>
+    <span>Updates to 0.6.2 at about 03:10 if nothing changes. <span class="btn" :class="$ui.button">SKIP THIS VERSION</span></span>
   </div>
 </template>
 

@@ -23,7 +23,7 @@ const takes = computed(() => ENGINES.find((e) => e.name === engine.value)?.takes
   <div class="module lp-visual pl">
     <div class="field">
       <label for="pl-engine">Engine</label>
-      <select id="pl-engine" v-model="engine" class="input">
+      <select id="pl-engine" v-model="engine" class="input" :class="$ui.select">
         <option v-for="e in ENGINES" :key="e.name">{{ e.name }}</option>
       </select>
     </div>
@@ -31,11 +31,11 @@ const takes = computed(() => ENGINES.find((e) => e.name === engine.value)?.takes
       <span class="label">Payload</span>
       <div class="field">
         <label for="pl-servers">MCP servers</label>
-        <textarea id="pl-servers" class="textarea" rows="3" readonly :value="SERVERS"></textarea>
+        <textarea id="pl-servers" class="textarea" :class="$ui.textarea" rows="3" readonly :value="SERVERS"></textarea>
       </div>
       <div v-if="takes === 'both'" class="field">
         <label for="pl-skills">Skills</label>
-        <textarea id="pl-skills" class="textarea" rows="2" readonly placeholder="Absolute paths of folders that each hold a SKILL.md, one per line"></textarea>
+        <textarea id="pl-skills" class="textarea" :class="$ui.textarea" rows="2" readonly placeholder="Absolute paths of folders that each hold a SKILL.md, one per line"></textarea>
       </div>
       <span class="hint">{{ takes === 'both' ? 'Claude Code takes both.' : `${engine} takes the servers (in its per-agent file, beside gonogo).` }}</span>
     </div>

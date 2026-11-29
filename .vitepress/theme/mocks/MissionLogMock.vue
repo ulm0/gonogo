@@ -27,7 +27,7 @@ const count = computed(() => countText(query.value, { total: ENTRIES.length, hit
   <div class="module mk" role="search">
     <div class="field">
       <label for="ml-mock-q">Search the log</label>
-      <input id="ml-mock-q" v-model="query" class="input" type="search" autocomplete="off" autocapitalize="none" aria-describedby="ml-mock-count" />
+      <input id="ml-mock-q" v-model="query" class="input" :class="$ui.input" type="search" autocomplete="off" autocapitalize="none" aria-describedby="ml-mock-count" />
       <span id="ml-mock-count" class="hint" aria-live="polite">{{ count }}</span>
     </div>
     <div class="mk-hits">
@@ -35,7 +35,7 @@ const count = computed(() => countText(query.value, { total: ENTRIES.length, hit
         <span class="mk-top"><span class="tile-num">{{ e.id }}</span><span class="legend">{{ e.author }}</span></span>
         <strong>{{ e.title }}</strong>
         <span class="mk-snip">{{ e.snippet }}</span>
-        <span class="mk-tags"><span v-for="t in e.tags" :key="t" class="chip" data-tone="quiet">{{ t }}</span></span>
+        <span class="mk-tags"><span v-for="t in e.tags" :key="t" class="chip" :class="$ui.badge" data-tone="quiet">{{ t }}</span></span>
       </div>
     </div>
   </div>

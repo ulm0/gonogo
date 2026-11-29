@@ -34,20 +34,20 @@ async function copy(): Promise<void> {
   <div class="mk">
     <p class="flood mk-git" :data-tone="state === 'ok' ? 'lit' : 'amber'">
       {{ gitText({ git: state, note: 'git was not found on the PATH' }) }}
-      <button type="button" class="btn mk-flip" data-kind="quiet" @click="state = state === 'ok' ? 'missing' : 'ok'">{{ state === 'ok' ? 'Without git' : 'With git' }}</button>
+      <button type="button" class="btn mk-flip" :class="$ui.button" data-kind="quiet" @click="state = state === 'ok' ? 'missing' : 'ok'">{{ state === 'ok' ? 'Without git' : 'With git' }}</button>
     </p>
     <div class="module mk-box">
       <div class="field">
         <label for="bb-mock-cmd">Read it with git</label>
         <input id="bb-mock-cmd" class="lcd mk-cmd" readonly :value="COMMAND" spellcheck="false" @focus="($event.target as HTMLInputElement).select()" />
       </div>
-      <button type="button" class="btn" @click="copy">Copy</button>
+      <button type="button" class="btn" :class="$ui.button" @click="copy">Copy</button>
       <p class="mk-copied" role="status">{{ copied }}</p>
     </div>
     <ol class="module mk-events">
       <li v-for="(e, i) in EVENTS" :key="i" class="mk-event">
         <time class="mk-when">{{ e.at }}</time>
-        <span class="chip" :data-tone="KIND_CHIPS[e.kind].tone">{{ KIND_CHIPS[e.kind].text }}</span>
+        <span class="chip" :class="$ui.badge" :data-tone="KIND_CHIPS[e.kind].tone">{{ KIND_CHIPS[e.kind].text }}</span>
         <span class="mk-text">{{ e.text }}</span>
       </li>
     </ol>

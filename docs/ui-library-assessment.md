@@ -155,7 +155,15 @@ have taken the phone's own select picker away, changed every `onChange` (`e.targ
 shadcn's `NativeSelect` (without its wrapper, the chevron is a background), the `field` variant of `Textarea`, and `Checkbox`,
 `Radio` and `Switch` drawn on native inputs. The sizes stay the Instrument's (46 px fields, 22 px boxes), which are touch targets,
 not shadcn's 36 px. `.field` and its label stay in primitives.css: they are the layout of a field, and go with the area PRs. The
-docs mocks keep the old classes in `.vitepress/theme/controls.css` until PR 15 draws them from `src/client/ui`.
+docs mocks draw them from the same class lists (`$ui` in the docs theme, from `src/shared/controls.ts`).
+
+### After area 2: layout stays CSS (option C)
+
+The area PRs moved the top bar, the phone bar and the status strip (#369) and COMMS (#370) to utilities with the same look. COMMS
+cost +3.12 KB of gzipped JS for no visible change: a grid layout is a long class string that compresses poorly, and the remaining
+areas would have added some 20-30 KB. Flight chose option C (m4946): no more area moves. Layout stays CSS; every key, chip and
+control is a `src/client/ui` component (that is what makes it shadcn); one PR deleted the dead CSS (#371); new UI uses the ui
+components and utilities for simple layout. PR 14 (shell.css to utilities) is dropped.
 
 ### Guards for every PR
 

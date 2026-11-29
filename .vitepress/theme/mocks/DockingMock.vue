@@ -9,10 +9,10 @@ import '../landing/landing.css';
     <div class="module lp-station">
       <span class="label">Station · alpha</span>
       <span class="lamp" data-link="up"><span class="led" data-on="true"></span>DOCKED · lab</span>
-      <span class="mk-row"><span class="legend">ana@lab</span><span class="chip" data-tone="go">delivered</span></span>
+      <span class="mk-row"><span class="legend">ana@lab</span><span class="chip" :class="$ui.badge" data-tone="go">delivered</span></span>
       <span class="mk-note">accepted by lab: queued</span>
       <span class="lp-card">
-        <span class="mk-row"><span class="tile-num">t4</span><span class="chip" data-tone="quiet">DONE</span><span class="chip" data-tone="quiet">HANDED OFF · lab</span></span>
+        <span class="mk-row"><span class="tile-num">t4</span><span class="chip" :class="$ui.badge" data-tone="quiet">DONE</span><span class="chip" :class="$ui.badge" data-tone="quiet">HANDED OFF · lab</span></span>
       </span>
     </div>
     <span class="lp-link" aria-hidden="true"></span>
@@ -20,8 +20,8 @@ import '../landing/landing.css';
       <span class="label">Station · lab</span>
       <span class="lamp" data-link="up"><span class="led" data-on="true"></span>DOCKED · alpha</span>
       <span class="label">Agents (2)</span>
-      <span class="mk-row"><span class="legend">ana@lab</span><span class="chip" data-tone="go">working</span></span>
-      <span class="mk-row"><span class="legend">bob@lab</span><span class="chip" data-tone="quiet">idle</span></span>
+      <span class="mk-row"><span class="legend">ana@lab</span><span class="chip" :class="$ui.badge" data-tone="go">working</span></span>
+      <span class="mk-row"><span class="legend">bob@lab</span><span class="chip" :class="$ui.badge" data-tone="quiet">idle</span></span>
     </div>
   </div>
 </template>

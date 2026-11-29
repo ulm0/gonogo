@@ -6,8 +6,8 @@ import '../landing/landing.css';
 <template>
   <div class="module lp-visual ag" role="img" aria-label="Hire form, engine Antigravity CLI (agy): state comes from the output, no model field, modes accept-edits and auto.">
     <span class="label">Engine · Antigravity CLI</span>
-    <span class="lp-row"><span class="tile-num">agy</span><span class="chip" data-tone="lit">state from output</span><span class="chip">no model field</span></span>
-    <span class="lp-row-keys"><span class="btn" data-kind="primary">accept-edits</span><span class="btn" data-kind="quiet">auto</span></span>
+    <span class="lp-row"><span class="tile-num">agy</span><span class="chip" :class="$ui.badge" data-tone="lit">state from output</span><span class="chip" :class="$ui.badge">no model field</span></span>
+    <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">accept-edits</span><span class="btn" :class="$ui.button" data-kind="quiet">auto</span></span>
     <span class="hint">The brief arrives as the first prompt. Not run against a signed-in agy.</span>
   </div>
 </template>

@@ -43,14 +43,14 @@ function load(): void {
   <form class="module mk" @submit.prevent="save">
     <div class="field">
       <label for="pb-mock-text">Plan</label>
-      <textarea id="pb-mock-text" v-model="text" class="textarea" rows="7" spellcheck="false" aria-describedby="pb-mock-line" @input="notice = ''"></textarea>
+      <textarea id="pb-mock-text" v-model="text" class="textarea" :class="$ui.textarea" rows="7" spellcheck="false" aria-describedby="pb-mock-line" @input="notice = ''"></textarea>
     </div>
     <p id="pb-mock-line" class="hint">{{ line }}</p>
     <p v-if="mode === 'stale'" class="flood mk-stale" data-tone="amber" role="status">{{ conflictText(server, AGENTS) }}</p>
     <div class="mk-keys">
-      <button type="submit" class="btn" data-kind="primary" :aria-disabled="mode !== 'edited' || undefined">Save</button>
-      <button type="button" class="btn" data-kind="quiet" :aria-disabled="mode === 'clean' || undefined" @click="load">{{ mode === 'stale' ? 'Load the latest' : 'Discard typing' }}</button>
-      <button type="button" class="btn" @click="flightWrites">FLIGHT writes</button>
+      <button type="submit" class="btn" :class="$ui.button" data-kind="primary" :aria-disabled="mode !== 'edited' || undefined">Save</button>
+      <button type="button" class="btn" :class="$ui.button" data-kind="quiet" :aria-disabled="mode === 'clean' || undefined" @click="load">{{ mode === 'stale' ? 'Load the latest' : 'Discard typing' }}</button>
+      <button type="button" class="btn" :class="$ui.button" @click="flightWrites">FLIGHT writes</button>
     </div>
     <p class="mk-notice" role="status">{{ notice }}</p>
   </form>

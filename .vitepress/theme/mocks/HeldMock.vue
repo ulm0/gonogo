@@ -25,7 +25,7 @@ const r = computed(() => REASONS[at.value]!);
     </div>
     <div class="lp-note">{{ r.fix }}</div>
     <div class="lp-row-keys" role="group" aria-label="Reason">
-      <button v-for="(x, i) in REASONS" :key="x.key" type="button" class="btn" :aria-pressed="at === i" @click="at = i">{{ x.key }}</button>
+      <button v-for="(x, i) in REASONS" :key="x.key" type="button" class="btn" :class="$ui.button" :aria-pressed="at === i" @click="at = i">{{ x.key }}</button>
     </div>
   </div>
 </template>

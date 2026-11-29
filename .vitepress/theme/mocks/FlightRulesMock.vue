@@ -23,7 +23,7 @@ const tick = (id: string): void => {
       <div class="mk-head">
         <span class="label">Commissioning</span>
         <span class="hint">{{ count }} of 4 done</span>
-        <button type="button" class="btn" data-kind="quiet" @click="away = true">Put away</button>
+        <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="away = true">Put away</button>
       </div>
       <ol class="mk-steps">
         <li v-for="s in STEPS" :key="s.id" :data-done="done.includes(s.id) || undefined">
@@ -32,13 +32,13 @@ const tick = (id: string): void => {
             <span class="mk-title">{{ s.title }}<span class="mk-sr">{{ done.includes(s.id) ? ', done' : ', to do' }}</span></span>
             <span class="hint">{{ s.detail }}</span>
           </span>
-          <button type="button" class="btn" @click="tick(s.id)">{{ s.key }}</button>
+          <button type="button" class="btn" :class="$ui.button" @click="tick(s.id)">{{ s.key }}</button>
         </li>
       </ol>
     </section>
     <div v-else class="mk-away">
       <span class="hint">Put away. Flight Rules has SHOW COMMISSIONING AGAIN.</span>
-      <button type="button" class="btn" @click="away = false">Show Commissioning again</button>
+      <button type="button" class="btn" :class="$ui.button" @click="away = false">Show Commissioning again</button>
     </div>
   </div>
 </template>

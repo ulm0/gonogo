@@ -34,13 +34,13 @@ function send(thread: (typeof threads.value)[number]): void {
 
 <template>
   <div class="module mk">
-    <span class="chip" data-tone="quiet" aria-live="polite">{{ threads.length }} threads</span>
+    <span class="chip" :class="$ui.badge" data-tone="quiet" aria-live="polite">{{ threads.length }} threads</span>
     <div v-for="t in threads" :key="t.id" class="mk-thread">
       <button type="button" class="mk-head" :aria-expanded="open === t.id" @click="open = open === t.id ? null : t.id">
         <span class="legend">{{ t.who.map(who).join(' · ') }}</span>
         <span class="mk-title">{{ t.title }}</span>
         <span class="mk-count">{{ t.items.length }} {{ t.items.length === 1 ? 'message' : 'messages' }}</span>
-        <span v-if="chipOf(t.last).tone !== 'quiet'" class="chip" :data-tone="chipOf(t.last).tone">{{ chipOf(t.last).text }}</span>
+        <span v-if="chipOf(t.last).tone !== 'quiet'" class="chip" :class="$ui.badge" :data-tone="chipOf(t.last).tone">{{ chipOf(t.last).text }}</span>
       </button>
       <div v-if="open === t.id" class="mk-open">
         <p v-for="i in t.items" :key="i.id" class="mk-msg" :data-from-you="i.from === 'user' || undefined">
@@ -49,8 +49,8 @@ function send(thread: (typeof threads.value)[number]): void {
         </p>
         <form v-if="repliers(t).length > 0" class="mk-reply" @submit.prevent="send(t)">
           <label class="legend" :for="`pl-mock-${t.id}`">Reply to {{ who(repliers(t)[0] ?? '') }}</label>
-          <input :id="`pl-mock-${t.id}`" v-model="text" class="input" type="text" autocomplete="off" />
-          <button type="submit" class="btn" data-kind="primary" :aria-disabled="text.trim() === '' || undefined">Send</button>
+          <input :id="`pl-mock-${t.id}`" v-model="text" class="input" :class="$ui.input" type="text" autocomplete="off" />
+          <button type="submit" class="btn" :class="$ui.button" data-kind="primary" :aria-disabled="text.trim() === '' || undefined">Send</button>
         </form>
       </div>
     </div>

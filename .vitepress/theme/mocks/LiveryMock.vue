@@ -14,13 +14,13 @@ const worn = ref('instrument');
     <div v-for="l in BUILTIN_LIVERIES" :key="l.slug" class="module mk-row" :data-current="worn === l.slug || undefined">
       <span class="mk-swatch" aria-hidden="true"><span v-for="t in SWATCH" :key="t" :style="{ background: l.tokens[t] }"></span></span>
       <span class="mk-text">
-        <span class="mk-name">{{ l.name }} <span v-if="worn === l.slug" class="chip" data-tone="go">In use</span></span>
+        <span class="mk-name">{{ l.name }} <span v-if="worn === l.slug" class="chip" :class="$ui.badge" data-tone="go">In use</span></span>
         <span class="mk-desc">{{ l.description }}</span>
         <span class="hint">Ships with gonogo</span>
       </span>
       <button
         type="button"
-        class="btn"
+        class="btn" :class="$ui.button"
         :data-kind="worn === l.slug ? undefined : 'primary'"
         :aria-label="`Apply ${l.name} to this preview`"
         :aria-disabled="worn === l.slug || undefined"

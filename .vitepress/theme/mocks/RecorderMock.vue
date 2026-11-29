@@ -20,18 +20,18 @@ const why = computed(() => commitProblem(message.value, scope.value, FILES, true
 <template>
   <div class="module rc-mock">
     <div class="mk-side">
-      <span class="label">Changes <span class="chip" data-tone="quiet">main</span></span>
+      <span class="label">Changes <span class="chip" :class="$ui.badge" data-tone="quiet">main</span></span>
       <span v-for="f in FILES" :key="f.path" class="mk-file">
         <span class="mk-path">{{ f.path }}</span>
-        <span class="mk-labels"><span v-for="l in fileLabels(f)" :key="l.text" class="chip" :data-tone="l.staged ? 'go' : 'quiet'">{{ l.text }}</span></span>
+        <span class="mk-labels"><span v-for="l in fileLabels(f)" :key="l.text" class="chip" :class="$ui.badge" :data-tone="l.staged ? 'go' : 'quiet'">{{ l.text }}</span></span>
       </span>
       <div class="field">
         <label for="rc-mock-message">Message</label>
-        <textarea id="rc-mock-message" v-model="message" class="textarea" rows="2" autocomplete="off" />
+        <textarea id="rc-mock-message" v-model="message" class="textarea" :class="$ui.textarea" rows="2" autocomplete="off" />
       </div>
-      <label class="mk-radio"><input v-model="scope" type="radio" class="radio" value="all" />All changes ({{ FILES.length }}): git adds them first</label>
-      <label class="mk-radio"><input v-model="scope" type="radio" class="radio" value="staged" />Only what is staged ({{ stagedCount(FILES) }})</label>
-      <span class="mk-commit"><span class="btn" data-kind="primary" :aria-disabled="why !== null || undefined">Commit</span><span class="hint" aria-live="polite">{{ why ?? 'Ready.' }}</span></span>
+      <label class="mk-radio"><input v-model="scope" type="radio" class="radio" :class="$ui.radio" value="all" />All changes ({{ FILES.length }}): git adds them first</label>
+      <label class="mk-radio"><input v-model="scope" type="radio" class="radio" :class="$ui.radio" value="staged" />Only what is staged ({{ stagedCount(FILES) }})</label>
+      <span class="mk-commit"><span class="btn" :class="$ui.button" data-kind="primary" :aria-disabled="why !== null || undefined">Commit</span><span class="hint" aria-live="polite">{{ why ?? 'Ready.' }}</span></span>
     </div>
     <pre class="lcd mk-diff" role="region" aria-label="Diff of src/index.ts" tabindex="0"><span v-for="(l, i) in lines" :key="i" :data-kind="l.kind">{{ l.text }}
 </span></pre>

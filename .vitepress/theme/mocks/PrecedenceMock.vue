@@ -27,8 +27,8 @@ const win = computed(() => rows.value.find((r) => r.set)!);
       </div>
     </div>
     <div class="lp-row-keys">
-      <button type="button" class="btn" :aria-pressed="flag" @click="flag = !flag">--port 7780</button>
-      <button type="button" class="btn" :aria-pressed="env" @click="env = !env">GONOGO_PORT=7778</button>
+      <button type="button" class="btn" :class="$ui.button" :aria-pressed="flag" @click="flag = !flag">--port 7780</button>
+      <button type="button" class="btn" :class="$ui.button" :aria-pressed="env" @click="env = !env">GONOGO_PORT=7778</button>
     </div>
   </div>
 </template>

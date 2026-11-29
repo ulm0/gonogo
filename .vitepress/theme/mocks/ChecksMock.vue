@@ -21,12 +21,12 @@ const kind = (i: number): string => (i < at.value ? 'go' : i === at.value ? 'wor
 
 <template>
   <div class="module lp-visual ck" aria-hidden="true">
-    <div class="lp-row"><span class="label">Run the checks</span><span class="chip" data-tone="quiet">All three must pass</span></div>
+    <div class="lp-row"><span class="label">Run the checks</span><span class="chip" :class="$ui.badge" data-tone="quiet">All three must pass</span></div>
     <div v-for="(c, i) in CHECKS" :key="c.cmd" class="ck-row">
       <span class="led" :data-kind="kind(i) === 'go' ? 'idle' : kind(i) === 'working' ? 'working' : 'stopped'" :data-on="kind(i) !== 'idle'"></span>
       <span class="ck-cmd">{{ c.cmd }}</span>
       <span class="ck-note">{{ c.note }}</span>
-      <span class="chip" :data-tone="kind(i) === 'go' ? 'go' : kind(i) === 'working' ? 'lit' : 'quiet'">{{ kind(i) === 'go' ? 'pass' : kind(i) === 'working' ? 'running' : 'waiting' }}</span>
+      <span class="chip" :class="$ui.badge" :data-tone="kind(i) === 'go' ? 'go' : kind(i) === 'working' ? 'lit' : 'quiet'">{{ kind(i) === 'go' ? 'pass' : kind(i) === 'working' ? 'running' : 'waiting' }}</span>
     </div>
   </div>
 </template>
