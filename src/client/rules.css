@@ -67,19 +67,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The key of the top bar: three sliders, the sign of settings. */
-.rules-mark {
-  width: 16px;
-  height: 14px;
-  background:
-    linear-gradient(currentColor, currentColor) 0 1px / 100% 2px no-repeat,
-    linear-gradient(currentColor, currentColor) 0 6px / 100% 2px no-repeat,
-    linear-gradient(currentColor, currentColor) 0 11px / 100% 2px no-repeat,
-    radial-gradient(circle, currentColor 2.5px, transparent 3px) 2px -1px / 6px 6px no-repeat,
-    radial-gradient(circle, currentColor 2.5px, transparent 3px) 9px 4px / 6px 6px no-repeat,
-    radial-gradient(circle, currentColor 2.5px, transparent 3px) 4px 9px / 6px 6px no-repeat;
-}
-
 /* ---- Commissioning ---- */
 
 .commission {

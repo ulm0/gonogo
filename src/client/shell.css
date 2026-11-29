@@ -1167,12 +1167,6 @@
   line-height: 1.5;
 }
 
-.system-address {
-  padding: 12px 14px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
 .system-steps {
   display: flex;
   gap: 8px;

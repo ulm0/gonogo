@@ -12,15 +12,6 @@
   padding: 16px 24px 20px;
 }
 
-/* The key of the top bar: a disc, half filled, in the colour of the text. */
-.livery-mark {
-  width: 18px;
-  height: 18px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
-}
-
 /* Focus lands on the title when the page opens, for a screen reader; a ring around the title is noise. */
 .liv-title:focus-visible {
   outline: none;

@@ -1,0 +1,1 @@
+- Unused style rules are gone: the old top-bar marks (Livery, Patch Panel, Flight Rules), a glyph and an address block that nothing draws any more, and two Post-Flight Review text styles.

@@ -223,18 +223,6 @@
   gap: 8px;
 }
 
-.rv-summary,
-.rv-why {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.rv-why {
-  color: var(--text-2);
-  font-size: 12.5px;
-}
-
 .rv-author {
   font-weight: 600;
 }

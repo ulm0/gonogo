@@ -57,9 +57,3 @@
   margin: 0;
 }
 
-/* The key of the top bar: a patch panel's jacks, three by three. */
-.patch-mark {
-  width: 16px;
-  height: 16px;
-  background: radial-gradient(circle, currentColor 2px, transparent 2.5px) 0 0 / 33.3% 33.3%;
-}
