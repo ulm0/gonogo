@@ -225,12 +225,8 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     updateHint();
   }
 
-  let lastKeyAt = 0;
   function sendInput(data: string, binary: boolean): void {
-    if (snapshot !== null && live()) {
-      lastKeyAt = Date.now();
-      api.input(snapshot.name, data, binary);
-    }
+    if (snapshot !== null && live()) api.input(snapshot.name, data, binary);
   }
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -239,7 +235,13 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     onToast(text);
     toastTimer = setTimeout(() => onToast(null), TOAST_MS);
   };
-  const preview = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}...` : text);
+  // what was copied, so a line that hides a second one (a URL, then a command) is seen: control characters drawn, and the size of a longer text
+  const preview = (text: string): string => {
+    const shown = text.replace(/\n/g, '⏎').replace(/\t/g, '⇥');
+    const lines = text.split('\n').length;
+    const head = shown.length > 60 ? `${shown.slice(0, 57)}...` : shown;
+    return lines > 1 || text.length > 60 ? `${text.length} characters, ${lines} ${lines === 1 ? 'line' : 'lines'}: ${head}` : head;
+  };
   // OSC 52: the agent asks to put text on the clipboard. Taken only right after a key in this terminal, and always said; a read (?) is never answered.
   const osc52 = term.parser.registerOscHandler(52, (data) => {
     const text = osc52Text(data);
@@ -296,7 +298,14 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     }, 200);
   };
 
+  /** When the Director last pressed a key or pasted in this terminal. Not onData: xterm answers queries in the output (ESC [6n) through it too, with no key pressed. */
+  let lastKeyAt = 0;
+  const pasted = (): void => {
+    lastKeyAt = Date.now();
+  };
+  term.textarea?.addEventListener('paste', pasted);
   term.attachCustomKeyEventHandler((event) => {
+    if (event.type === 'keydown') lastKeyAt = Date.now();
     if (event.isComposing) return true;
     if (event.altKey && event.shiftKey && event.code === 'KeyT') {
       if (event.type === 'keydown') {
@@ -420,6 +429,7 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
       clearTimeout(resizeTimer);
       clearTimeout(toastTimer);
       clearTimeout(loginTimer);
+      term.textarea?.removeEventListener('paste', pasted);
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       stopListening();

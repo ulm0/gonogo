@@ -22,6 +22,12 @@ describe('OSC 52', () => {
     expect(osc52Text(`c;${Buffer.from([0xff, 0xfe]).toString('base64')}`)).toBeNull();
     expect(osc52Text(`c;${b64('x'.repeat(OSC52_MAX_CHARS + 1))}`)).toBeNull();
   });
+
+  it('refuses control characters but a new line and a tab, and reads CR LF as a new line', () => {
+    expect(osc52Text(`c;${b64('https://a.example/\x1b[2J')}`)).toBeNull();
+    expect(osc52Text(`c;${b64('echo hi\rrm -rf x')}`)).toBeNull();
+    expect(osc52Text(`c;${b64('a\tb\r\nc')}`)).toBe('a\tb\nc');
+  });
 });
 
 describe('links in the rows', () => {

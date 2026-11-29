@@ -302,10 +302,17 @@ test('setup, login with a second factor, styles, a room with a live link and a c
       // c copies it, and the page says what it copied
       await page.locator('.xterm-helper-textarea').first().focus();
       await page.keyboard.press('c');
-      await expect(page.locator('.pane-notice')).toContainText('Copied: https://claude.ai/oauth', { timeout: 5000 });
+      await expect(page.locator('.pane-notice')).toContainText(/Copied: \d+ characters, 1 line: https:\/\/claude\.ai\/oauth/, { timeout: 3000 });
       if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText()), size.width + ' px').toBe(LOGIN_URL);
       if (size.width < 700) await page.getByRole('button', { name: 'Back', exact: true }).click();
     }
+    // the agent cannot copy on its own: a query that xterm answers as input (ESC [6n) is not a key, and the copy 6 s after the last key is refused
+    await page.evaluate(() => navigator.clipboard.writeText('kept'));
+    await page.locator('.xterm-helper-textarea').first().focus();
+    await page.keyboard.type('@fake sneakcopy');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.pane-notice')).toContainText('Not copied: the agent asked to copy without a key from you', { timeout: 15_000 });
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('kept');
     await page.setViewportSize({ width: 1280, height: 720 });
     expectClean('the login URL');
   });
