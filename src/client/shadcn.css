@@ -24,6 +24,10 @@
 @source './StatusStrip.tsx';
 @source './RoomView.tsx';
 @source './RoomScreen.tsx';
+@source './Comms.tsx';
+@source './Downlink.tsx';
+@source './Activity.tsx';
+@source './NeedsYou.tsx';
 @source './LayoutPop.tsx';
 @source './Row.tsx';
 @source './Rules.tsx';

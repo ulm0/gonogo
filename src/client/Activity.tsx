@@ -70,13 +70,13 @@ export function Reply({
   }
 
   return (
-    <form className="loop-reply" onSubmit={(event) => void send(event)}>
+    <form className="flex flex-wrap items-center gap-2 self-stretch" onSubmit={(event) => void send(event)}>
       <label className="legend" htmlFor={`${id}-reply`}>
         Reply to {to}
       </label>
       <Textarea variant="field"
         id={`${id}-reply`}
-        className="loop-reply-input"
+        className="max-h-40 min-h-11 w-auto flex-[1_1_200px] resize-none px-3 py-2.5 text-[13.5px] leading-[1.5] [field-sizing:content]"
         rows={1}
         value={text}
         autoComplete="off"
@@ -90,10 +90,10 @@ export function Reply({
       <Button type="submit" data-kind="primary" aria-disabled={busy || text.trim() === '' || kind === 'too_long'}>
         {busy ? 'Sending…' : 'Send'}
       </Button>
-      <p id={`${id}-long`} className={long?.tone === 'danger' ? 'error loop-result' : 'hint loop-result'}>
+      <p id={`${id}-long`} className={long?.tone === 'danger' ? 'error basis-full empty:hidden' : 'hint basis-full empty:hidden'}>
         {long?.text}
       </p>
-      <p id={`${id}-result`} className={result?.failed === true ? 'error loop-result' : 'hint loop-result'} role="status">
+      <p id={`${id}-result`} className={result?.failed === true ? 'error basis-full empty:hidden' : 'hint basis-full empty:hidden'} role="status">
         {result?.text}
       </p>
     </form>
@@ -118,21 +118,21 @@ function Row({
   const toYou = item.to === 'user';
   const sender = item.from !== 'user' && Object.hasOwn(agents, item.from) ? item.from : null;
   return (
-    <li className="loop-row" data-to-you={toYou ? '' : undefined} data-status={item.status}>
-      <button type="button" className="loop-row-btn" aria-expanded={open} onClick={onToggle}>
-        <span className="loop-time">{clockOf(item.at)}</span>
-        <span className="loop-route">{routeText(item, agents)}</span>
-        <span className="loop-text">
-          <span className="loop-subject">{subjectOf(item)}</span>
-          {note !== '' && <span className="loop-note">{note}</span>}
+    <li className="[&+&]:border-t [&+&]:border-border max-[699px]:data-[to-you]:-mx-3 max-[699px]:data-[to-you]:bg-secondary max-[699px]:data-[to-you]:px-3 max-[699px]:data-[to-you]:shadow-[inset_3px_0_0_var(--work)]" data-to-you={toYou ? '' : undefined} data-status={item.status}>
+      <button type="button" className="loop-row-btn grid w-full cursor-pointer appearance-none grid-cols-[56px_210px_minmax(0,1fr)_150px] [grid-template-areas:'time_route_text_chip'] items-start gap-[18px] rounded-none border-0 bg-transparent px-0 py-3 [font:inherit] text-left text-inherit hover:bg-[color-mix(in_srgb,var(--well)_60%,transparent)] max-[699px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[699px]:[grid-template-areas:'route_chip_time'_'text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2 max-[699px]:gap-y-1 max-[699px]:py-[11px]" aria-expanded={open} onClick={onToggle}>
+        <span className="[grid-area:time] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{clockOf(item.at)}</span>
+        <span className="[grid-area:route] font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em] max-[699px]:text-[10px]">{routeText(item, agents)}</span>
+        <span className="[grid-area:text] flex min-w-0 flex-col gap-[3px]">
+          <span className="text-[14px] font-semibold [overflow-wrap:anywhere] max-[699px]:leading-[1.3]">{subjectOf(item)}</span>
+          {note !== '' && <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:text-[11.5px] max-[699px]:leading-[1.4]">{note}</span>}
         </span>
-        <Badge className="loop-chip" data-tone={chip.tone}>
+        <Badge className="[grid-area:chip] justify-self-end max-[699px]:justify-self-auto" data-tone={chip.tone}>
           {chip.text}
         </Badge>
       </button>
       {open && (
-        <div className="loop-open">
-          <p className="loop-body">
+        <div className="mt-0 mr-[168px] mb-3 ml-[292px] flex flex-col items-start gap-3 rounded-lg border border-border bg-secondary px-3.5 py-3 max-[699px]:m-0 max-[699px]:mb-3">
+          <p className="self-stretch text-[13.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">
             {item.body}
             {item.truncated ? ' …(cut)' : ''}
           </p>
@@ -184,22 +184,22 @@ export function Loop({
         <h1 id="loop-title" className="disp loop-title">
           COMM LOOP
         </h1>
-        <div className="loop-filters" role="group" aria-label="Filter">
+        <div className="flex flex-wrap gap-1.5 max-[699px]:order-3 max-[699px]:basis-full max-[699px]:gap-[5px]" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
             <Button
               key={id}
               type="button"
-              className="loop-filter"
+              className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10px]"
               data-kind={filter === id ? 'primary' : 'quiet'}
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
             >
-              {label} <span className="loop-count">{counts[id]}</span>
+              {label} <span className="ml-1 [font-family:var(--font-lcd)] text-[16px] font-black tracking-[0.02em] tabular-nums max-[699px]:ml-[3px] max-[699px]:text-[14px]">{counts[id]}</span>
             </Button>
           ))}
         </div>
         {onAgent !== undefined && (
-          <label className="loop-agent">
+          <label className="inline-flex items-center gap-1.5">
             <span className="label">Agent</span>
             <NativeSelect value={agent ?? ''} onChange={(event) => onAgent(event.target.value === '' ? null : event.target.value)}>
               <option value="">everyone</option>
@@ -220,7 +220,7 @@ export function Loop({
         {rows.length === 0 ? (
           <p className="loop-empty">{mine.length === 0 ? 'No messages yet.' : 'Nothing in this filter.'}</p>
         ) : (
-          <ol className="loop-list">
+          <ol className="m-0 min-w-[720px] list-none p-0 max-[699px]:min-w-0">
             {rows.map((item) => (
               <Row
                 key={item.id}
@@ -258,25 +258,25 @@ export function ConsoleTraffic({
   const rows = trafficOf(items, name);
   const who = legendOf(name, agents);
   return (
-    <section className="loop-traffic" aria-label={`Comm loop of ${who}`}>
-      <div className="loop-traffic-head">
+    <section className="flex flex-col gap-0.5 border-t border-border px-[var(--panel-pad,14px)] pt-1 pb-1.5" aria-label={`Comm loop of ${who}`}>
+      <div className="flex items-center justify-between gap-2.5">
         <h2 className="label">Comm loop · {who}</h2>
         <Button type="button" className="loop-link" data-kind="quiet" onClick={onOpenLoop}>
           All traffic
         </Button>
       </div>
       {rows.length === 0 ? (
-        <p className="loop-traffic-empty">No traffic yet.</p>
+        <p className="pt-1 pb-2 text-[12px] text-muted-foreground">No traffic yet.</p>
       ) : (
-        <ol className="loop-traffic-list">
+        <ol className="m-0 list-none p-0">
           {rows.map((item) => {
             const chip = chipOf(item);
             return (
-              <li key={item.id} className="loop-traffic-row">
-                <span className="loop-time">{clockOf(item.at)}</span>
-                <span className="loop-route">{routeText(item, agents)}</span>
-                <span className="loop-traffic-subject">{subjectOf(item)}</span>
-                <Badge className="loop-chip" data-tone={chip.tone}>
+              <li key={item.id} className="grid grid-cols-[40px_150px_minmax(0,1fr)_auto] [grid-template-areas:'time_route_text_chip'] items-center gap-2.5 py-[7px] text-[12px] [&+&]:border-t [&+&]:border-border max-[699px]:grid-cols-[40px_minmax(0,1fr)_auto] max-[699px]:[grid-template-areas:'time_route_chip'_'time_text_text'] max-[699px]:gap-x-2.5 max-[699px]:gap-y-0.5">
+                <span className="[grid-area:time] pt-0 font-mono text-[11px] text-muted-foreground">{clockOf(item.at)}</span>
+                <span className="[grid-area:route] font-mono text-[9.5px] leading-[1.5] font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
+                <span className="[grid-area:text] overflow-hidden text-ellipsis whitespace-nowrap">{subjectOf(item)}</span>
+                <Badge className="[grid-area:chip] justify-self-end max-[699px]:justify-self-auto" data-tone={chip.tone}>
                   {chip.text}
                 </Badge>
               </li>

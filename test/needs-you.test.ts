@@ -69,7 +69,7 @@ describe('the room and the Comms key', () => {
     store.setState((s) => ({ ...s, downlink: { unread: 1, items: [msg('m1', { subject: 'Which branch?' })] } }) as never);
     const out = renderToString(createElement(NeedsYou, { room: true }));
     expect(out).toContain('data-room="true"');
-    expect(renderToString(createElement(NeedsYou))).not.toContain('data-room');
+    expect(renderToString(createElement(NeedsYou))).not.toMatch(/\sdata-room=/);
   });
   it('puts the list under the Brief box on a desktop and at the top on a phone, and no longer docks floods in the room', () => {
     const screen = readFileSync('src/client/RoomScreen.tsx', 'utf8');

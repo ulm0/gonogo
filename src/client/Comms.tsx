@@ -12,7 +12,6 @@ import { unreadText } from './inbox.js';
 import { useAgentList } from './RoomView.js';
 import { chooseCommsTab, COMMS_TABS, openConsole, setCommsAgent, showRoom, useStore } from './store.js';
 import type { CommsTab } from './store.js';
-import './comms.css';
 import { Button } from '@/ui/button.js';
 import { Badge } from '@/ui/badge.js';
 
@@ -44,9 +43,9 @@ export function Comms(): ReactElement {
     requestAnimationFrame(() => document.getElementById(`${id}-${next}`)?.focus());
   };
   return (
-    <div className="comms">
+    <div className="comms flex flex-[1_0_auto] flex-col">
       <NeedsYou />
-      <div className="comms-bar">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-6 pt-3 max-[760px]:px-3 max-[760px]:pt-2">
         <div className="tabs" role="tablist" aria-label="Comms" onKeyDown={move}>
           {COMMS_TABS.map((t) => (
             <Button
@@ -73,7 +72,7 @@ export function Comms(): ReactElement {
         </div>
         <span className="hint comms-hint">{COMMS_TAB_TEXT[tab].hint}</span>
       </div>
-      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="comms-panel">
+      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="flex flex-[1_0_auto] flex-col">
         {tab === 'inbox' && <Downlink />}
         {tab === 'traffic' && <Loop items={activity} agents={agents} boss={list.find((a) => a.boss) ?? null} onSelect={openConsole} onClose={showRoom} agent={agent} onAgent={setCommsAgent} />}
         {tab === 'threads' && (
