@@ -3,10 +3,16 @@ import type { ComponentProps, ReactElement } from 'react';
 import { Slot } from 'radix-ui';
 import { cn } from '@/lib/utils.js';
 import { CHIP_CLASS } from '../../shared/controls.js';
+import { lent } from '@/ui/button.js';
 
 function Badge({ className, asChild = false, ...props }: ComponentProps<'span'> & { asChild?: boolean }): ReactElement {
   const Comp = asChild ? Slot.Root : 'span';
-  return <Comp className={cn(CHIP_CLASS, className)} {...props} data-slot="badge" />;
+  const { children, rest } = lent(asChild, props);
+  return (
+    <Comp className={cn(CHIP_CLASS, className, children.className)} {...rest} data-slot="badge">
+      {children.element}
+    </Comp>
+  );
 }
 
 export { Badge };
