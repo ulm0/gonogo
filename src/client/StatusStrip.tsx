@@ -51,15 +51,15 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
   const boxes = PANELS.filter((p) => panels[p.id] === 'panel' && allowed(p.id));
   if (chips.length === 0 && boxes.length === 0 && dockText === null) return null;
   return (
-    <section className="lay-strip" aria-label="Status of the room" data-phone={phone || undefined}>
+    <section className="mx-6 mt-3 flex flex-col gap-3 max-[700px]:mx-4" aria-label="Status of the room" data-phone={phone || undefined}>
       {(chips.length > 0 || dockText !== null) && (
-        <div className="lay-strip-row">
+        <div className="flex flex-wrap gap-2 max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:pb-0.5 max-[700px]:[scrollbar-width:none] max-[700px]:[&::-webkit-scrollbar]:hidden max-[700px]:[&_.lay-anchor]:flex-none">
           {chips.map((p) => {
             const Block = BLOCK[p.id];
             return (
-              <Pop key={p.id} label={values[p.id]} name={values[p.id]} dialog={p.label} className="lay-chip">
+              <Pop key={p.id} label={values[p.id]} name={values[p.id]} dialog={p.label} className="[&_.lay-pop]:w-[min(620px,calc(100vw-32px))] max-[700px]:[&_.lay-pop]:w-auto">
                 {() => (
-                  <div className="lay-block">
+                  <div className="lay-block flex flex-col gap-2 [&_.wall-block]:w-full">
                     <Block />
                   </div>
                 )}
@@ -68,7 +68,7 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
           })}
           {dockText !== null && (
             <span className="lay-anchor">
-              <Button type="button" className="dock-chip" data-tone={docks.some((d) => d.status === 'down') ? 'amber' : undefined} aria-label={`${dockText}. ${dockChipName(docks)}`} onClick={() => { openRules(DOCKING_ROW.group, DOCKING_ROW.row); showRules(); }}>
+              <Button type="button" className="dock-chip inline-flex items-center gap-1.5 data-[tone=amber]:border-[var(--you-key)] data-[tone=amber]:bg-accent" data-tone={docks.some((d) => d.status === 'down') ? 'amber' : undefined} aria-label={`${dockText}. ${dockChipName(docks)}`} onClick={() => { openRules(DOCKING_ROW.group, DOCKING_ROW.row); showRules(); }}>
                 {docks.map((d) => <span key={d.id} className="led" data-on={d.status === 'ok'} data-kind={d.status === 'ok' ? 'idle' : d.status === 'down' ? 'needs' : 'stopped'} aria-hidden="true" />)}
                 {dockText}
               </Button>
@@ -77,7 +77,7 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
         </div>
       )}
       {boxes.length > 0 && (
-        <div className="lay-panels">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] items-start gap-3">
           {boxes.map((p) => {
             const Block = BLOCK[p.id];
             return <Block key={p.id} />;

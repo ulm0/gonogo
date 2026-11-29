@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUTTON_CLASS, CHIP_CLASS, INPUT_CLASS } from '../shared/controls.js';
+import { BUTTON_CLASS, CHIP_CLASS, GROW_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS, MARK_UNIT_CLASS, TOPBAR_CLASS, TOPBAR_VERSION_CLASS, VERSION_MARK_CLASS } from '../shared/controls.js';
 import { LIVERY_NAMES } from '../shared/livery.js';
 import { TOKEN_FRAGMENT_KEY, TOKEN_STORAGE_KEY } from '../shared/protocol.js';
 
@@ -372,7 +372,7 @@ export const roomsPage = (stylesheet: string | null, version: string | null = nu
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>rooms · gonogo</title>${
     stylesheet === null ? '' : `<link rel="stylesheet" href="/rooms/assets/${stylesheet}">`
   }<style>${STYLE}</style><script>${LIVERY}</script></head><body>` +
-  `<header class="topbar"><h1 class="mark"><img class="mark-name" src="/rooms/lockup.svg" alt="gonogo"><span class="label mark-unit">ROOMS</span></h1>${version === null ? '' : `<span class="topbar-version"><a class="version-mark" href="${CHANGELOG_URL}" target="_blank" rel="noreferrer noopener" aria-label="gonogo ${esc(version)}, open the changelog">${esc(version)}</a></span>`}<span class="topbar-grow"></span><button id="new" type="button" class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" aria-expanded="false" aria-controls="add">NEW ROOM</button></header>` +
+  `<header class="${TOPBAR_CLASS}"><h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo"><span class="label ${MARK_UNIT_CLASS}">ROOMS</span></h1>${version === null ? '' : `<span class="${TOPBAR_VERSION_CLASS}"><a class="${VERSION_MARK_CLASS}" href="${CHANGELOG_URL}" target="_blank" rel="noreferrer noopener" aria-label="gonogo ${esc(version)}, open the changelog">${esc(version)}</a></span>`}<span class="${GROW_CLASS}"></span><button id="new" type="button" class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" aria-expanded="false" aria-controls="add">NEW ROOM</button></header>` +
   `<main class="rl-main">` +
   `<div class="rl-head"><h2 id="title" class="label" tabindex="-1">Rooms</h2><span id="sum"></span><span id="live" class="sr-only" role="status"></span></div>` +
   `<section id="gate" class="module rl-gate" hidden><h2 class="label"></h2><p class="hint"></p></section>` +

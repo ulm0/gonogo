@@ -3,20 +3,11 @@
 /* a key that opens a small panel (the strip's chips, later the menus) */
 .lay-anchor { position: relative; display: inline-flex; }
 .lay-scrim { position: fixed; inset: 0; z-index: 25; background: rgb(0 0 0 / 0.18); }
-.lay-pop-title, .lay-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
-.lay-pop-keys { display: flex; flex-wrap: wrap; gap: 8px; }
-.lay-menu { display: flex; flex-direction: column; gap: 4px; }
-.lay-item { justify-content: flex-start; width: 100%; text-align: left; }
+.lay-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
 [data-slot=button][data-kind='primary'] .hint { color: inherit; opacity: 0.85; }
 
-/* the strip */
-.lay-strip { margin: 12px 24px 0; display: flex; flex-direction: column; gap: 12px; }
-.lay-strip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.lay-chip .lay-pop { width: min(620px, calc(100vw - 32px)); }
-.lay-block { display: flex; flex-direction: column; gap: 8px; }
-.lay-block .wall-block { width: 100%; }
+/* a block of the strip shown in its chip's popover drops its module frame; it stays plain CSS while .module is (a utility would lose to it) */
 .lay-block .module { border: 0; box-shadow: none; background: none; padding: 0; }
-.lay-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: start; gap: 12px; }
 
 /* the consoles */
 .lay-ops-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -33,14 +24,9 @@
 
 /* a phone: the strip is one row that scrolls, a popover is a sheet above the bottom bar, header keys are symbols, a card fits its text */
 @media (max-width: 700px) {
-  .lay-strip { margin: 12px 16px 0; }
-  .lay-strip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .lay-strip-row::-webkit-scrollbar { display: none; }
-  .lay-strip-row .lay-anchor { flex: none; }
   /* Radix places the panel with inline styles on its wrapper; on a phone it is a sheet above the bottom bar instead */
   [data-radix-popper-content-wrapper]:has(> .lay-pop) { position: fixed !important; inset: auto 16px 72px 16px !important; transform: none !important; min-width: 0 !important; }
   .lay-pop { max-width: none; min-width: 0; width: auto; max-height: calc(100vh - 150px); }
-  .lay-chip .lay-pop { width: auto; }
   .lay-ops-head [data-slot=button] { min-width: 44px; padding-inline: 10px; }
   .lay-room .matrix .room-tile { height: auto; min-height: 64px; }
   .lay-room .matrix .tile-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
@@ -65,26 +51,6 @@
   .lay-room[data-phone] .lay-phone-term { flex: 1 1 auto; }
   .lay-phone-term .pane { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .lay-phone-term .term-wrap { flex: 1 1 auto; min-height: 240px; }
-}
-
-/* the top bar and the bottom bar of a phone */
-.lay-topbar { gap: 8px; }
-.lay-topbar [data-slot=button], .lay-topbar .lamp { flex: none; white-space: nowrap; }
-.lay-jump { gap: 8px; min-width: 200px; justify-content: flex-start; }
-.lay-jump-text { flex: 1; text-align: left; }
-.lay-kbd { font: inherit; font-size: 11px; opacity: 0.7; }
-.lay-version [data-slot=button] { font-variant-numeric: tabular-nums; }
-.lay-version .lay-pop { width: 320px; }
-.lay-phone-bar { display: flex; gap: 8px; }
-.lay-phone-bar > * { flex: 1; }
-.lay-phone-bar .lay-anchor [data-slot=button] { width: 100%; }
-.lay-phone-bar [data-slot=button] { position: relative; padding-inline: 6px; gap: 4px; }
-.lay-phone-bar [data-slot=button] [data-slot=badge] { position: absolute; top: -8px; right: 6px; }
-@media (max-width: 700px) {
-  .lay-topbar { padding: 12px 16px 0; }
-  .lay-jump { min-width: 0; flex: 1; }
-  .lay-jump .lay-kbd { display: none; }
-  .lay-phone-bar [data-slot=button] { min-width: 44px; }
 }
 
 /* Flight Rules in groups: an index, one open group, rows (name, what it is now, Edit) that open the block in place */
@@ -135,7 +101,3 @@
 }
 .lay-row-body :is(.win-block, .up, .rl, .dk) > .loop-head { justify-content: flex-start; }
 
-/* the docked chip: a dot for each station, then the words; amber when one does not answer */
-.dock-chip { display: inline-flex; align-items: center; gap: 6px; }
-.dock-chip .led { flex: none; }
-.dock-chip[data-tone='amber'] { background: var(--you-tint); border-color: var(--you-key); }
