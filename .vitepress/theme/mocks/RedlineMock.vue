@@ -20,7 +20,7 @@ const TRIPS = [
     <span class="label">Redline · circuit breaker</span>
     <div class="rl-grid">
       <div v-for="t in TRIPS" :key="t.name" class="tile room-tile lp-static" data-kind="needs">
-        <span class="tile-head"><span class="led" data-kind="needs" data-on="true"></span><span class="tile-legend">{{ t.name }}</span><span class="chip" data-tone="amber">{{ t.rule }}</span></span>
+        <span class="tile-head"><span class="led" data-kind="needs" data-on="true"></span><span class="tile-legend">{{ t.name }}</span><span class="chip" :class="$ui.badge" data-tone="amber">{{ t.rule }}</span></span>
         <span class="tile-lcd">
           <span class="tile-sub">{{ t.reason }}</span>
           <span class="tile-sub">held: redline on {{ t.name }}</span>
@@ -28,7 +28,7 @@ const TRIPS = [
         <span class="tile-foot"><span class="tile-state">needs you</span></span>
       </div>
     </div>
-    <span class="lp-row-keys"><span class="btn" data-kind="primary">Resume</span><span class="btn">Stop</span></span>
+    <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">Resume</span><span class="btn" :class="$ui.button">Stop</span></span>
   </div>
 </template>
 

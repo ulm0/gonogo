@@ -15,7 +15,7 @@ const ROWS = [
   <div class="module lp-visual dr" role="img" aria-label="The gonogo container: image gonogo:0.1.0 on Debian bookworm, user node with uid 1000, port 127.0.0.1:7777, the state and projects volumes, healthy, and a log line whose URL holds the browser token.">
     <div class="lp-row">
       <span class="label">Container · gonogo</span>
-      <span class="chip" data-tone="go"><span class="led" data-kind="idle" data-on="true"></span> healthy</span>
+      <span class="chip" :class="$ui.badge" data-tone="go"><span class="led" data-kind="idle" data-on="true"></span> healthy</span>
     </div>
     <div class="dr-rows">
       <template v-for="[k, v] in ROWS" :key="k">
@@ -26,7 +26,7 @@ const ROWS = [
       <span class="dr-dim">$ docker logs gonogo</span>
       <span>gonogo ready: http://127.0.0.1:7777/#token=&lt;64 hex&gt;</span>
     </div>
-    <div class="lp-row"><span class="chip" data-tone="amber">the URL holds the browser token</span></div>
+    <div class="lp-row"><span class="chip" :class="$ui.badge" data-tone="amber">the URL holds the browser token</span></div>
   </div>
 </template>
 

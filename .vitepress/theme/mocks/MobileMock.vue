@@ -14,8 +14,8 @@ import '../landing/landing.css';
       <span class="label">PUSH TO THIS DEVICE</span>
       <span class="hint">On for this device. A tap opens gonogo at the ask; nothing is approved from the notification itself.</span>
       <span class="mb-row"><span class="check-demo" aria-hidden="true"></span><span>Show who it is from and the first words on the lock screen</span></span>
-      <span class="btn" aria-pressed="true">Turn push off for this device</span>
-      <span class="mb-row"><span class="mb-name">Android, Chrome (this device)</span><span class="btn" data-kind="quiet">Test</span><span class="btn" data-kind="danger">Remove</span></span>
+      <span class="btn" :class="$ui.button" aria-pressed="true">Turn push off for this device</span>
+      <span class="mb-row"><span class="mb-name">Android, Chrome (this device)</span><span class="btn" :class="$ui.button" data-kind="quiet">Test</span><span class="btn" :class="$ui.button" data-kind="danger">Remove</span></span>
     </div>
   </div>
 </template>

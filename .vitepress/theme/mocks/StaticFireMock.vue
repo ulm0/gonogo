@@ -20,9 +20,9 @@ const ANSWERS = [
     <span class="disp sf-word">NO-GO</span>
     <span class="sf-note">the login form · no-go: simsup · SIMSUP: empty password accepted · RETRO: revert the merge, then drop the new column</span>
     <span class="sf-chips">
-      <span v-for="a in ANSWERS" :key="a.call" class="chip" :data-tone="a.on">{{ a.call }} {{ a.verdict }}</span>
+      <span v-for="a in ANSWERS" :key="a.call" class="chip" :class="$ui.badge" :data-tone="a.on">{{ a.call }} {{ a.verdict }}</span>
     </span>
-    <span class="lp-row-keys"><span class="btn" data-kind="danger">Abort</span><span class="btn" data-kind="primary">Clear</span></span>
+    <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="danger">Abort</span><span class="btn" :class="$ui.button" data-kind="primary">Clear</span></span>
   </div>
 </template>
 

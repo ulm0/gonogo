@@ -30,7 +30,7 @@ const HEADERS: Record<string, string> = {
         <span class="mk-text">{{ FORWARD_LABELS[k] }}</span>
       </div>
       <div class="mk-row mk-target">
-        <span class="legend">Slack</span><span class="chip" data-tone="quiet">Channel id</span><code>C0123456789</code>
+        <span class="legend">Slack</span><span class="chip" :class="$ui.badge" data-tone="quiet">Channel id</span><code>C0123456789</code>
       </div>
       <div class="mk-row mk-target">
         <span class="legend">Telegram</span><span class="mk-text mk-muted">No target yet: nothing is sent to Telegram.</span>

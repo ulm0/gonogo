@@ -16,22 +16,22 @@ const DELIVERIES = [
       <span class="label">Uplink</span>
       <span class="legend">GitHub</span>
       <span class="ul-to">to FLIGHT</span>
-      <span class="chip" data-tone="quiet">generic</span>
+      <span class="chip" :class="$ui.badge" data-tone="quiet">generic</span>
     </div>
     <div class="ul-url">
       <span class="lcd ul-addr">https://hooks.example.com/uplink/u1</span>
-      <span class="btn">Copy</span>
+      <span class="btn" :class="$ui.button">Copy</span>
     </div>
     <div class="ul-log">
       <span class="label">Deliveries</span>
-      <span v-for="d in DELIVERIES" :key="d.note" class="lp-row"><span class="chip" :data-tone="d.tone">{{ d.status }}</span><span class="ul-note">{{ d.note }}</span></span>
+      <span v-for="d in DELIVERIES" :key="d.note" class="lp-row"><span class="chip" :class="$ui.badge" :data-tone="d.tone">{{ d.status }}</span><span class="ul-note">{{ d.note }}</span></span>
     </div>
     <div class="lp-row-keys">
-      <span class="btn"><span class="led" data-on="true"></span>Enabled</span>
-      <span class="btn">Test</span>
-      <span class="btn">Rotate secret</span>
-      <span class="btn" data-kind="quiet">Edit</span>
-      <span class="btn" data-kind="danger">Delete</span>
+      <span class="btn" :class="$ui.button"><span class="led" data-on="true"></span>Enabled</span>
+      <span class="btn" :class="$ui.button">Test</span>
+      <span class="btn" :class="$ui.button">Rotate secret</span>
+      <span class="btn" :class="$ui.button" data-kind="quiet">Edit</span>
+      <span class="btn" :class="$ui.button" data-kind="danger">Delete</span>
     </div>
     <div class="flood ul-secret" data-tone="amber">
       <span class="label ul-ink">Secret · shown once</span>

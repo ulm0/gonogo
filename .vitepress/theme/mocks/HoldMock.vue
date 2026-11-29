@@ -21,18 +21,18 @@ import '../landing/landing.css';
           </span>
           <span class="tile-foot"><span class="tile-state">WORKING 2 M</span></span>
         </div>
-        <span class="lp-row-keys"><span class="btn" data-kind="quiet">Hold</span><span class="btn" data-kind="quiet">Restart</span><span class="btn" data-kind="quiet">Stop</span></span>
+        <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="quiet">Hold</span><span class="btn" :class="$ui.button" data-kind="quiet">Restart</span><span class="btn" :class="$ui.button" data-kind="quiet">Stop</span></span>
       </div>
       <div class="hd-col">
         <div class="tile room-tile lp-static" data-kind="needs">
-          <span class="tile-head"><span class="led" data-kind="needs" data-on="true"></span><span class="tile-legend">GUIDO</span><span class="chip" data-tone="amber">hold</span></span>
+          <span class="tile-head"><span class="led" data-kind="needs" data-on="true"></span><span class="tile-legend">GUIDO</span><span class="chip" :class="$ui.badge" data-tone="amber">hold</span></span>
           <span class="tile-lcd">
             <span class="tile-sub">on hold</span>
             <span class="tile-sub">held: guido is on hold</span>
           </span>
           <span class="tile-foot"><span class="tile-state">NEEDS YOU 4 M</span><span class="tile-state tile-right">2 HELD</span></span>
         </div>
-        <span class="lp-row-keys"><span class="btn">Stop</span><span class="btn" data-kind="primary">Resume</span></span>
+        <span class="lp-row-keys"><span class="btn" :class="$ui.button">Stop</span><span class="btn" :class="$ui.button" data-kind="primary">Resume</span></span>
       </div>
     </div>
   </div>

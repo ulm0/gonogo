@@ -16,7 +16,7 @@ const AREAS = [
       <span class="lcd uv-lcd"><span class="lcd-num">{{ AREAS.length }}</span></span>
     </div>
     <div class="lp-row-keys">
-      <span v-for="a in AREAS" :key="a" class="chip" data-tone="quiet">{{ a }}</span>
+      <span v-for="a in AREAS" :key="a" class="chip" :class="$ui.badge" data-tone="quiet">{{ a }}</span>
     </div>
   </div>
 </template>

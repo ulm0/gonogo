@@ -17,7 +17,7 @@ const s = computed(() => STATES[at.value]!);
   <div class="module lp-visual mp">
     <div class="lp-row">
       <span class="label">Mail for FIDO · from ana</span>
-      <span class="chip" :data-tone="s.chip[0]">{{ s.chip[1] }}</span>
+      <span class="chip" :class="$ui.badge" :data-tone="s.chip[0]">{{ s.chip[1] }}</span>
     </div>
     <div class="tile room-tile lp-static" :data-kind="s.kind === 'idle' ? undefined : s.kind">
       <span class="tile-head">
@@ -30,7 +30,7 @@ const s = computed(() => STATES[at.value]!);
     </div>
     <div class="lp-note" aria-live="polite">{{ s.note }}</div>
     <div class="lp-row-keys" role="group" aria-label="State of FIDO">
-      <button v-for="(x, i) in STATES" :key="x.kind" type="button" class="btn" :aria-pressed="at === i" @click="at = i">{{ x.key }}</button>
+      <button v-for="(x, i) in STATES" :key="x.kind" type="button" class="btn" :class="$ui.button" :aria-pressed="at === i" @click="at = i">{{ x.key }}</button>
     </div>
   </div>
 </template>

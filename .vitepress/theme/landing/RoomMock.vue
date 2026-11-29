@@ -43,11 +43,11 @@ onBeforeUnmount(() => clearInterval(tick));
       <img src="/mark.svg" alt="" width="24" height="24" />
       <span class="legend">gonogo</span>
       <span class="lp-room-keys">
-        <span class="btn lp-hide-sm">Flight plan</span>
-        <span class="btn lp-hide-sm">Mission log</span>
-        <span class="btn lp-hide-md">Launch window</span>
-        <span class="btn">Downlink <span class="chip" data-tone="amber">2</span></span>
-        <span class="btn" data-shape="round"><span class="icon" data-icon="half" aria-hidden="true" /></span>
+        <span class="btn lp-hide-sm" :class="$ui.button">Flight plan</span>
+        <span class="btn lp-hide-sm" :class="$ui.button">Mission log</span>
+        <span class="btn lp-hide-md" :class="$ui.button">Launch window</span>
+        <span class="btn" :class="$ui.button">Downlink <span class="chip" :class="$ui.badge" data-tone="amber">2</span></span>
+        <span class="btn" :class="$ui.button" data-shape="round"><span class="icon" data-icon="half" aria-hidden="true" /></span>
       </span>
     </div>
     <div class="lp-room-wall">
@@ -76,7 +76,7 @@ onBeforeUnmount(() => clearInterval(tick));
         <span class="tile-lcd"><span class="tile-sub">{{ t.lines[0] }}</span><span class="tile-sub">{{ t.lines[1] }}</span></span>
         <span class="tile-foot">
           <span class="tile-state">{{ t.state }}</span>
-          <span v-if="t.vote" class="lp-room-vote"><span class="chip" data-tone="go">Go</span><span class="chip" data-tone="nogo">No-go</span></span>
+          <span v-if="t.vote" class="lp-room-vote"><span class="chip" :class="$ui.badge" data-tone="go">Go</span><span class="chip" :class="$ui.badge" data-tone="nogo">No-go</span></span>
         </span>
       </div>
     </div>

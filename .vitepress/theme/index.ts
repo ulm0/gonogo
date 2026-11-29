@@ -11,18 +11,27 @@ import '@fontsource/geist-mono/600.css';
 import '../../src/client/tokens.css';
 import '../../src/client/primitives.css';
 import '../../src/client/shadcn.css';
-// the controls as plain classes for the mocks (the app draws them with src/client/ui)
-import './controls.css';
 import './custom.css';
 import LiverySwitch from './LiverySwitch.vue';
 import NavVersion from './NavVersion.vue';
 import PropellantMock from './landing/PropellantMock.vue';
 import RoomMock from './landing/RoomMock.vue';
+import { BUTTON_CLASS, CHECKBOX_CLASS, CHIP_CLASS, INPUT_CLASS, RADIO_CLASS, SELECT_CLASS, SWITCH_CLASS, TEXTAREA_FIELD_CLASS } from '../../src/shared/controls.js';
+
+/** The look of src/client/ui's Button, Badge and controls, for the mocks and pages: `:class="$ui.button"` beside a key's class, as the app's components draw them. */
+const UI = { button: BUTTON_CLASS, badge: CHIP_CLASS, input: INPUT_CLASS, select: SELECT_CLASS, textarea: TEXTAREA_FIELD_CLASS, checkbox: CHECKBOX_CLASS, radio: RADIO_CLASS, switch: SWITCH_CLASS };
+
+declare module 'vue' {
+  interface ComponentCustomProperties {
+    $ui: typeof UI;
+  }
+}
 
 export default {
   extends: DefaultTheme,
   // The landing's room pieces, for a doc page to open with (docs/features/propellant.md, docs/guide/getting-started.md).
   enhanceApp: ({ app }: { app: import('vue').App }) => {
+    app.config.globalProperties.$ui = UI;
     app.component('PropellantMock', PropellantMock);
     app.component('RoomMock', RoomMock);
     // Every page's own piece of the room: theme/mocks/<Name>.vue is <Name> in any page.

@@ -21,7 +21,7 @@ const GATES = [
         <span class="led" :style="{ '--led': g.tone === 'nogo' ? 'var(--nogo)' : 'var(--go)' }" data-on="true"></span>
         <span class="gt-door">{{ g.door }}</span>
         <span class="gt-who">{{ g.who }}</span>
-        <span class="chip" :data-tone="g.tone">{{ g.key }}</span>
+        <span class="chip" :class="$ui.badge" :data-tone="g.tone">{{ g.key }}</span>
       </div>
     </div>
   </div>

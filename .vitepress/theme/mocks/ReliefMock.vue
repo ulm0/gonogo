@@ -41,14 +41,14 @@ const said = computed(() =>
       <p class="mk-role-label" id="relief-mock-role">Role text ({{ request.role.length }} characters)</p>
       <p class="mk-role" role="group" tabindex="0" aria-labelledby="relief-mock-role">{{ request.role }}</p>
       <div class="mk-keys">
-        <button type="button" class="btn" data-kind="danger" aria-label="NO-GO: do not hire guido-1" @click="answer = 'no-go'">NO-GO</button>
-        <button type="button" class="btn" data-kind="primary" aria-label="GO: hire guido-1" @click="answer = 'go'">GO</button>
+        <button type="button" class="btn" :class="$ui.button" data-kind="danger" aria-label="NO-GO: do not hire guido-1" @click="answer = 'no-go'">NO-GO</button>
+        <button type="button" class="btn" :class="$ui.button" data-kind="primary" aria-label="GO: hire guido-1" @click="answer = 'go'">GO</button>
       </div>
     </section>
     <div v-else class="mk-done">
-      <span class="chip" :data-tone="answer === 'go' ? 'go' : 'nogo'">{{ answer === 'go' ? 'GO' : 'NO-GO' }}</span>
+      <span class="chip" :class="$ui.badge" :data-tone="answer === 'go' ? 'go' : 'nogo'">{{ answer === 'go' ? 'GO' : 'NO-GO' }}</span>
       <span class="mk-said" role="status">{{ said }}</span>
-      <button type="button" class="btn" @click="answer = null">Reset</button>
+      <button type="button" class="btn" :class="$ui.button" @click="answer = null">Reset</button>
     </div>
   </div>
 </template>

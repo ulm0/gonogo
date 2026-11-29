@@ -30,8 +30,8 @@ const fmt = (n: number): string => `${(n / 1_000_000).toFixed(1)}M`;
       <span class="tile-foot"><span class="tile-state">{{ tripped ? 'needs you' : 'working' }}</span></span>
     </div>
     <div class="lp-row-keys">
-      <button v-if="!tripped" type="button" class="btn" @click="burn">Burn 400k</button>
-      <button v-else type="button" class="btn" @click="refill">Raise the limit</button>
+      <button v-if="!tripped" type="button" class="btn" :class="$ui.button" @click="burn">Burn 400k</button>
+      <button v-else type="button" class="btn" :class="$ui.button" @click="refill">Raise the limit</button>
     </div>
   </div>
 </template>

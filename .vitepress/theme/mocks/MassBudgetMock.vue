@@ -34,15 +34,15 @@ function reset(): void {
     <div class="mk-row">
       <span class="label">MASS BUDGET</span>
       <span class="mk-size"><code>memory.md</code> {{ sizeLine(view) }}</span>
-      <button type="button" class="btn" data-kind="quiet" @click="reflect">Reflect</button>
+      <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="reflect">Reflect</button>
     </div>
     <p v-if="over" class="mk-over">{{ over }}. Reflect asks guido to condense it.</p>
     <p v-if="asked" class="hint">{{ asked }}</p>
     <p v-if="notice" class="hint" role="status">{{ notice }}</p>
     <div class="mk-row mk-play">
-      <span class="chip" data-tone="quiet">{{ state }}</span>
-      <button type="button" class="btn" data-kind="quiet" :aria-disabled="view.backup === null || undefined" @click="rewrite">The agent rewrites the file</button>
-      <button type="button" class="btn" data-kind="quiet" @click="reset">Start again</button>
+      <span class="chip" :class="$ui.badge" data-tone="quiet">{{ state }}</span>
+      <button type="button" class="btn" :class="$ui.button" data-kind="quiet" :aria-disabled="view.backup === null || undefined" @click="rewrite">The agent rewrites the file</button>
+      <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="reset">Start again</button>
     </div>
   </div>
 </template>

@@ -9,7 +9,7 @@ const on = ref(true);
 <template>
   <div class="module lp-visual eg">
     <label class="staff-check">
-      <input v-model="on" type="checkbox" class="switch" role="switch" />
+      <input v-model="on" type="checkbox" class="switch" :class="$ui.switch" role="switch" />
       Keep the Anthropic API key out of Clean Room containers
     </label>
     <div class="eg-env" role="img" aria-label="The environment of the container: with the switch on, a placeholder key and a base URL of gonogo; with it off, the real key.">

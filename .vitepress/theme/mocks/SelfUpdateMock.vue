@@ -7,13 +7,13 @@ import '../landing/landing.css';
 <template>
   <div class="module lp-visual su" role="img" aria-label="Update strip: gonogo 0.4.0 is out. Confirmation: 2 agents are working and 1 is idle, they will all stop; autostart is on, so they start again by themselves. Buttons Update now and Cancel. After the update: Updated 0.3.0 to 0.4.0, with an UNDO key.">
     <span class="label">Update · in a container</span>
-    <span>gonogo 0.4.0 is out (this is 0.3.0). <span class="btn">Update to 0.4.0</span></span>
+    <span>gonogo 0.4.0 is out (this is 0.3.0). <span class="btn" :class="$ui.button">Update to 0.4.0</span></span>
     <div class="su-confirm">
       <span>Update this container to 0.4.0? It pulls the image, stops gonogo, starts the new container and waits for it to be healthy, and puts the old one back if it is not. 2 agents are working and 1 is idle: they will all stop. Autostart is on (all that were running): they start again by themselves in waves.</span>
-      <span class="su-keys"><span class="btn" data-kind="primary">Update now</span><span class="btn" data-kind="quiet">Cancel</span></span>
+      <span class="su-keys"><span class="btn" :class="$ui.button" data-kind="primary">Update now</span><span class="btn" :class="$ui.button" data-kind="quiet">Cancel</span></span>
     </div>
     <span class="label">After the restart</span>
-    <span>Updated 0.3.0 to 0.4.0. <span class="btn">UNDO</span> <span class="chip" data-tone="quiet">healthy</span></span>
+    <span>Updated 0.3.0 to 0.4.0. <span class="btn" :class="$ui.button">UNDO</span> <span class="chip" :class="$ui.badge" data-tone="quiet">healthy</span></span>
   </div>
 </template>
 

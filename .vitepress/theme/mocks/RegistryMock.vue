@@ -18,7 +18,7 @@ const text = computed(() => {
   <div class="module lp-visual rg">
     <div class="field">
       <label for="rg-pick">Add from the list</label>
-      <select id="rg-pick" v-model="id" class="input">
+      <select id="rg-pick" v-model="id" class="input" :class="$ui.select">
         <optgroup label="MCP servers"><option v-for="e in REGISTRY.filter((x) => x.kind === 'mcp')" :key="e.id" :value="e.id">{{ e.name }}</option></optgroup>
         <optgroup label="Skills"><option v-for="e in REGISTRY.filter((x) => x.kind === 'skill')" :key="e.id" :value="e.id">{{ e.name }}</option></optgroup>
       </select>
@@ -31,7 +31,7 @@ const text = computed(() => {
     </template>
     <div class="field">
       <label for="rg-text">{{ entry?.kind === 'mcp' ? 'What goes into the MCP servers box' : 'The line you run yourself, in a terminal' }}</label>
-      <textarea id="rg-text" class="textarea" rows="6" readonly :value="text"></textarea>
+      <textarea id="rg-text" class="textarea" :class="$ui.textarea" rows="6" readonly :value="text"></textarea>
     </div>
     <p v-if="entry?.kind === 'mcp' && entry.needs.length > 0" class="hint">Needs: {{ entry.needs.join(', ') }}. Set them in Clearance or the room's keys; the box holds only the names.</p>
     <p v-if="entry?.kind === 'mcp' && entry.edit" class="hint">{{ entry.edit }}</p>

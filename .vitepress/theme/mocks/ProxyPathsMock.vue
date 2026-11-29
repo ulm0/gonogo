@@ -22,7 +22,7 @@ const rows = computed(() => PATHS.map((p) => ({ ...p, on: at.value === 0 ? p.hoo
     <div class="lp-row">
       <span class="label">Public name</span>
       <span class="lp-row-keys" role="group" aria-label="Public name">
-        <button v-for="(n, i) in NAMES" :key="n.name" type="button" class="btn" :aria-pressed="at === i" @click="at = i">{{ n.name }}</button>
+        <button v-for="(n, i) in NAMES" :key="n.name" type="button" class="btn" :class="$ui.button" :aria-pressed="at === i" @click="at = i">{{ n.name }}</button>
       </span>
     </div>
     <div class="pp-rows" aria-live="polite">
@@ -30,7 +30,7 @@ const rows = computed(() => PATHS.map((p) => ({ ...p, on: at.value === 0 ? p.hoo
         <span class="led" :data-kind="r.on ? 'idle' : 'stopped'" :data-on="r.on"></span>
         <span class="pp-path">{{ r.path }}</span>
         <span class="pp-who">{{ r.who }}</span>
-        <span class="chip" :data-tone="r.on ? 'go' : 'quiet'">{{ r.on ? 'forwarded' : '404' }}</span>
+        <span class="chip" :class="$ui.badge" :data-tone="r.on ? 'go' : 'quiet'">{{ r.on ? 'forwarded' : '404' }}</span>
       </div>
     </div>
     <div class="lp-note">{{ NAMES[at]!.note }}</div>

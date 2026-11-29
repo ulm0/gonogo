@@ -30,23 +30,23 @@ function mark(ids: string[], archive: boolean): void {
 <template>
   <div class="module mk">
     <div class="mk-head">
-      <span class="chip" :data-tone="unread > 0 ? 'amber' : 'quiet'" aria-live="polite">{{ unreadText(unread) }}</span>
+      <span class="chip" :class="$ui.badge" :data-tone="unread > 0 ? 'amber' : 'quiet'" aria-live="polite">{{ unreadText(unread) }}</span>
       <span class="mk-keys" role="group" aria-label="Filter">
-        <button v-for="f in FILTERS" :key="f.id" type="button" class="btn" :data-kind="filter === f.id ? 'primary' : 'quiet'" :aria-pressed="filter === f.id" @click="filter = f.id">
+        <button v-for="f in FILTERS" :key="f.id" type="button" class="btn" :class="$ui.button" :data-kind="filter === f.id ? 'primary' : 'quiet'" :aria-pressed="filter === f.id" @click="filter = f.id">
           {{ f.label }} {{ counts[f.id] }}
         </button>
       </span>
-      <button type="button" class="btn" :aria-disabled="unread === 0 || undefined" @click="mark(items.map((i) => i.id), false)">Mark all read</button>
+      <button type="button" class="btn" :class="$ui.button" :aria-disabled="unread === 0 || undefined" @click="mark(items.map((i) => i.id), false)">Mark all read</button>
     </div>
     <div class="mk-list">
       <div v-for="i in rows" :key="i.id" class="mk-item" :data-unread="!i.read || undefined">
         <span class="led" :data-on="!i.read" aria-hidden="true"></span>
         <span v-if="i.type === 'message'" class="legend mk-who">{{ i.from }}</span>
-        <span v-else class="chip mk-who" :data-tone="EVENT_CHIPS[i.kind].tone">{{ EVENT_CHIPS[i.kind].text }}</span>
+        <span v-else class="chip mk-who" :class="$ui.badge" :data-tone="EVENT_CHIPS[i.kind].tone">{{ EVENT_CHIPS[i.kind].text }}</span>
         <span class="mk-text">{{ titleOf(i) }}</span>
         <span class="mk-keys">
-          <button v-if="!i.read" type="button" class="btn" :aria-label="`Mark read: ${titleOf(i)}`" @click="mark([i.id], false)">Mark read</button>
-          <button v-if="!i.archived" type="button" class="btn" :aria-label="`Archive: ${titleOf(i)}`" @click="mark([i.id], true)">Archive</button>
+          <button v-if="!i.read" type="button" class="btn" :class="$ui.button" :aria-label="`Mark read: ${titleOf(i)}`" @click="mark([i.id], false)">Mark read</button>
+          <button v-if="!i.archived" type="button" class="btn" :class="$ui.button" :aria-label="`Archive: ${titleOf(i)}`" @click="mark([i.id], true)">Archive</button>
         </span>
       </div>
       <span v-if="rows.length === 0" class="mk-text mk-empty">Nothing in this filter.</span>

@@ -56,7 +56,7 @@ function key(e: KeyboardEvent): void {
       <span class="label">Patch Panel</span>
       <input
         v-model="query"
-        class="input"
+        class="input" :class="$ui.input"
         type="text"
         role="combobox"
         aria-label="Filter the preview"

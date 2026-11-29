@@ -25,7 +25,7 @@ const ENGINES = [
       <li v-for="e in ENGINES" :key="e.bin" class="module">
         <span class="legend">{{ e.name }}</span>
         <span class="eb-bin">{{ e.bin }}</span>
-        <span class="chip" :data-tone="e.checked.startsWith('tested') ? 'go' : 'quiet'">{{ e.checked }}</span>
+        <span class="chip" :class="$ui.badge" :data-tone="e.checked.startsWith('tested') ? 'go' : 'quiet'">{{ e.checked }}</span>
       </li>
     </ul>
   </div>
