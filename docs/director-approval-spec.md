@@ -1,6 +1,6 @@
 # Director approval across a dock (spec)
 
-Issue #374, task t175, FIDO, 2026-11-29. Status: spec, rev 3: RSO GO (m5007), PR 0 changed to t176 as RSO asked.
+Issue #374, task t175, FIDO, 2026-11-29. Status: spec, rev 4: RSO GO (m5016) on rev 3, plus RETRO's 4 notes (m5027).
 
 ## Intent
 
@@ -33,9 +33,10 @@ that field is persisted in `messages.jsonl`. Nothing else sets `via`. `via` is o
 **2. Attaching it (home).** `send_message` gets an optional `approval: "<Director message id>"`. gonogo, not the agent,
 builds the approval. The agent never sees a key and never writes the approval's content. The send is **refused** (an error
 the agent sees, never a silent plain send) unless all of these hold:
-- the record exists, has `via` set, and its `to` is the sending agent (a go given to flight can't be spent by another agent);
+- the record exists, has `via` set, and `record.to` is the sending agent (a go given to flight can't be spent by another agent);
 - the record's `at` is less than 12 h old (`DIRECTOR_APPROVAL_TTL_MS`);
-- `to` is a docked address `name@station`;
+- the send's `to` is a docked address `name@station`, and the answered question names that `@station`: the Director saw
+  where the go goes;
 - the record has an `inReplyTo` naming a message the room still holds. A bare go with no question is refused; the
   Director answers a question;
 - `words` and the answered body are each at most 2,000 characters. A longer one is **refused, not cut**;
@@ -77,7 +78,8 @@ only the fields it knows). The home side reads the missing answer field as "this
 **4. How it is shown.** The approval is stored on the delivered record. `typedText` types it like a Director turn:
 two parts that keep the two authors apart: `[Director's go, verified by <dock name>/<room>] <words>`, then
 `[the question he answered, from <from>@<dock name>] <subject>: <body>`. Each part is cut with `directorLine`, for typing
-only.
+only. In the answered part, which an agent wrote, any `[Director` is typed as `(Director`, so a question cannot show a
+second, fake verified block.
 
 **The receiver grants no authority on its server.** An approval is words typed to an agent, nothing more. It does not
 satisfy step-up, a Relief GO, a permission gate or dialog, a `go_nogo` poll, a hire, or any `/api` route. Code that checks
@@ -93,7 +95,8 @@ fido".
 - **No widening.** The verified line contains only the Director's own words and the message he answered, both verbatim.
   The sending agent picks which of his messages to attach; it cannot change what they say. Remaining risk: an agent
   attaches a real go for X to a message asking for Y. The receiving agent sees X in the verified line and the instruction
-  limits it to that text. Once only, 12 h, bound to its recipient.
+  limits it to that text. Once only, 12 h, bound to its recipient at home. The target station is bound only by the answered
+  question naming it, so a go for lab cannot be spent at another trusted station.
 - **Forgery by an agent: never from inside a Clean Room.** An agent in a Clean Room holds no key and cannot set `via`.
   It cannot reach `<home>/run` or the room socket (`run/` is not mounted; the t176 test pins it), and it cannot read
   `docking.json`. **An agent outside a Clean Room on the home station runs as the same OS user as gonogo.
@@ -103,7 +106,8 @@ fido".
 - **Replay.** Every call has its nonce and ±5 min check (as today). Each approval is taken once per station, and the
   seen set is persisted and survives a re-dock.
 - **Opt-in per dock, off by default.** `PATCH /api/docking/<id>/rules` is already behind step-up ("changing what a docked
-  station may do"), so the toggle gets the password check with no new code.
+  station may do"), so the toggle gets the password check. One exception, as for the relief rules (`stepup.ts:112`): a PATCH whose only
+  change is `trustApprovals: false` needs no step-up, so trust can be cut at once in an incident.
 - **A compromised home room** (its server or the files that hold the secret) can mint any approval for every dock that
   trusts it, so the receiver's agents would act as on the receiver's own Director, within their permissions. That is the
   price of the toggle, and the toggle says so in words. The damage stops at the receiver's agents: no server-side
