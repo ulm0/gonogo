@@ -776,7 +776,8 @@ test('screens of the app and the docs', async ({ browser }) => {
   await setupPage.locator('input[name=token]').fill(readFileSync(join(home, 'gonogo', 'setup-token'), 'utf8').trim());
   await setupPage.locator('input[name=password]').fill(PASSWORD);
   await setupPage.locator('form button[type=submit], form input[type=submit]').first().click();
-  await setupPage.waitForURL((url) => !url.pathname.startsWith('/setup'));
+  // with one room the setup lands in it (/ then /r/main/): wait for the room, not just for leaving /setup
+  await setupPage.waitForURL((url) => url.pathname === '/r/main/');
   await newcomer('after the login: the same address');
   let state = await setupContext.storageState();
   // a long run (three sizes, every shot measured) can outlive a session: a group of shots logs in again first when it has (only then, as

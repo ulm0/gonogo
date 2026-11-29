@@ -60,13 +60,14 @@ async function phone(browser: Browser, width: number, height: number): Promise<P
     await page.locator('input[name=token]').fill(readFileSync(join(home, 'setup-token'), 'utf8').trim());
     await page.locator('input[name=password]').fill(PASSWORD);
     await page.locator('form button[type=submit], form input[type=submit]').first().click();
-    await page.waitForURL((url) => !url.pathname.startsWith('/setup'));
+    // with one room the setup lands in it (/ then /r/main/): wait for the room, not just for leaving /setup
+    await page.waitForURL((url) => url.pathname === '/r/main/');
   } else {
     await page.goto(`${base}/login`);
     await page.locator('input[name=password]').fill(PASSWORD);
     await page.locator('form button[type=submit], form input[type=submit]').first().click();
-    // with one room the list is not shown: "/" goes straight into main
-    await page.waitForURL((url) => url.pathname === '/' || url.pathname === '/r/main/');
+    // with one room the list is not shown: "/" goes straight into main. Wait for the room, or a goto now is cut off by that move
+    await page.waitForURL((url) => url.pathname === '/r/main/');
   }
   return page;
 }
