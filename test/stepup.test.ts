@@ -223,7 +223,7 @@ describe('the rules of a dock: trust in its Director approvals is cut without a 
   it('only a body of trustApprovals: false and nothing else asks for nothing', () => {
     expect(bodyMatters('PATCH', path)).toBe(true);
     expect(stepUpReason('PATCH', path, { trustApprovals: false })).toBeNull();
-    for (const body of [{ trustApprovals: true }, { trustApprovals: false, handoff: 'allow' }, { trustApprovals: false, serve: false }, { trustApprovals: 'false' }, { trustApprovals: 0 }, {}]) {
+    for (const body of [{ trustApprovals: true }, { trustApprovals: false, handoff: 'allow' }, { trustApprovals: false, serve: false }, { trustApprovals: false, ask: true }, { trustApprovals: 'false' }, { trustApprovals: 0 }, {}]) {
       expect(stepUpReason('PATCH', path, body), JSON.stringify(body)).not.toBeNull();
     }
     expect(stepUpReason('PATCH', path, null)).not.toBeNull();

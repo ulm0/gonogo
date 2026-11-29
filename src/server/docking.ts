@@ -781,6 +781,9 @@ export function createDocking(options: DockingOptions): Docking {
     if (!text(mid, 40, 1) || !/^m\d+$/.test(mid) || !text(room, 24, 1) || !ROOM_ID_RE.test(room) || (via !== 'web' && via !== 'telegram')) return { outcome: 'invalid' };
     if (typeof at !== 'number' || !Number.isFinite(at) || typeof expires !== 'number' || !Number.isFinite(expires)) return { outcome: 'invalid' };
     if (!text(words, DIRECTOR_APPROVAL_MAX_CHARS, 1) || !text(from, 64, 1) || !text(subject, 200) || !text(body, DIRECTOR_APPROVAL_MAX_CHARS)) return { outcome: 'invalid' };
+    // who asked is typed inside the verified part: "user", an agent of that station, or one it heard from a dock (name@station); a subject is one line
+    const asker = from === 'user' || NAME_RE.test(from) || (/^[^@]+@[^@]+$/.test(from) && NAME_RE.test(from.split('@')[0]!) && STATION_RE.test(from.split('@')[1]!));
+    if (!asker || /[\u0000-\u001f\u007f]/.test(subject)) return { outcome: 'invalid' };
     // a station cannot speak for another of its rooms: the room is the one of the address this dock is called at
     if (room !== roomOfUrl(dock.url)) return { outcome: 'invalid' };
     if (expires - at > DIRECTOR_APPROVAL_TTL_MS || expires < at) return { outcome: 'invalid' };
