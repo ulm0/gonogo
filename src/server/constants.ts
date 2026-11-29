@@ -459,6 +459,8 @@ export const DOCK_RATE_WINDOW_MS = 60_000;
 /** A call to another station gives up after this; Undock waits less, because the Director is waiting. */
 export const DOCK_TIMEOUT_MS = 10_000;
 export const DOCK_UNDOCK_TIMEOUT_MS = 3000;
+/** An undock the other station did not hear is said again at each pull for this long, then dropped (its secret with it). */
+export const DOCK_UNDOCK_RETRY_MS = 7 * 24 * 60 * 60_000;
 /** How often the roster of each docked station is pulled. */
 export const DOCK_PULL_MS = 30_000;
 /** Flight Plan (docs/flight-plan-spec.md): the file, the history lines one task keeps, and how many done tasks are kept. */

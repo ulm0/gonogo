@@ -1251,6 +1251,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       dir: home.dir,
       trigger: (entry) => triggers.record(entry),
       name: stationName(runtime.get('station') ?? env[STATION_ENV], hostname(), env.GONOGO_ROOM ?? MAIN_ROOM),
+      room: env.GONOGO_ROOM ?? MAIN_ROOM,
       now: io.now,
       fetch: options.fetch ?? ((url, init) => fetch(url, init)),
       deliver: (station, message) => hubInstance.sendFromStation(station, message),

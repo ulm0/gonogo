@@ -1,0 +1,2 @@
+- **Docking between rooms says what to do.** When another room of the same station is docked already, the pairing names that room and its id instead of telling you to rename the whole station. A code made in a room without `/r/<room>` in its address now says which address to use, instead of "wrong, used or expired".
+- **An undock the other station missed is said again.** If the other station could not be reached at Undock, the undock is retried at each pull (for a week, across restarts), so its dock no longer lingers as NO ANSWER there.
