@@ -200,6 +200,13 @@ const rolloutOf = (update?: Record<string, unknown>): Record<string, unknown> =>
 });
 
 /** Docking 2 in the room: two docks (a routed WebSocket gives the state frame their list), a handoff waiting for GO, and the rules of a dock in Flight Rules. */
+/** A message from lab's FLIGHT that carries lab's Director's go, as this station keeps it once checked. */
+const VERIFIED_GO = {
+  id: 'mvg1', from: 'flight@lab', to: 'flight', subject: 'Merge #12', body: 'Go from my Director: merge #12 when CI is green.', inReplyTo: null, hops: 1,
+  at: Date.now() - 120_000, status: 'delivered', note: null, updatedAt: Date.now() - 120_000, truncated: false,
+  approval: { id: 'm4271', room: 'main', via: 'web', at: Date.now() - 180_000, expires: Date.now() + 3_600_000, words: 'go, merge it', answering: { from: 'flight', subject: 'Merge #12 at main?', body: 'Shall flight@main merge #12?' }, station: 'lab' },
+};
+
 async function dockingTwo(page: Page, group: string): Promise<void> {
   const dock = (id: string, name: string, status: string): Record<string, unknown> => ({ id, name, url: `https://${name}.example.org`, since: Date.now() - 86_400_000, status, seenAt: Date.now() - 60_000, error: null, agents: [{ name: 'cara', role: 'Builds the notes', state: 'idle', boss: false }] });
   await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
@@ -208,8 +215,12 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
     server.onMessage((message) => {
       if (typeof message === 'string') {
         try {
-          const frame = JSON.parse(message) as { t?: string; state?: { docking?: unknown } };
-          if (frame.t === 'state' && frame.state !== undefined) frame.state.docking = { station: 'main', docks: [dock('dk1', 'lab', 'ok'), dock('dk2', 'ops', 'ok')] };
+          const frame = JSON.parse(message) as { t?: string; state?: { docking?: unknown; activity?: unknown[] } };
+          if (frame.t === 'state' && frame.state !== undefined) {
+            frame.state.docking = { station: 'main', docks: [dock('dk1', 'lab', 'ok'), dock('dk2', 'ops', 'ok')] };
+            // a message from lab that carries its Director's go, checked here (docs/director-approval-spec.md): the verified go chip
+            frame.state.activity = [VERIFIED_GO, ...(frame.state.activity ?? [])];
+          }
           ws.send(JSON.stringify(frame));
           return;
         } catch {
@@ -220,7 +231,7 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
     });
   });
   await page.route('**/api/handoff-requests', (route) => route.fulfill({ json: { requests: [{ id: 'ha1', dock: 'dk1', dockName: 'lab', task: 't4', assignee: 'cara', title: 'Fix the login token', detail: 'The token expires after five minutes instead of an hour. Check the clock handling in the session code and add a test.', due: '2026-12-01', priority: 'high', onward: false, budget: 5, at: Date.now() }] } }));
-  await page.route('**/api/docking/*/rules', (route) => route.fulfill({ json: { rules: { handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, serve: false, reportCost: false, ask: false } } }));
+  await page.route('**/api/docking/*/rules', (route) => route.fulfill({ json: { rules: { handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, serve: false, reportCost: false, ask: false, trustApprovals: false } } }));
   await page.route('**/api/docking/outbound?*', (route) => route.fulfill({ json: { dock: 'dk1', entries: OUTBOUND } }));
   await page.route('**/api/links', (route) => route.fulfill({ json: { links: LINKS } }));
   await page.route('**/api/links/*', (route) => route.fulfill({ json: { trail: TRAILS[route.request().url().split('/').pop() ?? ''] ?? [] } }));
@@ -243,6 +254,12 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
     await page.getByRole('button', { name: 'Ask lab' }).click({ timeout: 3000 });
     await page.locator('.dk-ask-answer').waitFor({ timeout: 5000 });
   }, true);
+  await view(page, group, 'docking 2: a verified go in the traffic', async () => {
+    await open(page, 'Comms');
+    await page.getByRole('tab', { name: /^TRAFFIC/ }).click({ timeout: 3000 });
+    await page.getByText('verified go', { exact: true }).first().waitFor({ timeout: 5000 });
+  }, true);
+  await view(page, group, 'docking 2: a verified go, opened', () => page.getByRole('button', { name: /Merge #12/ }).first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: share marks on a Mission Log entry', async () => {
     await open(page, 'Mission Log');
     await page.locator('.log-row').first().click({ timeout: 5000 });
