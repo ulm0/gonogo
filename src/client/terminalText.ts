@@ -34,7 +34,8 @@ export const OSC52_MAX_CHARS = 100_000;
 /**
  * The text of an OSC 52 write, `ESC ] 52 ; <selection> ; <base64> BEL`, of which xterm hands over `<selection>;<base64>`.
  * null for a read (`?`: the clipboard is never told to the agent), an empty write, bad base64, a text over OSC52_MAX_CHARS, or a text with
- * control characters other than a new line and a tab (an escape sequence or a carriage return pasted into a shell does what it likes).
+ * control characters other than a new line and a tab (an escape sequence or a carriage return pasted into a shell does what it likes; C1 too,
+ * U+009B is a one-character CSI in some terminals), or a bidirectional override (it would show the preview reversed).
  */
 export function osc52Text(data: string): string | null {
   const at = data.indexOf(';');
@@ -44,7 +45,7 @@ export function osc52Text(data: string): string | null {
   try {
     const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n/g, '\n');
-    return text === '' || text.length > OSC52_MAX_CHARS || /[\x00-\x08\x0b-\x1f\x7f]/.test(text) ? null : text;
+    return text === '' || text.length > OSC52_MAX_CHARS || /[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(text) ? null : text;
   } catch {
     return null;
   }

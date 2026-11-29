@@ -27,6 +27,9 @@ describe('OSC 52', () => {
     expect(osc52Text(`c;${b64('https://a.example/\x1b[2J')}`)).toBeNull();
     expect(osc52Text(`c;${b64('echo hi\rrm -rf x')}`)).toBeNull();
     expect(osc52Text(`c;${b64('a\tb\r\nc')}`)).toBe('a\tb\nc');
+    expect(osc52Text(`c;${b64('ls\u009b2J')}`)).toBeNull();
+    expect(osc52Text(`c;${b64('https://a.example/\u202ehs.lmth')}`)).toBeNull();
+    expect(osc52Text(`c;${b64('x\u2066y\u2069')}`)).toBeNull();
   });
 });
 
