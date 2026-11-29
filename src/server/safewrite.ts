@@ -4,7 +4,8 @@
  * folder; the file is created with O_EXCL | O_NOFOLLOW (never over one that is there, never through a link at its own name); and right after the file exists the
  * folder must still be the one that was checked and the file must be IN it (same device and inode as `<real folder>/<name>`). When not, what was made is removed
  * (found by its inode, so nothing else is) and the write is refused before a byte of the content goes into it. Not a handle-relative open (Node has no `openat`): the
- * window between the check and the create is closed by the check after it, not by the kernel.
+ * window between the check and the create is closed by the check after it, not by the kernel. Left over: an attacker that swaps the link back to the real folder before the
+ * cleanup finds nothing to remove, and an empty 0600 file with our name (never over an existing one: O_EXCL) stays where the link led.
  */
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, realpathSync, unlinkSync, writeSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -37,16 +38,16 @@ export function writeNewFile(home: string, dirName: string, file: string, conten
     for (let at = 0; at < bytes.length; ) at += writeSync(fd, bytes, at);
     ok = true;
   } finally {
-    closeSync(fd);
     if (!ok) {
       try {
-        // what this call made, wherever the path leads now; never another file
+        // what this call made, wherever the path leads now; never another file (the fd is still open: its inode cannot be reused for another one meanwhile)
         const now = lstatSync(path);
         if (now.ino === made.ino && now.dev === made.dev) unlinkSync(path);
       } catch {
         // gone already
       }
     }
+    closeSync(fd);
   }
   return path;
 }

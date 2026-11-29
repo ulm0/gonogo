@@ -185,7 +185,7 @@ export function createTelegramFiles(options: TelegramFilesOptions): TelegramFile
     } catch (error) {
       // a file that is there (the same message again) is not overwritten; a link at its name is not followed
       const path = join(home, TELEGRAM_FILES_DIR, name);
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST' && (await lstat(path)).isFile()) return { path };
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return (await lstat(path).then((info) => info.isFile(), () => false)) ? { path } : { problem: FAILED };
       if (error instanceof Error && !(error as NodeJS.ErrnoException).code) return { problem: FAILED };
       throw error;
     }
