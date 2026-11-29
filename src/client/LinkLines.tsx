@@ -14,6 +14,8 @@ import { useNow, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import './docking.css';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const REASON_MAX = 200;
 
@@ -82,12 +84,12 @@ function Return({ link, label, onDone }: { link: LinkItem; label: string; onDone
         <label htmlFor={`${id}-why`}>Reason</label>
         <Input id={`${id}-why`} type="text" maxLength={REASON_MAX} value={reason} autoComplete="off" onChange={(e) => setReason(e.target.value)} />
       </div>
-      <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || undefined}>
+      <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
         {label}
-      </button>
-      <button type="button" className="btn" data-kind="quiet" onClick={onDone}>
+      </Button>
+      <Button type="button" data-kind="quiet" onClick={onDone}>
         Cancel
-      </button>
+      </Button>
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -113,9 +115,9 @@ export function LinkLine({ link, dock }: { link: LinkItem; dock: DockView | unde
   return (
     <section className="dk-link" aria-label={`${link.kind === 'mission' ? 'Mission' : 'Task'} ${link.mine} with ${link.peerName}`} data-state={link.state}>
       <p className="dk-link-line">
-        <span className="chip" data-tone={needsReview(link) ? 'amber' : nominal ? 'quiet' : 'go'}>
+        <Badge data-tone={needsReview(link) ? 'amber' : nominal ? 'quiet' : 'go'}>
           {link.role === 'sender' ? 'OUT' : 'IN'}
-        </span>{' '}
+        </Badge>{' '}
         <span>{linkLine(link)}</span>
       </p>
       {(due !== null || progress !== null) && <p className="hint">{[due, progress].filter((x) => x !== null).join(' · ')}</p>}
@@ -136,23 +138,23 @@ export function LinkLine({ link, dock }: { link: LinkItem; dock: DockView | unde
         <div className="dk-link-keys">
           {needsReview(link) && (
             <>
-              <button type="button" className="btn" data-kind="primary" aria-label={`Accept ${link.mine} from ${link.peerName}`} aria-disabled={busy || undefined} onClick={() => run(async () => { await api.acceptLink(link.id); await refreshLinks(); })}>
+              <Button type="button" data-kind="primary" aria-label={`Accept ${link.mine} from ${link.peerName}`} aria-disabled={busy || undefined} onClick={() => run(async () => { await api.acceptLink(link.id); await refreshLinks(); })}>
                 Accept
-              </button>
-              <button type="button" className="btn" aria-label={`Send ${link.mine} back to ${link.peerName}`} onClick={() => setReturning(true)}>
+              </Button>
+              <Button type="button" aria-label={`Send ${link.mine} back to ${link.peerName}`} onClick={() => setReturning(true)}>
                 Send back
-              </button>
+              </Button>
             </>
           )}
           {canReturn(link) && (
-            <button type="button" className="btn" aria-label={`Give ${link.mine} back to ${link.peerName}`} onClick={() => setReturning(true)}>
+            <Button type="button" aria-label={`Give ${link.mine} back to ${link.peerName}`} onClick={() => setReturning(true)}>
               Give back
-            </button>
+            </Button>
           )}
           {canRecall(link) && (
-            <button type="button" className="btn" data-kind="quiet" aria-label={`Withdraw ${link.mine} from ${link.peerName}`} aria-disabled={busy || undefined} onClick={() => run(async () => { await api.recallLink(link.id); await refreshLinks(); })}>
+            <Button type="button" data-kind="quiet" aria-label={`Withdraw ${link.mine} from ${link.peerName}`} aria-disabled={busy || undefined} onClick={() => run(async () => { await api.recallLink(link.id); await refreshLinks(); })}>
               Withdraw
-            </button>
+            </Button>
           )}
         </div>
       )}

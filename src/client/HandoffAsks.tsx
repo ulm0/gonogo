@@ -7,6 +7,7 @@ import { alwaysText, askRows, askText, askTitle } from './dockRules.js';
 import { refreshAsks } from './linksData.js';
 import { useRun } from './WallView.js';
 import { Checkbox } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
 
 export function HandoffNeed({ ask, legend }: { ask: HandoffAsk; legend: string }): ReactElement {
   const id = useId();
@@ -48,12 +49,12 @@ export function HandoffNeed({ ask, legend }: { ask: HandoffAsk; legend: string }
         )}
       </div>
       <div className="go-buttons">
-        <button type="button" className="btn" data-kind="danger" data-size="big" aria-disabled={busy || undefined} aria-label={`NO-GO: do not send this task to ${ask.dockName}`} onClick={() => answer(false)}>
+        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} aria-label={`NO-GO: do not send this task to ${ask.dockName}`} onClick={() => answer(false)}>
           NO-GO
-        </button>
-        <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined} aria-label={`GO: send this task to ${ask.dockName}`} onClick={() => answer(true)}>
+        </Button>
+        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} aria-label={`GO: send this task to ${ask.dockName}`} onClick={() => answer(true)}>
           GO
-        </button>
+        </Button>
       </div>
     </section>
   );

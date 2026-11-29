@@ -30,8 +30,11 @@ p {
   margin: 0;
 }
 
-a {
-  color: inherit;
+/* in the base layer, so a utility on a link (a key that is a link: Button asChild) sets its colour; plain CSS would win over every utility */
+@layer base {
+  a {
+    color: inherit;
+  }
 }
 
 :focus-visible {

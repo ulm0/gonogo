@@ -5,6 +5,7 @@ import type { DockView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 export function KnowledgeAsk({ dock }: { dock: DockView }): ReactElement {
   const id = useId();
@@ -25,9 +26,9 @@ export function KnowledgeAsk({ dock }: { dock: DockView }): ReactElement {
           <label htmlFor={`${id}-q`}>Question</label>
           <Input id={`${id}-q`} type="text" maxLength={300} value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <button type="submit" className="btn" data-kind="primary" aria-label={`Ask ${dock.name}`} aria-disabled={busy || query.trim() === '' || undefined}>
+        <Button type="submit" data-kind="primary" aria-label={`Ask ${dock.name}`} aria-disabled={busy || query.trim() === '' || undefined}>
           {busy ? 'Asking…' : 'Ask'}
-        </button>
+        </Button>
         <p className="hint dk-hint">{dock.name} answers only from the entries and claims its Director marked as shareable with this station, and only if it has the rule on. At most 20 questions an hour.</p>
       </form>
       {error !== null && (

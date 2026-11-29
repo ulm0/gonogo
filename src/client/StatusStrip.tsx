@@ -12,6 +12,7 @@ import { PANELS, useRoomPrefs } from './roomPrefs.js';
 import type { PanelId } from './roomPrefs.js';
 import { showRules, useFeature, useNow, useStore } from './store.js';
 import { MaxQ, Mission, Propellant, Sequence, TMinus } from './WallView.js';
+import { Button } from '@/ui/button.js';
 
 const BLOCK: Readonly<Record<PanelId, () => ReactElement>> = { mission: Mission, sequence: Sequence, tminus: TMinus, maxq: MaxQ, propellant: Propellant };
 
@@ -67,10 +68,10 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
           })}
           {dockText !== null && (
             <span className="lay-anchor">
-              <button type="button" className="btn dock-chip" data-tone={docks.some((d) => d.status === 'down') ? 'amber' : undefined} aria-label={`${dockText}. ${dockChipName(docks)}`} onClick={() => { openRules(DOCKING_ROW.group, DOCKING_ROW.row); showRules(); }}>
+              <Button type="button" className="dock-chip" data-tone={docks.some((d) => d.status === 'down') ? 'amber' : undefined} aria-label={`${dockText}. ${dockChipName(docks)}`} onClick={() => { openRules(DOCKING_ROW.group, DOCKING_ROW.row); showRules(); }}>
                 {docks.map((d) => <span key={d.id} className="led" data-on={d.status === 'ok'} data-kind={d.status === 'ok' ? 'idle' : d.status === 'down' ? 'needs' : 'stopped'} aria-hidden="true" />)}
                 {dockText}
-              </button>
+              </Button>
             </span>
           )}
         </div>

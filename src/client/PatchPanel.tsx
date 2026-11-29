@@ -19,6 +19,7 @@ import { useRun } from './WallView.js';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog.js';
 import './patch.css';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 const SHOW: Record<View, () => void> = {
   room: showRoom,
@@ -185,9 +186,9 @@ export function PatchPanel({ open, onClose, onBrief }: { open: boolean; onClose(
         <div className="patch-head">
           <DialogTitle className="label patch-title leading-normal">PATCH PANEL</DialogTitle>
           {/* a touch screen has no Esc */}
-          <button type="button" className="btn" data-kind="quiet" onClick={onClose}>
+          <Button type="button" data-kind="quiet" onClick={onClose}>
             Close
-          </button>
+          </Button>
         </div>
         <Input
           ref={field}

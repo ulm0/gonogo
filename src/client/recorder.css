@@ -112,8 +112,8 @@
   text-transform: none;
 }
 
-.rc-commit .btn,
-.rc-retry .btn {
+.rc-commit [data-slot=button],
+.rc-retry [data-slot=button] {
   align-self: flex-start;
 }
 

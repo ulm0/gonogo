@@ -12,6 +12,8 @@ import { useRefresh } from './refresh.js';
 import { showRoom } from './store.js';
 import './loop.css';
 import './records.css';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 export function BlackBox(): ReactElement {
   const titleId = useId();
@@ -42,9 +44,9 @@ export function BlackBox(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
           BLACK BOX
         </h1>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <p className="rec-lead">What happened in the room: hires, stops, polls, Redline trips, plan changes, uplink deliveries and configuration changes. Names and ids only, never a message or a secret. Only the server writes it.</p>
       {error !== null && (
@@ -63,9 +65,9 @@ export function BlackBox(): ReactElement {
               <input id={`${titleId}-cmd`} className="lcd rec-command" readOnly value={view.command} spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
             </div>
             <div className="rec-actions">
-              <button type="button" className="btn" onClick={() => void copy()}>
+              <Button type="button" onClick={() => void copy()}>
                 Copy
-              </button>
+              </Button>
             </div>
             {/* the live region below tells a screen reader; this line is for everybody else, and the only word a page without a clipboard gives */}
             {notice !== '' && (
@@ -82,9 +84,9 @@ export function BlackBox(): ReactElement {
                   <time className="rec-when" dateTime={new Date(event.at).toISOString()}>
                     {stampText(event.at)}
                   </time>
-                  <span className="chip rec-kind" data-tone={KIND_CHIPS[event.kind].tone}>
+                  <Badge className="rec-kind" data-tone={KIND_CHIPS[event.kind].tone}>
                     {KIND_CHIPS[event.kind].text}
-                  </span>
+                  </Badge>
                   <span className="rec-text-line">{event.text}</span>
                 </li>
               ))}

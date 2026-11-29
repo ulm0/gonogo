@@ -1,6 +1,7 @@
 /** A key that opens a small panel under (or over) it: the one primitive of the prototype's menus, popovers and strip chips. Closes on Escape, on a press outside and when asked. Radix Popover places it: it flips to the side with room, moves in from an edge and is as tall as the room it has. */
 import { useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { Button } from '@/ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover.js';
 
 interface Props {
@@ -24,8 +25,10 @@ export function Pop({ label, name, dialog, kind = 'quiet', up = false, align = '
   return (
     <span className={`lay-anchor ${className}`.trim()}>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="btn" data-kind={kind} aria-label={name}>
-          {label}
+        <PopoverTrigger asChild>
+          <Button data-kind={kind} aria-label={name}>
+            {label}
+          </Button>
         </PopoverTrigger>
         {open && <div className="lay-scrim" aria-hidden="true" onClick={() => setOpen(false)} />}
         <PopoverContent

@@ -15,6 +15,7 @@ import { showRoom, useStore } from './store.js';
 import './loop.css';
 import './records.css';
 import { Textarea } from '@/ui/textarea.js';
+import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -82,9 +83,9 @@ export function PlotBoard(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
           PLOT BOARD
         </h1>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <p className="rec-lead">The one current plan of the room. Every agent can read it; only FLIGHT, the boss, and you can write it. It is not the Flight Plan (tasks) or the Mission Log (what agents learned).</p>
       <form
@@ -126,12 +127,11 @@ export function PlotBoard(): ReactElement {
           </p>
         )}
         <div className="rec-actions">
-          <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || mode !== 'edited' || undefined}>
+          <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || mode !== 'edited' || undefined}>
             {busy ? 'Saving…' : 'Save'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
             data-size="big"
             data-kind="quiet"
             aria-disabled={server === null || mode === 'clean' || undefined}
@@ -143,7 +143,7 @@ export function PlotBoard(): ReactElement {
             }}
           >
             {mode === 'stale' ? 'Load the latest' : 'Discard typing'}
-          </button>
+          </Button>
         </div>
       </form>
       <p className="sr-only" role="status">

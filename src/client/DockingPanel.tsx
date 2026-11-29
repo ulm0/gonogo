@@ -26,6 +26,8 @@ import './uplink.css';
 import './docking.css';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const selectAll = (event: { currentTarget: HTMLInputElement }): void => event.currentTarget.select();
@@ -156,12 +158,12 @@ function Form({ mode, onDone, onMade, onNotice }: { mode: Mode; onDone(): void; 
         </p>
       )}
       <div className="win-actions">
-        <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
           {busy ? 'Working…' : mode === 'code' ? 'Make code' : 'Pair'}
-        </button>
-        <button type="button" className="btn" data-size="big" data-kind="quiet" onClick={onDone}>
+        </Button>
+        <Button type="button" data-size="big" data-kind="quiet" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -182,12 +184,12 @@ function CodePanel({ made, now, onDone, onNotice }: { made: DockCode; now: numbe
       {made.warning !== undefined && <p className="error">{made.warning}</p>}
       <Input ref={field} readOnly className="up-value" aria-label="Docking code" value={made.code} spellCheck={false} onFocus={selectAll} />
       <div className="up-keys">
-        <button type="button" className="btn" onClick={() => void copyText(made.code).then((ok) => onNotice(ok ? 'Code copied.' : 'Could not copy. Select the code and copy it.'))}>
+        <Button type="button" onClick={() => void copyText(made.code).then((ok) => onNotice(ok ? 'Code copied.' : 'Could not copy. Select the code and copy it.'))}>
           Copy code
-        </button>
-        <button type="button" className="btn" data-kind="primary" onClick={onDone}>
+        </Button>
+        <Button type="button" data-kind="primary" onClick={onDone}>
           I have it
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -213,9 +215,9 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
       <div className="win-main">
         <h3 className="win-name">
           {dock.name}{' '}
-          <span className="chip" data-tone={toneOf(dock)}>
+          <Badge data-tone={toneOf(dock)}>
             {wordOf(dock)}
-          </span>
+          </Badge>
         </h3>
         <p className="win-to">{dock.url}</p>
       </div>
@@ -231,10 +233,10 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
                 <span className="dk-name">
                   {agent.name}@{dock.name}
                 </span>
-                <span className="chip" data-tone={agent.state === 'working' ? 'go' : agent.state === 'needs_you' ? 'amber' : 'quiet'}>
+                <Badge data-tone={agent.state === 'working' ? 'go' : agent.state === 'needs_you' ? 'amber' : 'quiet'}>
                   {agent.state.replace('_', ' ')}
-                </span>
-                {agent.boss && <span className="chip" data-tone="quiet">boss</span>}
+                </Badge>
+                {agent.boss && <Badge data-tone="quiet">boss</Badge>}
                 <span className="dk-role">{agent.role}</span>
               </li>
             ))}
@@ -245,12 +247,12 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
       <OutboundBlock dock={dock} />
       <KnowledgeAsk dock={dock} />
       <div className="win-buttons">
-        <button type="button" className="btn" aria-label={`Change the address of ${dock.name}`} aria-disabled={busy || undefined} onClick={() => { setUrl(dock.url); setEditing(!editing); }}>
+        <Button type="button" aria-label={`Change the address of ${dock.name}`} aria-disabled={busy || undefined} onClick={() => { setUrl(dock.url); setEditing(!editing); }}>
           Change address
-        </button>
-        <button type="button" ref={key} className="btn" data-kind="danger" aria-label={`Undock ${dock.name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+        </Button>
+        <Button type="button" ref={key} data-kind="danger" aria-label={`Undock ${dock.name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
           Undock
-        </button>
+        </Button>
       </div>
       {editing && (
         <div className="win-confirm" role="group" aria-label={`Address of ${dock.name}`}>
@@ -258,12 +260,11 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
           <Input id={`addr-${dock.id}`} value={url} spellCheck={false} aria-invalid={problem !== undefined} onChange={(e) => setUrl(e.target.value)} />
           {problem !== undefined && <p className="error">{problem}</p>}
           <p className="hint">Where this station calls {dock.name}. The dock stays: its name and its secret do not change. If it lives in another room of that station, end the address with /r/&lt;room&gt;. Its name has to be allowed there (--allow-host).</p>
-          <button type="button" className="btn" onClick={() => setEditing(false)}>
+          <Button type="button" onClick={() => setEditing(false)}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
             data-kind="primary"
             aria-disabled={busy || problem !== undefined || url.trim() === dock.url || undefined}
             onClick={() => {
@@ -276,7 +277,7 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
             }}
           >
             Save address
-          </button>
+          </Button>
         </div>
       )}
       {confirming && (
@@ -284,12 +285,11 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
           <p>
             <strong>Undock {dock.name}?</strong> Its agents can no longer write to yours and yours cannot write to theirs. Dock again with a new code.
           </p>
-          <button type="button" className="btn" ref={keep} onClick={() => setConfirming(false)}>
+          <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
             Keep
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
             data-kind="primary"
             aria-disabled={busy || undefined}
             onClick={() => {
@@ -298,7 +298,7 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
             }}
           >
             Undock
-          </button>
+          </Button>
         </div>
       )}
       {error !== null && (
@@ -331,12 +331,12 @@ export function DockingPanel(): ReactElement {
         <h2 id={titleId} className="disp loop-title up-title">
           DOCKING
         </h2>
-        <button type="button" ref={add} className="btn" data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setMode('code')}>
+        <Button type="button" ref={add} data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setMode('code')}>
           Make a code
-        </button>
-        <button type="button" className="btn" aria-disabled={full || undefined} onClick={() => !full && setMode('pair')}>
+        </Button>
+        <Button type="button" aria-disabled={full || undefined} onClick={() => !full && setMode('pair')}>
           Pair
-        </button>
+        </Button>
       </header>
       {docking.station !== '' && (
         <p className="dk-station">
@@ -387,9 +387,9 @@ export function HandOff({ task, willMove, onNotice, onClose }: { task: Task; wil
     return (
       <p className="hint" role="status">
         No station is docked any more.{' '}
-        <button type="button" className="btn" data-kind="quiet" onClick={onClose}>
+        <Button type="button" data-kind="quiet" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </p>
     );
   }
@@ -440,12 +440,12 @@ export function HandOff({ task, willMove, onNotice, onClose }: { task: Task; wil
         </NativeSelect>
       </div>
       <OfferTermsFields id={id} station={dock.name} terms={terms} problems={problems} onChange={setTerms} />
-      <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || undefined}>
+      <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
         {busy ? 'Handing off…' : 'Hand off'}
-      </button>
-      <button type="button" className="btn" data-kind="quiet" onClick={onClose}>
+      </Button>
+      <Button type="button" data-kind="quiet" onClick={onClose}>
         Cancel
-      </button>
+      </Button>
       <p className="hint dk-hint">Copies the task to that station&rsquo;s board and marks it done here.</p>
       {error !== null && (
         <p className="error" role="alert">

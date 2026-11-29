@@ -1,0 +1,1 @@
+- Every key and chip of the app, and of the login and rooms pages the server writes, is shadcn/ui's Button or Badge now, drawn in the Instrument's look (the class lists in `src/shared/controls.ts`). They look and work as before.

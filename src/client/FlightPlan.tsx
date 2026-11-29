@@ -26,6 +26,8 @@ import './docking.css';
 import { Input } from '@/ui/input.js';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const isField = (name: unknown): name is Field => typeof name === 'string' && (FIELDS as readonly string[]).includes(name);
@@ -153,12 +155,12 @@ function TaskForm({ onDone }: { onDone(): void }): ReactElement {
         </p>
       )}
       <div className="plan-actions">
-        <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
           {busy ? 'Adding…' : 'Add task'}
-        </button>
-        <button type="button" className="btn" data-size="big" data-kind="quiet" onClick={onDone}>
+        </Button>
+        <Button type="button" data-size="big" data-kind="quiet" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -229,14 +231,14 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
           {task.title}
         </h3>
         {task.missionId !== undefined && (
-          <button type="button" className="chip plan-mission" data-tone="quiet" aria-label={`Mission ${nameOf(missions, task.missionId)}: open it`} onClick={() => { selectMission(task.missionId ?? null); showMissions(); }}>
+          <Badge asChild><button type="button" className="plan-mission" data-tone="quiet" aria-label={`Mission ${nameOf(missions, task.missionId)}: open it`} onClick={() => { selectMission(task.missionId ?? null); showMissions(); }}>
             {nameOf(missions, task.missionId)}
-          </button>
+          </button></Badge>
         )}
         {task.handedOff !== undefined && taskLinks.length === 0 && (
-          <span className="chip dk-handed" data-tone="quiet">
+          <Badge className="dk-handed" data-tone="quiet">
             HANDED OFF · {task.handedOff}
-          </span>
+          </Badge>
         )}
         <LinkLines links={taskLinks} />
         <details className="plan-more">
@@ -253,9 +255,9 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
         </details>
         <div className="plan-moves" role="group" aria-label={`Move ${task.id}`}>
           {COLUMNS.filter((c) => c.status !== task.status).map((c) => (
-            <button key={c.status} type="button" className="btn" aria-label={`Move ${task.id} to ${c.label.toLowerCase()}`} aria-disabled={busy || undefined} onClick={() => move(c.status)}>
+            <Button key={c.status} type="button" aria-label={`Move ${task.id} to ${c.label.toLowerCase()}`} aria-disabled={busy || undefined} onClick={() => move(c.status)}>
               {c.label}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="field plan-assign">
@@ -308,21 +310,20 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
           (handing ? (
             <HandOff task={task} willMove={willMove} onNotice={onNotice} onClose={() => setHanding(false)} />
           ) : (
-            <button type="button" ref={hand} className="btn" aria-label={`Hand off ${task.id} to another station`} aria-disabled={busy || undefined} onClick={() => setHanding(true)}>
+            <Button type="button" ref={hand} aria-label={`Hand off ${task.id} to another station`} aria-disabled={busy || undefined} onClick={() => setHanding(true)}>
               Hand off
-            </button>
+            </Button>
           ))}
         {confirming ? (
           <div className="plan-confirm flood" data-tone="nogo" role="group" aria-label={`Remove ${task.id}?`}>
             <p>
               <strong>Remove {task.id}?</strong> Its history goes with it.
             </p>
-            <button type="button" className="btn" ref={keep} onClick={() => setConfirming(false)}>
+            <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
               Keep
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn"
               data-kind="primary"
               aria-disabled={busy || undefined}
               onClick={() => {
@@ -331,12 +332,12 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
               }}
             >
               Remove
-            </button>
+            </Button>
           </div>
         ) : (
-          <button type="button" ref={del} className="btn plan-remove" data-kind="danger" aria-label={`Remove ${task.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+          <Button type="button" ref={del} className="plan-remove" data-kind="danger" aria-label={`Remove ${task.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
             Remove
-          </button>
+          </Button>
         )}
         {error !== null && (
           <p className="error" role="alert">
@@ -377,12 +378,12 @@ export function FlightPlan(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title plan-heading">
           FLIGHT PLAN
         </h1>
-        <button type="button" className="btn" data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setCreating(true)}>
+        <Button type="button" data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setCreating(true)}>
           New task
-        </button>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        </Button>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       {full && <p className="hint">The board holds {TASKS_OPEN_MAX} open tasks. Finish or remove one to add another.</p>}
       {creating && <TaskForm onDone={done} />}

@@ -56,5 +56,7 @@ describe('the controls of the page', () => {
     expect(tags(text, 'select'), file).toEqual([]);
     for (const area of tags(text, 'textarea')) expect(area, file).toMatch(/\bhg-text\b/);
     for (const area of tags(text, 'Textarea')) expect(area, file).toMatch(/variant="field"/);
+    // keys and chips are ui/button and ui/badge (or lend their look with asChild), never the old class
+    for (const m of text.matchAll(/className="([^"]*)"/g)) expect(m[1].split(/\s+/), file).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(btn|chip)$/)]));
   });
 });

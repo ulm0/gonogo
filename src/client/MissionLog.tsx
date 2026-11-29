@@ -22,6 +22,8 @@ import './loop.css';
 import './log.css';
 import { Input } from '@/ui/input.js';
 import { Textarea } from '@/ui/textarea.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 /** What the left column shows: the search and its rows, the Star Chart, or the Star Chart as lists. */
 type Lens = 'entries' | 'chart' | 'links';
@@ -39,9 +41,9 @@ function Tags({ tags }: { tags: readonly string[] }): ReactElement | null {
   return (
     <span className="log-tags">
       {tags.map((tag) => (
-        <span key={tag} className="chip" data-tone="quiet">
+        <Badge key={tag} data-tone="quiet">
           {tag}
-        </span>
+        </Badge>
       ))}
     </span>
   );
@@ -54,9 +56,9 @@ function AnchorChip({ state }: { state: LogAnchorState | undefined }): ReactElem
   if (state === undefined) return null;
   const chip = ANCHOR_CHIPS[state.state];
   return (
-    <span className="chip" data-tone={chip.tone} title={state.note}>
+    <Badge data-tone={chip.tone} title={state.note}>
       {state.state === 'ok' ? chip.text : `${chip.text}: ${state.note}`}
-    </span>
+    </Badge>
   );
 }
 
@@ -170,12 +172,12 @@ function EntryForm({ entry, onDone }: { entry: LogEntry | null; onDone(saved: Lo
         </p>
       )}
       <div className="log-actions">
-        <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
           {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="btn" data-size="big" data-kind="quiet" onClick={() => onDone(null)}>
+        </Button>
+        <Button type="button" data-size="big" data-kind="quiet" onClick={() => onDone(null)}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -215,18 +217,17 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
       <pre className="log-body">{entry.body}</pre>
       <ShareMarks kind="log" id={entry.id} label="Stations that may ask for this entry" />
       <div className="log-actions">
-        <button type="button" className="btn" onClick={onEdit}>
+        <Button type="button" onClick={onEdit}>
           Edit
-        </button>
+        </Button>
         {anchorsOn && entry.anchors !== undefined && (
-          <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => void run(async () => onChanged(await api.recheckLogEntry(entry.id)))}>
+          <Button type="button" aria-disabled={busy || undefined} onClick={() => void run(async () => onChanged(await api.recheckLogEntry(entry.id)))}>
             Recheck
-          </button>
+          </Button>
         )}
         {(entry.anchors?.length ?? 0) > 0 && (
-          <button
+          <Button
             type="button"
-            className="btn"
             data-kind="quiet"
             aria-describedby={`${titleId}-promote`}
             aria-disabled={busy || undefined}
@@ -239,19 +240,18 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
             }
           >
             Promote to a claim
-          </button>
+          </Button>
         )}
         {confirming ? (
           <div className="log-confirm flood" data-tone="nogo" role="group" aria-label={`Delete ${entry.id}?`}>
             <p>
               <strong>Delete {entry.id}?</strong> The file goes with it.
             </p>
-            <button type="button" className="btn" ref={keep} onClick={() => setConfirming(false)}>
+            <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
               Keep
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn"
               data-kind="primary"
               aria-disabled={busy || undefined}
               onClick={() => {
@@ -263,16 +263,16 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
               }}
             >
               Delete
-            </button>
+            </Button>
           </div>
         ) : (
-          <button type="button" ref={del} className="btn" data-kind="danger" aria-label={`Delete ${entry.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+          <Button type="button" ref={del} data-kind="danger" aria-label={`Delete ${entry.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
             Delete
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn" data-kind="quiet" onClick={onClose}>
+        <Button type="button" data-kind="quiet" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
       {(entry.anchors?.length ?? 0) > 0 && (
         <p className="hint" id={`${titleId}-promote`}>
@@ -449,17 +449,17 @@ export function MissionLog(): ReactElement {
         </h1>
         <div className="chart-lens" role="group" aria-label="Show the log as">
           {LENSES.map((l) => (
-            <button key={l.lens} type="button" className="btn" data-kind="quiet" aria-pressed={lens === l.lens} onClick={() => setLens(l.lens)}>
+            <Button key={l.lens} type="button" data-kind="quiet" aria-pressed={lens === l.lens} onClick={() => setLens(l.lens)}>
               {l.label}
-            </button>
+            </Button>
           ))}
         </div>
-        <button type="button" className="btn" data-kind="primary" onClick={() => setMode('new')}>
+        <Button type="button" data-kind="primary" onClick={() => setMode('new')}>
           New entry
-        </button>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        </Button>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <div className="log-cols" data-lens={lens}>
         <div className="log-list">

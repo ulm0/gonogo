@@ -60,7 +60,7 @@ describe('the Commissioning card, as a newcomer meets it', () => {
   });
 
   it('has the security note and the docs as keys, not as bare text', () => {
-    expect(rules).toMatch(/<summary className="btn" data-kind="quiet">\s*Show the note\s*<\/summary>/);
-    expect(rules).toMatch(/<a className="btn" data-kind="quiet" href=\{DOCS_URL\}[^>]*>\s*Read the docs\s*<\/a>/);
+    expect(rules).toMatch(/<Button asChild><summary data-kind="quiet">\s*Show the note\s*<\/summary>/);
+    expect(rules).toMatch(/<Button asChild><a data-kind="quiet" href=\{DOCS_URL\}[^>]*>\s*Read the docs\s*<\/a>/);
   });
 });

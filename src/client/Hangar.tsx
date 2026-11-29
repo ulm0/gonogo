@@ -19,6 +19,8 @@ import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -44,18 +46,18 @@ export function WorkspaceHead({ title, current, id, heading }: { title: string; 
         </NativeSelect>
       </div>
       <nav className="hg-tabs" aria-label="Files and git">
-        <button type="button" className="btn" data-kind={current === 'hangar' ? 'primary' : 'quiet'} aria-current={current === 'hangar' ? 'page' : undefined} onClick={showHangar}>
+        <Button type="button" data-kind={current === 'hangar' ? 'primary' : 'quiet'} aria-current={current === 'hangar' ? 'page' : undefined} onClick={showHangar}>
           Files
-        </button>
+        </Button>
         {recorderOn && (
-        <button type="button" className="btn" data-kind={current === 'recorder' ? 'primary' : 'quiet'} aria-current={current === 'recorder' ? 'page' : undefined} onClick={showRecorder}>
+        <Button type="button" data-kind={current === 'recorder' ? 'primary' : 'quiet'} aria-current={current === 'recorder' ? 'page' : undefined} onClick={showRecorder}>
           Git
-        </button>
+        </Button>
         )}
       </nav>
-      <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+      <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
         Room
-      </button>
+      </Button>
     </header>
   );
 }
@@ -105,9 +107,9 @@ function Tree({ path, depth, dirs, expanded, current, onToggle, onOpen }: TreePr
         <li key={entry.name}>
           <span className="hg-item hg-link" style={indent}>
             {entry.name}
-            <span className="chip" data-tone="quiet">
+            <Badge data-tone="quiet">
               link
-            </span>
+            </Badge>
           </span>
         </li>
       );
@@ -347,9 +349,8 @@ function Files({ agent }: { agent: string }): ReactElement {
     <div className="hg-cols">
       <div className="hg-side module">
         <div className="hg-tools">
-          <button
+          <Button
             type="button"
-            className="btn"
             data-kind="quiet"
             aria-expanded={creating !== null}
             onClick={() => {
@@ -358,10 +359,10 @@ function Files({ agent }: { agent: string }): ReactElement {
             }}
           >
             New file
-          </button>
-          <button type="button" className="btn" data-kind="quiet" onClick={() => expanded.forEach((p) => void load(p))}>
+          </Button>
+          <Button type="button" data-kind="quiet" onClick={() => expanded.forEach((p) => void load(p))}>
             Refresh
-          </button>
+          </Button>
         </div>
         {creating !== null && (
           <form
@@ -398,9 +399,9 @@ function Files({ agent }: { agent: string }): ReactElement {
                 </span>
               )}
             </div>
-            <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || undefined}>
+            <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
               Create
-            </button>
+            </Button>
           </form>
         )}
         <ul className="hg-list hg-root">
@@ -412,12 +413,12 @@ function Files({ agent }: { agent: string }): ReactElement {
           <div className="flood hg-ask" data-tone="amber" role="alert">
             <p>{`${file?.path ?? 'This file'} has changes that are not saved.`}</p>
             <div className="hg-row">
-              <button type="button" className="btn" data-kind="danger" onClick={() => void read(pending)}>
+              <Button type="button" data-kind="danger" onClick={() => void read(pending)}>
                 Discard and open {pending}
-              </button>
-              <button type="button" className="btn" data-kind="quiet" onClick={() => setPending(null)}>
+              </Button>
+              <Button type="button" data-kind="quiet" onClick={() => setPending(null)}>
                 Keep editing
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -425,9 +426,9 @@ function Files({ agent }: { agent: string }): ReactElement {
           <div className="error hg-problem" role="alert">
             <p>{problem.text}</p>
             {problem.conflict && file !== null && (
-              <button type="button" className="btn" onClick={() => void read(file.path)}>
+              <Button type="button" onClick={() => void read(file.path)}>
                 Discard my changes and reload
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -437,16 +438,16 @@ function Files({ agent }: { agent: string }): ReactElement {
           <>
             <div className="hg-bar">
               <h2 className="hg-path">{file.path}</h2>
-              <span className="chip" data-tone={dirty ? 'amber' : 'quiet'} role="status">
+              <Badge data-tone={dirty ? 'amber' : 'quiet'} role="status">
                 {dirty ? 'Unsaved changes' : saved ? 'Saved' : file.locked !== null ? 'Read-only' : 'No changes'}
-              </span>
+              </Badge>
               <span className="hg-size">{`${lines} ${lines === 1 ? 'line' : 'lines'}`}</span>
-              <button type="button" className="btn" data-kind="primary" aria-disabled={!dirty || busy || undefined} onClick={() => dirty && void save()}>
+              <Button type="button" data-kind="primary" aria-disabled={!dirty || busy || undefined} onClick={() => dirty && void save()}>
                 Save
-              </button>
-              <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => void read(file.path)}>
+              </Button>
+              <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => void read(file.path)}>
                 {dirty ? 'Discard changes' : 'Reload'}
-              </button>
+              </Button>
             </div>
             {file.locked !== null && <p className="hint">{file.locked}</p>}
             <div className="hg-ed" style={{ '--digits': digits } as CSSProperties}>

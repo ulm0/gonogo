@@ -9,6 +9,7 @@ import { pushTest } from './api.js';
 import { PUSH_TEXT } from './push.js';
 import { disablePush, enablePush, removeDevice, usePushStatus } from './push-browser.js';
 import { Checkbox } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
 
 export function PushBlock(): ReactElement {
   const id = useId();
@@ -28,9 +29,8 @@ export function PushBlock(): ReactElement {
         <Checkbox id={`${id}-snippet`} checked={snippet} disabled={on || blocked} onChange={(e) => setSnippet(e.target.checked)} />
         <label htmlFor={`${id}-snippet`}>Show who it is from and the first words on the lock screen</label>
       </div>
-      <button
+      <Button
         type="button"
-        className="btn"
         aria-pressed={on}
         aria-disabled={blocked || undefined}
         onClick={() => {
@@ -41,7 +41,7 @@ export function PushBlock(): ReactElement {
         }}
       >
         {on ? 'Turn push off for this device' : 'Turn push on for this device'}
-      </button>
+      </Button>
       {note !== '' && (
         <p className="error" role="alert">
           {note}
@@ -56,12 +56,12 @@ export function PushBlock(): ReactElement {
                 {d.id === mine ? ' (this device)' : ''}
                 {d.snippet ? ', shows the text' : ''}
               </span>
-              <button type="button" className="btn" data-kind="quiet" aria-label={`Send a test to ${d.name}`} onClick={() => void pushTest(d.id).then((r) => say(r.ok ? `Test sent to ${d.name}.` : `Test not delivered: ${r.note}.`), (e: unknown) => say(e instanceof Error ? e.message : 'The test failed.'))}>
+              <Button type="button" data-kind="quiet" aria-label={`Send a test to ${d.name}`} onClick={() => void pushTest(d.id).then((r) => say(r.ok ? `Test sent to ${d.name}.` : `Test not delivered: ${r.note}.`), (e: unknown) => say(e instanceof Error ? e.message : 'The test failed.'))}>
                 Test
-              </button>
-              <button type="button" className="btn" data-kind="danger" aria-label={`Remove ${d.name}`} onClick={() => void removeDevice(d.id)}>
+              </Button>
+              <Button type="button" data-kind="danger" aria-label={`Remove ${d.name}`} onClick={() => void removeDevice(d.id)}>
                 Remove
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

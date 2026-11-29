@@ -341,9 +341,9 @@
   color: var(--text);
 }
 
-.staff-install .btn,
-.staff-keys .btn,
-.staff-key-row .btn {
+.staff-install [data-slot=button],
+.staff-keys [data-slot=button],
+.staff-key-row [data-slot=button] {
   min-height: 44px;
 }
 
@@ -505,7 +505,7 @@
   margin-top: auto;
 }
 
-.staff .btn.staff-go {
+.staff [data-slot=button].staff-go {
   width: 100%;
   padding: 8px 16px;
   line-height: 1.3;
@@ -513,7 +513,7 @@
 }
 
 /* Bypass is about to run without asking: the key turns raspberry (tint, edge and text), still a key. */
-.staff .btn.staff-go[data-tone='nogo']:not([aria-disabled='true']) {
+.staff [data-slot=button].staff-go[data-tone='nogo']:not([aria-disabled='true']) {
   border-color: var(--nogo);
   background: var(--nogo-tint);
   color: var(--nogo-text);
@@ -524,11 +524,11 @@
   gap: 8px;
 }
 
-.staff-actions .btn {
+.staff-actions [data-slot=button] {
   flex: 1 1 0;
 }
 
-.staff-actions .btn:last-child:not(:first-child) {
+.staff-actions [data-slot=button]:last-child:not(:first-child) {
   flex-grow: 1.6;
 }
 

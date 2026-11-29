@@ -9,6 +9,8 @@ import type { ProjectFolderCheck, ProjectFolderView } from '../shared/protocol.j
 import * as api from './api.js';
 import { bossNeedsRestart, sourceText } from './projectFolderModel.js';
 import { Input } from '@/ui/input.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -102,9 +104,9 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
         <>
           <p className="pf-now">
             <code className="pf-dir">{view.dir}</code>
-            <span className="chip" data-tone="quiet">
+            <Badge data-tone="quiet">
               {sourceText(view.source)}
-            </span>
+            </Badge>
           </p>
           {typeof view.warning === 'string' && view.warning !== '' && (
             <p className="flood pf-warning" data-tone="amber" role="note">
@@ -117,9 +119,9 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
               <p>
                 {view.boss.name} runs in <code>{view.boss.dir}</code>. A restart puts it in <code>{view.dir}</code>.
               </p>
-              <button type="button" className="btn" data-kind="primary" aria-disabled={busy || undefined} onClick={restartBoss}>
+              <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={restartBoss}>
                 Restart the boss now
-              </button>
+              </Button>
             </div>
           )}
           {restarted !== null && (
@@ -131,17 +133,16 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
             <form className="pf-editor" onSubmit={submit} aria-label="Change the project folder">
               <Input id={id} type="text" autoComplete="off" spellCheck={false} aria-label="Folder" placeholder="the whole path, e.g. /home/you/project" value={text} onChange={(e) => setText(e.target.value)} />
               <div className="rules-keys">
-                <button type="submit" className="btn" data-kind="primary" aria-label="Set the project folder" aria-disabled={busy || text.trim() === '' || undefined}>
+                <Button type="submit" data-kind="primary" aria-label="Set the project folder" aria-disabled={busy || text.trim() === '' || undefined}>
                   Set
-                </button>
+                </Button>
                 {view.source === 'set' && (
-                  <button type="button" className="btn" aria-label="Reset the project folder" aria-disabled={busy || undefined} onClick={() => send(null)}>
+                  <Button type="button" aria-label="Reset the project folder" aria-disabled={busy || undefined} onClick={() => send(null)}>
                     Reset
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
-                  className="btn"
                   data-kind="quiet"
                   onClick={() => {
                     setEditing(false);
@@ -149,7 +150,7 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
                   }}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
               {check !== null && check.ok === false && check.reason !== undefined && (
                 <p className="error" role="status">
@@ -169,9 +170,8 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
             </form>
           ) : (
             <>
-              <button
+              <Button
                 type="button"
-                className="btn"
                 data-kind="quiet"
                 aria-label="Change the project folder"
                 onClick={() => {
@@ -181,7 +181,7 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
                 }}
               >
                 Change
-              </button>
+              </Button>
               {error !== null && (
                 <p className="error" role="alert">
                   {error}

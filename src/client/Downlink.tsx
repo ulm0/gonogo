@@ -16,6 +16,8 @@ import { showRoom, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import './loop.css';
 import './downlink.css';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 /** The view draws at most this many rows; unread ones come first, so the rows left out are old read ones. */
 const MAX_ROWS = 100;
@@ -53,9 +55,9 @@ function Row({ item, agents, now, open, stop, onToggle, onFocus, onRead, onArchi
           <div className="dl-head">
             {lamp}
             <span className="dl-when">{whenText(item.at, now)}</span>
-            <span className="chip dl-who" data-tone={EVENT_CHIPS[item.kind].tone}>
+            <Badge className="dl-who" data-tone={EVENT_CHIPS[item.kind].tone}>
               {EVENT_CHIPS[item.kind].text}
-            </span>
+            </Badge>
             <span className="dl-text">{title}</span>
           </div>
         )}
@@ -70,14 +72,14 @@ function Row({ item, agents, now, open, stop, onToggle, onFocus, onRead, onArchi
         )}
         <div className="dl-actions">
           {unread && (
-            <button type="button" className="btn" aria-label={`Mark read: ${title}`} onClick={onRead}>
+            <Button type="button" aria-label={`Mark read: ${title}`} onClick={onRead}>
               Mark read
-            </button>
+            </Button>
           )}
           {!item.archived && (
-            <button type="button" className="btn" aria-label={`Archive: ${title}`} onClick={onArchive}>
+            <Button type="button" aria-label={`Archive: ${title}`} onClick={onArchive}>
               Archive
-            </button>
+            </Button>
           )}
         </div>
       </article>
@@ -179,19 +181,19 @@ export function Downlink(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title dl-heading">
           DOWNLINK
         </h1>
-        <span className="chip" data-tone={view.unread > 0 ? 'amber' : 'quiet'}>
+        <Badge data-tone={view.unread > 0 ? 'amber' : 'quiet'}>
           {unreadText(view.unread)}
-        </span>
+        </Badge>
         <div className="loop-filters" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
-            <button key={id} type="button" className="btn loop-filter" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+            <Button key={id} type="button" className="loop-filter" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
               {label} <span className="loop-count">{counts[id]}</span>
-            </button>
+            </Button>
           ))}
         </div>
-        <button
+        <Button
           type="button"
-          className="btn loop-filter"
+          className="loop-filter"
           aria-disabled={view.unread === 0 || undefined}
           onClick={() => {
             if (view.unread === 0) return;
@@ -202,10 +204,10 @@ export function Downlink(): ReactElement {
           }}
         >
           Mark all read
-        </button>
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        </Button>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       <p className="hint dl-keys">Keys: j and k move, e archives, r replies.</p>
       {error !== null && (

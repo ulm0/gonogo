@@ -56,7 +56,7 @@ describe('every way the page reaches the server keeps the prefix', () => {
   it('the top bar has the Rooms key and the version in every room; no version in a corner', () => {
     const app = text('App.tsx');
     const bar = text('TopBar.tsx');
-    expect(bar).toMatch(/<a className="btn"[^>]*href=\{ROOMS_PATH\}>\s*Rooms/);
+    expect(bar).toMatch(/<Button asChild><a [^>]*href=\{ROOMS_PATH\}>\s*Rooms/);
     expect(bar).toMatch(/<\/h1>\s*<VersionButton[^>]*\/>/);
     expect(app).not.toMatch(/VersionCorner/);
     expect(app).toMatch(/<RolloutStrip \/>\s*<OtherRoomStrip \/>/);

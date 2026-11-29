@@ -11,6 +11,8 @@ import { briefSentText } from './wording.js';
 import './loop.css';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 /** The loop draws at most this many rows; the store keeps more. */
 const MAX_ROWS = 100;
@@ -85,9 +87,9 @@ export function Reply({
           if (enterSends(event)) void send(event);
         }}
       />
-      <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || text.trim() === '' || kind === 'too_long'}>
+      <Button type="submit" data-kind="primary" aria-disabled={busy || text.trim() === '' || kind === 'too_long'}>
         {busy ? 'Sending…' : 'Send'}
-      </button>
+      </Button>
       <p id={`${id}-long`} className={long?.tone === 'danger' ? 'error loop-result' : 'hint loop-result'}>
         {long?.text}
       </p>
@@ -124,9 +126,9 @@ function Row({
           <span className="loop-subject">{subjectOf(item)}</span>
           {note !== '' && <span className="loop-note">{note}</span>}
         </span>
-        <span className="chip loop-chip" data-tone={chip.tone}>
+        <Badge className="loop-chip" data-tone={chip.tone}>
           {chip.text}
-        </span>
+        </Badge>
       </button>
       {open && (
         <div className="loop-open">
@@ -136,14 +138,14 @@ function Row({
           </p>
           {toYou && <Reply item={item} agents={agents} />}
           {sender !== null && (
-            <button
+            <Button
               type="button"
-              className="btn loop-console"
+              className="loop-console"
               data-kind="quiet"
               onClick={() => onSelect(sender)}
             >
               Open {legendOf(sender, agents)}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -184,16 +186,16 @@ export function Loop({
         </h1>
         <div className="loop-filters" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
-            <button
+            <Button
               key={id}
               type="button"
-              className="btn loop-filter"
+              className="loop-filter"
               data-kind={filter === id ? 'primary' : 'quiet'}
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
             >
               {label} <span className="loop-count">{counts[id]}</span>
-            </button>
+            </Button>
           ))}
         </div>
         {onAgent !== undefined && (
@@ -210,9 +212,9 @@ export function Loop({
             </NativeSelect>
           </label>
         )}
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={onClose}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={onClose}>
           Room
-        </button>
+        </Button>
       </header>
       <div className="loop-scroll module">
         {rows.length === 0 ? (
@@ -259,9 +261,9 @@ export function ConsoleTraffic({
     <section className="loop-traffic" aria-label={`Comm loop of ${who}`}>
       <div className="loop-traffic-head">
         <h2 className="label">Comm loop · {who}</h2>
-        <button type="button" className="btn loop-link" data-kind="quiet" onClick={onOpenLoop}>
+        <Button type="button" className="loop-link" data-kind="quiet" onClick={onOpenLoop}>
           All traffic
-        </button>
+        </Button>
       </div>
       {rows.length === 0 ? (
         <p className="loop-traffic-empty">No traffic yet.</p>
@@ -274,9 +276,9 @@ export function ConsoleTraffic({
                 <span className="loop-time">{clockOf(item.at)}</span>
                 <span className="loop-route">{routeText(item, agents)}</span>
                 <span className="loop-traffic-subject">{subjectOf(item)}</span>
-                <span className="chip loop-chip" data-tone={chip.tone}>
+                <Badge className="loop-chip" data-tone={chip.tone}>
                   {chip.text}
-                </span>
+                </Badge>
               </li>
             );
           })}

@@ -105,9 +105,9 @@ describe('the chips', () => {
     publishModelDefaults(defaults);
     const out = renderToString(createElement(DetailChips, { agent: agent({ position: 'fido', effort: 'xhigh' }) })).replace(/<!-- -->/g, '');
     expect(out).toContain('role="group"');
-    expect(out).toMatch(/data-tone="quiet" data-detail="engine">Claude Code</);
+    expect(out).toMatch(/data-tone="quiet" data-detail="engine"[^>]*>Claude Code</);
     expect(out).toMatch(/data-detail="model"[^>]*>opus · position default</);
-    expect(out).toMatch(/data-detail="effort">effort xhigh</);
+    expect(out).toMatch(/data-detail="effort"[^>]*>effort xhigh</);
   });
 
   it('draw no model chip when nothing sets one and no effort chip when none is stored', () => {
@@ -120,8 +120,8 @@ describe('the chips', () => {
 
   it('the room\'s effort has its source in the chip, and a console\'s own has none', () => {
     publishModelDefaults({ models: {}, effort: 'high' });
-    expect(renderToString(createElement(DetailChips, { agent: agent() })).replace(/<!-- -->/g, '')).toMatch(/data-detail="effort">effort high · room default</);
-    expect(renderToString(createElement(DetailChips, { agent: agent({ effort: 'low' }) })).replace(/<!-- -->/g, '')).toMatch(/data-detail="effort">effort low</);
+    expect(renderToString(createElement(DetailChips, { agent: agent() })).replace(/<!-- -->/g, '')).toMatch(/data-detail="effort"[^>]*>effort high · room default</);
+    expect(renderToString(createElement(DetailChips, { agent: agent({ effort: 'low' }) })).replace(/<!-- -->/g, '')).toMatch(/data-detail="effort"[^>]*>effort low</);
   });
 
   it('the console\'s own model has no source in its text', () => {

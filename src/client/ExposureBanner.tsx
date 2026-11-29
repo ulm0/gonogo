@@ -4,20 +4,22 @@ import type { ReactElement } from 'react';
 import type { ExposureFindingView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { BANNER_ROWS, bannerFindings, bannerTitle, bannerTone, EXPOSURE_REFRESH, SEVERITY_WORDS } from './exposureModel.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 function Row({ finding, busy, onDismiss }: { finding: ExposureFindingView; busy: boolean; onDismiss: () => void }): ReactElement {
   return (
     <li className="exposure-row">
-      <span className="chip" data-tone={finding.severity === 'high' ? 'nogo' : 'amber'}>
+      <Badge data-tone={finding.severity === 'high' ? 'nogo' : 'amber'}>
         {SEVERITY_WORDS[finding.severity]}
-      </span>
+      </Badge>
       <div className="exposure-text">
         <p>{finding.text}</p>
         <p className="hint">{finding.fix}</p>
       </div>
-      <button type="button" className="btn" data-kind="quiet" aria-label={`Dismiss: ${finding.text}`} aria-disabled={busy || undefined} onClick={onDismiss}>
+      <Button type="button" data-kind="quiet" aria-label={`Dismiss: ${finding.text}`} aria-disabled={busy || undefined} onClick={onDismiss}>
         Dismiss
-      </button>
+      </Button>
     </li>
   );
 }
@@ -64,9 +66,9 @@ export function ExposureBanner(): ReactElement | null {
       <div className="exposure-head">
         <strong>{bannerTitle(list.length)}</strong>
         {list.length > 1 && (
-          <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => void dismiss(list.map((f) => f.id))}>
+          <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => void dismiss(list.map((f) => f.id))}>
             Dismiss all
-          </button>
+          </Button>
         )}
       </div>
       <ul className="exposure-list">
@@ -76,9 +78,9 @@ export function ExposureBanner(): ReactElement | null {
       </ul>
       {rest.length > 0 && (
         <details className="exposure-more">
-          <summary className="btn" data-kind="quiet">
+          <Button asChild><summary data-kind="quiet">
             {rest.length} more
-          </summary>
+          </summary></Button>
           <ul className="exposure-list">
             {rest.map((f) => (
               <Row key={f.id} finding={f} busy={busy} onDismiss={() => void dismiss([f.id])} />

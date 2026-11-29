@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import type { GlobalMcpView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { Switch } from '@/ui/checkbox.js';
+import { Badge } from '@/ui/badge.js';
 
 /** Flight Rules: the MCP servers of `claude mcp add --scope user`, and whether the agents of this room get them (docs/features/global-mcp.md). Names, types and addresses only. */
 export function GlobalMcpBlock(): ReactElement {
@@ -49,9 +50,9 @@ export function GlobalMcpBlock(): ReactElement {
               {view.servers.map((s) => (
                 <li key={s.name}>
                   <span>{s.name}</span>{' '}
-                  <span className="chip" data-tone="quiet">
+                  <Badge data-tone="quiet">
                     {s.type} · {s.target === '' ? 'no address' : s.target}
-                  </span>
+                  </Badge>
                   {s.overriddenBy === 'room' && <span className="hint"> replaced by a room default of the same name</span>}
                 </li>
               ))}

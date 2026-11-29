@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-.detail-chips .chip {
+.detail-chips [data-slot=badge] {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

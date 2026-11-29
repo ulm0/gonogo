@@ -17,6 +17,7 @@ import { budgetLevel, fuelLevel, withBudget, withLimit } from './wall.js';
 import type { FuelLevel } from './wall.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 const WINDOW_WORDS: Record<FuelWindow, string> = { '5h': '5 H', day: 'DAY', week: 'WEEK', month: 'MONTH' };
 /** The window to show first: the tightest one that has a limit, else 5 h. */
@@ -78,16 +79,16 @@ export function FuelMeter({
     <div className="fuel" data-level={level}>
       <div className="fuel-windows fuel-units" role="group" aria-label={`Unit for ${who}`}>
         {(['tokens', 'dollars'] as const).map((u) => (
-          <button key={u} id={`fuel-${who}-${u}`} type="button" className="btn fuel-window" data-kind="quiet" aria-pressed={u === unit} onClick={() => setUnit(u)}>
+          <Button key={u} id={`fuel-${who}-${u}`} type="button" className="fuel-window" data-kind="quiet" aria-pressed={u === unit} onClick={() => setUnit(u)}>
             {u === 'tokens' ? 'TOKENS' : 'DOLLARS'}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="fuel-windows" role="group" aria-label={`Window for ${who}`}>
         {FUEL_WINDOWS.map((w) => (
-          <button key={w} type="button" className="btn fuel-window" data-kind="quiet" aria-pressed={w === window} onClick={() => setWindow(w)}>
+          <Button key={w} type="button" className="fuel-window" data-kind="quiet" aria-pressed={w === window} onClick={() => setWindow(w)}>
             {WINDOW_WORDS[w]}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="fuel-lcd lcd">
@@ -129,12 +130,12 @@ export function FuelMeter({
             setInvalid(false);
           }}
         />
-        <button type="submit" className="btn" aria-disabled={busy || undefined}>
+        <Button type="submit" aria-disabled={busy || undefined}>
           SET
-        </button>
-        <button type="button" className="btn" data-kind="quiet" disabled={limit === undefined} aria-disabled={busy || undefined} onClick={() => run(() => (money ? saveBudget(withBudget(cost.budget, window, null)) : save(withLimit(gauge.limits, window, null))))}>
+        </Button>
+        <Button type="button" data-kind="quiet" disabled={limit === undefined} aria-disabled={busy || undefined} onClick={() => run(() => (money ? saveBudget(withBudget(cost.budget, window, null)) : save(withLimit(gauge.limits, window, null))))}>
           OFF
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -232,9 +233,9 @@ export function BreakdownFold({ breakdown }: { breakdown: CostView['breakdown'] 
       <summary className="label">BY ENGINE AND MODEL</summary>
       <div role="group" aria-label="Window" className="fuel-windows">
         {FUEL_WINDOWS.map((w) => (
-          <button key={w} type="button" className="btn" data-kind="quiet" aria-pressed={w === window} onClick={() => setWindow(w)}>
+          <Button key={w} type="button" data-kind="quiet" aria-pressed={w === window} onClick={() => setWindow(w)}>
             {WINDOW_WORDS[w]}
-          </button>
+          </Button>
         ))}
       </div>
       <BreakdownTable rows={rows} caption={`Use in the last ${WINDOW_WORDS[window].toLowerCase()}, by engine, provider and model`} />
@@ -443,9 +444,9 @@ export function PricesFold({ since }: { since: number | null }): ReactElement {
                     ))}
                     <td>
                       {r.source === 'file' ? (
-                        <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => run(async () => setView(await api.removePrice(p)))}>
+                        <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => run(async () => setView(await api.removePrice(p)))}>
                           RESET {p}
-                        </button>
+                        </Button>
                       ) : (
                         `default ${r.asOf ?? ''}`
                       )}
@@ -467,9 +468,9 @@ export function PricesFold({ since }: { since: number | null }): ReactElement {
                 <Input id={`price-${k}`} className="fuel-input" inputMode="decimal" placeholder={label} autoComplete="off" required value={fields[k]} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
               </span>
             ))}
-            <button type="submit" className="btn" aria-disabled={busy || undefined}>
+            <Button type="submit" aria-disabled={busy || undefined}>
               SET
-            </button>
+            </Button>
           </form>
         </>
       )}

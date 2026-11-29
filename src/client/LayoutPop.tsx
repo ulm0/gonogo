@@ -6,6 +6,7 @@ import { DENSITIES, densityOf, PANELS, setRoomPrefs, useRoomPrefs } from './room
 import type { Density, PanelMode } from './roomPrefs.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, Menu01Icon } from '@hugeicons/core-free-icons';
+import { Button } from '@/ui/button.js';
 
 const DENSITY_TEXT: Readonly<Record<Density, { name: string; line: string }>> = {
   focus: { name: 'Focus', line: 'Consoles and the terminal; the clock is the only chip.' },
@@ -29,17 +30,17 @@ export function LayoutPop({ icon = false }: { icon?: boolean }): ReactElement {
         <div className="lay-layout-pop">
           <div className="lay-pop-head">
             <b>Layout</b>
-            <button type="button" className="btn" data-kind="quiet" onClick={close}>
+            <Button type="button" data-kind="quiet" onClick={close}>
               Close
-            </button>
+            </Button>
           </div>
           <p className="label">Density</p>
           <div className="lay-densities" role="group" aria-label="Density">
             {(Object.keys(DENSITIES) as Density[]).map((d) => (
-              <button key={d} type="button" className="btn lay-density" aria-pressed={density === d} data-kind={density === d ? 'primary' : undefined} onClick={() => setRoomPrefs((s) => ({ ...s, panels: { ...DENSITIES[d] } }))}>
+              <Button key={d} type="button" className="lay-density" aria-pressed={density === d} data-kind={density === d ? 'primary' : undefined} onClick={() => setRoomPrefs((s) => ({ ...s, panels: { ...DENSITIES[d] } }))}>
                 <span>{DENSITY_TEXT[d].name}</span>
                 <span className="hint">{DENSITY_TEXT[d].line}</span>
-              </button>
+              </Button>
             ))}
           </div>
           <p className="label">Each panel</p>
@@ -49,9 +50,9 @@ export function LayoutPop({ icon = false }: { icon?: boolean }): ReactElement {
                 <span id={`lay-mode-${p.id}`}>{p.label}</span>
                 <span className="lay-modes" role="group" aria-labelledby={`lay-mode-${p.id}`}>
                   {MODES.map((m) => (
-                    <button key={m.mode} type="button" className="btn" aria-pressed={panels[p.id] === m.mode} data-kind={panels[p.id] === m.mode ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, panels: { ...s.panels, [p.id]: m.mode } }))}>
+                    <Button key={m.mode} type="button" aria-pressed={panels[p.id] === m.mode} data-kind={panels[p.id] === m.mode ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, panels: { ...s.panels, [p.id]: m.mode } }))}>
                       {m.label}
-                    </button>
+                    </Button>
                   ))}
                 </span>
               </li>
@@ -59,12 +60,12 @@ export function LayoutPop({ icon = false }: { icon?: boolean }): ReactElement {
           </ul>
           <p className="label">Open seats</p>
           <span className="lay-modes" role="group" aria-label="Open seats">
-            <button type="button" className="btn" aria-pressed={seats === 'row'} data-kind={seats === 'row' ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, seats: 'row' }))}>
+            <Button type="button" aria-pressed={seats === 'row'} data-kind={seats === 'row' ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, seats: 'row' }))}>
               One row
-            </button>
-            <button type="button" className="btn" aria-pressed={seats === 'tiles'} data-kind={seats === 'tiles' ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, seats: 'tiles' }))}>
+            </Button>
+            <Button type="button" aria-pressed={seats === 'tiles'} data-kind={seats === 'tiles' ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, seats: 'tiles' }))}>
               A tile each
-            </button>
+            </Button>
           </span>
           {!icon && <EditRoomKey />}
           <p className="hint">These choices are kept in this browser. Edit room arranges every block by hand and is saved for the room.</p>

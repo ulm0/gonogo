@@ -86,7 +86,7 @@ describe('the view', () => {
     store.setState({ ...emptyState(), commsTab: 'inbox', downlink: { unread: 3, items: [] } });
     const out = renderToString(createElement(Comms));
     expect(out).toContain('aria-label="INBOX, 3 unread"');
-    expect(out).toMatch(/INBOX<span class="chip" data-tone="amber" aria-hidden="true">3</);
+    expect(out).toMatch(/INBOX<span [^>]*data-tone="amber" aria-hidden="true"[^>]*>3</);
     expect(out).not.toMatch(/TRAFFIC<span class="chip"/);
   });
 });

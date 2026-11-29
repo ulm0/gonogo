@@ -3,7 +3,7 @@
  * page needs no inline-script exception and works with the strictest CSP. Dressed with the built client's stylesheet when there is one.
  */
 import { createHash } from 'node:crypto';
-import { INPUT_CLASS } from '../shared/controls.js';
+import { BUTTON_CLASS, INPUT_CLASS } from '../shared/controls.js';
 
 const STYLE = `
 body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px/1.4 var(--font-ui,system-ui,sans-serif)}
@@ -77,13 +77,13 @@ export function authPage(input: AuthPageInput): string {
       `<p>Type the code your terminal shows. <strong>A link or a message cannot carry it</strong>: if somebody else is asking you for this code, do not give it.</p>` +
       `<label><span class="label">CODE</span><input class="${INPUT_CLASS}" data-slot="input" name="code" autocomplete="off" required maxlength="12" spellcheck="false" autocapitalize="characters" autofocus></label>` +
       (input.stepUp === undefined ? '' : `<p class="hint">It is more than five minutes since you gave your password: give it again.</p><label><span class="label">PASSWORD</span><input class="${INPUT_CLASS}" data-slot="input" name="password" type="password" autocomplete="current-password" required maxlength="256"></label>${input.stepUp.code ? `<label><span class="label">CODE FROM YOUR AUTHENTICATOR</span><input class="${INPUT_CLASS}" data-slot="input" name="totp" autocomplete="one-time-code" required maxlength="20" spellcheck="false"></label>` : ''}`) +
-      `${error}<button class="btn" data-kind="primary" type="submit">FIND IT</button></form>${tail}`
+      `${error}<button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">FIND IT</button></form>${tail}`
     );
   }
   if (input.kind === 'deviceDetails' && input.device !== undefined) {
     const d = input.device;
     const warn = d.far ? `<p class="error lg-warn" role="alert">${d.again ? 'This is the second look: approve only if you are sure.' : 'This terminal is on a different network than this browser.'} A terminal on another network is the usual sign of somebody else asking.</p>` : '';
-    const buttons = `<input type="hidden" name="code" value="${esc(d.code)}"><button class="btn" data-kind="primary" type="submit" name="action" value="approve">${d.far && d.again ? 'APPROVE ANYWAY' : 'APPROVE'}</button> <button class="btn" type="submit" name="action" value="deny">DENY</button>${d.far && d.again ? '<input type="hidden" name="again" value="1">' : ''}`;
+    const buttons = `<input type="hidden" name="code" value="${esc(d.code)}"><button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit" name="action" value="approve">${d.far && d.again ? 'APPROVE ANYWAY' : 'APPROVE'}</button> <button class="${BUTTON_CLASS}" data-slot="button" type="submit" name="action" value="deny">DENY</button>${d.far && d.again ? '<input type="hidden" name="again" value="1">' : ''}`;
     return (
       `${head}<form class="module lg-form" method="post" action="/login/device/decide"><h2 class="label">A TERMINAL ASKS TO SIGN IN</h2>` +
       `<table class="fuel-table"><tbody><tr><th scope="row">Name it gave</th><td>${esc(d.label || '(none)')}</td></tr><tr><th scope="row">Address</th><td>${esc(d.address)}</td></tr><tr><th scope="row">Program</th><td>${esc(d.agent || '(none)')}</td></tr><tr><th scope="row">Asked</th><td>${esc(d.asked)}</td></tr></tbody></table>` +
@@ -101,7 +101,7 @@ export function authPage(input: AuthPageInput): string {
       `<p>Give the six-digit code of your authenticator, or one of your recovery codes.</p>` +
       `<input type="hidden" name="pending" value="${esc(input.pending ?? '')}">` +
       `<label><span class="label">CODE</span><input class="${INPUT_CLASS}" data-slot="input" name="code" inputmode="text" autocomplete="one-time-code" required maxlength="20" autofocus spellcheck="false"></label>` +
-      `${error}${plain}<button class="btn" data-kind="primary" type="submit">CONTINUE</button></form>${tail}`
+      `${error}${plain}<button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">CONTINUE</button></form>${tail}`
     );
   }
   if (input.kind === 'setup') {
@@ -112,14 +112,14 @@ export function authPage(input: AuthPageInput): string {
       `<p id="t" class="hint">It is in the file <code>setup-token</code> in gonogo's home folder (valid for one hour, used once), or the old browser token of this install.</p>` +
       `<label><span class="label">NAME</span><input class="${INPUT_CLASS}" data-slot="input" name="user" value="${esc(input.user ?? 'director')}" autocomplete="username" required maxlength="64"></label>` +
       `<label><span class="label">PASSWORD (12 CHARACTERS OR MORE)</span><input class="${INPUT_CLASS}" data-slot="input" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label>` +
-      `${error}${plain}<button class="btn" data-kind="primary" type="submit">CREATE ACCOUNT</button></form>${tail}`
+      `${error}${plain}<button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">CREATE ACCOUNT</button></form>${tail}`
     );
   }
   return (
     `${head}<form class="module lg-form" method="post" action="/api/auth/login" autocomplete="on"><h2 class="label">LOG IN</h2>` +
     `<label><span class="label">NAME</span><input class="${INPUT_CLASS}" data-slot="input" name="user" value="${esc(input.user ?? 'director')}" autocomplete="username" required maxlength="64"></label>` +
     `<label><span class="label">PASSWORD</span><input class="${INPUT_CLASS}" data-slot="input" name="password" type="password" autocomplete="current-password" required maxlength="256" autofocus></label>` +
-    `${error}${plain}<button class="btn" data-kind="primary" type="submit">LOG IN</button>${input.passkey === true ? '<button class="btn" type="button" id="pk" hidden>LOG IN WITH A PASSKEY</button><p id="pkmsg" class="error lg-warn" role="alert" hidden></p>' : ''}</form>${input.passkey === true ? '<script src="/login/passkey.js" defer></script>' : ''}${tail}`
+    `${error}${plain}<button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">LOG IN</button>${input.passkey === true ? `<button class="${BUTTON_CLASS}" data-slot="button" type="button" id="pk" hidden>LOG IN WITH A PASSKEY</button><p id="pkmsg" class="error lg-warn" role="alert" hidden></p>` : ''}</form>${input.passkey === true ? '<script src="/login/passkey.js" defer></script>' : ''}${tail}`
   );
 }
 

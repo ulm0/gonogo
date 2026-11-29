@@ -204,7 +204,7 @@
   gap: 4px;
 }
 
-.chart-lens .btn[aria-pressed='true'] {
+.chart-lens [data-slot=button][aria-pressed='true'] {
   border-color: var(--text);
   background: var(--text);
   color: var(--panel);
@@ -217,7 +217,7 @@
     order: 3;
   }
 
-  .chart-lens .btn {
+  .chart-lens [data-slot=button] {
     flex: 1 1 0;
     padding: 0 8px;
   }

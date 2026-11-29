@@ -13,6 +13,8 @@ import './knowledge.css';
 import { anchorsText, atText, countsOf, folderOf, legText, plain, proposalsOrder, resultsOf, retryText, severityOf, shortId, sourceBadge, STATE_WORDS } from './knowledgeModel.js';
 import { Input } from '@/ui/input.js';
 import { Textarea } from '@/ui/textarea.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 /** One action at a time, with what failed: the message, and for a refused recheck or trial how long to wait (the server's `retryAfter`). */
 function useRun(): { busy: boolean; error: string | null; retry: number | undefined; run(action: () => Promise<unknown>): void } {
@@ -42,9 +44,9 @@ function ResultLine({ claim, result }: { claim: Claim; result: ClaimResult }): R
   const severity = severityOf(claim, result);
   return (
     <li className="know-result">
-      <span className="chip" data-tone={state.tone}>
+      <Badge data-tone={state.tone}>
         {state.word}
-      </span>
+      </Badge>
       <span className="hint">
         {folderOf(result.root)} · {atText(result.branch, result.commit)} · {when(result.checkedAt)}
         {severity === '' ? '' : ` · ${severity}`}
@@ -88,12 +90,12 @@ function ClaimForm({ repo, claim, onDone, onSaved }: { repo: KnowledgeRepo; clai
       <Textarea variant="field" id={`${id}-a`} className="know-anchors" value={anchors} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={'src/**/*.ts !src/gen/** "parseFloat(" absent'} onChange={(e) => setAnchors(e.target.value)} />
       <p className="hint">A glob of tracked files (a leading ! leaves some out), then a pattern in /slashes/ or a fixed string in quotes, then present, absent, unique, count=N, each. A claim with no anchor is kept and never checked.</p>
       <div className="know-keys">
-        <button type="submit" className="btn" data-kind="primary" aria-disabled={!ready || busy || undefined}>
+        <Button type="submit" data-kind="primary" aria-disabled={!ready || busy || undefined}>
           {claim === null ? 'Add claim' : 'Save claim'}
-        </button>
-        <button type="button" className="btn" data-kind="quiet" onClick={onDone}>
+        </Button>
+        <Button type="button" data-kind="quiet" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
       {diagnostics.length > 0 && (
         <ul className="error know-diagnostics" role="alert">
@@ -124,16 +126,16 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
     <li className="know-claim" data-state={claim.state}>
       <div className="know-claim-head">
         <span className="plan-id">{plain(claim.id, 20)}</span>
-        <span className="chip" data-tone="quiet">
+        <Badge data-tone="quiet">
           {plain(sourceBadge(claim), 24)}
-        </span>
-        <span className="chip" data-tone="quiet">
+        </Badge>
+        <Badge data-tone="quiet">
           {plain(claim.authority, 40)}
-        </span>
+        </Badge>
         {claim.state !== 'active' && (
-          <span className="chip" data-tone="quiet">
+          <Badge data-tone="quiet">
             {claim.state}
-          </span>
+          </Badge>
         )}
       </div>
       <p className="know-statement">{plain(claim.statement)}</p>
@@ -160,15 +162,15 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
       <ShareMarks kind="claim" id={`${repo.repoId}/${claim.id}`} label="Stations that may ask for this claim" />
       {mine ? (
         <div className="know-keys">
-          <button type="button" className="btn" data-kind="quiet" aria-label={`Edit ${claim.id}`} aria-disabled={busy || undefined} onClick={() => setEditing(true)}>
+          <Button type="button" data-kind="quiet" aria-label={`Edit ${claim.id}`} aria-disabled={busy || undefined} onClick={() => setEditing(true)}>
             Edit
-          </button>
-          <button type="button" className="btn" data-kind="quiet" aria-label={`${claim.state === 'retired' ? 'Restore' : 'Retire'} ${claim.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.updateClaim(repo.repoId, claim.id, { state: claim.state === 'retired' ? 'active' : 'retired' })))}>
+          </Button>
+          <Button type="button" data-kind="quiet" aria-label={`${claim.state === 'retired' ? 'Restore' : 'Retire'} ${claim.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.updateClaim(repo.repoId, claim.id, { state: claim.state === 'retired' ? 'active' : 'retired' })))}>
             {claim.state === 'retired' ? 'Restore' : 'Retire'}
-          </button>
-          <button type="button" className="btn" data-kind="danger" aria-label={`Delete ${claim.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+          </Button>
+          <Button type="button" data-kind="danger" aria-label={`Delete ${claim.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
             Delete
-          </button>
+          </Button>
         </div>
       ) : (
         <p className="hint">{claim.source === 'repo' ? "Read from the repository's own file: change it there." : 'From a Mission Log entry: change it there.'}</p>
@@ -177,12 +179,12 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
         <div className="flood" data-tone="nogo" role="group" aria-label={`Delete ${claim.id}`}>
           <p>Delete {plain(claim.id, 20)}? It is gone from the store; Retire keeps it.</p>
           <div className="know-keys">
-            <button type="button" className="btn" onClick={() => setConfirming(false)}>
+            <Button type="button" onClick={() => setConfirming(false)}>
               Keep it
-            </button>
-            <button type="button" className="btn" data-kind="primary" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.deleteClaim(repo.repoId, claim.id)))}>
+            </Button>
+            <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.deleteClaim(repo.repoId, claim.id)))}>
               Delete
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -206,16 +208,16 @@ function ProposalRow({ repo, proposal, onSaved }: { repo: KnowledgeRepo; proposa
     <li className="know-claim" data-state={proposal.status}>
       <div className="know-claim-head">
         <span className="plan-id">{plain(proposal.id, 20)}</span>
-        <span className="chip" data-tone="amber">
+        <Badge data-tone="amber">
           unreviewed
-        </span>
+        </Badge>
         <span className="hint">
           proposed by {plain(proposal.agent, 40)} · {atText(proposal.branch, proposal.commit)} · {when(proposal.at)}
         </span>
         {!pending && (
-          <span className="chip" data-tone="quiet">
+          <Badge data-tone="quiet">
             {proposal.status}
-          </span>
+          </Badge>
         )}
       </div>
       <p className="know-statement">{plain(proposal.statement)}</p>
@@ -231,19 +233,19 @@ function ProposalRow({ repo, proposal, onSaved }: { repo: KnowledgeRepo; proposa
             </ul>
           )}
           <div className="know-keys">
-            <button type="button" className="btn" data-kind="quiet" aria-label={`Trial run ${proposal.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.trialProposal(repo.repoId, proposal.id)))}>
+            <Button type="button" data-kind="quiet" aria-label={`Trial run ${proposal.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.trialProposal(repo.repoId, proposal.id)))}>
               {trial === undefined ? 'Trial run' : 'Run it again'}
-            </button>
-            <button type="button" className="btn" data-kind="primary" aria-label={`Accept ${proposal.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.acceptProposal(repo.repoId, proposal.id)))}>
+            </Button>
+            <Button type="button" data-kind="primary" aria-label={`Accept ${proposal.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.acceptProposal(repo.repoId, proposal.id)))}>
               Accept
-            </button>
+            </Button>
             <label htmlFor={id} className="sr-only">
               Reason for rejecting {proposal.id} (optional)
             </label>
             <Input id={id} className="know-reason" value={reason} maxLength={200} autoComplete="off" placeholder="Reason (optional)" onChange={(e) => setReason(e.target.value)} />
-            <button type="button" className="btn" data-kind="danger" aria-label={`Reject ${proposal.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.rejectProposal(repo.repoId, proposal.id, reason.trim())))}>
+            <Button type="button" data-kind="danger" aria-label={`Reject ${proposal.id}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.rejectProposal(repo.repoId, proposal.id, reason.trim())))}>
               Reject
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -280,24 +282,24 @@ function Roots({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next: Knowledge
             </span>
             {root.bound ? (
               <>
-                <span className="chip" data-tone="go">
+                <Badge data-tone="go">
                   bound
-                </span>
-                <button type="button" className="btn" data-kind="quiet" aria-label={`Unbind ${root.path}`} aria-disabled={busy || undefined} onClick={() => act(root.path, 'unbind')}>
+                </Badge>
+                <Button type="button" data-kind="quiet" aria-label={`Unbind ${root.path}`} aria-disabled={busy || undefined} onClick={() => act(root.path, 'unbind')}>
                   Unbind
-                </button>
+                </Button>
               </>
             ) : (
               <>
-                <span className="chip" data-tone="amber">
+                <Badge data-tone="amber">
                   unbound
-                </span>
-                <button type="button" className="btn" aria-label={`Bind ${root.path}`} aria-disabled={repo.provisional || busy || undefined} onClick={() => !repo.provisional && act(root.path, 'bind')}>
+                </Badge>
+                <Button type="button" aria-label={`Bind ${root.path}`} aria-disabled={repo.provisional || busy || undefined} onClick={() => !repo.provisional && act(root.path, 'bind')}>
                   Bind
-                </button>
-                <button type="button" className="btn" data-kind="quiet" aria-label={`Ignore ${root.path}`} aria-disabled={busy || undefined} onClick={() => act(root.path, 'ignore')}>
+                </Button>
+                <Button type="button" data-kind="quiet" aria-label={`Ignore ${root.path}`} aria-disabled={busy || undefined} onClick={() => act(root.path, 'ignore')}>
                   Ignore
-                </button>
+                </Button>
               </>
             )}
           </li>
@@ -324,12 +326,12 @@ function Candidates({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next: Know
             Looks like {plain(c.label, 80)} ({shortId(c.repoId)}): {plain(c.why, 200)}
           </p>
           <div className="know-keys">
-            <button type="button" className="btn" data-kind="primary" aria-label={`Move the claims of ${c.label} here`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.moveRepo(repo.repoId, c.repoId, 'move')))}>
+            <Button type="button" data-kind="primary" aria-label={`Move the claims of ${c.label} here`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.moveRepo(repo.repoId, c.repoId, 'move')))}>
               Move claims here
-            </button>
-            <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.moveRepo(repo.repoId, c.repoId, 'keep')))}>
+            </Button>
+            <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.moveRepo(repo.repoId, c.repoId, 'keep')))}>
               Keep separate
-            </button>
+            </Button>
           </div>
         </div>
       ))}
@@ -352,24 +354,24 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
     <article className="know-repo module" aria-label={`Knowledge of ${repo.label}`}>
       <div className="know-repo-head">
         <h3 className="disp">{plain(repo.label, 80)}</h3>
-        <span className="chip" data-tone="quiet">
+        <Badge data-tone="quiet">
           {shortId(repo.repoId)}
-        </span>
+        </Badge>
         {repo.provisional && (
-          <span className="chip" data-tone="amber">
+          <Badge data-tone="amber">
             provisional
-          </span>
+          </Badge>
         )}
         {counts.stale + counts.vacuous > 0 && (
-          <span className="chip" data-tone="amber">
+          <Badge data-tone="amber">
             {counts.stale > 0 ? `${counts.stale} not confirmed` : ''}
             {counts.stale > 0 && counts.vacuous > 0 ? ', ' : ''}
             {counts.vacuous > 0 ? `${counts.vacuous} vacuous` : ''}
-          </span>
+          </Badge>
         )}
-        <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.recheckRepo(repo.repoId)))}>
+        <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.recheckRepo(repo.repoId)))}>
           Recheck
-        </button>
+        </Button>
       </div>
       {repo.provisional && <p className="hint">A shallow clone: its first commit is not known, so its id is provisional. Claims can be read; proposals and binding wait until it is fetched in full.</p>}
       {error !== null && (
@@ -393,9 +395,9 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
       {adding ? (
         <ClaimForm repo={repo} claim={null} onDone={() => setAdding(false)} onSaved={onSaved} />
       ) : (
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <Button type="button" onClick={() => setAdding(true)}>
           Add claim
-        </button>
+        </Button>
       )}
       <h4 className="label">PROPOSALS{counts.pending > 0 ? ` · ${counts.pending} WAITING` : ''}</h4>
       {proposals.length === 0 ? (

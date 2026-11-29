@@ -5,6 +5,7 @@ import type { DockView, OutboundEntry } from '../shared/protocol.js';
 import * as api from './api.js';
 import { atText } from './uplink.js';
 import { useNow } from './store.js';
+import { Badge } from '@/ui/badge.js';
 
 export function OutboundBlock({ dock }: { dock: DockView }): ReactElement {
   const now = useNow();
@@ -30,7 +31,7 @@ export function OutboundBlock({ dock }: { dock: DockView }): ReactElement {
           {events.map((e, i) => (
             <li key={`${e.link}:${e.seq}:${i}`}>
               <p className="dk-outbound-head">
-                <span className="legend">{atText(e.at, now)}</span> <span className="chip" data-tone="quiet">{e.kind}</span>{' '}<span className="hint">{e.by}</span>{' '}
+                <span className="legend">{atText(e.at, now)}</span> <Badge data-tone="quiet">{e.kind}</Badge>{' '}<span className="hint">{e.by}</span>{' '}
                 <span className="hint">{e.ackedAt === null ? 'not acknowledged yet' : `acknowledged ${atText(e.ackedAt, now)}`}</span>
               </p>
               <p className="dk-outbound-text">{e.text}</p>

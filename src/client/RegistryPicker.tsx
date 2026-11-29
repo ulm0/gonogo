@@ -10,6 +10,7 @@ import { checkedText, entriesFor, folderText, safeSource, serversOf, skillsOf } 
 import type { RegistryEntry, RegistryServer } from './registry.js';
 import { copyText } from './uplink.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Button } from '@/ui/button.js';
 
 interface Props {
   /** What the engine takes: servers and skills, servers only. */
@@ -110,9 +111,9 @@ export function RegistryPicker({ payload, has, onAdd, only, now = Date.now(), fi
           </ul>
           {entry.runtime !== null && <p className="hint">Needs {entry.runtime === 'node' ? 'Node (npx)' : 'uv (uvx)'} on the machine the agent runs on.</p>}
           {entry.edit !== null && <p className="hint">{entry.edit}</p>}
-          <button type="button" className="btn" aria-disabled={taken || undefined} onClick={() => !taken && onAdd(entry)}>
+          <Button type="button" aria-disabled={taken || undefined} onClick={() => !taken && onAdd(entry)}>
             Add {entry.name} to the box
-          </button>
+          </Button>
           {taken && <p className="hint">{entry.id} is already in the box: edit it there.</p>}
           <p className="hint">The page itself installs and runs nothing: it only fills the box.</p>
         </>
@@ -120,16 +121,15 @@ export function RegistryPicker({ payload, has, onAdd, only, now = Date.now(), fi
         <>
           <p className="hint">gonogo does not fetch skills. Run this yourself, in a terminal, where you want the folder:</p>
           <code className="registry-line">{entry.install}</code>
-          <button
+          <Button
             type="button"
-            className="btn"
             data-kind="quiet"
             onClick={() => {
               void copyText(entry.install).then(setCopied);
             }}
           >
             {copied === null ? 'Copy the line' : copied ? 'Copied' : 'Not copied: select it'}
-          </button>
+          </Button>
           <p className="hint">{folderText(entry)}</p>
         </>
       )}

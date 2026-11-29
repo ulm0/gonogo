@@ -52,6 +52,8 @@ import { stoppedCardDetail } from './wording.js';
 import { AgentTelemetry } from './TelemetryPanel.js';
 import { Checkbox } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 /* ---- helpers ---- */
 
@@ -160,13 +162,13 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
         {vote !== null && <span className="tile-state tile-state-vote">· {vote}</span>}
         <StaleMark name={agent.name} />
         {right === '' && subagentChip(agent) !== '' ? (
-          <span className="chip tile-right tile-chip" data-tone="amber">
+          <Badge className="tile-right tile-chip" data-tone="amber">
             {subagentChip(agent)}
-          </span>
+          </Badge>
         ) : right === '' && (agent.cleanRoom || agent.worktree) ? (
-          <span className="chip tile-right tile-chip" data-tone="quiet">
+          <Badge className="tile-right tile-chip" data-tone="quiet">
             {agent.cleanRoom ? 'CLEAN ROOM' : 'WORKTREE'}
-          </span>
+          </Badge>
         ) : (
           <span className="tile-state tile-right">{right}</span>
         )}
@@ -223,12 +225,12 @@ function GoButtons({ agent, size }: { agent: AgentView; size: 'row' | 'phone' })
         </p>
       )}
       <div className="go-buttons" data-size={size}>
-        <button type="button" className="btn" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false))}>
+        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false))}>
           NO-GO
-        </button>
-        <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true))}>
+        </Button>
+        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true))}>
           GO
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -245,12 +247,12 @@ function RedlineButtons({ agent, size }: { agent: AgentView; size: 'row' | 'phon
         </p>
       )}
       <div className="go-buttons" data-size={size}>
-        <button type="button" className="btn" data-kind="danger" data-size={size === 'row' ? 'big' : undefined} aria-disabled={busy || undefined} onClick={() => run(() => api.stopAgent(agent.name))}>
+        <Button type="button" data-kind="danger" data-size={size === 'row' ? 'big' : undefined} aria-disabled={busy || undefined} onClick={() => run(() => api.stopAgent(agent.name))}>
           STOP
-        </button>
-        <button type="button" className="btn" data-kind="primary" data-size={size === 'row' ? 'big' : undefined} aria-disabled={busy || undefined} onClick={() => run(() => api.resume(agent.name))}>
+        </Button>
+        <Button type="button" data-kind="primary" data-size={size === 'row' ? 'big' : undefined} aria-disabled={busy || undefined} onClick={() => run(() => api.resume(agent.name))}>
           RESUME
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -271,9 +273,9 @@ export function Need({ agent, legend, phone }: { agent: AgentView; legend: strin
       ) : ask && !phone ? (
         <GoButtons agent={agent} size="row" />
       ) : (
-        <button type="button" className="btn" data-kind="primary" data-size={phone ? undefined : 'big'} onClick={() => pick(agent.name, phone)}>
+        <Button type="button" data-kind="primary" data-size={phone ? undefined : 'big'} onClick={() => pick(agent.name, phone)}>
           {phone ? (ask ? 'Answer' : 'Open') : 'Open the terminal'}
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -308,12 +310,12 @@ export function ReliefNeed({ request, legend, onFail }: { request: ReliefRequest
         </p>
       </div>
       <div className="go-buttons">
-        <button type="button" className="btn" data-kind="danger" data-size="big" aria-disabled={busy || undefined} aria-label={`NO-GO: do not hire ${request.name}`} onClick={() => answer(false)}>
+        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} aria-label={`NO-GO: do not hire ${request.name}`} onClick={() => answer(false)}>
           NO-GO
-        </button>
-        <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined} aria-label={`GO: hire ${request.name}`} onClick={() => answer(true)}>
+        </Button>
+        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} aria-label={`GO: hire ${request.name}`} onClick={() => answer(true)}>
           GO
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -339,37 +341,37 @@ function Actions({ agent, onRemove, removeRef, locked, run }: { agent: AgentView
   return (
     <div className="panel-actions">
       {holdable(agent) && (
-        <button type="button" className="btn" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.hold(agent.name))}>
+        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.hold(agent.name))}>
           Hold
-        </button>
+        </Button>
       )}
       {mode !== 'stopped' && (
-        <button type="button" className="btn" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
+        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
           Restart
-        </button>
+        </Button>
       )}
       {mode !== 'stopped' && mode !== 'starting' && (
-        <button type="button" className="btn" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
+        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
           Stop
-        </button>
+        </Button>
       )}
-      <button type="button" className="btn" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && openEdit(agent.name)}>
+      <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && openEdit(agent.name)}>
         Edit
-      </button>
+      </Button>
       {hangarOn && (
-        <button type="button" className="btn" data-kind="quiet" onClick={() => openHangar(agent.name)}>
+        <Button type="button" data-kind="quiet" onClick={() => openHangar(agent.name)}>
           Open files
-        </button>
+        </Button>
       )}
       {recorderOn && (
-        <button type="button" className="btn" data-kind="quiet" onClick={() => openRecorder(agent.name)}>
+        <Button type="button" data-kind="quiet" onClick={() => openRecorder(agent.name)}>
           Open git
-        </button>
+        </Button>
       )}
       {!agent.boss && (
-        <button type="button" className="btn" data-kind="danger" ref={removeRef} aria-disabled={locked || undefined} onClick={() => !locked && onRemove()}>
+        <Button type="button" data-kind="danger" ref={removeRef} aria-disabled={locked || undefined} onClick={() => !locked && onRemove()}>
           Remove
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -414,9 +416,9 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
             ? 'Start runs the command again.'
             : `Mail to a stopped console comes back to you undelivered. Start ${resumesSession(agent.provider) ? 'picks up its last session' : 'opens a new session'}.`}
         </p>
-        <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
+        <Button type="button" data-kind="primary" data-size="big" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
           Start
-        </button>
+        </Button>
       </div>
     );
   }
@@ -424,9 +426,9 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
     return (
       <div className="foot">
         <p className="hint">Mail waits until {agent.name} is idle. If Claude Code asks to trust the folder, it shows here as a go or no-go.</p>
-        <button type="button" className="btn" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
+        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
           Stop
-        </button>
+        </Button>
       </div>
     );
   }
@@ -456,12 +458,12 @@ function Remove({ agent, legend, onKeep, onRemove, busy }: { agent: AgentView; l
       )}
       <div className="remove-buttons">
         {/* autoFocus: the safe answer has the keyboard. */}
-        <button type="button" className="btn" data-size="big" autoFocus onClick={onKeep}>
+        <Button type="button" data-size="big" autoFocus onClick={onKeep}>
           KEEP {legend}
-        </button>
-        <button type="button" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => onRemove(deleteTree)}>
+        </Button>
+        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => onRemove(deleteTree)}>
           REMOVE
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -474,9 +476,9 @@ function CleanRoomLine({ agent }: { agent: AgentView }): ReactElement | null {
   if (place === null) return null;
   return (
     <p className="panel-clean">
-      <span className="chip" data-tone="quiet">
+      <Badge data-tone="quiet">
         CLEAN ROOM
-      </span>{' '}
+      </Badge>{' '}
       Branch <code>{place.branch}</code>, worktree <code>{place.worktree}</code>. Commit in the worktree, then merge the branch.
     </p>
   );
@@ -487,9 +489,9 @@ function SubagentsLine({ agent }: { agent: AgentView }): ReactElement | null {
   if (subagentChip(agent) === '') return null;
   return (
     <p className="panel-clean">
-      <span className="chip" data-tone="amber">
+      <Badge data-tone="amber">
         {subagentChip(agent)}
-      </span>{' '}
+      </Badge>{' '}
       {subagentTypes(agent)}. {agent.subagents?.started ?? 0} started since it began.
     </p>
   );
@@ -512,9 +514,9 @@ function WorktreeLine({ agent }: { agent: AgentView }): ReactElement | null {
   const facts = status === null || !status.exists ? 'Not made yet: it is made when the console starts.' : `${status.dirty ? 'Unsaved changes' : 'Clean'}, ${status.ahead} ${status.ahead === 1 ? 'commit' : 'commits'} ahead${status.merged ? ', merged' : ''}.`;
   return (
     <p className="panel-clean">
-      <span className="chip" data-tone="quiet">
+      <Badge data-tone="quiet">
         WORKTREE
-      </span>{' '}
+      </Badge>{' '}
       Branch <code>{place.branch}</code>, worktree <code>{place.worktree}</code>. {facts}
     </p>
   );
@@ -543,9 +545,9 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
           <div className="panel-title">
             <Led kind={tileKind(agent)} />
             <h2 className="panel-legend">{legend}</h2>
-            <span className="chip" data-tone={chipTone(agent.state, flooded)}>
+            <Badge data-tone={chipTone(agent.state, flooded)}>
               {chipText(agent, now)}
-            </span>
+            </Badge>
           </div>
           <span className="panel-sub">{consoleSubtitle(agent, position)}</span>
           <DetailChips agent={agent} />
@@ -623,9 +625,9 @@ function PhoneGo({ agent, legend, n, onTerminal }: { agent: AgentView; legend: s
   return (
     <div className="phone-go">
       <header className="phone-go-head">
-        <button type="button" className="btn phone-back" data-kind="quiet" onClick={closeConsole}>
+        <Button type="button" className="phone-back" data-kind="quiet" onClick={closeConsole}>
           ‹ Room
-        </button>
+        </Button>
         <span className="label">{`WAITING ${sinceText(now - agent.stateSince)}`}</span>
       </header>
       <section className="phone-go-card module" aria-label={`${legend} asks for a go`}>
@@ -651,14 +653,14 @@ function PhoneGo({ agent, legend, n, onTerminal }: { agent: AgentView; legend: s
         )}
       </section>
       <div className="phone-go-buttons">
-        <button type="button" className="btn phone-go-no" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false))}>
+        <Button type="button" className="phone-go-no" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false))}>
           <span className="led" aria-hidden="true" />
           NO-GO
-        </button>
-        <button type="button" className="btn phone-go-yes" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true))}>
+        </Button>
+        <Button type="button" className="phone-go-yes" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true))}>
           <span className="led" aria-hidden="true" />
           GO
-        </button>
+        </Button>
       </div>
       <button type="button" className="link phone-go-link" onClick={onTerminal}>
         Open the terminal
@@ -693,14 +695,14 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
   return (
     <div className="phone-console" data-mode={consoleMode(agent)}>
       <header className="phone-head">
-        <button type="button" className="btn phone-back" data-kind="quiet" onClick={closeConsole}>
+        <Button type="button" className="phone-back" data-kind="quiet" onClick={closeConsole}>
           ‹ Room
-        </button>
+        </Button>
         <Led kind={tileKind(agent)} />
         <h1 className="phone-legend">{legend}</h1>
-        <span className="chip" data-tone={chipTone(agent.state, false)}>
+        <Badge data-tone={chipTone(agent.state, false)}>
           {chipText(agent, now)}
-        </span>
+        </Badge>
       </header>
       <CleanRoomLine agent={agent} />
       <WorktreeLine agent={agent} />
@@ -708,9 +710,9 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
       <DetailChips agent={agent} />
       <div className="phone-sub">
         <span className="panel-sub">{consoleSubtitle(agent, position)}</span>
-        <button type="button" className="btn" data-kind="quiet" aria-expanded={more} onClick={() => setMore(!more)}>
+        <Button type="button" data-kind="quiet" aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? 'Less' : 'More'}
-        </button>
+        </Button>
       </div>
       {more && <Actions agent={agent} onRemove={() => setConfirming(true)} removeRef={removeRef} locked={locked} run={run} />}
       {more && massOn && <MassBudget agent={agent} />}
@@ -742,17 +744,17 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
       </div>
       <div className="phone-keys" role="group" aria-label="Terminal keys">
         {KEYS.map((key) => (
-          <button
+          <Button
             key={key.label}
             type="button"
-            className="btn phone-key"
+            className="phone-key"
             data-kind={key.look}
             aria-label={key.name ?? undefined}
             disabled={!live}
             onClick={() => api.input(agent.name, key.data)}
           >
             {key.label}
-          </button>
+          </Button>
         ))}
       </div>
       <form className="phone-type" onSubmit={type}>
@@ -760,9 +762,9 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
           Type into the terminal of {legend}
         </label>
         <Input id="phone-type" type="text" value={text} placeholder={`Type into ${legend}'s terminal`} disabled={!live} autoComplete="off" autoCapitalize="off" onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="btn" data-kind="quiet" disabled={!live}>
+        <Button type="submit" data-kind="quiet" disabled={!live}>
           Type
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -789,14 +791,14 @@ function OpenSeats({ cells, phone }: { cells: Cell[]; phone: boolean }): ReactEl
     <div className="lay-open-seats" role="group" aria-label="Open seats">
       <span className="hint">{cells.length} open {cells.length === 1 ? 'seat' : 'seats'}</span>
       {shown.map((cell) => (cell.type === 'open' ? (
-        <button key={cell.position.id} type="button" className="btn lay-seat" data-kind="quiet" aria-label={`Staff a console: ${cell.position.callSign}, ${cell.position.title}`} onClick={() => openHire(cell.position.id)}>
+        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Staff a console: ${cell.position.callSign}, ${cell.position.title}`} onClick={() => openHire(cell.position.id)}>
           {cell.position.callSign}
-        </button>
+        </Button>
       ) : null))}
       {!phone && cells.length > shown.length && <span className="hint">+{cells.length - shown.length} more</span>}
-      <button type="button" className="btn" data-kind="quiet" onClick={() => openHire()}>
+      <Button type="button" data-kind="quiet" onClick={() => openHire()}>
         Staff…
-      </button>
+      </Button>
     </div>
   );
 }
@@ -815,9 +817,9 @@ export function Consoles({ phone }: { phone: boolean }): ReactElement {
         <h2 className="label">CONSOLES</h2>
         <span className="hint">{phone ? `${staffed.length} staffed` : `${staffed.length} staffed · ${open.length} open ${open.length === 1 ? 'seat' : 'seats'}`}</span>
         <span className="topbar-grow" />
-        <button type="button" className="btn" data-kind="primary" aria-label="Staff a console" onClick={() => openHire()}>
+        <Button type="button" data-kind="primary" aria-label="Staff a console" onClick={() => openHire()}>
           {phone ? '+' : '+ Staff a console'}
-        </button>
+        </Button>
         <LayoutPop icon={phone} />
       </div>
       <div className="matrix lay-matrix">
@@ -839,10 +841,10 @@ export function ConsoleRail(): ReactElement {
       <span className="label">CONSOLES</span>
       {cells.map((cell) =>
         cell.type === 'agent' ? (
-          <button key={cell.agent.name} type="button" className="btn lay-rail-key" data-kind={cell.agent.name === selected ? 'primary' : 'quiet'} aria-current={cell.agent.name === selected ? 'true' : undefined} onClick={() => openConsole(cell.agent.name)}>
+          <Button key={cell.agent.name} type="button" className="lay-rail-key" data-kind={cell.agent.name === selected ? 'primary' : 'quiet'} aria-current={cell.agent.name === selected ? 'true' : undefined} onClick={() => openConsole(cell.agent.name)}>
             <Led kind={tileKind(cell.agent)} />
             {legendOf(legends, cell.agent.name)}
-          </button>
+          </Button>
         ) : null,
       )}
     </nav>

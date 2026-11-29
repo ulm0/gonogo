@@ -100,7 +100,7 @@
   margin: 0;
 }
 
-.commission-head .btn {
+.commission-head [data-slot=button] {
   margin-left: auto;
 }
 
@@ -183,7 +183,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .commission-steps li > .btn {
+  .commission-steps li > [data-slot=button] {
     grid-column: 2;
     justify-self: start;
   }
@@ -412,7 +412,7 @@
   overflow-wrap: anywhere;
 }
 
-.feat-row .chip {
+.feat-row [data-slot=badge] {
   white-space: normal;
   max-width: 100%;
 }

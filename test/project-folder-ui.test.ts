@@ -22,7 +22,7 @@ describe('the project folder row', () => {
     expect(rules).toContain('<Row name="Project folder" now={folderNow ?? folder}><ProjectFolderBlock onChanged={(next) => setFolderNow(folderRowText(next))} /></Row>');
     expect(rules.indexOf('Project folder')).toBeLessThan(rules.indexOf('<Group id="agents"'));
     const block = readFileSync('src/client/ProjectFolder.tsx', 'utf8');
-    expect(block).toMatch(/view\.source === 'set' && \(\s*<button[^>]*onClick=\{\(\) => send\(null\)\}/);
+    expect(block).toMatch(/view\.source === 'set' && \(\s*<Button[^>]*onClick=\{\(\) => send\(null\)\}/);
     // the keys have names of their own (the Tab name block above has a Set too)
     expect(block).toContain('aria-label="Set the project folder"');
     expect(block).toContain('aria-label="Reset the project folder"');

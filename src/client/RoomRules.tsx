@@ -10,6 +10,7 @@ import * as api from './api.js';
 import { asSaved, bytesOf, bytesText, rulesProblem } from './roomRulesModel.js';
 import { useRun } from './WallView.js';
 import { Textarea } from '@/ui/textarea.js';
+import { Button } from '@/ui/button.js';
 
 interface TextBlockProps {
   title: string;
@@ -92,15 +93,15 @@ function TextBlock({ title, hint, placeholder, label, trims, load, save: send }:
             </p>
           )}
           <div className="rules-keys">
-            <button type="button" className="btn" data-kind="primary" aria-label={`Save ${title.toLowerCase()}`} aria-disabled={!changed || invalid !== null || busy || undefined} onClick={() => changed && invalid === null && !busy && apply(text)}>
+            <Button type="button" data-kind="primary" aria-label={`Save ${title.toLowerCase()}`} aria-disabled={!changed || invalid !== null || busy || undefined} onClick={() => changed && invalid === null && !busy && apply(text)}>
               Save
-            </button>
-            <button type="button" className="btn" data-kind="quiet" aria-label={`Discard changes to ${title.toLowerCase()}`} aria-disabled={!changed || busy || undefined} onClick={() => changed && !busy && setText(view.text)}>
+            </Button>
+            <Button type="button" data-kind="quiet" aria-label={`Discard changes to ${title.toLowerCase()}`} aria-disabled={!changed || busy || undefined} onClick={() => changed && !busy && setText(view.text)}>
               Discard changes
-            </button>
-            <button type="button" className="btn" data-kind="danger" aria-label={`Clear ${title.toLowerCase()}`} aria-disabled={view.text === '' || busy || undefined} onClick={() => view.text !== '' && !busy && apply('')}>
+            </Button>
+            <Button type="button" data-kind="danger" aria-label={`Clear ${title.toLowerCase()}`} aria-disabled={view.text === '' || busy || undefined} onClick={() => view.text !== '' && !busy && apply('')}>
               Clear
-            </button>
+            </Button>
           </div>
           {error !== null && (
             <p className="error" role="alert">

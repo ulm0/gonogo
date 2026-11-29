@@ -67,7 +67,7 @@
   }
 
   /* the version and the Rooms key came into the bar: its words give back 6 px of padding on each side (never the 44 px height) */
-  .topbar .btn {
+  .topbar [data-slot=button] {
     padding: 0 10px;
   }
 }
@@ -89,7 +89,7 @@
   flex-grow: 1;
 }
 
-.topbar .chip {
+.topbar [data-slot=badge] {
   margin-left: 2px;
 }
 
@@ -430,7 +430,7 @@
   margin-top: auto;
 }
 
-.wall-actions .btn {
+.wall-actions [data-slot=button] {
   flex: 1 1 0;
   padding: 0 10px;
   font-size: 11px;
@@ -448,7 +448,7 @@
   height: 44px;
 }
 
-.wall-fire .btn {
+.wall-fire [data-slot=button] {
   flex: none;
   padding: 0 10px;
   font-size: 11px;
@@ -662,7 +662,7 @@
   font-size: 12.5px;
 }
 
-.fuel-form .btn {
+.fuel-form [data-slot=button] {
   padding: 0 10px;
 }
 
@@ -851,12 +851,12 @@
   gap: 8px;
 }
 
-.flood[data-tone='amber'] .btn:not([data-kind='primary']) {
+.flood[data-tone='amber'] [data-slot=button]:not([data-kind='primary']) {
   border-color: var(--you-key);
 }
 
-.need .btn[data-size='big'],
-.foot-ask .btn {
+.need [data-slot=button][data-size='big'],
+.foot-ask [data-slot=button] {
   min-height: 48px;
   padding: 0 20px;
   border-bottom-width: 3px;
@@ -864,7 +864,7 @@
   font-size: 12px;
 }
 
-.need .btn[data-kind='primary'][data-size='big'] {
+.need [data-slot=button][data-kind='primary'][data-size='big'] {
   padding: 0 30px;
 }
 
@@ -997,7 +997,7 @@
   gap: 6px;
 }
 
-.panel-actions .btn {
+.panel-actions [data-slot=button] {
   padding: 0 12px;
   font-size: 10.5px;
 }
@@ -1184,11 +1184,11 @@
   gap: 8px;
 }
 
-.foot-ask .go-buttons .btn {
+.foot-ask .go-buttons [data-slot=button] {
   flex: 1 1 0;
 }
 
-.foot-ask .btn[data-kind='primary'] {
+.foot-ask [data-slot=button][data-kind='primary'] {
   flex: 1.4 1 0;
 }
 
@@ -1214,12 +1214,12 @@
   gap: 8px;
 }
 
-.remove-buttons .btn {
+.remove-buttons [data-slot=button] {
   flex: 1 1 0;
   font-size: 12px;
 }
 
-.remove-buttons .btn:first-child {
+.remove-buttons [data-slot=button]:first-child {
   flex: 1.4 1 0;
 }
 
@@ -1351,7 +1351,7 @@
   background: var(--body);
 }
 
-.phone-bar .btn {
+.phone-bar [data-slot=button] {
   position: relative;
   flex: 1 1 0;
   min-height: 48px;
@@ -1362,7 +1362,7 @@
 }
 
 /* The counts of Down and Plan sit on the key's corner, so a long count never squeezes the other keys under 44 px. */
-.phone-bar .chip {
+.phone-bar [data-slot=badge] {
   position: absolute;
   top: -7px;
   right: -3px;
@@ -1418,7 +1418,7 @@
   white-space: nowrap;
 }
 
-.phone-sub .btn {
+.phone-sub [data-slot=button] {
   padding: 0 12px;
   font-size: 10.5px;
 }
@@ -1507,7 +1507,7 @@
   font-size: 16px;
 }
 
-.phone-type .btn {
+.phone-type [data-slot=button] {
   height: 46px;
   padding: 0 14px;
   font-size: 10.5px;
@@ -1606,7 +1606,7 @@
   padding-top: 8px;
 }
 
-.phone-go-buttons .btn {
+.phone-go-buttons [data-slot=button] {
   flex: 1 1 0;
   flex-direction: column;
   gap: 10px;
@@ -1807,7 +1807,7 @@
     margin: 0 0 0 auto;
   }
 
-  .wall-actions .btn {
+  .wall-actions [data-slot=button] {
     flex: none;
     padding: 0 12px;
     font-size: 10.5px;
@@ -1887,7 +1887,7 @@
     white-space: nowrap;
   }
 
-  .need .btn {
+  .need [data-slot=button] {
     flex: none;
     min-height: 44px;
     padding: 0 14px;
@@ -1904,7 +1904,7 @@
     flex: 1 1 100%;
   }
 
-  .relief-need .go-buttons .btn {
+  .relief-need .go-buttons [data-slot=button] {
     flex: 1;
     padding: 0;
   }
@@ -2163,12 +2163,12 @@
 }
 
 /* a high one is a solid red pill: the tint of a nogo chip is the colour of this banner */
-.exposure-row .chip[data-tone='nogo'] {
+.exposure-row [data-slot=badge][data-tone='nogo'] {
   background: var(--nogo);
   color: var(--panel);
 }
 
-.exposure-row .chip {
+.exposure-row [data-slot=badge] {
   justify-content: center;
   text-align: center;
 }
@@ -2213,11 +2213,11 @@
     grid-template-columns: auto 1fr;
   }
 
-  .exposure-row .chip {
+  .exposure-row [data-slot=badge] {
     justify-self: start;
   }
 
-  .exposure-row .btn {
+  .exposure-row [data-slot=button] {
     grid-column: 2;
     grid-row: 1;
     justify-self: end;

@@ -11,6 +11,8 @@ import * as api from './api.js';
 import { useRun } from './WallView.js';
 import { Switch } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 const NAME_RE = new RegExp(KEY_NAME_PATTERN);
 
@@ -21,15 +23,15 @@ function Row({ entry, onSaved }: { entry: RoomKeysView['keys'][number]; onSaved(
   return (
     <li className="rules-model">
       <span className="rules-call">{entry.name}</span>
-      <span className="chip" data-tone="quiet">
+      <Badge data-tone="quiet">
         SET {new Date(entry.at).toLocaleDateString()}
-      </span>
+      </Badge>
       <label htmlFor={id}>
         <Switch id={id} role="switch" checked={entry.cleanRoom} disabled={busy} onChange={(event) => run(async () => onSaved(await api.setRoomKey(entry.name, { cleanRoom: event.target.checked })))} /> Also in a Clean Room
       </label>
-      <button type="button" className="btn" data-kind="danger" aria-label={`Remove ${entry.name}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.removeRoomKey(entry.name)))}>
+      <Button type="button" data-kind="danger" aria-label={`Remove ${entry.name}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.removeRoomKey(entry.name)))}>
         Remove
-      </button>
+      </Button>
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -96,9 +98,8 @@ export function RoomKeysBlock(): ReactElement {
             <label>
               <Switch role="switch" checked={clean} onChange={(event) => setClean(event.target.checked)} /> Also in a Clean Room
             </label>
-            <button
+            <Button
               type="button"
-              className="btn"
               aria-disabled={!ready || add.busy || undefined}
               onClick={() =>
                 ready &&
@@ -112,7 +113,7 @@ export function RoomKeysBlock(): ReactElement {
               }
             >
               Set key
-            </button>
+            </Button>
             {keyWarning(name) !== null && (
               <p className="hint" role="status">
                 {keyWarning(name)}

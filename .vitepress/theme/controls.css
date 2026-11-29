@@ -1,6 +1,7 @@
 /*
- * The form controls as plain classes (.input, .textarea, select.input, .check, .radio, .switch), for the docs mocks only: the app draws them
- * with src/client/ui (input, native-select, textarea, checkbox), the same look in Tailwind utilities over the Livery tokens.
+ * The form controls, keys and chips as plain classes (.input, .textarea, select.input, .check, .radio, .switch, .btn, .chip), for the docs
+ * mocks only: the app draws them with src/client/ui (input, native-select, textarea, checkbox, button, badge) and src/shared/controls.ts,
+ * the same look in Tailwind utilities over the Livery tokens.
  * shortcut: a second copy of the look until docs/design-system.md and the mocks are drawn from src/client/ui (plan PR 15); delete it then.
  */
 
@@ -207,4 +208,117 @@ select.input:disabled {
   .switch:checked::after {
     background: Canvas;
   }
+}
+
+/* ---- keys ---- */
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-key);
+  background: var(--key);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:active:not(:disabled, [aria-disabled='true']) {
+  border-bottom-width: 1px;
+  transform: translateY(2px);
+}
+
+.btn[data-kind='primary'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--panel);
+}
+
+.btn[data-kind='quiet'] {
+  color: var(--text-2);
+}
+
+.btn[data-kind='danger'] {
+  color: var(--nogo-text);
+}
+
+.btn[data-size='big'] {
+  min-height: 56px;
+  border-bottom-width: 4px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.btn[data-shape='round'] {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 16px;
+}
+
+/* aria-disabled keeps keyboard focus on a busy control; disabled is for a control that cannot be used at all. */
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  border-style: dashed;
+  border-bottom-width: 1px;
+  border-color: var(--edge-2);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* ---- chips: a status in a few letters ---- */
+
+.chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chip[data-tone='lit'] {
+  border-color: var(--work);
+  color: var(--work);
+}
+
+.chip[data-tone='amber'] {
+  background: var(--you-tint);
+  color: var(--you-ink);
+}
+
+.chip[data-tone='go'] {
+  background: var(--go-tint);
+  color: var(--go-ink);
+}
+
+.chip[data-tone='nogo'] {
+  background: var(--nogo-tint);
+  color: var(--nogo-text);
+}
+
+.chip[data-tone='quiet'] {
+  border-color: var(--edge);
+  color: var(--muted);
+}
+
+.chip[data-tone='ink'] {
+  background: var(--text);
+  color: var(--panel);
 }

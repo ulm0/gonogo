@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon } from '@hugeicons/core-free-icons';
+import { Button } from '@/ui/button.js';
 
 /** What a setting is now: asked once when the row is shown; null while it is on its way or if the answer failed. */
 export function useValue(ask: () => Promise<string>): string | null {
@@ -28,9 +29,9 @@ export function Row({ name, now, children }: { name: string; now: string | null;
       <summary>
         <span className="lay-row-name">{name}</span>
         <span className="lay-row-now">{now ?? '…'}</span>
-        <span className="btn lay-row-edit" data-kind="quiet" aria-hidden="true">
+        <Button asChild><span className="lay-row-edit" data-kind="quiet" aria-hidden="true">
           Edit <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" />
-        </span>
+        </span></Button>
       </summary>
       <div className="lay-row-body">{children}</div>
     </details>

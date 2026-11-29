@@ -12,6 +12,7 @@ import { rowId } from './log.js';
 import { legendOf } from './loop.js';
 import { useStore } from './store.js';
 import './chart.css';
+import { Button } from '@/ui/button.js';
 
 interface Props {
   chart: LogChart;
@@ -152,9 +153,9 @@ export function Links({ chart, openId, onOpen }: Props): ReactElement {
   const found = useMemo(() => links(chart), [chart]);
   const titles = new Map(found.entries.map((e) => [e.node.ref, e.node.label]));
   const ref = (entry: string): ReactElement => (
-    <button key={entry} type="button" className="btn chart-ref" data-kind="quiet" aria-label={`Open ${entry}: ${titles.get(entry) ?? ''}`} aria-current={entry === openId ? 'true' : undefined} onClick={() => onOpen(entry)}>
+    <Button key={entry} type="button" className="chart-ref" data-kind="quiet" aria-label={`Open ${entry}: ${titles.get(entry) ?? ''}`} aria-current={entry === openId ? 'true' : undefined} onClick={() => onOpen(entry)}>
       {entry}
-    </button>
+    </Button>
   );
   return (
     <div className="chart-links">

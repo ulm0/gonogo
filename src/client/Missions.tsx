@@ -26,14 +26,16 @@ import { Input } from '@/ui/input.js';
 import { Checkbox } from '@/ui/checkbox.js';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 function Status({ mission }: { mission: Mission }): ReactElement {
   return (
-    <span className="chip" data-tone={STATUS_TONES[mission.status]}>
+    <Badge data-tone={STATUS_TONES[mission.status]}>
       {STATUS_LABELS[mission.status]}
-    </span>
+    </Badge>
   );
 }
 
@@ -56,9 +58,8 @@ function RitualLine({ mission, item, index, count }: { mission: Mission; item: R
           Words of closing item {index + 1}
         </label>
         <Input id={id} value={text} maxLength={RITUAL_ITEM_MAX_CHARS + 20} autoComplete="off" aria-invalid={problem !== null || undefined} onChange={(e) => setText(e.target.value)} />
-        <button
+        <Button
           type="button"
-          className="btn"
           data-kind="primary"
           aria-disabled={problem !== null || busy || undefined}
           onClick={() =>
@@ -71,10 +72,9 @@ function RitualLine({ mission, item, index, count }: { mission: Mission; item: R
           }
         >
           Save
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn"
           data-kind="quiet"
           onClick={() => {
             setText(item.text);
@@ -82,7 +82,7 @@ function RitualLine({ mission, item, index, count }: { mission: Mission; item: R
           }}
         >
           Cancel
-        </button>
+        </Button>
         {problem !== null && <span className="error">{problem}</span>}
         {error !== null && (
           <span className="error" role="alert">
@@ -99,17 +99,17 @@ function RitualLine({ mission, item, index, count }: { mission: Mission; item: R
         <span className="mis-ritual-text">{item.text}</span>
       </label>
       {source !== '' && (
-        <span className="chip" data-tone={item.from === 'agent' || item.from === 'repo' ? 'amber' : 'quiet'}>
+        <Badge data-tone={item.from === 'agent' || item.from === 'repo' ? 'amber' : 'quiet'}>
           {source}
-        </span>
+        </Badge>
       )}
       {item.done && <span className="hint">{tickedText(item)}</span>}
-      <button type="button" className="btn" data-kind="quiet" aria-label={`Edit closing item ${index + 1}: ${item.text}`} aria-disabled={busy || undefined} onClick={() => setEditing(true)}>
+      <Button type="button" data-kind="quiet" aria-label={`Edit closing item ${index + 1}: ${item.text}`} aria-disabled={busy || undefined} onClick={() => setEditing(true)}>
         Edit
-      </button>
-      <button type="button" className="btn" data-kind="quiet" aria-label={`Remove closing item ${index + 1}: ${item.text}`} aria-disabled={busy || undefined} onClick={() => !busy && run(() => api.removeRitualItem(mission.id, index))}>
+      </Button>
+      <Button type="button" data-kind="quiet" aria-label={`Remove closing item ${index + 1}: ${item.text}`} aria-disabled={busy || undefined} onClick={() => !busy && run(() => api.removeRitualItem(mission.id, index))}>
         Remove
-      </button>
+      </Button>
       {error !== null && (
         <span className="error" role="alert">
           {error}
@@ -154,9 +154,9 @@ function Ritual({ mission }: { mission: Mission }): ReactElement {
         <form className="mis-budget" onSubmit={add} noValidate>
           <label htmlFor={id}>New closing item</label>
           <Input id={id} value={text} autoComplete="off" placeholder="Tests pass on main" aria-invalid={problem !== null || undefined} onChange={(e) => setText(e.target.value)} />
-          <button type="submit" className="btn" aria-disabled={text.trim() === '' || problem !== null || busy || undefined}>
+          <Button type="submit" aria-disabled={text.trim() === '' || problem !== null || busy || undefined}>
             Add
-          </button>
+          </Button>
         </form>
       )}
       {(mission.ritualOmitted ?? 0) > 0 && (
@@ -199,13 +199,13 @@ function MissionCost({ mission }: { mission: Mission }): ReactElement {
       <form className="mis-budget" onSubmit={submit} noValidate>
         <label htmlFor={id}>Budget in dollars</label>
         <Input id={id} value={text} inputMode="decimal" autoComplete="off" placeholder={spend?.budget === undefined ? 'no budget' : moneyText(spend.budget)} aria-invalid={invalid} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="btn" aria-disabled={busy || undefined}>
+        <Button type="submit" aria-disabled={busy || undefined}>
           Set
-        </button>
+        </Button>
         {spend?.budget !== undefined && (
-          <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => save(null)}>
+          <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => save(null)}>
             Clear
-          </button>
+          </Button>
         )}
       </form>
       {invalid && <p className="error">Dollars from 0.01 to 1,000,000, for example 25 or $12.50.</p>}
@@ -321,12 +321,12 @@ function MissionForm({ original, draft, onDone }: { original: Mission | null; dr
         </p>
       )}
       <div className="mis-actions">
-        <button type="submit" className="btn" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
+        <Button type="submit" data-kind="primary" data-size="big" aria-disabled={busy || undefined}>
           {busy ? 'Saving…' : original === null ? 'Make mission' : 'Save'}
-        </button>
-        <button type="button" className="btn" data-size="big" onClick={() => onDone(null)}>
+        </Button>
+        <Button type="button" data-size="big" onClick={() => onDone(null)}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -375,28 +375,27 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
       <MissionHandOff mission={mission} />
       <div className="mis-keys" role="group" aria-label={`Change ${mission.name}`}>
         {actionsOf(mission.status).map((a) => (
-          <button key={a.to} type="button" className="btn" data-kind={a.to === 'active' ? 'primary' : undefined} aria-disabled={busy || undefined} onClick={() => run(() => api.updateMission(mission.id, { status: a.to }))}>
+          <Button key={a.to} type="button" data-kind={a.to === 'active' ? 'primary' : undefined} aria-disabled={busy || undefined} onClick={() => run(() => api.updateMission(mission.id, { status: a.to }))}>
             {a.label}
-          </button>
+          </Button>
         ))}
-        <button type="button" className="btn" data-kind="quiet" onClick={() => setEditing(true)}>
+        <Button type="button" data-kind="quiet" onClick={() => setEditing(true)}>
           Edit
-        </button>
-        <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+        </Button>
+        <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
           Remove
-        </button>
+        </Button>
       </div>
       {confirming && (
         <section className="flood remove" data-tone="nogo" role="alertdialog" aria-label={`Remove ${mission.name}`}>
           <h3 className="disp">REMOVE {mission.name}?</h3>
           <p>{linked.length === 0 ? 'The mission goes. Nothing is linked to it.' : `The mission goes. Its ${linked.length} ${linked.length === 1 ? 'task stays' : 'tasks stay'} on the Flight Plan, no longer linked.`}</p>
           <div className="remove-buttons">
-            <button type="button" ref={keep} className="btn" data-size="big" autoFocus onClick={() => setConfirming(false)}>
+            <Button type="button" ref={keep} data-size="big" autoFocus onClick={() => setConfirming(false)}>
               KEEP IT
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn"
               data-kind="primary"
               data-size="big"
               aria-disabled={busy || undefined}
@@ -408,7 +407,7 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
               }
             >
               REMOVE
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -421,10 +420,10 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
         <ul className="mis-tasks">
           {linked.map((t) => (
             <li key={t.id}>
-              <button type="button" className="btn mis-task" data-kind="quiet" aria-label={`Open ${t.id} in the Flight Plan: ${t.title}`} onClick={() => open(t.id)}>
-                <span className="plan-id">{t.id}</span> <span className="chip" data-tone={t.status === 'done' ? 'quiet' : 'amber'}>{labelOf(t.status)}</span> {t.title}
+              <Button type="button" className="mis-task" data-kind="quiet" aria-label={`Open ${t.id} in the Flight Plan: ${t.title}`} onClick={() => open(t.id)}>
+                <span className="plan-id">{t.id}</span> <Badge data-tone={t.status === 'done' ? 'quiet' : 'amber'}>{labelOf(t.status)}</Badge> {t.title}
                 {spendText(taskSpend[t.id]) !== '' && <span className="hint"> · {spendText(taskSpend[t.id])}</span>}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -472,17 +471,17 @@ export function Missions(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title mis-heading">
           MISSIONS
         </h1>
-        <button type="button" className="btn" data-kind="primary" onClick={() => setCreating(true)}>
+        <Button type="button" data-kind="primary" onClick={() => setCreating(true)}>
           New mission
-        </button>
+        </Button>
         {current !== null && (
-          <button type="button" className="btn" data-kind="quiet" onClick={() => selectMission(null)}>
+          <Button type="button" data-kind="quiet" onClick={() => selectMission(null)}>
             All missions
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn loop-room" data-kind="quiet" onClick={showRoom}>
+        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
           Room
-        </button>
+        </Button>
       </header>
       {creating && <MissionForm original={null} draft={draft} onDone={done} />}
       {current !== null && !creating && <Detail key={current.id} mission={current} />}

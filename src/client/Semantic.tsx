@@ -14,6 +14,7 @@ import { useFeature, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { Checkbox, Radio } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 type Mode = 'managed' | 'remote';
 
@@ -188,28 +189,27 @@ export function SemanticBlock(): ReactElement | null {
             {tested !== null ? ` ${tested}` : ''}
           </p>
           <div className="rules-keys">
-            <button type="button" className="btn" data-kind="primary" aria-disabled={!changed || busy || (needsAck && !ack) || undefined} onClick={() => changed && !busy && !(needsAck && !ack) && save()}>
+            <Button type="button" data-kind="primary" aria-disabled={!changed || busy || (needsAck && !ack) || undefined} onClick={() => changed && !busy && !(needsAck && !ack) && save()}>
               Save
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn"
               aria-disabled={busy || changed || undefined}
               onClick={() => !busy && !changed && run(async () => setTested(`Test: the endpoint answers with vectors of ${(await api.testSemantic()).dimension} numbers.`))}
             >
               Test
-            </button>
+            </Button>
             {mode === 'managed' && managed !== null && view.mode === 'managed' && (
               <>
-                <button type="button" className="btn" aria-disabled={busy || changed || managed.state === 'ready' || undefined} onClick={() => !busy && !changed && managed.state !== 'ready' && action('start')}>
+                <Button type="button" aria-disabled={busy || changed || managed.state === 'ready' || undefined} onClick={() => !busy && !changed && managed.state !== 'ready' && action('start')}>
                   Start Ollama
-                </button>
-                <button type="button" className="btn" aria-disabled={busy || managed.state === 'off' || undefined} onClick={() => !busy && managed.state !== 'off' && action('stop')}>
+                </Button>
+                <Button type="button" aria-disabled={busy || managed.state === 'off' || undefined} onClick={() => !busy && managed.state !== 'off' && action('stop')}>
                   Stop Ollama
-                </button>
-                <button type="button" className="btn" aria-disabled={busy || undefined} onClick={() => !busy && showLog()}>
+                </Button>
+                <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && showLog()}>
                   Show its log
-                </button>
+                </Button>
               </>
             )}
           </div>

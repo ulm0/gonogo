@@ -9,6 +9,7 @@ import { copyText } from './uplink.js';
 import { Input } from '@/ui/input.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ArrowDown02Icon, ArrowUp01Icon, MoreHorizontalIcon } from '@hugeicons/core-free-icons';
+import { Button } from '@/ui/button.js';
 
 const COPIES: ReadonlyArray<{ mode: 'selection' | 'last' | 'screen' | 'all'; label: string }> = [
   { mode: 'selection', label: 'Selection' },
@@ -52,10 +53,10 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
         {(close) => (
           <div className="lay-menu" role="group" aria-label="Copy">
             {COPIES.map((c) => (
-              <button
+              <Button
                 key={c.mode}
                 type="button"
-                className="btn lay-item"
+                className="lay-item"
                 data-kind="quiet"
                 onClick={() => {
                   copy(c.mode);
@@ -63,24 +64,23 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
                 }}
               >
                 {c.label}
-              </button>
+              </Button>
             ))}
           </div>
         )}
       </Pop>
       {!phone && (
-        <button type="button" className="btn" data-kind="quiet" aria-pressed={finding} onClick={() => setFinding(!finding)}>
+        <Button type="button" data-kind="quiet" aria-pressed={finding} onClick={() => setFinding(!finding)}>
           Find
-        </button>
+        </Button>
       )}
       {phone && (
-        <button type="button" className="btn" data-kind="quiet" onClick={() => setSelectText(tools()?.text('tail') ?? '')}>
+        <Button type="button" data-kind="quiet" onClick={() => setSelectText(tools()?.text('tail') ?? '')}>
           Select
-        </button>
+        </Button>
       )}
-      <button
+      <Button
         type="button"
-        className="btn"
         data-kind="quiet"
         aria-pressed={expanded}
         onClick={() => {
@@ -90,21 +90,21 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
         }}
       >
         {expanded ? (phone ? 'Back' : 'Back to the room') : 'Expand'}
-      </button>
+      </Button>
       <Pop label={<HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More terminal keys" align="end">
         {(close) => (
           <div className="lay-menu" role="group" aria-label="More terminal keys">
             <span className="lay-modes">
-              <button type="button" className="btn" data-kind="quiet" aria-label="Smaller letters" onClick={() => tools()?.fontSize(-1)}>
+              <Button type="button" data-kind="quiet" aria-label="Smaller letters" onClick={() => tools()?.fontSize(-1)}>
                 A−
-              </button>
-              <button type="button" className="btn" data-kind="quiet" aria-label="Larger letters" onClick={() => tools()?.fontSize(1)}>
+              </Button>
+              <Button type="button" data-kind="quiet" aria-label="Larger letters" onClick={() => tools()?.fontSize(1)}>
                 A+
-              </button>
+              </Button>
             </span>
-            <button
+            <Button
               type="button"
-              className="btn lay-item"
+              className="lay-item"
               data-kind="quiet"
               onClick={() => {
                 tools()?.latest();
@@ -112,11 +112,11 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
               }}
             >
               <HugeiconsIcon icon={ArrowDown02Icon} className="size-3.5" aria-hidden="true" /> Latest
-            </button>
+            </Button>
             {phone && (
-              <button
+              <Button
                 type="button"
-                className="btn lay-item"
+                className="lay-item"
                 data-kind="quiet"
                 onClick={() => {
                   setFinding(true);
@@ -124,12 +124,12 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
                 }}
               >
                 Find
-              </button>
+              </Button>
             )}
             {!phone && (
-              <button
+              <Button
                 type="button"
-                className="btn lay-item"
+                className="lay-item"
                 data-kind="quiet"
                 onClick={() => {
                   void (document.fullscreenElement !== null ? document.exitFullscreen() : box.current?.parentElement?.requestFullscreen());
@@ -137,7 +137,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
                 }}
               >
                 {full ? 'Leave full screen' : 'Full screen'}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -151,12 +151,12 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
           }}
         >
           <Input aria-label="Find in the terminal" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find…" />
-          <button type="button" className="btn" data-kind="quiet" aria-label="Previous match" onClick={() => find(true)}>
+          <Button type="button" data-kind="quiet" aria-label="Previous match" onClick={() => find(true)}>
             <HugeiconsIcon icon={ArrowUp01Icon} className="size-4" aria-hidden="true" />
-          </button>
-          <button type="submit" className="btn" data-kind="quiet" aria-label="Next match">
+          </Button>
+          <Button type="submit" data-kind="quiet" aria-label="Next match">
             <HugeiconsIcon icon={ArrowDown01Icon} className="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         </form>
       )}
       {said !== '' && (
@@ -170,9 +170,9 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
             <DialogTitle asChild>
               <b>Last 300 lines</b>
             </DialogTitle>
-            <button type="button" className="btn" data-kind="quiet" onClick={() => setSelectText(null)}>
+            <Button type="button" data-kind="quiet" onClick={() => setSelectText(null)}>
               Close
-            </button>
+            </Button>
           </div>
           <pre tabIndex={0} className="m-0 flex-1 overflow-auto text-[13px] whitespace-pre-wrap select-text wrap-anywhere">
             {selectText}

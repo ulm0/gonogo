@@ -18,6 +18,8 @@ import './hangar.css';
 import './recorder.css';
 import { Textarea } from '@/ui/textarea.js';
 import { Radio } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -122,9 +124,8 @@ function Git({ agent }: { agent: string }): ReactElement {
         <p className="error" role="alert">
           {error}
         </p>
-        <button
+        <Button
           type="button"
-          className="btn"
           data-kind="quiet"
           onClick={() => {
             setError(null);
@@ -132,7 +133,7 @@ function Git({ agent }: { agent: string }): ReactElement {
           }}
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -149,18 +150,19 @@ function Git({ agent }: { agent: string }): ReactElement {
         <section className="module rc-box" aria-label="Changes">
           <div className="rc-head">
             <h2 className="label">Changes</h2>
-            <span className="chip" data-tone="quiet">
+            {/* a long branch name (and its ahead/behind) wraps inside the box on a phone */}
+            <Badge data-tone="quiet" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">
               {status.branch}
-            </span>
-            <button type="button" className="btn" data-kind="quiet" onClick={() => refresh()}>
+            </Badge>
+            <Button type="button" data-kind="quiet" onClick={() => refresh()}>
               Refresh
-            </button>
+            </Button>
           </div>
           <p className="rc-author">
             {author === null ? (
-              <span className="chip" data-tone="amber">
+              <Badge data-tone="amber">
                 No git author. Set user.name and user.email.
-              </span>
+              </Badge>
             ) : (
               `Author: ${author.name} <${author.email}>`
             )}
@@ -177,9 +179,9 @@ function Git({ agent }: { agent: string }): ReactElement {
                   <span className="rc-path">{file.path}</span>
                   <span className="rc-labels">
                     {fileLabels(file).map((l) => (
-                      <span key={l.text} className="chip" data-tone={l.staged ? 'go' : 'quiet'}>
+                      <Badge key={l.text} data-tone={l.staged ? 'go' : 'quiet'}>
                         {l.text}
-                      </span>
+                      </Badge>
                     ))}
                   </span>
                 </button>
@@ -206,20 +208,20 @@ function Git({ agent }: { agent: string }): ReactElement {
               {`Only what is staged (${stagedCount(files)})`}
             </label>
           </fieldset>
-          <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || problem !== null || undefined} aria-describedby={problem === null ? undefined : `${id}-why`}>
+          <Button type="submit" data-kind="primary" aria-disabled={busy || problem !== null || undefined} aria-describedby={problem === null ? undefined : `${id}-why`}>
             Commit
-          </button>
+          </Button>
           {gate !== null && (
             <div className="flood rc-gate" data-tone="amber" role="alert">
               <p>{`${gate} Commit anyway?`}</p>
               <p className="hint">This is a question, not a lock: it only covers a commit made from this page, and an agent on the host commits by itself.</p>
               <div className="rc-gate-keys">
-                <button type="button" className="btn" data-kind="primary" autoFocus aria-disabled={busy || undefined} onClick={() => void commit(null, true)}>
+                <Button type="button" data-kind="primary" autoFocus aria-disabled={busy || undefined} onClick={() => void commit(null, true)}>
                   Commit anyway
-                </button>
-                <button type="button" className="btn" data-kind="quiet" onClick={() => setGate(null)}>
+                </Button>
+                <Button type="button" data-kind="quiet" onClick={() => setGate(null)}>
                   Not yet
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -230,9 +232,9 @@ function Git({ agent }: { agent: string }): ReactElement {
             </p>
           )}
           {made !== null && (
-            <p className="chip rc-made" data-tone="go" role="status">
+            <Badge asChild><p className="rc-made" data-tone="go" role="status">
               {made}
-            </p>
+            </p></Badge>
           )}
         </form>
         {error !== null && (
@@ -245,12 +247,12 @@ function Git({ agent }: { agent: string }): ReactElement {
         <section className="module rc-box" aria-label="Diff">
           <div className="rc-head">
             <h2 className="label">{`Diff: ${picked === '' ? 'all changes' : picked}`}</h2>
-            <button type="button" className="btn" data-kind={staged ? 'quiet' : 'primary'} aria-pressed={!staged} onClick={() => show(picked, false)}>
+            <Button type="button" data-kind={staged ? 'quiet' : 'primary'} aria-pressed={!staged} onClick={() => show(picked, false)}>
               Not staged
-            </button>
-            <button type="button" className="btn" data-kind={staged ? 'primary' : 'quiet'} aria-pressed={staged} onClick={() => show(picked, true)}>
+            </Button>
+            <Button type="button" data-kind={staged ? 'primary' : 'quiet'} aria-pressed={staged} onClick={() => show(picked, true)}>
               Staged
-            </button>
+            </Button>
           </div>
           <pre className="lcd rc-diff" tabIndex={0} role="region" aria-label="Diff text">
             {lines.length === 0 ? (

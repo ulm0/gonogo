@@ -11,6 +11,8 @@ import type { RuntimeSettingRow, RuntimeSettingScope } from '../shared/protocol.
 import { APPLIES_TEXT, canReset, layerValue, refusalText, SETTING_TEXT, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
+import { Badge } from '@/ui/badge.js';
 
 /** The editor of one setting: for this room or for all rooms, a field (or a choice), SET, RESET of the layer, CANCEL. */
 function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(next: RuntimeSettingRow): void; onClose(): void }): ReactElement {
@@ -45,9 +47,9 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
       {row.scope === 'both' ? (
         <div className="rt-scope" role="group" aria-label={`${text.label}: change it for`}>
           {(['room', 'global'] as const).map((s) => (
-            <button key={s} type="button" className="btn" data-kind={scope === s ? 'primary' : 'quiet'} aria-pressed={scope === s} onClick={() => choose(s)}>
+            <Button key={s} type="button" data-kind={scope === s ? 'primary' : 'quiet'} aria-pressed={scope === s} onClick={() => choose(s)}>
               {s === 'room' ? 'This room' : 'All rooms'}
-            </button>
+            </Button>
           ))}
         </div>
       ) : (
@@ -71,17 +73,17 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
         </p>
       )}
       <div className="rules-keys">
-        <button type="submit" className="btn" data-kind="primary" aria-disabled={busy || !ready || undefined}>
+        <Button type="submit" data-kind="primary" aria-disabled={busy || !ready || undefined}>
           Set
-        </button>
+        </Button>
         {canReset(row, scope) && (
-          <button type="button" className="btn" aria-label={`Reset ${text.label}${row.scope === 'both' ? (scope === 'room' ? ' for this room' : ' for all rooms') : ''}`} aria-disabled={busy || undefined} onClick={() => send(null)}>
+          <Button type="button" aria-label={`Reset ${text.label}${row.scope === 'both' ? (scope === 'room' ? ' for this room' : ' for all rooms') : ''}`} aria-disabled={busy || undefined} onClick={() => send(null)}>
             Reset
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn" data-kind="quiet" onClick={onClose}>
+        <Button type="button" data-kind="quiet" onClick={onClose}>
           Cancel
-        </button>
+        </Button>
       </div>
       {error !== null && (
         <p className="error" role="alert">
@@ -112,9 +114,9 @@ function Item({ row, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingR
       </div>
       <p className="rt-now">
         <span className="rt-value">{valueText(row)}</span>
-        <span className="chip" data-tone="quiet">
+        <Badge data-tone="quiet">
           {SOURCE_TEXT[row.source]}
-        </span>
+        </Badge>
         <span className="hint">{APPLIES_TEXT[row.applies]}</span>
       </p>
       {held !== null && <p className="hint">{held}</p>}
@@ -122,9 +124,9 @@ function Item({ row, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingR
       {editing ? (
         <Editor row={row} onSaved={onSaved} onClose={onClose} />
       ) : (
-        <button type="button" className="btn" data-kind="quiet" aria-label={`Change ${text.label}`} onClick={onEdit}>
+        <Button type="button" data-kind="quiet" aria-label={`Change ${text.label}`} onClick={onEdit}>
           Change
-        </button>
+        </Button>
       )}
     </li>
   );

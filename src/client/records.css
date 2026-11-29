@@ -128,7 +128,7 @@
     grid-column: 1 / -1;
   }
 
-  .rec-actions .btn {
+  .rec-actions [data-slot=button] {
     flex: 1 1 0;
   }
 }

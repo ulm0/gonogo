@@ -25,6 +25,7 @@ import {
 import { RoomFuel } from './Propellant.js';
 import type { PollButton } from './wall.js';
 import { Input } from '@/ui/input.js';
+import { Button } from '@/ui/button.js';
 
 const BUTTON_LABELS: Record<PollButton, string> = { poll: 'Poll the room', hold: 'Hold', abort: 'Abort', clear: 'Clear' };
 const BUTTON_TITLES: Record<PollButton, string> = {
@@ -95,9 +96,9 @@ export function Mission(): ReactElement {
     <div className="wall-block wall-mission module">
       <div className="wall-head">
         <Heading letter="A">MISSION</Heading>
-        <button type="button" className="btn wall-missions-key" data-kind="quiet" onClick={() => (mission?.id === undefined ? showMissions() : (selectMission(mission.id), showMissions()))}>
+        <Button type="button" className="wall-missions-key" data-kind="quiet" onClick={() => (mission?.id === undefined ? showMissions() : (selectMission(mission.id), showMissions()))}>
           Missions
-        </button>
+        </Button>
       </div>
       <div className="wall-lcd lcd">
         <p className="wall-mission-text">{mission === null ? 'Brief FLIGHT to start the clock.' : mission.text}</p>
@@ -205,10 +206,9 @@ export function TMinus(): ReactElement {
       )}
       <div className="wall-actions" ref={actions} {...keep}>
         {pollButtons(poll).map((button) => (
-          <button
+          <Button
             key={button}
             type="button"
-            className="btn"
             data-kind={button === 'poll' || button === 'clear' ? 'primary' : button === 'abort' ? 'danger' : undefined}
             disabled={button === 'poll' && nobody}
             aria-disabled={busy || undefined}
@@ -216,7 +216,7 @@ export function TMinus(): ReactElement {
             onClick={act[button]}
           >
             {BUTTON_LABELS[button]}
-          </button>
+          </Button>
         ))}
       </div>
       {poll === null && (
@@ -238,15 +238,14 @@ export function TMinus(): ReactElement {
             placeholder="What to test"
             onChange={(event) => setSubject(event.target.value)}
           />
-          <button
+          <Button
             type="submit"
-            className="btn"
             disabled={crew.length === 0}
             aria-disabled={busy || subject.trim() === '' || undefined}
             title={crew.length === 0 ? undefined : `Ask ${crew.map((a) => legend(a.name)).join(' and ')} to break it and plan the rollback`}
           >
             Static fire
-          </button>
+          </Button>
           {crew.length === 0 && (
             <p id="wall-fire-why" className="hint">
               Static fire needs a running SIMSUP or RETRO.
@@ -290,12 +289,11 @@ export function MaxQ(): ReactElement {
         </p>
       )}
       <div className="stepper" role="group" aria-label="Working limit" ref={stepper} {...keep}>
-        <button type="button" className="btn" data-shape="round" disabled={minus === null} aria-disabled={busy || undefined} aria-label="Lower the limit" onClick={() => minus !== null && set(minus)}>
+        <Button type="button" data-shape="round" disabled={minus === null} aria-disabled={busy || undefined} aria-label="Lower the limit" onClick={() => minus !== null && set(minus)}>
           −
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn"
           data-shape="round"
           disabled={plus === null}
           aria-disabled={busy || undefined}
@@ -304,10 +302,10 @@ export function MaxQ(): ReactElement {
           onClick={() => plus !== null && set(plus)}
         >
           +
-        </button>
-        <button type="button" className="btn stepper-off" data-kind="quiet" disabled={governor.limit === null} aria-disabled={busy || undefined} aria-label="Off: no limit on agents working" onClick={() => set(null)}>
+        </Button>
+        <Button type="button" className="stepper-off" data-kind="quiet" disabled={governor.limit === null} aria-disabled={busy || undefined} aria-label="Off: no limit on agents working" onClick={() => set(null)}>
           Off
-        </button>
+        </Button>
       </div>
     </div>
   );

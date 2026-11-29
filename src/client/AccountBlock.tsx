@@ -11,6 +11,7 @@ import { exposureText } from './exposure.js';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Checkbox } from '@/ui/checkbox.js';
+import { Button } from '@/ui/button.js';
 
 const when = (at: number | null): string => (at === null ? 'never' : new Date(at).toISOString().slice(0, 16).replace('T', ' '));
 const fail = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -106,9 +107,9 @@ export function AccountBlock(): ReactElement {
       {mode === 'fresh' && (
         <p>
           No account yet: this install still opens with the address that has the key in it.{' '}
-          <a className="btn" href="/setup">
+          <Button asChild><a href="/setup">
             SET UP THE LOGIN
-          </a>
+          </a></Button>
         </p>
       )}
       {mode === 'plain' && <p className="hint">This tab is not signed in with an account, so the account is not shown. Log in to see the sessions and keys.</p>}
@@ -119,9 +120,9 @@ export function AccountBlock(): ReactElement {
               <p>gonogo saw its account file change outside gonogo. Remote logins are paused until you confirm with your password.</p>
               <div className="rules-row">
                 <Input type="password" autoComplete="current-password" aria-label="Password to confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-                <button type="button" className="btn" data-kind="primary" onClick={() => run(() => api.authConfirm(confirm), () => setConfirm(''))}>
+                <Button type="button" data-kind="primary" onClick={() => run(() => api.authConfirm(confirm), () => setConfirm(''))}>
                   CONFIRM
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -138,19 +139,18 @@ export function AccountBlock(): ReactElement {
                   {s.type === 'tui' ? `TERMINAL ${s.label === '' ? '(no name)' : s.label}` : s.agent === '' ? 'unknown browser' : s.agent.slice(0, 60)} · {s.address} · last used {when(s.last)}
                   {s.id === account.current ? ' · this one' : ''}
                 </span>
-                <button type="button" className="btn" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`Revoke the session from ${s.address}`}>
+                <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`Revoke the session from ${s.address}`}>
                   REVOKE
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           <div className="rules-row">
-            <button type="button" className="btn" onClick={() => run(() => api.authLogoutAll())}>
+            <Button type="button" onClick={() => run(() => api.authLogoutAll())}>
               LOG OUT EVERYWHERE
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn"
               onClick={() =>
                 run(
                   () => api.authLogout(),
@@ -159,7 +159,7 @@ export function AccountBlock(): ReactElement {
               }
             >
               LOG OUT
-            </button>
+            </Button>
           </div>
           <h3 className="label">API KEYS</h3>
           <ul className="rules-list">
@@ -172,9 +172,9 @@ export function AccountBlock(): ReactElement {
                   {k.lastAddress === null ? '' : ` from ${k.lastAddress}`}
                   {k.scope === 'full' ? ' · can do almost everything a session can' : ''}
                 </span>
-                <button type="button" className="btn" data-kind="danger" onClick={() => run(() => api.authRevokeKey(k.id))} aria-label={`Revoke the key ${k.name}`}>
+                <Button type="button" data-kind="danger" onClick={() => run(() => api.authRevokeKey(k.id))} aria-label={`Revoke the key ${k.name}`}>
                   REVOKE
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -190,17 +190,17 @@ export function AccountBlock(): ReactElement {
               <Checkbox checked={remote} onChange={(e) => setRemote(e.target.checked)} />
               usable from a public name
             </label>
-            <button type="submit" className="btn" data-kind="primary">
+            <Button type="submit" data-kind="primary">
               MAKE KEY
-            </button>
+            </Button>
           </form>
           {made !== null && (
             <div className="flood rules-confirm" data-tone="go" role="status">
               <p>Copy this key now. It is not shown again.</p>
               <p className="lcd">{made}</p>
-              <button type="button" className="btn" onClick={() => setMade(null)}>
+              <Button type="button" onClick={() => setMade(null)}>
                 DONE
-              </button>
+              </Button>
             </div>
           )}
           <h3 className="label">SECOND FACTOR (TOTP)</h3>
@@ -208,9 +208,9 @@ export function AccountBlock(): ReactElement {
             <>
               <p className="hint">An authenticator app makes a six-digit code every 30 seconds. With it on, signing in and the changes that matter ask for a code. A public address cannot be signed in to without it.</p>
               <div className="rules-row">
-                <button type="button" className="btn" onClick={() => run(async () => setSecret(await api.authMfaBegin()))}>
+                <Button type="button" onClick={() => run(async () => setSecret(await api.authMfaBegin()))}>
                   TURN ON
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -231,9 +231,9 @@ export function AccountBlock(): ReactElement {
               <p className="lcd">{secret.uri}</p>
               <div className="rules-row">
                 <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" aria-label="First code" placeholder="123456" required />
-                <button type="submit" className="btn" data-kind="primary">
+                <Button type="submit" data-kind="primary">
                   CONFIRM
-                </button>
+                </Button>
               </div>
             </form>
           )}
@@ -241,9 +241,9 @@ export function AccountBlock(): ReactElement {
             <div className="flood rules-confirm" data-tone="go" role="status">
               <p>Keep these recovery codes somewhere safe. Each works once, instead of a code. They are not shown again.</p>
               <p className="lcd">{recovery.join('  ')}</p>
-              <button type="button" className="btn" onClick={() => setRecovery(null)}>
+              <Button type="button" onClick={() => setRecovery(null)}>
                 DONE
-              </button>
+              </Button>
             </div>
           )}
           {account.mfa.enabled && (
@@ -261,12 +261,11 @@ export function AccountBlock(): ReactElement {
               >
                 <Input type="password" autoComplete="current-password" value={offPassword} onChange={(e) => setOffPassword(e.target.value)} placeholder="Password" aria-label="Password" required />
                 <Input value={offCode} onChange={(e) => setOffCode(e.target.value)} placeholder="Code or recovery code" aria-label="Code or recovery code" autoComplete="one-time-code" required />
-                <button type="submit" className="btn">
+                <Button type="submit">
                   NEW RECOVERY CODES
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className="btn"
                   data-kind="danger"
                   onClick={() => run(() => api.authMfaDisable(offPassword, offCode), () => {
                     setOffPassword('');
@@ -274,7 +273,7 @@ export function AccountBlock(): ReactElement {
                   })}
                 >
                   TURN OFF
-                </button>
+                </Button>
               </form>
             </>
           )}
@@ -287,12 +286,12 @@ export function AccountBlock(): ReactElement {
                   {p.name} · for {p.rpId} · added {when(p.created).slice(0, 10)} · last used {when(p.last)}
                   {p.backedUp ? ' · synced' : ''}
                 </span>
-                <button type="button" className="btn" data-kind="danger" onClick={() => run(() => api.authPasskeyRemove(p.id, offPassword, offCode), () => {
+                <Button type="button" data-kind="danger" onClick={() => run(() => api.authPasskeyRemove(p.id, offPassword, offCode), () => {
                     setOffPassword('');
                     setOffCode('');
                   })} aria-label={`Remove the passkey ${p.name}`}>
                   REMOVE
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -308,9 +307,9 @@ export function AccountBlock(): ReactElement {
               }}
             >
               <Input value={passkeyName} onChange={(e) => setPasskeyName(e.target.value)} placeholder="Name (this laptop, my phone)" aria-label="Passkey name" maxLength={60} />
-              <button type="submit" className="btn">
+              <Button type="submit">
                 ADD A PASSKEY FOR {account.passkeyHere}
-              </button>
+              </Button>
             </form>
           ) : (
             <p className="hint">A passkey is made on a public name opened over https, in a browser that has them: this page is neither, or not both. A passkey works only at the name it was made for, and is the password and the second factor in one step.</p>
@@ -319,9 +318,9 @@ export function AccountBlock(): ReactElement {
           <form className="rules-row rules-row-stack" onSubmit={submitPassword}>
             <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" aria-label="Current password" required />
             <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="New password" aria-label="New password, 12 characters or more" minLength={12} required />
-            <button type="submit" className="btn">
+            <Button type="submit">
               CHANGE PASSWORD
-            </button>
+            </Button>
           </form>
           <p className="hint">At least 12 characters. Changing it ends every other session.</p>
         </>

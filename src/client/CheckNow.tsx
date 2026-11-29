@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import * as api from './api.js';
 import { useStore } from './store.js';
+import { Button } from '@/ui/button.js';
 
 /** "just now", "12 min ago", "3 h ago", "2 d ago". */
 export function checkedAgo(at: number, now: number = Date.now()): string {
@@ -53,9 +54,9 @@ export function CheckNow(): ReactElement | null {
   };
   return (
     <span className="check-now">
-      <button type="button" className="btn" data-kind="quiet" aria-disabled={busy || undefined} onClick={press}>
+      <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={press}>
         {busy ? 'CHECKING…' : 'CHECK NOW'}
-      </button>
+      </Button>
       <span className="hint" role="status">
         {said ?? (rollout.checkedAt === null ? 'Not checked yet.' : `Checked ${checkedAgo(rollout.checkedAt)}${rollout.latest === null ? '' : `: newest is ${rollout.latest}`}.`)}
       </span>

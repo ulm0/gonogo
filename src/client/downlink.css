@@ -135,7 +135,7 @@ button.dl-head {
   gap: 8px;
 }
 
-.dl-actions .btn {
+.dl-actions [data-slot=button] {
   font-size: 11px;
 }
 

@@ -11,6 +11,8 @@ import { useStore } from './store.js';
 import { Switch } from '@/ui/checkbox.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { LockIcon } from '@hugeicons/core-free-icons';
+import { Badge } from '@/ui/badge.js';
+import { Button } from '@/ui/button.js';
 
 const nameOf = (id: string): string => featureById(id)?.label ?? id;
 const names = (ids: readonly string[]): string => ids.map(nameOf).join(', ');
@@ -97,19 +99,19 @@ export function FeaturesBlock(): ReactElement {
                     {feature.core !== undefined ? ` Core: ${feature.core}.` : ''}
                     {!feature.wired && feature.core === undefined ? ' Cannot be switched off yet.' : ''}
                   </span>
-                  {needs.length > 0 && <span className="chip" data-tone="quiet">needs {needs.join(', ')}</span>}
-                  {usedBy.length > 0 && <span className="chip" data-tone="quiet">used by {usedBy.join(', ')}</span>}
+                  {needs.length > 0 && <Badge data-tone="quiet">needs {needs.join(', ')}</Badge>}
+                  {usedBy.length > 0 && <Badge data-tone="quiet">used by {usedBy.join(', ')}</Badge>}
                   {pending?.feature === feature.id && (
                     <div className="feat-plan" role="group" aria-label={`Plan for ${feature.label}`}>
                       {planText(pending.plan, isOff).map((line) => (
                         <p key={line}>{line}</p>
                       ))}
-                      <button type="button" className="btn" onClick={() => setPending(null)}>
+                      <Button type="button" onClick={() => setPending(null)}>
                         CANCEL
-                      </button>
-                      <button type="button" className="btn" data-kind="primary" aria-disabled={busy || pending.plan.blocked.length > 0 || undefined} onClick={() => pending.plan.blocked.length === 0 && confirm()}>
+                      </Button>
+                      <Button type="button" data-kind="primary" aria-disabled={busy || pending.plan.blocked.length > 0 || undefined} onClick={() => pending.plan.blocked.length === 0 && confirm()}>
                         {isOff ? 'TURN ON' : 'TURN OFF'}
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </li>
