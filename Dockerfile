@@ -43,7 +43,7 @@
 ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
 # The docker CLI binary of this image (for Clean Room) and its buildx plugin (BuildKit: an agent in the container can run `docker build`
 # on the host's Docker, this Dockerfile included, which needs BuildKit for COPY --chmod). No daemon, no compose plugin.
-ARG DOCKER_CLI_IMAGE=docker:29.10.0-cli
+ARG DOCKER_CLI_IMAGE=docker:29.10.1-cli
 # The pnpm that installs Claude Code in the runtime stage: the same release as package.json `packageManager`.
 ARG PNPM_VERSION=12.21.0
 # The gh CLI (binary only), pinned; the sha256 of each archive is from gh_<version>_checksums.txt of the release.
