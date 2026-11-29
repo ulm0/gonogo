@@ -1,0 +1,3 @@
+- **The setup opens the room.** Making the account at `/setup`, or logging in, now opens the room when main is the only one, as the printed address does. Before, it opened the list of rooms.
+- **No plain-http warning on 127.0.0.1 in Docker.** The setup and login pages no longer warn about plain http when opened at `127.0.0.1` or `localhost`, also when gonogo runs in a container.
+- **`gonogo doctor` is shorter and says more about git.** It says what git is needed for (the Black Box, worktrees, the Recorder and co-author lines), lists the AGENTS.md table only for the installed engines (`--all` for every one), and prints the Docker self-update line only in gonogo's image.

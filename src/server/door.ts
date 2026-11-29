@@ -71,8 +71,8 @@ export function doorText(provider: Provider, rules: string, file: ProjectFile | 
   return parts.length === 0 ? '' : `\n\n${parts.join('\n\n')}`;
 }
 
-/** The table of `gonogo doctor`: per engine, whether it loads AGENTS.md itself and whether gonogo can pass it a role. */
-export function doorTable(): string {
-  const rows = PROVIDERS.map((p) => `  ${p.padEnd(12)} reads AGENTS.md: ${DOOR[p].reads.padEnd(8)} role from gonogo: ${DOOR[p].channel === 'none' ? 'no' : 'yes'}`);
+/** The table of `gonogo doctor`: per engine, whether it loads AGENTS.md itself and whether gonogo can pass it a role. Only `shown` (the installed ones) when given. */
+export function doorTable(shown?: ReadonlySet<Provider>): string {
+  const rows = PROVIDERS.filter((p) => shown === undefined || shown.has(p)).map((p) => `  ${p.padEnd(12)} reads AGENTS.md: ${DOOR[p].reads.padEnd(8)} role from gonogo: ${DOOR[p].channel === 'none' ? 'no' : 'yes'}`);
   return ['Room rules and the project file (docs/features/door.md): "unknown" is treated as "not loaded".', ...rows].join('\n');
 }

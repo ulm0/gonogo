@@ -2200,9 +2200,9 @@ export async function main(argv: string[], env: Env = process.env): Promise<void
   if (parsed.kind === 'doctor') {
     const checks = await checkEngines(env);
     const { kind } = installInfo(env);
-    process.stdout.write(formatDoctor(checks, env.GONOGO_AGENT_CMD?.trim() || null, kind === 'brew' ? `gonogo itself: ${installNote(kind, false)}` : null, parsed.all === true).replace('\ndoctor never runs', `\n${doctorLine(await gitVersion(env))}\n\n${doorTable()}\n\ndoctor never runs`));
-    // Docker self-update: only in a container
-    if (installInfo(env).kind === 'docker') {
+    process.stdout.write(formatDoctor(checks, env.GONOGO_AGENT_CMD?.trim() || null, kind === 'brew' ? `gonogo itself: ${installNote(kind, false)}` : null, parsed.all === true).replace('\ndoctor never runs', `\n${doctorLine(await gitVersion(env))}\n\n${doorTable(parsed.all === true ? undefined : new Set(checks.filter((c) => c.path !== null).map((c) => c.provider)))}\n\ndoctor never runs`));
+    // Docker self-update: only in gonogo's own image (it sets GONOGO_INSTALL), not an npm install that happens to run in a container
+    if (env.GONOGO_INSTALL === 'docker') {
       const socket = env.GONOGO_DOCKER_SOCKET || SOCKET_PATH;
       const status = existsSync(socket) ? await dockerUpdateStatus(socketCall(socket), hostname()) : { ready: false, text: 'needs the Docker socket (mount /var/run/docker.sock)' };
       process.stdout.write(`${status.ready ? 'ok' : '--'}  Docker self-update  ${status.text}\n`);

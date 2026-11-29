@@ -129,6 +129,13 @@ describe('the text after the role, per engine', () => {
     for (const p of PROVIDERS) expect(table).toContain(`${p.padEnd(12)} reads AGENTS.md: ${DOOR[p].reads.padEnd(8)}`);
     expect(table).toContain('"unknown" is treated as "not loaded"');
   });
+
+  it('gonogo doctor lists only the installed engines unless asked for all (t115)', () => {
+    const table = doorTable(new Set<Provider>(['claude']));
+    expect(table).toContain(`${'claude'.padEnd(12)} reads AGENTS.md`);
+    expect(table).not.toContain('gemini');
+    expect(table.split('\n')).toHaveLength(2);
+  });
 });
 
 describe('the start of an agent', () => {
