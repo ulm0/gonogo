@@ -3035,6 +3035,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const answered = record.inReplyTo === null ? undefined : messages.get(record.inReplyTo);
     if (answered === undefined) throw refuse('it answers no question this room still holds: a go is the answer to a question, so ask him one');
     if (record.body.length > DIRECTOR_APPROVAL_MAX_CHARS) throw refuse(`his words are longer than ${DIRECTOR_APPROVAL_MAX_CHARS} characters: a long go is not sent cut`);
+    // the Director saw where it goes: the question names that station by its whole name (@lab, not @lab2 or @lab-x)
+    const station = to.slice(to.indexOf('@') + 1);
+    if (!new RegExp(`@${station}(?![a-z0-9-])`).test(`${answered.subject}\n${answered.body}`)) throw refuse(`the question he answered does not name @${station}: he has to see where his go goes, so ask him again naming it`);
     if (answered.body.length > DIRECTOR_APPROVAL_MAX_CHARS) throw refuse(`the question he answered is longer than ${DIRECTOR_APPROVAL_MAX_CHARS} characters: a long one is not sent cut`);
     return {
       record,
@@ -3187,7 +3190,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       // a docked station's go: two parts, so that the two authors stay apart; the words of the agent that sent it are only in read_messages
       if (record.approval !== undefined && io.featureOn?.('director-turns') !== false && (rt.pointed.get(record.id) ?? 0) === 0) {
         const a = record.approval;
-        const pair = [`[Director's go, verified by ${a.station}/${a.room}] ${directorLine(a.words, APPROVAL_WORDS_CHARS)}`, `[the question he answered, from ${a.answering.from}@${a.station}] ${directorLine(`${a.answering.subject}: ${a.answering.body}`, APPROVAL_ANSWERED_CHARS)}`];
+        // after directorLine, which drops invisible marks: "[<zero width>Director" must not become a second verified block (the answered part is an agent's text)
+        const pair = [`[Director's go, verified by ${a.station}/${a.room}] ${directorLine(a.words, APPROVAL_WORDS_CHARS)}`, `[the question he answered, from ${a.answering.from}@${a.station}] ${directorLine(`${a.answering.subject}: ${a.answering.body}`, APPROVAL_ANSWERED_CHARS).replace(/\[Director/gi, '(Director')}`];
         const size = pair[0]!.length + pair[1]!.length + 2;
         if (total + size > DIRECTOR_TURNS_TOTAL_CHARS) break;
         parts.push(...pair);

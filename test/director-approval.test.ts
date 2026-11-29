@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('a Director go from a docked station grants no authority', () => {
-  it('only the hub, docking, the message log and the protocol types know an approval', () => {
+  it('only the hub, docking, the message log, the protocol types and the step-up off-switch know an approval', () => {
     const root = new URL('../src', import.meta.url).pathname;
     const files: string[] = [];
     const walk = (dir: string): void => {
@@ -19,6 +19,7 @@ describe('a Director go from a docked station grants no authority', () => {
       }
     };
     walk(root);
-    expect(files.sort()).toEqual(['server/docking.ts', 'server/home.ts', 'server/hub.ts', 'shared/protocol.ts']);
+    // stepup.ts names trustApprovals only to let it be turned off without a step-up: it takes power away, never grants it
+    expect(files.sort()).toEqual(['server/docking.ts', 'server/home.ts', 'server/hub.ts', 'server/stepup.ts', 'shared/protocol.ts']);
   });
 });

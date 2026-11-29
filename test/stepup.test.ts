@@ -218,6 +218,19 @@ describe('protecting an agent from the boss', () => {
   });
 });
 
+describe('the rules of a dock: trust in its Director approvals is cut without a step-up (docs/director-approval-spec.md)', () => {
+  const path = `/api/docking/${'a'.repeat(32)}/rules`;
+  it('only a body of trustApprovals: false and nothing else asks for nothing', () => {
+    expect(bodyMatters('PATCH', path)).toBe(true);
+    expect(stepUpReason('PATCH', path, { trustApprovals: false })).toBeNull();
+    for (const body of [{ trustApprovals: true }, { trustApprovals: false, handoff: 'allow' }, { trustApprovals: false, serve: false }, { trustApprovals: 'false' }, { trustApprovals: 0 }, {}]) {
+      expect(stepUpReason('PATCH', path, body), JSON.stringify(body)).not.toBeNull();
+    }
+    expect(stepUpReason('PATCH', path, null)).not.toBeNull();
+    expect(stepUpReason('PUT', path, { trustApprovals: false })).not.toBeNull();
+  });
+});
+
 describe('the rules of the boss\'s hires (docs/hire-fire-spec.md)', () => {
   it('turning them up asks; only autoApprove off and autoOnHost off, and STOP CREW, never do', () => {
     for (const body of [{ autoApprove: true }, { maxCrew: 5 }, { maxMode: 'auto' }, { positions: ['guido'] }, { autoApprove: false, maxCrew: 1 }, {}, { autoOnHost: true }]) {
