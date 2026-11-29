@@ -1,1 +1,0 @@
-- The design-system page shows the components of `src/client/ui` (Button, Badge, the controls), and the docs mocks wear the same class lists: the old copy of the control CSS for the docs is gone.
