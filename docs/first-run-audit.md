@@ -1,145 +1,169 @@
 # First-run audit: the first ten minutes of a new gonogo user
 
-Ordered by how badly each point stops a newcomer. Written 2026-11-23 against gonogo 0.13.0 (npm) and the image `ghcr.io/ulm0/gonogo:latest` (0.13.0), by EECOM, for FLIGHT. Nothing was fixed here: PAO and CONTROL take the fixes.
+Ordered by how badly each point stops a newcomer. Redone 2026-11-29 against gonogo 0.23.1 (npm) and `ghcr.io/ulm0/gonogo:latest` (0.23.1, Claude Code 2.1.325 in the image), by SURGEON, for FLIGHT. The first audit (2026-11-23, 0.13.0, EECOM) is in git history; what it found and what became of it is in the last table. Nothing was fixed here: PAO and CONTROL take the fixes.
 
 ## What was done, and what it cannot say
 
-The newcomer is someone who knows Claude Code but not gonogo, with only the README and the docs site (`gonogo.ulm0.com`). Both installs were run in fresh containers inside an isolated docker-in-docker (`docker:27.5.1-dind`), nothing on the host:
+The newcomer knows Claude Code but not gonogo, and has only the README and the docs site. Everything ran inside one isolated docker-in-docker (`docker:27.5.1-dind`, compose v2.33.0); nothing on the host was touched. This time a real browser was used: Chromium from `mcr.microsoft.com/playwright:v1.65.1-noble`, inside the same dind, at 1280×800.
 
-- **npm path.** A fresh `node:24-bookworm-slim` container as the user `node` (not root): `npm i -g @ulm0/gonogo@latest`, `claude` installed the same way, `gonogo doctor`, `gonogo`, then the HTTP calls the page makes (setup form, state, staffing, messages, rooms) and a WebSocket attach to read a console's screen.
-- **Docker path.** The `compose.yaml` from `main`, the commands of `docs/guide/docker.md` ("Clean Room in the container"), `docker compose up -d`, `logs`, then the same HTTP and WebSocket checks.
+- **Docker path.** The README block, word for word (`VERSION=0.23.1`, `curl -fsSLO .../v0.23.1/compose.yaml`, `docker compose up -d`, `docker compose logs gonogo`), with **no credential** exported, because none was available. Then the ready address, `/setup` with a wrong and a right setup token, the room, the Commissioning checklist, the hire form, and a brief to FLIGHT in the browser.
+- **npm path.** A fresh `node:24-bookworm-slim` container as the user `node`, with no git: `npm i -g @ulm0/gonogo@latest`, the README's EACCES fix, `npm i -g @anthropic-ai/claude-code` (2.1.332, never run before), `gonogo doctor`, `gonogo`, and the browser at `127.0.0.1:7777`. First with the real `claude`, as far as its sign-in. Then with the test suite's stand-in agent (`test/fake-claude.mjs`) for the mechanics: account, brief, reply, staffing a second console, adding a room.
 
-**It cannot say** how any of it looks in a browser (no browser exists here: every statement about a page comes from its HTML, the strings in `src/client`, or the server's answers), how long a person takes to read and type, or what a real Claude answers (no sign-in was available and none was borrowed). The agent in the "first brief" run was the stand-in used by the test suite (`test/fake-claude.mjs`): it proves the mechanics (staff, brief, reply in the Downlink, a second room), not a model's answer. So the requested "time to the first agent answering a brief" is **not measured**; the machine times are in the last table.
+**It cannot say** what a real Claude answers, or how long a person takes: no Claude sign-in was available and none was borrowed. So the requested **time to the first agent answering a brief is not measured**. The machine times are in the table near the end. Phone, macOS, `brew` and `pnpm dlx` were not run.
 
 ## Friction points, worst first
 
-### 1. In Docker without a credential, nothing says so: FLIGHT looks ready, a brief is "delivered", and nothing happens
+### 1. Docker without a credential still looks ready: FLIGHT is green, Commissioning ticks "Staff FLIGHT", the brief is "delivered", nothing answers
 
-*Stops the newcomer completely, and the screen reassures them.*
+*Stops the newcomer completely, and the screen says all is well. This is a bug: the product means to catch it and does not.*
 
-Seen: `docker compose up -d` with no `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` exported (compose does not ask for one) starts and is healthy in 7 s. FLIGHT's state is `idle` (green), so the Commissioning step "FLIGHT is staffed" counts as **done**. The console of FLIGHT shows Claude Code's header with "Not logged in · Run /login". A brief to FLIGHT is answered `201 ... "status":"queued"` and then the item reads **delivered**; 30 s later the state is still `idle` and nothing came back. The docs mention the credential only as the last paragraph of a block ("Set one credential, not both").
+Seen: `docker compose up -d` with no `CLAUDE_CODE_OAUTH_TOKEN` (compose does not ask). FLIGHT's console shows Claude Code's welcome header with `Not logged in · Run /login`. FLIGHT's state is `idle` (green). Commissioning says "1 of 5 done", with "Staff FLIGHT, done". A brief "Say hello and list the files" goes to **DELIVERED**. Claude prints `⎿ Not logged in · Please run /login` under it, and 40 s later FLIGHT is still `IDLE`, with `needsKind: null`.
+
+Cause: gonogo has the check (`SIGNED_OUT_PATTERN`, `src/server/constants.ts:318`), the reason text (`SIGNED_OUT_REASON`, `constants.ts:324`) and the switch to needs-you (`src/server/hub.ts:1750`). But `analyzeScreen` looks for the words only in the footer, **below** the input box (`src/server/terminal.ts:166`). Claude Code 2.1.325 prints them in the welcome header, **above** the box:
+
+```
+ ▝▝   ▝▝   /work/gonogo-data/projects
+                  Not logged in · Run /login
+──────────────────────────────────────────────
+❯
+──────────────────────────────────────────────
+  ⏸ manual mode on
+```
+
+The unit test only covers the footer position (`test/terminal.test.ts:228`). Getting started's "No credential in Docker" box describes this as expected ("FLIGHT looks ready (green)").
 
 Fix:
-- **Product:** when the console shows "Not logged in" (the string is on the screen, as the startup-dialog detector already reads it), set the agent to needs-you with the reason "Claude Code is not signed in: set CLAUDE_CODE_OAUTH_TOKEN (see Docker) or type /login in this console", and do not count the Commissioning step done.
-- **Docs:** put the credential first in the Docker block, as a numbered step with the one command that makes it (`claude setup-token`), and say what the symptom is when it is missing.
-- **Compose:** the `.env` a newcomer is told to make could carry a commented `CLAUDE_CODE_OAUTH_TOKEN=` line.
+- **Product (SURGEON or CONTROL):** also read the welcome header. That means the rows from the Claude Code logo down to the first rule, while no transcript line (`●`, `⎿`) is above them. Add the screen above as a test.
+- **Docs, after that fix:** the "No credential in Docker" box says what the page then shows (FLIGHT needs you: "Claude Code isn't signed in").
 
-### 2. Outside Docker the first launch drops Claude's own first-run dialogs into the web terminal
+### 2. Signing Claude in from the web console: the login URL wraps, and "c to copy" does nothing
 
-*Stops a newcomer who has not run `claude` once on this machine.*
+*Stops a newcomer who has never run `claude` on this machine, or whose server has no browser.*
 
-Seen: on the npm path, FLIGHT starts `claude`, which shows its welcome and the **theme chooser** (then its login). gonogo does say so: the state is `needs_you`, "startup dialog: answer it in the terminal". But the docs' Requirements say "signed in" without saying that an installed-but-never-run `claude` is not; the way out (run `claude` once in an ordinary terminal first, or start with `--seed-claude`) is not on the Getting started page.
-
-Fix: one sentence in Requirements ("run `claude` once in a normal terminal and finish its sign-in"), and the needs-you reason text could name the same.
-
-### 3. Two addresses on the first screen, and only one of them says what to do
-
-*Costs minutes and trust; the Director's user wrote that they needed Claude to understand it.*
-
-Seen: stdout prints two lines. First `gonogo ready: http://127.0.0.1:7777/#token=...`, then `gonogo setup: open http://127.0.0.1:7777/setup and give this setup token (one use, one hour ...): ...`. The ready address opens the app at once with no login and **nothing in the app asks for an account** (the only "SET UP THE LOGIN" key is in Flight Rules, in the ACCOUNT block). The Getting started page does explain the setup, but a newcomer who follows the first line never meets it. After the account is made the first address returns 401 (measured), which a user with that tab open will meet later without warning (the tab's behaviour was not seen).
-
-Fix: when no account exists, a banner on the first page ("No login yet. Set it up: ..."), and print the two lines as one instruction: "1. Open http://127.0.0.1:7777/setup 2. Give this setup token: ..." with the `#token=` address only after it, or not at all on a fresh install.
-
-### 4. The first page is a list of rooms with one room in it
-
-*Costs a click and a concept.*
-
-Seen: since 0.7, `/` is the list of rooms and the app is at `/r/main/`. The address the newcomer is given (`.../#token=...`) lands on the list (a card "Main" and an OPEN key, plus a "NEW ROOM" prompt, "Only main so far"). "Room" is not defined before this screen, and the Getting started page's picture (`RoomMock`) is the room itself, not this list.
-
-Fix: on an install with only `main`, make the list's card the page's whole content with the one instruction "Open your room"; or define "room" in one line on Getting started and show the list page in a second mock.
-
-### 5. There is no copy-and-paste Docker path, and no way to get `compose.yaml`
-
-*Stops a newcomer who chooses Docker.*
-
-Seen: the README's Docker line is `docker build -t gonogo . && docker run ...` (needs a clone; the Dockerfile is not in the npm package) and a link to `compose.yaml` with a warning that it gives root over the host. `docs/guide/docker.md` says "`compose.yaml` at the repository root" and lists commands that assume the file is already beside you; nothing says to download it. The home page's button is `docker pull ghcr.io/ulm0/gonogo`, which pulls and does nothing else. The first `docker compose up -d` (as the README implies) fails with "required variable GONOGO_DATA is missing a value: set GONOGO_DATA to the absolute path of the data folder": clear, but the README never mentions it, and the fix is three more commands.
-
-Fix: one block, whole, in the README and on Getting started:
+Seen on the npm path, with `claude` installed and never run. gonogo does say so: FLIGHT is NEEDS YOU, "first run of Claude Code: finish its setup in the console". Then the console walks through the theme, then "Select login method", then:
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/ulm0/gonogo/main/compose.yaml
-install -d -o 1000 -g 1000 gonogo-data gonogo-data/projects gonogo-data/home
-printf 'GONOGO_DATA=%s\nDOCKER_GID=%s\n' "$PWD/gonogo-data" "$(stat -L -c %g /var/run/docker.sock)" > .env
-export CLAUDE_CODE_OAUTH_TOKEN=...     # from: claude setup-token
-docker compose up -d && docker compose logs gonogo
+ Browser didn't open? Use the URL below to
+ sign in (c to copy)
+https://claude.ai/oauth/authorize?z-i4ZOX_vOe-
+uf9v5DZy4qU6BaNt8_LK6eK8RudzMN8PQ
 ```
 
-and, for a newcomer who does not want the socket, a plain `docker run` that needs nothing from a clone (the image is public) with the warning put where the socket line is, not in front of every Docker instruction.
+- The console is about 44 columns wide, so the URL breaks across two rows. A mouse selection copies it with a line break in it.
+- Pressing `c` sends the URL by OSC 52. The page's terminal does not handle OSC 52 (there is no OSC 52 handler or clipboard addon in `src/client`). Checked in Chromium with clipboard permission: the clipboard was unchanged.
+- Claude then says "(Sent via OSC 52 · select the URL manually if paste fails)".
+- The URL is not a link either: there is no link addon.
+- EXPAND gives one long row, and then the copy works. Nothing on the screen says so.
 
-### 6. Reaching it from another machine is not on the path a newcomer follows
+The README tells the reader to run `claude` once in a normal terminal first, which avoids all this. But a newcomer who skipped that line meets it here.
 
-*Stops everyone who installs on a NAS, a VPS or a home server.*
+Fix:
+- **Product:** handle OSC 52 writes in the console's terminal (write to `navigator.clipboard`, so it works only on a user gesture or a focused page) and make URLs clickable (`@xterm/addon-web-links`).
+- **Copy:** add one line to the "first run of Claude Code" reason: "Signing in? EXPAND the console before you copy the URL."
 
-Seen: the server and compose bind `127.0.0.1` (right). Getting started does not say what to do when the browser is on another machine; the answer (an `ssh -L` tunnel) is the first bullet of `docs/https.md`, which the README mentions only after the sentence "Keep the port on 127.0.0.1". The setup page's own text says setup is "answered on this machine and your local network only": a reader on a LAN reads that as "open it from the laptop".
+### 3. Where do I go after the account? Two landings for the same install
 
-Fix: a box on Getting started: "Browser on another machine? `ssh -L 7777:127.0.0.1:7777 you@host`, then open the address on your own machine."
+*Costs a click and a moment of doubt.*
 
-### 7. Reading the first reply: where it appears depends on the agent, and nothing says so
+Seen:
+- The ready address (`/#token=…`) lands in the room `/r/main/`, with the setup strip on top. That is the fix of the first audit, and it works.
+- Making the account at `/setup` lands on `/`, which is the **list of rooms** (one card, "MAIN", OPEN, "ONLY MAIN SO FAR").
+- Typing `127.0.0.1:7777/` after that lands in the room again.
+- Logging in at `/login` also lands in the room.
 
-*Not measured with a real model; risk, not a finding.*
+So the newcomer's first view after the account is the one screen they have not seen, and in the room the word "Rooms" is a link to it.
 
-Seen with the stand-in: the agent's answer arrived in the Downlink (the unread count rose to 1). A real Claude answers in its console; whether it also uses gonogo's `send_message` to the Director depends on the role text and the model. A newcomer who sends a brief and watches the Downlink may see nothing while the console has the answer.
+Fix: after setup, go where the login goes (the room, when there is only `main`).
 
-Fix to check with a real run: one line under "Send your first brief": "The answer is in the console; an agent that messages you shows in the Downlink." and a role placeholder that tells the agent to report to the Director.
+### 4. The setup page warns about plain http on 127.0.0.1 (Docker)
 
-### 8. `npm i -g` fails on a system Node (EACCES) and the docs do not mention it
+*Small, but it is on the one page where trust is decided.*
 
-*Generic npm, hits many Linux newcomers; minutes.*
+Seen in Docker, at `http://127.0.0.1:7777/setup`: "Opened over plain http: on a shared network anyone listening can read the password and the session." The page was opened on the same machine. In the container the request comes from the Docker bridge address, so the server does not see loopback. This was not seen on the npm path.
 
-Seen: as a normal user on the stock Node image: `EACCES: permission denied, mkdir '/usr/local/lib/node_modules/@ulm0'`. gonogo's docs offer `pnpm dlx` as the alternative but frame it around release age, not permissions.
+Fix: treat a request whose Host is `127.0.0.1` or `localhost` as local for this warning, or reword it ("If you opened this from another machine…").
 
-Fix: a line under the install block: "EACCES? Use nvm or fnm, or `npm config set prefix ~/.npm-global` and add its `bin` to PATH."
+### 5. The Getting started text for Docker and for `sudo` disagree with the block
 
-### 9. `gonogo doctor` prints a wall of "not found"
+*Costs a re-read.*
 
-*Noise at the moment of greatest doubt.*
+Seen: README and Getting started both say "as root drop `sudo`" before a block that has no `sudo`. The block's `sleep 5` is enough here: the ready line came about 1 s after start, though the first `up` pulled the image (25 s in all).
 
-Seen: with only `claude` installed it prints about a dozen engines, all but one of them `--  ... not found` with an install command and a docs link each (over 30 lines), and `ok` for Claude buried at the top. The newcomer who ran it to check "am I set?" has to find one line in a screen of red-looking text.
+Fix: delete "as root drop `sudo`".
 
-Fix: print only the found engines and a count of the others ("12 more engines are supported: gonogo doctor --all").
+### 6. `npm i -g` fails with EACCES on a stock Node; the fix is in the README, not in the error
 
-### 10. The setup page's wrong-token message names the wrong thing
+*Generic npm; costs a minute because the README now answers it.*
 
-*Small, but it is the one place a typo is likely.*
+Seen: `EACCES: permission denied, mkdir '/usr/local/lib/node_modules/@ulm0'` as the user `node`. The README's line (`npm config set prefix ~/.npm-global` and `PATH`) worked as written. Both packages installed in 7 s. npm 12 also prints "install-scripts" warnings for Claude Code. They are harmless here: `claude --version` worked, and gonogo staffed it.
 
-Seen: a wrong setup token returns "Wrong name or password." (401), though name and password were fine. A second try within a second returns "Too many tries. Wait 1 seconds, then try again." (429). A right token with a 5-character password returns "The password needs 12 to 256 characters, and the name letters, digits, dots, dashes or spaces (64 at most)." (400): clear, and the token is **not** burnt by the failed try (checked).
+Fix: none needed in the product. Optionally, Getting started could carry the same EACCES line as the README.
 
-Fix: "That setup token is wrong, or it was already used or has expired (it is in `setup-token` in gonogo's home folder)."
-
-### 11. The vocabulary arrives before the explanation
+### 7. Without git the start says little
 
 *Slows, does not stop.*
 
-Seen: the first screens use FLIGHT, console, staff, Commissioning, Propellant, Redline, livery, Downlink. The Commissioning checklist explains its own four steps (FLIGHT staffed; a Propellant limit "A token budget for the room. Over it, Redline stops the agents."; livery; the security note). "Staff a console" is the hire form; its errors are clear when measured (below). Nothing on Getting started lists the five words a newcomer must know.
+Seen: the README says git is needed. With no git, `gonogo` starts and logs only `the Black Box does not commit: git was not found on the PATH` (a `warn` among info lines). `gonogo doctor` says `git not found: agents cannot add a co-author line to their commits`. That understates it: the Recorder, worktrees and the Black Box need git too.
 
-Fix: a five-line glossary box on Getting started (room, console, FLIGHT, brief, Downlink).
+Fix: doctor's git line names everything that needs git ("the Black Box, worktrees, Recorder and co-author lines need git 2.31+").
 
-### 12. Smaller things
+### 8. `gonogo doctor` is shorter, but still ends in a 13-row table
 
-- Git is not a stated requirement: on a machine without it the first launch logs "the Black Box does not commit: git was not found" (stderr, easy to miss). Recorder, worktrees and the Black Box need it.
-- The hire form's errors are good: `~/proj` gives "directory must be an absolute path"; a missing folder "directory does not exist: /home/node/nope"; a capital in the name "name must be 1 to 32 lowercase letters, digits or hyphens, and start with a letter or digit"; no role "role must be 1 to 4000 characters"; `bypassPermissions` without the box "bypassPermissions needs confirmBypass: true". Only the `~` one could add "expand it yourself", and the last should name the checkbox's label, not the field.
-- The form's working directory defaults to the folder `gonogo` was started in (verified in the code: `dir: current?.dir ?? cwd`), which is a kindness; Getting started says "an absolute working directory that exists" without saying the default.
-- Adding a room works as documented (`POST /api/rooms` answered 201, state `starting`); not tried through the page.
+*Noise at the moment of greatest doubt.*
+
+Seen: `ok Claude Code` comes first, then "11 other engines are not installed (gonogo doctor --all)", which is the first audit's fix. But a "reads AGENTS.md / role from gonogo" table of 13 engines follows, 11 of them not installed. In an npm install inside a container it also ends with `Docker self-update needs the Docker socket`, which does not apply to an npm install.
+
+Fix: list the AGENTS.md table only for installed engines (all with `--all`). Say the Docker line only when gonogo runs from the image.
+
+### 9. In an npm install inside a container, the ready line's hint is wrong
+
+*Edge case: a newcomer who tries gonogo in a dev container or a VM-like container.*
+
+Seen: the npm `gonogo` in a container prints "in a container, 127.0.0.1 is the container's own: open http://<this machine's address>:7777 from any device on your network". The front port listens on 127.0.0.1 only: the container's own address answered ECONNREFUSED.
+
+Fix: print that hint only when the server listens on `0.0.0.0` (the image does; `npm` does not).
+
+### 10. Small things
+
+- Hire form: the first look says "Pick a position or No position, name it and point it at a folder. Everything else can wait." The button reads "FIX THE NAME TO STAFF A CONSOLE" until a name is typed, then "STAFF HELPER". The Working directory is filled with the room's Project folder. With a name and a role, staffing took about 4 s to idle (stand-in). This works well.
+- The engine list offers `opencode` and `pi` as installed in the Docker image, but neither has a credential there. A newcomer who picks one meets the same silent no-answer as point 1, by another path (not run).
+- New room form: the id error is clear ("a room id is a lower-case letter, then up to 23 lower-case letters, digits or dashes"). The room came up at once. "A folder asks for your password." under Project folder is cryptic: it means a non-default folder needs the login password again.
+- The setup page's wrong-token message is now right: "That setup token is wrong: copy it again from the start-up output, or from the setup-token file in gonogo's home folder."
+- The setup token lasts one hour. The strip and the setup page say where the file is, but not what to do after the hour (restart prints a new one; not run).
 
 ## What went right
 
-- The npm path is fast and quiet: install 3 s, the ready line 1 s after start.
-- The Docker path is healthy 7 s after `up -d`, and the first `compose up` without `GONOGO_DATA` fails with a message that names the variable.
-- gonogo catches Claude's startup dialog (outside Docker) and says it needs you.
-- Setup does not burn its token on a bad password, and says what is wrong with the password.
-- The newcomer is protected by default: loopback bind, no account means the old address only, an account kills it.
+- Docker: the README block works as pasted. No `.env`, no `GONOGO_DATA`, no `chown`: the entrypoint fixes the owners and says so, and warns that a new empty data folder may mean the data is elsewhere.
+- npm: install, start and the ready line take seconds. The setup strip ("Step one: set up your login") is on the first screen, so the newcomer meets the setup.
+- A first-run `claude` is caught and named: "first run of Claude Code: finish its setup in the console", NEEDS YOU.
+- Commissioning has "WHAT DO THESE WORDS MEAN?", and each step says what it is and where to go.
+- Brief, reply and staffing work (stand-in). The reply raised COMMS to 2 unread, and the brief showed READ in FLIGHT's comm loop.
 
 ## The machine times (not the human's)
 
 | Step | Time |
 |---|---|
-| `npm i -g @ulm0/gonogo@latest` (warm network) | 3 s (127 packages, 40 MB) |
-| `npm i -g @anthropic-ai/claude-code` | 5 s |
-| `gonogo` start to the ready line | 1 s |
-| Setup form (right token, good password) to a session | under 1 s |
-| `docker compose up -d` to healthy (image already pulled) | 7 s |
-| Staff a console to idle (stand-in agent) | 1 s |
+| `curl` compose + `docker compose up -d`, image pulled the first time | 25 s |
+| Container start to the `gonogo ready:` line | about 1 s |
+| `npm i -g @ulm0/gonogo@latest @anthropic-ai/claude-code` (after the EACCES fix) | 7 s |
+| `gonogo` start to the ready line (npm) | under 1 s |
+| Setup form, right token, to a session | under 1 s |
+| Staff a console to idle (stand-in) | about 4 s |
+| Brief to a real answer | **not measured** (no credential) |
 
-## Not covered
+## The first audit's points on 0.23.1
 
-Anything seen only in a browser (the first page, the banner, the hire form's layout, the tab that still has the old `#token=` address, notifications), a real Claude sign-in and answer, Windows and macOS, `brew`, `pnpm dlx`, the phone, a second device, and the update and Clean Room paths after the first run. The order of the list above is therefore by what the server and the text show; a browser pass by CONTROL would reorder points 3 and 4 and could add its own.
+| 0.13.0 point | Now |
+|---|---|
+| 1. Docker without a credential looks ready | **Still there**: the check exists but misses Claude Code 2.1.325's header (point 1 above) |
+| 2. Claude's first-run dialogs in the web terminal | Caught and named; the README says to run `claude` once. Sign-in from the console is point 2 above |
+| 3. The ready address skips the setup | Fixed: setup strip on the first screen |
+| 4. First page is a list of one room | Fixed for the ready address; still the landing after setup (point 3) |
+| 5. No copy-and-paste Docker path | Fixed: one block, works as pasted |
+| 6. Reaching it from another machine | README has the `ssh -L` line (not re-checked on the site) |
+| 7. Where the reply appears | Getting started says "The answer shows in FLIGHT's console"; Commissioning says it too |
+| 8. EACCES | README line, works |
+| 9. Doctor wall of "not found" | Mostly fixed (point 8) |
+| 10. Wrong-token message | Fixed |
+| 11. Vocabulary | Fixed: "WHAT DO THESE WORDS MEAN?" and the glossary page |
+| 12. git not a stated requirement | Stated; what lacks without it is understated (point 7) |
