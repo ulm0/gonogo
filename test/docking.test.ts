@@ -134,6 +134,7 @@ function world(): World {
       station.docking = createDocking({
         dir,
         name,
+        room: /\/r\/([a-z][a-z0-9-]*)$/.exec(origin)?.[1],
         now: () => clock.now,
         fetch: fetcher,
         deliver: (from, message) => station.hub.deliver(from, message),
@@ -587,9 +588,37 @@ describe('pairing', () => {
     await expect(a.docking.pair({ code: own.code, url: a.origin })).rejects.toMatchObject({ code: 'conflict', message: 'a.test: a station cannot dock with itself' });
     await pair(a, b);
     await expect(b.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: 'a.test: already docked with beta' });
-    await expect(twin.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: twin.origin })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('a station called beta is this one or is docked already') });
+    await expect(twin.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: twin.origin })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('alpha/main is docked already with a station called beta (room main, id ') });
     // the station of the same name as this one
     await expect(a.docking.pair({ code: twin.docking.createCode({ url: twin.origin }).code, url: a.origin })).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('two rooms of one station: the refusal names the room and the id that is docked already, on either side', async () => {
+    const w = world();
+    const main = await w.make('alpha', 'http://a.test');
+    const r2 = await w.make('alpha', 'http://a.test/r/r2');
+    const b = await w.make('beta', 'http://b.test');
+    await pair(main, b);
+    const short = b.docking.view().docks[0]!.id.slice(0, 6);
+    expect(short).toMatch(/^[0-9a-f]{6}$/);
+    const said = `beta/main is docked already with a station called alpha (room main, id ${short}): if alpha/r2 is another room of that install, dock it with another room of beta; else give one of the two another station name`;
+    // alpha/r2 makes the code, beta pairs: beta refuses it itself
+    await expect(b.docking.pair({ code: r2.docking.createCode({ url: r2.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: said });
+    // beta makes the code, alpha/r2 pairs: beta answers with the same words
+    await expect(r2.docking.pair({ code: b.docking.createCode({ url: b.origin }).code, url: r2.origin })).rejects.toMatchObject({ code: 'conflict', message: `b.test: ${said}` });
+    expect(r2.docking.view().docks).toEqual([]);
+  });
+
+  it('a code made in a room but carrying the address of main says which address to use, not "wrong, used or expired"', async () => {
+    const w = world();
+    await w.make('alpha', 'http://a.test');
+    const r2 = await w.make('alpha-r2', 'http://a.test/r/r2');
+    const b = await w.make('beta', 'http://b.test');
+    // the Address box of r2 had no /r/r2: the call reaches main, which never made the code
+    const { code } = r2.docking.createCode({ url: 'http://a.test' });
+    await expect(b.docking.pair({ code, url: b.origin })).rejects.toMatchObject({ code: 'bad_request', field: 'code', message: expect.stringContaining('this code is for /r/r2: use http://a.test/r/r2') });
+    // with the room's address it pairs
+    await expect(b.docking.pair({ code: r2.docking.createCode({ url: r2.origin }).code, url: b.origin })).resolves.toMatchObject({ name: 'alpha-r2', url: 'http://a.test/r/r2' });
   });
 
   it('a side that refuses the pairing after the other side accepted it tells that side to undo it', async () => {
@@ -1235,6 +1264,74 @@ describe('undock', () => {
     const result = await b.docking.send('alpha', { from: 'bob', to: 'ana', subject: '', body: 'hi', hops: 1 });
     expect(result.ok).toBe(false);
     expect(a.delivered).toEqual([]);
+  });
+
+  it('an undock the other side did not hear is said again at the next pull, and the secret goes once it is heard', async () => {
+    const w = world();
+    const a = await w.make('alpha', 'http://a.test');
+    const b = await w.make('beta', 'http://b.test');
+    const { aSees } = await pair(a, b);
+    b.down = true;
+    await expect(a.docking.undock(aSees)).resolves.toEqual({ told: false });
+    const kept = JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')) as { docks: unknown[]; undocking: Array<{ id: string; undockedAt: number }> };
+    expect(kept.docks).toEqual([]);
+    expect(kept.undocking).toEqual([expect.objectContaining({ id: aSees, undockedAt: T0 })]);
+    // still down: kept for the next pull
+    await a.docking.pull();
+    expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).undocking).toHaveLength(1);
+    // a restart keeps it too
+    w.stations.delete(a.origin);
+    const again = await w.make('alpha', a.origin, { dir: a.dir });
+    b.down = false;
+    await again.docking.pull();
+    expect(b.docking.view().docks).toEqual([]);
+    expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
+  });
+
+  it('an unverified undock entry in the file is not loaded, and the next save drops it', async () => {
+    const w = world();
+    const dir = mkdtempSync(join(tmpdir(), 'gonogo-dock-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, 'docking.json'), JSON.stringify({ version: 1, docks: [], undocking: [{ id: 'c'.repeat(32), name: 'beta', url: 'http://b.test', secret: 'd'.repeat(64), since: T0, undockedAt: T0, unverified: true }] }));
+    const a = await w.make('alpha', 'http://a.test', { dir });
+    const b = await w.make('beta', 'http://b.test');
+    await pair(a, b);
+    expect(JSON.parse(readFileSync(join(dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
+  });
+
+  it('an undock that is not heard is dropped when the other side removed the dock itself, or after a week; an unverified address gets none', async () => {
+    const w = world();
+    const a = await w.make('alpha', 'http://a.test');
+    const b = await w.make('beta', 'http://b.test');
+    const { aSees, bSees } = await pair(a, b);
+    b.down = true;
+    await a.docking.undock(aSees);
+    b.down = false;
+    // beta's Director removed it too, while alpha could not reach beta: alpha's retry is told "not known" and stops
+    b.down = true;
+    await b.docking.undock(bSees);
+    b.down = false;
+    await a.docking.pull();
+    expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
+    // a week with no answer: dropped, and no call is made
+    const c = await w.make('gamma', 'http://c.test');
+    const { aSees: toC } = await pair(a, c);
+    c.down = true;
+    await a.docking.undock(toC);
+    c.down = false;
+    w.clock.now += 7 * 24 * 60 * 60_000;
+    await a.docking.pull();
+    expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
+    expect(c.docking.view().docks).toHaveLength(1);
+    // docking the same station again drops what waited for it
+    const d = await w.make('delta', 'http://d.test');
+    const { aSees: toD } = await pair(a, d);
+    d.down = true;
+    await a.docking.undock(toD);
+    d.down = false;
+    await d.docking.undock(d.docking.view().docks[0]!.id);
+    await pair(a, d);
+    expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
   });
 
   it('can dock again after an undock, with a new secret', async () => {

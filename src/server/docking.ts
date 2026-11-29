@@ -64,6 +64,7 @@ import {
   DOCK_RATE_WINDOW_MS,
   DOCK_SKEW_MS,
   DOCK_TIMEOUT_MS,
+  DOCK_UNDOCK_RETRY_MS,
   DOCK_UNDOCK_TIMEOUT_MS,
   DOCKING_FILE,
   FILE_MODE,
@@ -208,6 +209,8 @@ export interface DockingOptions {
   dir: string;
   /** The name this station gives itself (stationName). */
   name: string;
+  /** The room of this install the station lives in (each room is a station); absent means main. */
+  room?: string;
   now(): number;
   fetch: typeof fetch;
   /** Hub.sendFromStation: a message that came from the station of that name. May throw a HubError. */
@@ -342,7 +345,7 @@ export const isLoopbackHost = (host: string): boolean => {
  * A docking code as people actually carry it: with or without the `gonogo-dock:` words, with spaces, line breaks, quotes or a trailing dot from a chat, a ticket or
  * a terminal. Throws a bad_request on field `code` that says what is wrong with it: cut short, not a code, no address worth trying.
  */
-export function readCode(raw: unknown): { u: string; t: string } {
+export function readCode(raw: unknown): { u: string; t: string; r?: string } {
   const fail = (why: string): HubError => bad(`${why}. Copy the whole code again from the other station.`, 'code');
   if (typeof raw !== 'string' || raw.trim() === '') throw bad('paste the code from the other station', 'code');
   // everything that is not part of a code and is added by a chat, a mail or a terminal: white space, zero-width marks, quotes, brackets, a final dot or comma
@@ -367,8 +370,14 @@ export function readCode(raw: unknown): { u: string; t: string } {
   if (!isRecord(parsed) || typeof parsed.t !== 'string' || typeof parsed.u !== 'string') throw fail('this is not a docking code');
   if (!HEX64_RE.test(parsed.t)) throw fail(/^[0-9a-f]*$/.test(parsed.t) && parsed.t.length < 64 ? `the code is cut short (its token has ${parsed.t.length} of 64 characters)` : 'this is not a docking code (its token is wrong)');
   const url = publicUrl(parsed.u, 'code');
-  return { u: url, t: parsed.t };
+  // the room that made the code (absent for main and in a code of before 0.24): what a code taken to the wrong room is told
+  const room = typeof parsed.r === 'string' && ROOM_ID_RE.test(parsed.r) ? parsed.r : undefined;
+  return { u: url, t: parsed.t, ...(room === undefined ? {} : { r: room }) };
 }
+
+const ROOM_ID_RE = /^[a-z][a-z0-9-]{0,23}$/;
+/** The room an address names: its /r/<room>, else main. */
+const roomOfUrl = (url: string): string => /\/r\/([a-z][a-z0-9-]{0,23})$/.exec(url)?.[1] ?? MAIN_ROOM;
 
 function readObject(body: Buffer): Record<string, unknown> {
   let value: unknown = null;
@@ -443,7 +452,9 @@ export function createDocking(options: DockingOptions): Docking {
     });
   /** What the Director marked shareable for each dock (shares.json). */
   const shares = createShares({ dir, write: writeAtomic, log });
-  const save = (): Promise<void> => writeAtomic(DOCKING_FILE, JSON.stringify({ version: 1, docks }, null, 2));
+  /** Undocks the other station did not hear (told: false): said again at each pull until it answers, for DOCK_UNDOCK_RETRY_MS. The secret is kept only to sign that call; no call is taken with it. */
+  let undocking: Array<Dock & { undockedAt: number }> = [];
+  const save = (): Promise<void> => writeAtomic(DOCKING_FILE, JSON.stringify({ version: 1, docks, ...(undocking.length === 0 ? {} : { undocking }) }, null, 2));
 
   const links: Links = createLinks({
     dir,
@@ -500,6 +511,17 @@ export function createDocking(options: DockingOptions): Docking {
   const byName = (name: string): Dock | undefined => docks.find((d) => d.name === name);
   /** A name another station may take: not ours and not the name of another dock. */
   const nameFree = (name: string, except: string): boolean => name !== options.name && !docks.some((d) => d.name === name && d.id !== except);
+  const ownRoom = options.room ?? MAIN_ROOM;
+  /** Why a station called name (at address url) cannot dock here: this station's own name, or another room of that station is docked already. */
+  const nameClash = (name: string, url: string): HubError => {
+    const other = docks.find((d) => d.name === name);
+    if (name === options.name || other === undefined) return new HubError('conflict', `a station called ${name} is this one: one of them has to change its name (Station name, or GONOGO_STATION)`);
+    const theirRoom = roomOfUrl(url);
+    return new HubError(
+      'conflict',
+      `${options.name}/${ownRoom} is docked already with a station called ${name} (room ${roomOfUrl(other.url)}, id ${other.id.slice(0, 6)}): if ${name}/${theirRoom} is another room of that install, dock it with another room of ${options.name}; else give one of the two another station name`,
+    );
+  };
 
   const dropOldCodes = (): void => {
     for (const [token, expiresAt] of pending) if (expiresAt <= now()) pending.delete(token);
@@ -621,8 +643,30 @@ export function createDocking(options: DockingOptions): Docking {
     }
   }
 
+  /** Says each undock the other station did not hear again; drops it once that station answers (or no longer knows this one), or after DOCK_UNDOCK_RETRY_MS. */
+  async function retryUndocks(): Promise<void> {
+    if (undocking.length === 0) return;
+    const before = undocking.length;
+    const heard = new Set<string>();
+    await Promise.all(
+      undocking.map(async (u) => {
+        if (now() - u.undockedAt >= DOCK_UNDOCK_RETRY_MS) return;
+        try {
+          await call(u, 'POST', 'undock', {}, DOCK_UNDOCK_TIMEOUT_MS);
+          heard.add(u.id);
+        } catch (error) {
+          // it removed the dock itself already (its Director, or an undock of its own): nothing left to tell
+          if (error instanceof HubError && /does not know this station at this address/.test(error.message)) heard.add(u.id);
+          else log.debug(`${u.name} was not told of the undock again`, error);
+        }
+      }),
+    );
+    undocking = undocking.filter((u) => !heard.has(u.id) && now() - u.undockedAt < DOCK_UNDOCK_RETRY_MS);
+    if (undocking.length !== before) await save().catch(() => undefined);
+  }
+
   async function pull(): Promise<void> {
-    await Promise.all(docks.map((d) => pullOne(d)));
+    await Promise.all([...docks.map((d) => pullOne(d)), retryUndocks()]);
     publish();
     // the retries of the outbox ride on the same clock
     void links.flush();
@@ -669,12 +713,13 @@ export function createDocking(options: DockingOptions): Docking {
     if (token === null) throw new HubError('unauthorized', 'the code is wrong, used or expired');
     if (theirId === id) throw new HubError('conflict', 'a station cannot dock with itself');
     if (docks.some((d) => d.id === theirId)) throw new HubError('conflict', `already docked with ${name}`);
-    if (!nameFree(name, theirId)) throw new HubError('conflict', `a station called ${name} is this one or is docked already: one of them has to change its name (GONOGO_STATION)`);
+    if (!nameFree(name, theirId)) throw nameClash(name, theirUrl);
     if (docks.length >= DOCKS_MAX) throw new HubError('conflict', `at most ${DOCKS_MAX} stations can be docked`);
     pending.delete(token);
     const mine = random(16);
     const dock: Dock = { id: theirId, name, url: theirUrl, secret: mac(token, 'secret', mine, nonce, id, theirId), since: now() };
     docks.push(dock);
+    undocking = undocking.filter((u) => u.id !== dock.id);
     links.reattach(dock.id);
     await save();
     publish();
@@ -1026,6 +1071,13 @@ export function createDocking(options: DockingOptions): Docking {
         if (typeof raw.secret !== 'string' || !HEX64_RE.test(raw.secret) || typeof raw.url !== 'string' || docks.some((d) => d.id === raw.id || d.name === raw.name)) continue;
         docks.push({ id: raw.id, name: raw.name, url: raw.url, secret: raw.secret, since: typeof raw.since === 'number' ? raw.since : now(), ...(isRecord(raw.rules) ? { rules: readRules(raw.rules) } : {}), ...(raw.unverified === true ? { unverified: true as const } : {}) });
       }
+      for (const raw of isRecord(saved) && Array.isArray(saved.undocking) ? saved.undocking : []) {
+        if (!isRecord(raw) || typeof raw.id !== 'string' || !HEX32_RE.test(raw.id) || typeof raw.name !== 'string' || !STATION_RE.test(raw.name)) continue;
+        if (typeof raw.secret !== 'string' || !HEX64_RE.test(raw.secret) || typeof raw.url !== 'string' || typeof raw.undockedAt !== 'number') continue;
+        // an unverified address is never retried (undock does not keep one), so one in the file is not either
+        if (raw.unverified === true || docks.some((d) => d.id === raw.id) || undocking.some((u) => u.id === raw.id)) continue;
+        undocking.push({ id: raw.id, name: raw.name, url: raw.url, secret: raw.secret, since: typeof raw.since === 'number' ? raw.since : now(), undockedAt: raw.undockedAt });
+      }
       lastSig = JSON.stringify(view());
       await links.load();
     },
@@ -1076,7 +1128,7 @@ export function createDocking(options: DockingOptions): Docking {
       const expiresAt = now() + DOCK_CODE_TTL_MS;
       pending.set(token, expiresAt);
       const loopback = isLoopbackHost(new URL(url).hostname);
-      return { code: CODE_PREFIX + Buffer.from(JSON.stringify({ u: url, t: token })).toString('base64url'), expiresAt, ...(loopback ? { warning: `${url} works only on this computer: a station on another computer cannot dock with this code. Type this station's network address and make the code again.` } : {}) };
+      return { code: CODE_PREFIX + Buffer.from(JSON.stringify({ u: url, t: token, ...(ownRoom === MAIN_ROOM ? {} : { r: ownRoom }) })).toString('base64url'), expiresAt, ...(loopback ? { warning: `${url} works only on this computer: a station on another computer cannot dock with this code. Type this station's network address and make the code again.` } : {}) };
     },
 
     async pair(input) {
@@ -1099,6 +1151,10 @@ export function createDocking(options: DockingOptions): Docking {
         DOCK_TIMEOUT_MS,
       ).catch((error: unknown) => {
         if (error instanceof HubError && error.code === 'unavailable' && loopbackNote !== '') throw new HubError('unavailable', `${error.message}.${loopbackNote}`);
+        // the code was made in a room that is not the one its address reaches (the Address box had no /r/<room>): that room's address is said, not "wrong, used or expired"
+        if (error instanceof HubError && theirs.r !== undefined && roomOfUrl(theirs.u) !== theirs.r && /the code is wrong, used or expired/.test(error.message)) {
+          throw bad(`this code is for /r/${theirs.r}: use ${new URL(theirs.u).origin}/r/${theirs.r} (on the station that made it, type that address in the Address box and make a new code)`, 'code');
+        }
         throw error;
       });
       const { id: theirId, name, nonce: mine, ack } = answer;
@@ -1110,7 +1166,7 @@ export function createDocking(options: DockingOptions): Docking {
       const refusal = docks.some((d) => d.id === theirId)
         ? new HubError('conflict', `already docked with ${name}: undock it here first`)
         : !nameFree(name, theirId)
-          ? new HubError('conflict', `a station called ${name} is this one or is docked already: one of them has to change its name (GONOGO_STATION)`)
+          ? nameClash(name, theirs.u)
           : null;
       if (refusal) {
         // the other side docked already: it is told to undock, so that it does not keep a dock that this side never made
@@ -1118,6 +1174,7 @@ export function createDocking(options: DockingOptions): Docking {
         throw refusal;
       }
       docks.push(dock);
+      undocking = undocking.filter((u) => u.id !== dock.id);
       links.reattach(dock.id);
       await save();
       publish();
@@ -1156,6 +1213,8 @@ export function createDocking(options: DockingOptions): Docking {
         log.debug(`${dock.name} was not told of the undock`, error);
       }
       docks = docks.filter((d) => d !== dock);
+      // an address that never proved itself gets no undock either (call refuses it): nothing to say again
+      if (!told && dock.unverified !== true) undocking = [...undocking.filter((u) => u.id !== dock.id), { ...dock, undockedAt: now() }].slice(-DOCKS_MAX);
       live.delete(dock.id);
       links.detach(dock.id);
       await save();
