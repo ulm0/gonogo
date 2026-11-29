@@ -14,6 +14,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { overlaps } from './geometry.js';
 
 const PASSWORD = 'smoke-test-password-1';
+/** The sign-in URL that the stand-in agent shows for `@fake login` (test/fake-claude.mjs). */
+const LOGIN_URL = 'https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fconsole.anthropic.com%2Foauth%2Fcode%2Fcallback&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference&code_challenge=fake-challenge&state=fake-state';
 let server: ChildProcess;
 let home = '';
 let base = '';
@@ -82,7 +84,7 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true });
 });
 
-test('setup, login with a second factor, styles, a room with a live link and a console, the service worker', async ({ page, request }) => {
+test('setup, login with a second factor, styles, a room with a live link and a console, the service worker', async ({ page, request, context, browserName }) => {
   // every console error and every page error fails the run: a CSP block ("Refused to ...") is a console error
   const problems: string[] = [];
   page.on('console', (message) => {
@@ -256,7 +258,66 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await page.keyboard.press('Escape');
   });
 
-  // 7c. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Patch Panel's Brief FLIGHT line opens the same dialog
+  // 7c. A login in the terminal (claude's sign-in): the URL wraps over rows and is one link, the page says EXPAND shows it whole, and c copies it (OSC 52) with a line that says so
+  await test.step('the login URL of the terminal: a link over its rows, the hint, c copies it', async () => {
+    // only Chromium lets a test grant the clipboard; elsewhere the copy is not checked
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    // the link opens claude.ai in a new tab: answered here, a test does not go out
+    await context.route('https://claude.ai/**', (route) => route.fulfill({ body: 'sign in' }));
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`${base}/r/main/`);
+      await expectConsoleText(page);
+      const rows = page.locator('.xterm-rows').first();
+      await page.locator('.xterm-helper-textarea').first().focus();
+      await page.keyboard.type('@fake login');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.pane-notice')).toContainText('A login URL is on screen', { timeout: 10_000 });
+      // a phone's console is too small for the whole URL: as the line says, EXPAND shows it
+      const expand = page.getByRole('button', { name: 'Expand', exact: true });
+      if (size.width < 700) {
+        await expand.click();
+        // the stand-in cuts its rows at the width it had (claude wraps again): it shows the URL once more at the new width
+        await page.locator('.xterm-helper-textarea').first().focus();
+        await page.keyboard.type('@fake login');
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await rows.innerText()).split('Use the url below').length - 1, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+      }
+      await expect(rows).toContainText('Use the url below', { timeout: 10_000 });
+      // a click on the second row of the URL opens the whole URL
+      const lines = await rows.locator(':scope > div').allInnerTexts();
+      // the last one shown (on a phone the first was cut at the old width)
+      const first = lines.findLastIndex((l) => l.startsWith('https://claude.ai/oauth'));
+      expect(first, size.width + ' px: the URL is on screen').toBeGreaterThanOrEqual(0);
+      const opened = context.waitForEvent('page');
+      // xterm's own layer is over the rows, so the mouse goes where the row is drawn (a hover first: xterm finds the link on a move)
+      const box = await rows.locator(':scope > div').nth(first + 1).boundingBox();
+      if (box === null) throw new Error('the second row of the URL is not drawn');
+      await page.mouse.move(box.x + 8, box.y + box.height / 2);
+      await page.mouse.click(box.x + 8, box.y + box.height / 2);
+      const tab = await opened;
+      await tab.waitForURL(/claude\.ai/);
+      expect(tab.url(), size.width + ' px').toBe(LOGIN_URL);
+      await tab.close();
+      // c copies it, and the page says what it copied
+      await page.locator('.xterm-helper-textarea').first().focus();
+      await page.keyboard.press('c');
+      await expect(page.locator('.pane-notice')).toContainText(/Copied: \d+ characters, 1 line: https:\/\/claude\.ai\/oauth/, { timeout: 3000 });
+      if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText()), size.width + ' px').toBe(LOGIN_URL);
+      if (size.width < 700) await page.getByRole('button', { name: 'Back', exact: true }).click();
+    }
+    // the agent cannot copy on its own: a query that xterm answers as input (ESC [6n) is not a key, and the copy 6 s after the last key is refused
+    await page.evaluate(() => navigator.clipboard.writeText('kept'));
+    await page.locator('.xterm-helper-textarea').first().focus();
+    await page.keyboard.type('@fake sneakcopy');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.pane-notice')).toContainText('Not copied: the agent asked to copy without a key from you', { timeout: 15_000 });
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('kept');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    expectClean('the login URL');
+  });
+
+  // 7d. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Patch Panel's Brief FLIGHT line opens the same dialog
   await test.step('ctrl+b opens the brief dialog from any screen', async () => {
     const dialog = page.getByRole('dialog', { name: 'BRIEF FLIGHT' });
     await page.goto(`${base}/r/main/`);

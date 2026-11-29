@@ -8,7 +8,9 @@ import { RECONNECT_SERVER_GONE_AFTER, RESIZE_DEBOUNCE_MS } from '../shared/proto
 import * as api from './api.js';
 import { currentEntry, xtermTheme } from './look.js';
 import { store, useStore } from './store.js';
-import { findLine, lastAnswer } from './terminalText.js';
+import { findLine, lastAnswer, lineAround, linksIn, loginOnScreen, osc52Text } from './terminalText.js';
+import type { Row } from './terminalText.js';
+import { copyText } from './uplink.js';
 import type { ClientState } from './store.js';
 import { SERVER_GONE_TEXT } from './wording.js';
 
@@ -18,6 +20,12 @@ const MEASURE_RETRIES = 10;
 const MEASURE_RETRY_MS = 50;
 /** Far beyond the server's MAX_COLS and MAX_ROWS: only a broken frame is refused. */
 const MAX_SANE_DIMENSION = 1000;
+/** An agent may put text on the clipboard (OSC 52) only this long after a key the Director pressed in its terminal (Claude's "c to copy"), never on its own. */
+const COPY_AFTER_KEY_MS = 5000;
+/** How long the line that says what was copied stays. */
+const TOAST_MS = 4000;
+/** How far around a row a link may run on (rows a URL wraps over). */
+const LINK_REACH_ROWS = 40;
 
 export interface PaneTarget {
   agent: AgentView | null;
@@ -64,7 +72,7 @@ const liveryTheme = (): ReturnType<typeof xtermTheme> => xtermTheme(currentEntry
  * rules of contract 8.4. React only passes the selected agent and the connection in, and shows what is around it.
  * Exported so that those rules can be driven without a browser (a fake host, terminal and api).
  */
-export function createPaneController(host: HTMLElement, onSizeHint: (show: boolean) => void): PaneController {
+export function createPaneController(host: HTMLElement, onSizeHint: (show: boolean) => void, onToast: (text: string | null) => void, onLogin: (shown: boolean) => void): PaneController {
   const term = new Terminal({
     cursorBlink: true,
     fontFamily: MONO_FONT,
@@ -221,7 +229,83 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     if (snapshot !== null && live()) api.input(snapshot.name, data, binary);
   }
 
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const toast = (text: string): void => {
+    clearTimeout(toastTimer);
+    onToast(text);
+    toastTimer = setTimeout(() => onToast(null), TOAST_MS);
+  };
+  // what was copied, so a line that hides a second one (a URL, then a command) is seen: control characters drawn, and the size of a longer text
+  const preview = (text: string): string => {
+    const shown = text.replace(/\n/g, '⏎').replace(/\t/g, '⇥');
+    const lines = text.split('\n').length;
+    const head = shown.length > 60 ? `${shown.slice(0, 57)}...` : shown;
+    return lines > 1 || text.length > 60 ? `${text.length} characters, ${lines} ${lines === 1 ? 'line' : 'lines'}: ${head}` : head;
+  };
+  // OSC 52: the agent asks to put text on the clipboard. Taken only right after a key in this terminal, and always said; a read (?) is never answered.
+  const osc52 = term.parser.registerOscHandler(52, (data) => {
+    const text = osc52Text(data);
+    if (text === null) return true;
+    if (Date.now() - lastKeyAt > COPY_AFTER_KEY_MS || !document.hasFocus()) {
+      toast('Not copied: the agent asked to copy without a key from you just before.');
+      return true;
+    }
+    void copyText(text).then((ok) => toast(ok ? `Copied: ${preview(text)}` : 'Not copied: this browser refused the clipboard. Select the text and copy it, or use COPY.'));
+    return true;
+  });
+
+  /** Rows of the buffer from `from` up to `to`, as they are drawn (untrimmed, so a full row is seen as full). */
+  const rowsOf = (from: number, to: number): Row[] => {
+    const out: Row[] = [];
+    for (let y = from; y < to; y += 1) {
+      const line = term.buffer.active.getLine(y);
+      out.push({ text: line?.translateToString(false) ?? '', wrapped: line?.isWrapped ?? false });
+    }
+    return out;
+  };
+  // Links: http(s) URLs in the text, one that wraps over rows too (xterm's own links need OSC 8, which claude's login URL does not use).
+  const links = term.registerLinkProvider({
+    provideLinks(y, callback) {
+      const at = y - 1;
+      const from = Math.max(0, at - LINK_REACH_ROWS);
+      const rows = rowsOf(from, Math.min(term.buffer.active.length, at + LINK_REACH_ROWS + 1));
+      const { first, last } = lineAround(rows, at - from, term.cols);
+      const found = linksIn(rows, first, last).filter((l) => l.start.row <= at - from && l.end.row >= at - from);
+      callback(
+        found.map((l) => ({
+          text: l.url,
+          range: { start: { x: l.start.col + 1, y: from + l.start.row + 1 }, end: { x: l.end.col + 1, y: from + l.end.row + 1 } },
+          activate: () => void window.open(l.url, '_blank', 'noopener,noreferrer'),
+        })),
+      );
+    },
+  });
+  // A login URL on screen: the page says that EXPAND shows it whole (it wraps over many rows in a small console).
+  let loginShown = false;
+  let loginTimer: ReturnType<typeof setTimeout> | undefined;
+  // at most every 200 ms, also while output keeps coming (a debounce would wait for the agent to go quiet)
+  const scanLogin = (): void => {
+    if (loginTimer !== undefined) return;
+    loginTimer = setTimeout(() => {
+      loginTimer = undefined;
+      if (disposed) return;
+      const buffer = term.buffer.active;
+      const shown = loginOnScreen(rowsOf(buffer.viewportY, buffer.viewportY + term.rows), term.cols);
+      if (shown !== loginShown) {
+        loginShown = shown;
+        onLogin(shown);
+      }
+    }, 200);
+  };
+
+  /** When the Director last pressed a key or pasted in this terminal. Not onData: xterm answers queries in the output (ESC [6n) through it too, with no key pressed. */
+  let lastKeyAt = 0;
+  const pasted = (): void => {
+    lastKeyAt = Date.now();
+  };
+  term.textarea?.addEventListener('paste', pasted);
   term.attachCustomKeyEventHandler((event) => {
+    if (event.type === 'keydown') lastKeyAt = Date.now();
     if (event.isComposing) return true;
     if (event.altKey && event.shiftKey && event.code === 'KeyT') {
       if (event.type === 'keydown') {
@@ -247,7 +331,12 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     term.onResize(() => {
       sendSize();
       updateHint();
+      scanLogin();
     }),
+    term.onWriteParsed(scanLogin),
+    term.onScroll(scanLogin),
+    osc52,
+    links,
   ];
   const stopListening = api.onTerminal({
     snapshot: onSnapshot,
@@ -338,6 +427,9 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
       disposed = true;
       clearTimeout(measureTimer);
       clearTimeout(resizeTimer);
+      clearTimeout(toastTimer);
+      clearTimeout(loginTimer);
+      term.textarea?.removeEventListener('paste', pasted);
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       stopListening();
@@ -359,11 +451,13 @@ export function TerminalPane({ agent }: { agent: AgentView | null }): ReactEleme
   const hostRef = useRef<HTMLDivElement | null>(null);
   const controller = useRef<PaneController | null>(null);
   const [sizeHint, setSizeHint] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [login, setLogin] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
     if (host === null) return undefined;
-    const created = createPaneController(host, setSizeHint);
+    const created = createPaneController(host, setSizeHint, setToast, setLogin);
     controller.current = created;
     panes.current = created;
     return () => {
@@ -387,10 +481,10 @@ export function TerminalPane({ agent }: { agent: AgentView | null }): ReactEleme
 
   return (
     <div className="pane">
-      {(notice !== null || sizeHint) && (
+      {(notice !== null || sizeHint || toast !== null || login) && (
         <div className="pane-status">
           <div className="pane-notice" role="status" title={notice ?? undefined}>
-            {notice}
+            {notice ?? toast ?? (login ? 'A login URL is on screen: click or tap it to open it, or press EXPAND to see the whole URL.' : null)}
           </div>
           {sizeHint && (
             <button type="button" className="btn" data-kind="quiet" onClick={() => controller.current?.claimSize()}>

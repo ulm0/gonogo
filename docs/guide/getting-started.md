@@ -52,7 +52,7 @@ sleep 5; docker compose logs gonogo
 The address and the setup line are among the last lines of the log (they come a second after the container starts). **The compose file mounts the host's Docker socket: root on the host for every agent in the container** ([Docker](./docker.md#clean-room-in-the-container); a plain `docker run` without the socket is on that page too).
 
 ::: details No credential in Docker
-FLIGHT says it needs you: "Claude Code isn't signed in", its console says `Not logged in · Run /login`, and a brief waits until it is. Export the token and run `docker compose up -d` again (the account is kept). On a server without a browser use the token: `/login` in FLIGHT's console needs one. A wrong token looks different: `Remote managed settings failed to load (authentication rejected (401))`, and the brief is still "delivered".
+FLIGHT says it needs you: "Claude Code isn't signed in", its console says `Not logged in · Run /login`, and a brief waits until it is. Export the token and run `docker compose up -d` again (the account is kept). On a server without a browser use the token: `/login` in FLIGHT's console needs one. A wrong token looks different: `Remote managed settings failed to load (authentication rejected (401))`, and the brief is still "delivered". When `/login` shows a sign-in URL in the console, click or tap it to open it, or press `c` to copy it (the console says what it copied); in a small console the URL wraps over many rows, and EXPAND shows it whole.
 :::
 
 </div>
