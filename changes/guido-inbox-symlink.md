@@ -1,0 +1,1 @@
+The files gonogo saves for an agent in `inbox-files/` (a long text, a Telegram file) are written without trusting the folder: it is checked after the file exists, so an agent that swaps the folder for a link at that moment gets the write refused and nothing outside its folder. The security page now says that the auto-allowed read of `inbox-files/` follows links an agent plants.

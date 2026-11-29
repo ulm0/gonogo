@@ -9,8 +9,9 @@
  * shortcut: a file that is the right type by its magic bytes is not scanned for anything else (a PDF with a script, an image with a payload
  * after its end); the agent opens it with its file reader, not a program. Add a scan if a real run needs one.
  */
-import { lstat, mkdir, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
-import { join, sep } from 'node:path';
+import { lstat, readdir, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { writeNewFile } from './safewrite.js';
 import { isRecord } from './hooks.js';
 import { TELEGRAM_FILE_MAX_BYTES, TELEGRAM_FILES_DIR, TELEGRAM_FILES_KEEP_MS, TELEGRAM_FILES_MAX, TELEGRAM_FILE_TIMEOUT_MS, UPLINK_RATE_WINDOW_MS } from './constants.js';
 import type { Logger } from '../shared/protocol.js';
@@ -177,20 +178,17 @@ export function createTelegramFiles(options: TelegramFilesOptions): TelegramFile
     // the type that the bytes show must be an accepted one and the one the sender said (a photo is whatever Telegram made of it)
     if (type === null || (file.mime !== null && file.mime !== type.mime)) return { problem: `(The file was refused: its content is not ${file.mime === null ? 'an image' : `a ${file.mime}`}; only ${FILE_ACCEPTED_TEXT} are taken.)` };
     const home = options.agentDir(agent);
-    const dir = join(home, TELEGRAM_FILES_DIR);
-    // a Clean Room agent writes in its own folder: it can make `inbox-files` a link to somewhere else, so only a real folder (or none, made here) is used
-    const there = await lstat(dir).catch(() => null);
-    if (there !== null && !there.isDirectory()) return { problem: FAILED };
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const real = await realpath(dir);
-    if (!real.startsWith(`${await realpath(home)}${sep}`)) return { problem: FAILED };
-    const path = join(dir, `${file.messageId}-${safeStem(file.name)}.${type.ext}`);
-    // wx: a file that is there (the same message again) is not overwritten, and a link that is there is not followed
-    await writeFile(path, bytes, { mode: 0o600, flag: 'wx' }).catch(async (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EEXIST') throw error;
-      if (!(await lstat(path)).isFile()) throw error;
-    });
-    return { path };
+    const name = `${file.messageId}-${safeStem(file.name)}.${type.ext}`;
+    // a Clean Room agent writes in its own folder: it can make `inbox-files` a link, or swap it for one while this runs: safewrite.ts checks the folder, makes the file with O_EXCL | O_NOFOLLOW and checks again
+    try {
+      return { path: writeNewFile(home, TELEGRAM_FILES_DIR, name, bytes) };
+    } catch (error) {
+      // a file that is there (the same message again) is not overwritten; a link at its name is not followed
+      const path = join(home, TELEGRAM_FILES_DIR, name);
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return (await lstat(path).then((info) => info.isFile(), () => false)) ? { path } : { problem: FAILED };
+      if (error instanceof Error && !(error as NodeJS.ErrnoException).code) return { problem: FAILED };
+      throw error;
+    }
   }
 
   return {
