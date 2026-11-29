@@ -83,7 +83,7 @@ export function NeedsYou({ room = false }: { room?: boolean }): ReactElement | n
   const [failed, setFailed] = useState<string | null>(null);
   if (n === 0 && failed === null) return null;
   return (
-    <section className="flex flex-col gap-2 px-6 pt-3 data-[room]:p-0 max-[760px]:[&:not([data-room])]:px-3 max-[760px]:[&:not([data-room])]:pt-2" data-room={room || undefined} aria-label={needsTitle(n)}>
+    <section className="needs-you flex flex-col gap-2 px-6 pt-3 data-[room]:p-0 max-[760px]:[&:not([data-room])]:px-3 max-[760px]:[&:not([data-room])]:pt-2" data-room={room || undefined} aria-label={needsTitle(n)}>
       <h2 className="label m-0 max-[760px]:[[data-room]>&]:px-3">{needsTitle(n)}</h2>
       {failed !== null && (
         <section className="flood need" data-tone="nogo" role="alert">

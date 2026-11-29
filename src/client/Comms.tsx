@@ -43,7 +43,7 @@ export function Comms(): ReactElement {
     requestAnimationFrame(() => document.getElementById(`${id}-${next}`)?.focus());
   };
   return (
-    <div className="flex flex-[1_0_auto] flex-col">
+    <div className="comms flex flex-[1_0_auto] flex-col">
       <NeedsYou />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-6 pt-3 max-[760px]:px-3 max-[760px]:pt-2">
         <div className="tabs" role="tablist" aria-label="Comms" onKeyDown={move}>
