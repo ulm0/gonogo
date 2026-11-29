@@ -23,7 +23,7 @@ function PhoneTerminal(): ReactElement | null {
     <section className="module lay-phone-term" aria-label={`Terminal of ${name}`} data-full={full || undefined}>
       <div className="lay-ops-head">
         <h2 className="label">{name.toUpperCase()}</h2>
-        <span className="topbar-grow" />
+        <span className="grow" />
         <Button type="button" data-kind="quiet" onClick={() => openConsole(name)}>
           Open console
         </Button>

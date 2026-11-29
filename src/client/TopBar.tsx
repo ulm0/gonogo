@@ -21,14 +21,17 @@ import { versionLabel } from './topbarModel.js';
 import logo from '../../docs/brand/lockup.svg';
 import { Badge } from '@/ui/badge.js';
 import { Button } from '@/ui/button.js';
+import { cn } from '@/lib/utils.js';
+import { GROW_CLASS, MARK_CLASS, MARK_NAME_CLASS, TOPBAR_CLASS } from '../shared/controls.js';
 
 function LinkLamp(): ReactElement {
   const connection = useStore((s) => s.connection);
   const text = connection === 'open' ? 'LINK UP' : connection === 'connecting' ? 'CONNECTING' : 'LINK DOWN';
   return (
-    <span className="lamp" role="status" data-link={connection === 'open' ? 'up' : connection === 'connecting' ? 'wait' : 'down'}>
+    <span className="lamp flex-none whitespace-nowrap" role="status" data-link={connection === 'open' ? 'up' : connection === 'connecting' ? 'wait' : 'down'}>
       <span className="led" data-on={connection === 'open'} data-blink={connection === 'connecting'} aria-hidden="true" />
-      <span className="lamp-text">{text}</span>
+      {/* a phone shows the light alone while the link is up; its word when it is not (the light alone would be colour alone for those two states) */}
+      <span className={connection === 'open' ? 'max-[699px]:sr-only' : undefined}>{text}</span>
     </span>
   );
 }
@@ -79,14 +82,15 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
   setPublicOrigin(info?.publicUrl);
   if (info === null) return null;
   const label = versionLabel(info.version, newer, phone);
+  // 320 px on a phone too: ! wins over the phone sheet's width (layout.css), as the old rule did by its weight
   return (
-    <Pop className="lay-version" name={label.name} label={label.text}>
+    <Pop className="[&_.lay-pop]:w-80! [&_[data-slot=button]]:tabular-nums" name={label.name} label={label.text}>
       {(close) => {
         // the strip under the top bar already has the Update key while it is shown (it is dismissed in this browser, or it is not): the version key then points to it, so no key is there twice
         const noStrip = newer !== null && !installing && noStripFor(inMain, rollout, dismissed, newer);
         return (
-        <div className="lay-version-pop">
-          <p className="lay-pop-title">
+        <div>
+          <p className="m-0 flex items-center justify-between gap-2">
             gonogo {info.version} <Badge data-tone={newer === null ? 'go' : 'amber'}>{newer === null ? 'up to date' : 'update available'}</Badge>
           </p>
           {newer !== null && <p className="hint">{newer} is out.{noStrip ? ' Updating stops every agent while it installs, and it can be undone.' : ' The Update key is in the strip under the top bar.'}</p>}
@@ -97,13 +101,13 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
             </p>
           )}
           {ask !== null && (
-            <div className="lay-confirm" role="alertdialog" aria-label={ask === 'undo' ? 'UNDO the last update' : `Update to ${newer}`}>
+            <div className="flex flex-col gap-2" role="alertdialog" aria-label={ask === 'undo' ? 'UNDO the last update' : `Update to ${newer}`}>
               <p>
                 {ask === 'undo'
                   ? 'UNDO stops every agent and goes back to the version before this update.'
                   : `Update to ${newer}? It installs the new version and reloads gonogo; the agents stop while it reloads unless gonogo runs with --pty-host.`}
               </p>
-              <div className="lay-pop-keys">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   data-kind="primary"
@@ -126,7 +130,7 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
               </div>
             </div>
           )}
-          <div className="lay-pop-keys" hidden={ask !== null}>
+          <div className="flex flex-wrap gap-2" hidden={ask !== null}>
             {newer !== null && noStrip && (
               inMain ? (
                 <Button
@@ -174,7 +178,7 @@ function Item({ label, run, close, aria, count }: { label: string; run(): void; 
   return (
     <Button
       type="button"
-      className="lay-item"
+      className="w-full justify-start text-left"
       data-kind="quiet"
       aria-label={aria}
       onClick={() => {
@@ -198,7 +202,7 @@ function WorkMenu({ phone, up = false }: { phone: boolean; up?: boolean }): Reac
   return (
     <Pop label={<>Work <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Work" up={up} align="start">
       {(close) => (
-        <div className="lay-menu" role="group" aria-label="Work">
+        <div className="flex flex-col gap-1" role="group" aria-label="Work">
           {phone && <Item label="Brief" aria="Brief the boss" run={goBrief} close={close} />}
           {!off.includes('missions') && <Item label="Missions" run={showMissions} close={close} />}
           {!off.includes('flight-plan') && <Item label="Flight Plan" run={showPlan} close={close} count={<PlanCount />} />}
@@ -215,10 +219,10 @@ function MoreMenu({ up = false }: { up?: boolean }): ReactElement {
   return (
     <Pop label={up ? 'More' : <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More" up={up} align="end">
       {(close) => (
-        <div className="lay-menu" role="group" aria-label="More">
+        <div className="flex flex-col gap-1" role="group" aria-label="More">
           <Item label="Flight Rules" run={showRules} close={close} />
           {!off.includes('livery') && <Item label="Livery" run={showLivery} close={close} />}
-          <Button asChild><a className="lay-item" data-kind="quiet" href={DOCS_URL} target="_blank" rel="noreferrer noopener">
+          <Button asChild><a className="w-full justify-start text-left" data-kind="quiet" href={DOCS_URL} target="_blank" rel="noreferrer noopener">
             Docs
           </a></Button>
         </div>
@@ -232,17 +236,17 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
   const { n: needs } = useNeeds();
   const view = useStore((s) => s.view);
   return (
-    <header className="topbar lay-topbar">
-      <h1 className="mark" aria-label="gonogo">
-        <img className="mark-name" src={logo} alt="" aria-hidden="true" />
+    <header className={cn(TOPBAR_CLASS, '[&_[data-slot=button]]:flex-none [&_[data-slot=button]]:whitespace-nowrap')}>
+      <h1 className={MARK_CLASS} aria-label="gonogo">
+        <img className={MARK_NAME_CLASS} src={logo} alt="" aria-hidden="true" />
       </h1>
       <VersionButton phone={phone} />
-      <span className="topbar-grow" />
+      <span className={GROW_CLASS} />
       <LinkLamp />
       {/* a round key on a phone: the bar has no room for the word beside the logo, the version, the lamp and Jump */}
       {phone ? (
-        <Button asChild><a className="topbar-plus" data-kind="quiet" href={ROOMS_PATH} aria-label="Rooms" title="Rooms">
-          <span className="rooms-mark" aria-hidden="true" />
+        <Button asChild><a className="w-11 flex-none p-0 text-[18px]" data-kind="quiet" href={ROOMS_PATH} aria-label="Rooms" title="Rooms">
+          <span className="size-4 [background:linear-gradient(currentColor,currentColor)_0_0/7px_7px_no-repeat,linear-gradient(currentColor,currentColor)_100%_0/7px_7px_no-repeat,linear-gradient(currentColor,currentColor)_0_100%/7px_7px_no-repeat,linear-gradient(currentColor,currentColor)_100%_100%/7px_7px_no-repeat]" aria-hidden="true" />
         </a></Button>
       ) : (
         <>
@@ -256,10 +260,10 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
           <WorkMenu phone={false} />
         </>
       )}
-      <Button type="button" className="lay-jump" data-kind="quiet" aria-label="Jump to… a console, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
+      <Button type="button" className="min-w-[200px] justify-start max-[700px]:min-w-0" data-kind="quiet" aria-label="Jump to… a console, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
         <HugeiconsIcon icon={Search01Icon} className="size-3.5" aria-hidden="true" />
-        <span className="lay-jump-text">{phone ? 'Jump' : 'Jump to…'}</span>
-        <kbd className="lay-kbd">⌘K</kbd>
+        <span className="flex-1 text-left">{phone ? 'Jump' : 'Jump to…'}</span>
+        <kbd className="[font:inherit] text-[11px] opacity-70 max-[700px]:hidden">⌘K</kbd>
       </Button>
       {!phone && <MoreMenu />}
     </header>
@@ -272,7 +276,7 @@ export function PhoneBar(): ReactElement {
   const unread = useStore((s) => s.downlink.unread);
   const { n: needs } = useNeeds();
   return (
-    <nav className="phone-bar lay-phone-bar" aria-label="Sections">
+    <nav className="phone-bar sticky bottom-0 mt-auto flex gap-[3px] bg-background px-1.5 pt-2 pb-3 [&>*]:flex-1 [&_[data-slot=button]]:relative [&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:min-w-11 [&_[data-slot=button]]:flex-[1_1_0] [&_[data-slot=button]]:gap-1 [&_[data-slot=button]]:rounded-[9px] [&_[data-slot=button]]:px-px [&_[data-slot=button]]:text-[11px] [&_[data-slot=button]]:tracking-normal [&_.lay-anchor_[data-slot=button]]:w-full [&_[data-slot=badge]]:absolute [&_[data-slot=badge]]:m-0 [&_[data-slot=badge]]:px-1.5 [&_[data-slot=badge]]:py-px [&_[data-slot=button]_[data-slot=badge]]:top-[-8px] [&_[data-slot=button]_[data-slot=badge]]:right-1.5" aria-label="Sections">
       <Button type="button" data-kind={view === 'room' ? 'primary' : undefined} aria-current={view === 'room' ? 'page' : undefined} onClick={showRoom}>
         Room
       </Button>

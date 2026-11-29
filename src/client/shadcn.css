@@ -21,6 +21,9 @@
 @source './TerminalBar.tsx';
 @source '../shared/controls.ts';
 @source './Recorder.tsx';
+@source './StatusStrip.tsx';
+@source './RoomView.tsx';
+@source './RoomScreen.tsx';
 @source './LayoutPop.tsx';
 @source './Row.tsx';
 @source './Rules.tsx';

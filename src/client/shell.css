@@ -26,73 +26,6 @@
   cursor: pointer;
 }
 
-/* ---- top bar ---- */
-
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px; /* nine keys on one line at 1280 px (Patch Panel, Flight Rules and Livery are round) */
-  min-height: 64px;
-  padding: 20px 24px 0;
-}
-
-.mark {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0;
-}
-
-.mark {
-  align-items: center;
-}
-
-/* The logo: the two answer keys and the dot-matrix word, drawn in docs/brand/lockup.svg. */
-.mark-name {
-  display: block;
-  height: 26px;
-  width: auto;
-}
-
-/* The logo is a picture with colours of its own: on a dark livery it is turned (light and dark swap, the hues stay) so that the word still reads. */
-:root[data-scheme='dark'] .mark-name {
-  filter: invert(1) hue-rotate(180deg);
-}
-
-/* Nine keys (three of them round) and the long name of the unit do not fit on one line below 1400 px: the name gives way, GN-1 stays. */
-@media (min-width: 700px) and (max-width: 1399px) {
-  .mark-unit-long {
-    display: none;
-  }
-
-  /* the version and the Rooms key came into the bar: its words give back 6 px of padding on each side (never the 44 px height) */
-  .topbar [data-slot=button] {
-    padding: 0 10px;
-  }
-}
-
-/* It starts small and grows into the room that is left, up to 24 characters: a top bar with nine keys must stay on one line at 1280 px (its gap is 8 px for that). */
-.topbar-dir {
-  flex: 1 1 6ch;
-  min-width: 0;
-  max-width: 24ch;
-  overflow: hidden;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.topbar-grow {
-  flex-grow: 1;
-}
-
-.topbar [data-slot=badge] {
-  margin-left: 2px;
-}
-
 .gone-strip {
   display: flex;
   flex-wrap: wrap;
@@ -141,42 +74,6 @@
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 11px;
-}
-
-/* The running version, by the logo: small, mono; the newer one, when there is one, is amber and a key of its own. */
-.topbar-version {
-  display: inline-flex;
-  align-items: baseline;
-  flex: none;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.version-mark,
-.version-new {
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.version-mark {
-  color: var(--text-2);
-}
-
-.version-new {
-  color: var(--you-ink);
-}
-
-.version-mark:hover,
-.version-mark:focus-visible,
-.version-new:hover,
-.version-new:focus-visible {
-  text-decoration: underline;
 }
 
 /* ---- the wall: five modules ---- */
@@ -1299,9 +1196,6 @@
 
 /* A middle-sized window: the wall is two rows of two modules and the room starts higher. */
 @media (min-width: 700px) and (max-width: 999px) {
-  .topbar {
-    padding: 16px 20px 0;
-  }
 
   .wall {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1319,55 +1213,6 @@
   .gone-strip {
     margin: 12px 20px 0;
   }
-}
-
-/* ---- phone: under 700 px ---- */
-
-/* the Rooms key on a phone: four squares, drawn in the colour of the text */
-.rooms-mark {
-  width: 16px;
-  height: 16px;
-  background:
-    linear-gradient(currentColor, currentColor) 0 0 / 7px 7px no-repeat,
-    linear-gradient(currentColor, currentColor) 100% 0 / 7px 7px no-repeat,
-    linear-gradient(currentColor, currentColor) 0 100% / 7px 7px no-repeat,
-    linear-gradient(currentColor, currentColor) 100% 100% / 7px 7px no-repeat;
-}
-
-.topbar-plus {
-  flex: none; /* two of them in the bar: they must not shrink under the 44 px of a touch target */
-  width: 44px;
-  padding: 0;
-  font-size: 18px;
-}
-
-.phone-bar {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  gap: 3px;
-  margin-top: auto;
-  padding: 8px 6px 12px;
-  background: var(--body);
-}
-
-.phone-bar [data-slot=button] {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 48px;
-  padding: 0 1px; /* eight keys must fit in 390 px at 44 px or more each (with the gap and the side padding of the bar) */
-  border-radius: 9px;
-  font-size: 11px;
-  letter-spacing: 0;
-}
-
-/* The counts of Down and Plan sit on the key's corner, so a long count never squeezes the other keys under 44 px. */
-.phone-bar [data-slot=badge] {
-  position: absolute;
-  top: -7px;
-  right: -3px;
-  margin: 0;
-  padding: 1px 6px;
 }
 
 .phone-console {
@@ -1649,36 +1494,6 @@
     scroll-padding-bottom: 76px;
   }
 
-  /* Wrap, never overflow: in a row that cannot fit (the link lamp spelling CONNECTING beside the logo, the version and three keys) a key goes to a second line instead of over its neighbour. */
-  .topbar {
-    flex-wrap: wrap;
-    gap: 4px 6px;
-    min-height: 52px;
-    padding: 4px 8px 4px 10px;
-  }
-
-  /* the logo at 18 px high is 105 px wide: logo, version, lamp and three 44 px keys are 340 px, which fits a 360 px phone on one line */
-  .mark-name {
-    height: 18px;
-  }
-
-  /* the lamp is its light when the link is up; its word shows when it is not (the light alone would be colour alone for those two states) */
-  .lamp[data-link='up'] .lamp-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  /* the bar must stay on one line: the version and the Rooms key take the room of the unit's name; a newer version replaces the running one */
-  .mark-unit,
-  .topbar-version[data-newer] .version-mark {
-    display: none;
-  }
-
-  .mark-unit-long,
   .label-letter {
     display: none;
   }
@@ -2077,16 +1892,6 @@
 .rollout-fold[open] > summary::before,
 .rollout-fix[open] > summary::before {
   content: '▾';
-}
-
-.lay-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lay-confirm p {
-  margin: 0;
 }
 
 /* the first step of a new install: no login yet */

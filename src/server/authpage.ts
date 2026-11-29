@@ -3,7 +3,7 @@
  * page needs no inline-script exception and works with the strictest CSP. Dressed with the built client's stylesheet when there is one.
  */
 import { createHash } from 'node:crypto';
-import { BUTTON_CLASS, INPUT_CLASS } from '../shared/controls.js';
+import { BUTTON_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS } from '../shared/controls.js';
 
 const STYLE = `
 body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px/1.4 var(--font-ui,system-ui,sans-serif)}
@@ -58,7 +58,7 @@ export function authPage(input: AuthPageInput): string {
   const head =
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>gonogo</title>` +
     `${input.stylesheet === null ? '' : `<link rel="stylesheet" href="/rooms/assets/${esc(input.stylesheet)}">`}<style>${STYLE}</style></head><body><main class="lg-main">` +
-    `<h1 class="mark"><img class="mark-name" src="/rooms/lockup.svg" alt="gonogo" height="28"></h1>`;
+    `<h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo" height="28"></h1>`;
   const tail = `</main></body></html>`;
   const error = input.message === undefined ? '' : `<p class="error lg-warn" role="alert">${esc(input.message)}</p>`;
   const plain = input.plain === true ? `<p class="hint">${esc(LOCAL_NOTE)}</p>` : '';

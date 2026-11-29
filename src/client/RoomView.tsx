@@ -816,7 +816,7 @@ export function Consoles({ phone }: { phone: boolean }): ReactElement {
       <div className="lay-ops-head">
         <h2 className="label">CONSOLES</h2>
         <span className="hint">{phone ? `${staffed.length} staffed` : `${staffed.length} staffed · ${open.length} open ${open.length === 1 ? 'seat' : 'seats'}`}</span>
-        <span className="topbar-grow" />
+        <span className="grow" />
         <Button type="button" data-kind="primary" aria-label="Staff a console" onClick={() => openHire()}>
           {phone ? '+' : '+ Staff a console'}
         </Button>

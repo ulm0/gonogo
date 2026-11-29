@@ -1,4 +1,5 @@
 // From https://ui.shadcn.com/r/styles/new-york-v4/button.json (shadcn/ui, MIT). Dark variants dropped: the Livery sets the colours. The default variant is the Instrument's key (src/shared/controls.ts, its kind given by data-kind, data-size and data-shape as on a .btn); shadcn's own variants keep their base classes.
+import { Children, cloneElement, isValidElement } from 'react';
 import type { ComponentProps, ReactElement } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
@@ -39,10 +40,26 @@ function Button({
   ...props
 }: ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }): ReactElement {
   const Comp = asChild ? Slot.Root : 'button';
+  const { children, rest } = lent(asChild, props);
   // a key keeps the data-size and data-kind its caller gives; only shadcn's variants name themselves
   const own = variant === 'key' ? {} : { 'data-variant': variant, 'data-size': size };
   // data-slot last: a Radix trigger that lends its props through asChild (Pop) brings a data-slot of its own, and the CSS finds keys by this one
-  return <Comp {...own} className={cn(variant === 'key' ? '' : SHADCN, buttonVariants({ variant, size, className }))} {...props} data-slot="button" />;
+  return (
+    <Comp {...own} className={cn(variant === 'key' ? '' : SHADCN, buttonVariants({ variant, size, className }), children.className)} {...rest} data-slot="button">
+      {children.element}
+    </Comp>
+  );
 }
 
-export { Button, buttonVariants };
+/**
+ * With asChild, the child's own classes are merged with the look here (cn), not glued after it as Slot does: a child's p-0 must
+ * replace the key's px-4, not sit beside it and lose to it in the style sheet's order.
+ */
+function lent(asChild: boolean, props: { children?: ComponentProps<'button'>['children'] }): { children: { element: ComponentProps<'button'>['children']; className?: string }; rest: Record<string, unknown> } {
+  const { children, ...rest } = props;
+  if (!asChild || !isValidElement<{ className?: string }>(children)) return { children: { element: children }, rest };
+  const only = Children.only(children);
+  return { children: { element: cloneElement(only, { className: undefined }), className: only.props.className }, rest };
+}
+
+export { Button, buttonVariants, lent };

@@ -47,3 +47,25 @@ export const CHIP_CLASS = [
   'data-[tone=quiet]:border-border data-[tone=quiet]:text-muted-foreground',
   'data-[tone=ink]:bg-foreground data-[tone=ink]:text-card',
 ].join(' ');
+
+/*
+ * The top bar, shared by the app and the pages the server writes (the rooms list, the login): the classes the bar's elements had in
+ * shell.css, as utilities. The first class of each list is the name a test or a script finds the element by.
+ * Under 700 px the bar is a phone's (smaller logo, tighter), from 700 to 999 px a little tighter, and up to 1399 px its keys give back 6 px of padding.
+ */
+export const TOPBAR_CLASS = [
+  'topbar flex min-h-16 flex-wrap items-center gap-2 px-6 pt-5 pb-0',
+  'min-[700px]:max-[999px]:px-5 min-[700px]:max-[999px]:pt-4',
+  'max-[699px]:min-h-[52px] max-[699px]:gap-x-1.5 max-[699px]:gap-y-1 max-[699px]:pt-1 max-[699px]:pr-2 max-[699px]:pb-1 max-[699px]:pl-2.5',
+  'min-[700px]:max-[1399px]:[&_[data-slot=button]]:px-2.5 [&_[data-slot=badge]]:ml-0.5',
+].join(' ');
+/** The logo's heading and the logo: the picture keeps its own colours, turned on a dark livery (light and dark swap, the hues stay) so the word still reads. */
+export const MARK_CLASS = 'mark m-0 flex items-center gap-2.5';
+export const MARK_NAME_CLASS = 'mark-name block h-[26px] w-auto max-[699px]:h-[18px] [:root[data-scheme=dark]_&]:invert [:root[data-scheme=dark]_&]:hue-rotate-180';
+/** The word by the logo (ROOMS): a phone has no room for it. */
+export const MARK_UNIT_CLASS = 'max-[699px]:hidden';
+/** The running version by the logo, small and mono, a link to the changelog. */
+export const TOPBAR_VERSION_CLASS = 'inline-flex flex-none items-baseline gap-1.5 font-mono text-[11px] leading-[1.4]';
+export const VERSION_MARK_CLASS = 'version-mark cursor-pointer border-0 bg-transparent px-0.5 [font:inherit] text-[var(--text-2)] no-underline hover:underline focus-visible:underline';
+/** The space between the left and the right of a bar. */
+export const GROW_CLASS = 'grow';

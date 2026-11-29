@@ -48,15 +48,15 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
   return (
     <div className="lay-termbar" role="toolbar" aria-label="Terminal" ref={box}>
       <span className="lay-termbar-title">Terminal</span>
-      <span className="topbar-grow" />
+      <span className="grow" />
       <Pop label={<>Copy <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Copy" align="end">
         {(close) => (
-          <div className="lay-menu" role="group" aria-label="Copy">
+          <div className="flex flex-col gap-1" role="group" aria-label="Copy">
             {COPIES.map((c) => (
               <Button
                 key={c.mode}
                 type="button"
-                className="lay-item"
+                className="w-full justify-start text-left"
                 data-kind="quiet"
                 onClick={() => {
                   copy(c.mode);
@@ -93,7 +93,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
       </Button>
       <Pop label={<HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More terminal keys" align="end">
         {(close) => (
-          <div className="lay-menu" role="group" aria-label="More terminal keys">
+          <div className="flex flex-col gap-1" role="group" aria-label="More terminal keys">
             <span className="lay-modes">
               <Button type="button" data-kind="quiet" aria-label="Smaller letters" onClick={() => tools()?.fontSize(-1)}>
                 A−
@@ -104,7 +104,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
             </span>
             <Button
               type="button"
-              className="lay-item"
+              className="w-full justify-start text-left"
               data-kind="quiet"
               onClick={() => {
                 tools()?.latest();
@@ -116,7 +116,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
             {phone && (
               <Button
                 type="button"
-                className="lay-item"
+                className="w-full justify-start text-left"
                 data-kind="quiet"
                 onClick={() => {
                   setFinding(true);
@@ -129,7 +129,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
             {!phone && (
               <Button
                 type="button"
-                className="lay-item"
+                className="w-full justify-start text-left"
                 data-kind="quiet"
                 onClick={() => {
                   void (document.fullscreenElement !== null ? document.exitFullscreen() : box.current?.parentElement?.requestFullscreen());

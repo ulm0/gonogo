@@ -624,7 +624,7 @@ describe('the supervisor', () => {
     const token = s.directorToken;
     const html = await (await api(s, '/rooms', null)).text();
     expect(html).toContain('<link rel="stylesheet" href="/rooms/assets/index-abc123.css">');
-    expect(html).toMatch(/class="topbar"/);
+    expect(html).toMatch(/class="topbar [^"]*"/);
     expect(html).toContain('src="/rooms/lockup.svg"');
     const css = await api(s, '/rooms/assets/index-abc123.css', null);
     expect([css.status, css.headers.get('content-type')]).toEqual([200, 'text/css']);
