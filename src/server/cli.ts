@@ -38,7 +38,7 @@ import { createRitualTemplate } from './ritual.js';
 import { audited, RITUAL_TEMPLATE_AUDIT, AUTOUPDATE_AUDIT, FEATURES_AUDIT, COAUTHOR_AUDIT, EGRESS_AUDIT, AUTO_REVIEW_AUDIT, GLOBAL_MCP_AUDIT, RULES_AUDIT, SUBAGENTS_AUDIT, STARTUP_AUDIT, PERMISSIONS_AUDIT, PAYLOAD_DEFAULTS_AUDIT, ROOM_KEYS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, MISSIONS_AUDIT, pollText, PRICES_AUDIT, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, ROOM_AUDIT, SCHEDULES_AUDIT, TABNAME_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from './audited.js';
 import { createBlackBox } from './blackbox.js';
 import { createBoard } from './board.js';
-import { createDocking, lanAddresses, stationName } from './docking.js';
+import { createDocking, lanAddresses, pinStationName, stationName } from './docking.js';
 import { createDownlink } from './downlink.js';
 import { createHub } from './hub.js';
 import { createHangar, createRoots } from './hangar.js';
@@ -1240,10 +1240,18 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       log: log.child('missions'),
     }), audit, MISSIONS_AUDIT);
     missionsRef = missions;
+    // a room other than main is now `<host>-<room>` by default; one docked under the host name keeps it (docs/features/docking.md)
+    try {
+      const pinned = pinStationName({ dir: home.dir, room: env.GONOGO_ROOM ?? MAIN_ROOM, host: hostname(), explicit: runtime.get('station') ?? env[STATION_ENV], set: (name) => void runtime.set('station', 'room', name) });
+      if (pinned !== null) log.info(`station name kept as ${pinned} for this room, which is docked already (Station name setting)`);
+    } catch (error) {
+      log.warn('the station name of this room could not be kept in its setting; docked stations will see the new name', error);
+    }
     const docking = createDocking({
       dir: home.dir,
       trigger: (entry) => triggers.record(entry),
-      name: stationName(runtime.get('station') ?? env[STATION_ENV], hostname()),
+      name: stationName(runtime.get('station') ?? env[STATION_ENV], hostname(), env.GONOGO_ROOM ?? MAIN_ROOM),
+      room: env.GONOGO_ROOM ?? MAIN_ROOM,
       now: io.now,
       fetch: options.fetch ?? ((url, init) => fetch(url, init)),
       deliver: (station, message) => hubInstance.sendFromStation(station, message),

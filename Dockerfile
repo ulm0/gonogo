@@ -40,12 +40,12 @@
 
 # A floating tag: a rebuild can pick up a newer Node and a newer Debian. To pin the base image, build with
 #   --build-arg NODE_IMAGE=node:24-bookworm-slim@sha256:<digest>     (`docker pull node:24-bookworm-slim` prints the digest)
-ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 # The docker CLI binary of this image (for Clean Room) and its buildx plugin (BuildKit: an agent in the container can run `docker build`
 # on the host's Docker, this Dockerfile included, which needs BuildKit for COPY --chmod). No daemon, no compose plugin.
-ARG DOCKER_CLI_IMAGE=docker:29.10.0-cli
+ARG DOCKER_CLI_IMAGE=docker:29.10.1-cli
 # The pnpm that installs Claude Code in the runtime stage: the same release as package.json `packageManager`.
-ARG PNPM_VERSION=12.21.0
+ARG PNPM_VERSION=12.23.0
 # The gh CLI (binary only), pinned; the sha256 of each archive is from gh_<version>_checksums.txt of the release.
 ARG GH_VERSION=2.103.3
 ARG GH_SHA256_AMD64=4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d
