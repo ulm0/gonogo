@@ -470,7 +470,8 @@ describe('an install with one room opens straight into it', () => {
   });
 
   it('goes to /r/main/ right after the setup or the login form, as from a typed address (t115)', async () => {
-    for (const referrer of ['http://127.0.0.1:7777/setup', 'http://127.0.0.1:7777/login', 'http://127.0.0.1:7777/login?old=1']) {
+    // the code page of a second factor is the answer to the login form's POST (/api/auth/login), and after a wrong code to /api/auth/second
+    for (const referrer of ['http://127.0.0.1:7777/setup', 'http://127.0.0.1:7777/login', 'http://127.0.0.1:7777/login?old=1', 'http://127.0.0.1:7777/api/auth/login', 'http://127.0.0.1:7777/api/auth/second', 'http://127.0.0.1:7777/api/auth/setup']) {
       const { replaced } = run({ rooms: [main()], referrer });
       await settle();
       expect(replaced, referrer).toEqual(['/r/main/']);
