@@ -1,6 +1,6 @@
 # Director approval across a dock (spec)
 
-Issue #374, task t175, FIDO, 2026-11-29. Status: spec, rev 4: RSO GO (m5016) on rev 3, plus RETRO's 4 notes (m5027).
+Issue #374, task t175, FIDO, 2026-11-29. Status: spec, rev 4: RSO GO (m5030), with RETRO's 4 notes (m5027) and RSO's rules for them.
 
 ## Intent
 
@@ -35,7 +35,8 @@ builds the approval. The agent never sees a key and never writes the approval's 
 the agent sees, never a silent plain send) unless all of these hold:
 - the record exists, has `via` set, and `record.to` is the sending agent (a go given to flight can't be spent by another agent);
 - the record's `at` is less than 12 h old (`DIRECTOR_APPROVAL_TTL_MS`);
-- the send's `to` is a docked address `name@station`, and the answered question names that `@station`: the Director saw
+- the send's `to` is a docked address `name@station`, and the answered question names that `@station` by its whole name (`@lab` followed by the end of the text or a
+  character outside `[a-z0-9-]`, so `@lab2` and `@lab-x` do not count for lab): the Director saw
   where the go goes;
 - the record has an `inReplyTo` naming a message the room still holds. A bare go with no question is refused; the
   Director answers a question;
@@ -78,7 +79,7 @@ only the fields it knows). The home side reads the missing answer field as "this
 **4. How it is shown.** The approval is stored on the delivered record. `typedText` types it like a Director turn:
 two parts that keep the two authors apart: `[Director's go, verified by <dock name>/<room>] <words>`, then
 `[the question he answered, from <from>@<dock name>] <subject>: <body>`. Each part is cut with `directorLine`, for typing
-only. In the answered part, which an agent wrote, any `[Director` is typed as `(Director`, so a question cannot show a
+only. In the answered part, which an agent wrote, any `[Director` in its subject or body is typed as `(Director`, so a question cannot show a
 second, fake verified block.
 
 **The receiver grants no authority on its server.** An approval is words typed to an agent, nothing more. It does not
@@ -106,8 +107,9 @@ fido".
 - **Replay.** Every call has its nonce and ±5 min check (as today). Each approval is taken once per station, and the
   seen set is persisted and survives a re-dock.
 - **Opt-in per dock, off by default.** `PATCH /api/docking/<id>/rules` is already behind step-up ("changing what a docked
-  station may do"), so the toggle gets the password check. One exception, as for the relief rules (`stepup.ts:112`): a PATCH whose only
-  change is `trustApprovals: false` needs no step-up, so trust can be cut at once in an incident.
+  station may do"), so the toggle gets the password check. One exception, as for the relief rules (`stepup.ts:112`): a PATCH needs no step-up
+  when its body is not empty and EVERY key is `trustApprovals` with the value `=== false`. Anything else in the same
+  PATCH asks, so trust can be cut at once in an incident.
 - **A compromised home room** (its server or the files that hold the secret) can mint any approval for every dock that
   trusts it, so the receiver's agents would act as on the receiver's own Director, within their permissions. That is the
   price of the toggle, and the toggle says so in words. The damage stops at the receiver's agents: no server-side
@@ -126,7 +128,7 @@ phase 1 is in use.
 | # | PR | Who | Size |
 |---|---|---|---|
 | 0 | t176, docs only: docs/security.md says that a console outside a Clean Room can type as the Director, plus a test that a Clean Room does not mount `<home>/run`. | guido (separate, already assigned) | S |
-| 1 | Server, after PR 0: `MessageRecord.via` (set only by `sendFromDirector`), `send_message.approval` with its checks (inReplyTo required, caps refused, used mark written before the send), `StationMessage.approval`, `DockRules.trustApprovals` (read with a default, so older `docking.json` loads), receiver checks (`at`, `expires`, `room`, the seen set in `approvals-seen.json` by station id), the two-part typed line, the `read_messages` field, the answer reason, the instruction sentence, both Downlink lines. Tests: wrong recipient, bare go, target station not named in the question, a fake `[Director` in the question, the off-switch without step-up, over the cap, expired, `at` in the future, room mismatch, replay after a restart and after a re-dock, rule off, older receiver, typed text, and that no step-up, gate or poll accepts an approval. | dps-2 (owns docking) | M |
+| 1 | Server, after PR 0: `MessageRecord.via` (set only by `sendFromDirector`), `send_message.approval` with its checks (inReplyTo required, caps refused, used mark written before the send), `StationMessage.approval`, `DockRules.trustApprovals` (read with a default, so older `docking.json` loads), receiver checks (`at`, `expires`, `room`, the seen set in `approvals-seen.json` by station id), the two-part typed line, the `read_messages` field, the answer reason, the instruction sentence, both Downlink lines. Tests: wrong recipient, bare go, target station not named in the question, a fake `[Director` in the question, the off-switch without step-up and `{trustApprovals:false, <any other rule>}` asking for it, `@lab2`/`@lab-x` not counting for lab, `[Director` in the subject, over the cap, expired, `at` in the future, room mismatch, replay after a restart and after a re-dock, rule off, older receiver, typed text, and that no step-up, gate or poll accepts an approval. | dps-2 (owns docking) | M |
 | 2 | UI: a toggle in `DockRulesBlock.tsx`, "Trust this station's Director approvals". Under it: "Its agents outside a Clean Room can read the dock secret and make one, and so can anyone who takes over that station. They reach your agents' words only, never your step-up or gates." Plus a "verified go" chip on such messages in COMMS. | control | S |
 | 3 | Docs: a section in docs/features on docking, with the element shown (l11), and this spec's decisions copied into docs/docking-spec.md. | dps-2 | S |
 
