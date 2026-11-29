@@ -40,37 +40,37 @@ function Row({ item, agents, now, open, stop, onToggle, onFocus, onRead, onArchi
   const unread = !item.read;
   const title = item.type === 'message' ? subjectOf(item) : item.text;
   const label = `${unread ? 'Unread. ' : ''}${item.type === 'message' ? `From ${legendOf(item.from, agents)}` : EVENT_CHIPS[item.kind].text}: ${title}`;
-  const lamp = <span className="led" data-on={unread} aria-hidden="true" />;
+  const lamp = <span className="led [grid-area:led] mt-[5px] max-[699px]:mt-0" data-on={unread} aria-hidden="true" />;
   return (
-    <li className="dl-row">
-      <article id={rowId(item.id)} className="dl-item" data-item={item.id} data-unread={unread ? '' : undefined} tabIndex={stop ? 0 : -1} aria-label={label} onFocus={onFocus}>
+    <li className="[&+&]:border-t [&+&]:border-border">
+      <article id={rowId(item.id)} className="grid grid-cols-[minmax(0,1fr)_auto] [grid-template-areas:'head_actions'_'open_open'] items-start gap-x-3.5 gap-y-2 py-2.5 data-[unread]:-mx-3.5 data-[unread]:bg-secondary data-[unread]:px-3.5 data-[unread]:shadow-[inset_3px_0_0_var(--work)] data-[unread]:[&_.led]:[--led:var(--work)] max-[699px]:grid-cols-[minmax(0,1fr)] max-[699px]:[grid-template-areas:'head'_'open'_'actions'] max-[699px]:data-[unread]:-mx-3 max-[699px]:data-[unread]:px-3" data-item={item.id} data-unread={unread ? '' : undefined} tabIndex={stop ? 0 : -1} aria-label={label} onFocus={onFocus}>
         {item.type === 'message' ? (
-          <button type="button" className="dl-head" aria-expanded={open} onClick={onToggle}>
+          <button type="button" className="[grid-area:head] grid w-full appearance-none grid-cols-[14px_96px_150px_minmax(0,1fr)] [grid-template-areas:'led_when_who_text'] items-start gap-3.5 rounded-none border-0 bg-transparent px-0 py-0.5 [font:inherit] text-left text-inherit max-[699px]:grid-cols-[14px_minmax(0,1fr)_auto] max-[699px]:[grid-template-areas:'led_who_when'_'text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2.5 max-[699px]:gap-y-1 min-h-11 cursor-pointer" aria-expanded={open} onClick={onToggle}>
             {lamp}
-            <span className="dl-when">{whenText(item.at, now)}</span>
-            <span className="dl-who">{legendOf(item.from, agents)}</span>
-            <span className="dl-text">{title}</span>
+            <span className="[grid-area:when] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{whenText(item.at, now)}</span>
+            <span className="[grid-area:who] justify-self-start font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em]">{legendOf(item.from, agents)}</span>
+            <span className="[grid-area:text] min-w-0 text-[14px] [overflow-wrap:anywhere] [[data-unread]_&]:font-semibold">{title}</span>
           </button>
         ) : (
-          <div className="dl-head">
+          <div className="[grid-area:head] grid w-full appearance-none grid-cols-[14px_96px_150px_minmax(0,1fr)] [grid-template-areas:'led_when_who_text'] items-start gap-3.5 rounded-none border-0 bg-transparent px-0 py-0.5 [font:inherit] text-left text-inherit max-[699px]:grid-cols-[14px_minmax(0,1fr)_auto] max-[699px]:[grid-template-areas:'led_who_when'_'text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2.5 max-[699px]:gap-y-1">
             {lamp}
-            <span className="dl-when">{whenText(item.at, now)}</span>
-            <Badge className="dl-who" data-tone={EVENT_CHIPS[item.kind].tone}>
+            <span className="[grid-area:when] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{whenText(item.at, now)}</span>
+            <Badge className="[grid-area:who] justify-self-start font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em]" data-tone={EVENT_CHIPS[item.kind].tone}>
               {EVENT_CHIPS[item.kind].text}
             </Badge>
-            <span className="dl-text">{title}</span>
+            <span className="[grid-area:text] min-w-0 text-[14px] [overflow-wrap:anywhere] [[data-unread]_&]:font-semibold">{title}</span>
           </div>
         )}
         {open && item.type === 'message' && (
-          <div className="dl-open">
-            <p className="loop-body">
+          <div className="[grid-area:open] ml-7 flex flex-col items-start gap-3 rounded-lg border border-border bg-card px-3.5 py-3 max-[699px]:ml-0">
+            <p className="self-stretch text-[13.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">
               {item.body}
               {item.truncated ? ' …(cut)' : ''}
             </p>
             <Reply item={item} agents={agents} onSent={onReplied} />
           </div>
         )}
-        <div className="dl-actions">
+        <div className="[grid-area:actions] flex flex-wrap gap-2 [&_[data-slot=button]]:text-[11px]">
           {unread && (
             <Button type="button" aria-label={`Mark read: ${title}`} onClick={onRead}>
               Mark read
@@ -176,7 +176,7 @@ export function Downlink(): ReactElement {
   };
 
   return (
-    <section className="dl" aria-labelledby={titleId} onKeyDown={onKeyDown}>
+    <section className="flex flex-[1_0_auto] flex-col gap-3 px-6 pt-4 pb-5 max-[699px]:gap-2.5 max-[699px]:px-3 max-[699px]:pt-2.5 max-[699px]:pb-3" aria-labelledby={titleId} onKeyDown={onKeyDown}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title dl-heading">
           DOWNLINK
@@ -184,16 +184,16 @@ export function Downlink(): ReactElement {
         <Badge data-tone={view.unread > 0 ? 'amber' : 'quiet'}>
           {unreadText(view.unread)}
         </Badge>
-        <div className="loop-filters" role="group" aria-label="Filter">
+        <div className="flex flex-wrap gap-1.5 max-[699px]:order-3 max-[699px]:basis-full max-[699px]:gap-[5px]" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
-            <Button key={id} type="button" className="loop-filter" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
-              {label} <span className="loop-count">{counts[id]}</span>
+            <Button key={id} type="button" className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10px]" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              {label} <span className="ml-1 [font-family:var(--font-lcd)] text-[16px] font-black tracking-[0.02em] tabular-nums max-[699px]:ml-[3px] max-[699px]:text-[14px]">{counts[id]}</span>
             </Button>
           ))}
         </div>
         <Button
           type="button"
-          className="loop-filter"
+          className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10px]"
           aria-disabled={view.unread === 0 || undefined}
           onClick={() => {
             if (view.unread === 0) return;
@@ -209,7 +209,7 @@ export function Downlink(): ReactElement {
           Room
         </Button>
       </header>
-      <p className="hint dl-keys">Keys: j and k move, e archives, r replies.</p>
+      <p className="hint m-0 max-[699px]:hidden">Keys: j and k move, e archives, r replies.</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -223,7 +223,7 @@ export function Downlink(): ReactElement {
               : 'Nothing in this filter.'}
           </p>
         ) : (
-          <ol className="dl-list">
+          <ol className="m-0 list-none p-0">
             {rows.map((item) => (
               <Row
                 key={item.id}
@@ -245,7 +245,7 @@ export function Downlink(): ReactElement {
             ))}
           </ol>
         )}
-        {all.length > rows.length && <p className="hint dl-more">The newest {MAX_ROWS} of {all.length} are shown. Archive or mark read to reach the older ones.</p>}
+        {all.length > rows.length && <p className="hint py-2.5">The newest {MAX_ROWS} of {all.length} are shown. Archive or mark read to reach the older ones.</p>}
       </div>
       <p className="sr-only" role="status">
         {notice}

@@ -238,13 +238,13 @@ export function PartyLine(): ReactElement {
                       {thread.who.map((name) => legendOf(name, agents)).join(' · ')}
                     </span>
                     <span className="col-start-2 flex min-w-0 flex-col gap-1 sm:col-start-auto">
-                      <span className="loop-subject break-words">{thread.title}</span>
+                      <span className="text-[14px] font-semibold [overflow-wrap:anywhere] max-[699px]:leading-[1.3] break-words">{thread.title}</span>
                       {link !== undefined && (
                         <Badge className="self-start" data-tone="quiet">
                           LINK · {linkLine(link as LinkItem)}
                         </Badge>
                       )}
-                      <span className="loop-note">{countText(thread.items.length)}</span>
+                      <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:text-[11.5px] max-[699px]:leading-[1.4]">{countText(thread.items.length)}</span>
                     </span>
                     {chip.tone !== 'quiet' && (
                       <Badge className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto" data-tone={chip.tone}>

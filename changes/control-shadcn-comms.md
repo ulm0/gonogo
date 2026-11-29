@@ -1,0 +1,1 @@
+- COMMS (the Inbox, the Traffic, the Needs you list and the comm loop under a console) is laid out with Tailwind utilities instead of comms.css, downlink.css and most of loop.css; it looks the same.
