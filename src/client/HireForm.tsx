@@ -768,7 +768,7 @@ function Staff({ form }: { form: Target }): ReactElement {
       )}
       <p className="hint" id={`${id}-clean-hint`}>
         Runs in a Docker container that holds only a copy of the project (a git worktree on the branch gonogo/{values.name === '' ? 'name' : values.name}) and this console's own files. Docker must be running and the folder must be inside a git repository. To
-        take the work back, commit in the worktree and merge the branch.
+        take the work back, commit in the worktree and merge the branch. Use it for a console you do not trust: one outside a Clean Room runs as you and can type as the Director.
       </p>
       {sandboxSelect}
     </div>
