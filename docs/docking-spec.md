@@ -122,6 +122,13 @@ server in the middle.
 - **A dock that is down is not dropped.** The page keeps the last agents, dimmed, so that a restart of the other side is a gap
   and not a loss.
 
+- **The Director's go crosses a dock as words, signed by the dock (docs/director-approval-spec.md).** No new key: it rides in the
+  HMAC'd `/dock/message` body. gonogo builds it from his own message (`via` web or Telegram, to that agent, answering a question
+  that names the station, 12 h, once, at most 2,000 characters, the used mark on disk before the call). The receiver takes it only
+  with the dock rule `trustApprovals` (default off; off needs no step-up), checks the time, the room of the dock's address and a
+  seen set by station id that survives a re-dock, and types it in two parts that keep the Director's words apart from the agent's
+  question. It grants nothing on the server: no step-up, gate, poll, hire or route reads it.
+
 ## Rejected
 
 - A relay server, discovery, or more than a pair at a time (there is no group; each pair is its own dock).
