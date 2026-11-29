@@ -79,3 +79,7 @@ export function askRows(ask: HandoffAsk): Array<{ label: string; value: string }
     ...(ask.onward ? [{ label: 'Onward', value: `${ask.dockName} may pass it on to another station, with this text` }] : []),
   ];
 }
+
+/** The trust toggle of a dock (docs/director-approval-spec.md, PR 2): its name and, under it, what it means, in the spec's words. */
+export const TRUST_LABEL = "Trust this station's Director approvals";
+export const TRUST_TEXT = "Its agents outside a Clean Room can read the dock secret and make one, and so can anyone who takes over that station. They reach your agents' words only, never your step-up or gates.";

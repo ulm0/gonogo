@@ -1,10 +1,10 @@
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
-import type { ActivityItem, AgentView } from '../shared/protocol.js';
+import type { ActivityItem, AgentView, ReceivedApproval } from '../shared/protocol.js';
 import * as api from './api.js';
 import { longTextKind, longTextNote } from '../shared/longtext.js';
 import { Brief, enterSends } from './Brief.js';
-import { chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, subjectOf, ofAgent, trafficOf } from './loop.js';
+import { approvalText, chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, subjectOf, ofAgent, trafficOf } from './loop.js';
 import type { FilterId } from './loop.js';
 import { useStore } from './store.js';
 import { briefSentText } from './wording.js';
@@ -100,6 +100,16 @@ export function Reply({
   );
 }
 
+/** A message that carries a docked station's Director's go, checked by this station: words only, it grants nothing. */
+function VerifiedGo({ approval, className }: { approval: ReceivedApproval; className?: string }): ReactElement {
+  const text = approvalText(approval);
+  return (
+    <Badge className={className} data-tone="go" title={text} aria-label={text}>
+      verified go
+    </Badge>
+  );
+}
+
 function Row({
   item,
   agents,
@@ -125,6 +135,7 @@ function Row({
         <span className="[grid-area:text] flex min-w-0 flex-col gap-[3px]">
           <span className="text-[14px] font-semibold [overflow-wrap:anywhere] max-[699px]:leading-[1.3]">{subjectOf(item)}</span>
           {note !== '' && <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:text-[11.5px] max-[699px]:leading-[1.4]">{note}</span>}
+          {item.approval !== undefined && <VerifiedGo approval={item.approval} className="self-start" />}
         </span>
         <Badge className="[grid-area:chip] justify-self-end max-[699px]:justify-self-auto" data-tone={chip.tone}>
           {chip.text}
@@ -132,6 +143,7 @@ function Row({
       </button>
       {open && (
         <div className="mt-0 mr-[168px] mb-3 ml-[292px] flex flex-col items-start gap-3 rounded-lg border border-border bg-secondary px-3.5 py-3 max-[699px]:m-0 max-[699px]:mb-3">
+          {item.approval !== undefined && <p className="hint [overflow-wrap:anywhere]">{approvalText(item.approval)}</p>}
           <p className="self-stretch text-[13.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">
             {item.body}
             {item.truncated ? ' …(cut)' : ''}
@@ -275,7 +287,10 @@ export function ConsoleTraffic({
               <li key={item.id} className="grid grid-cols-[40px_150px_minmax(0,1fr)_auto] [grid-template-areas:'time_route_text_chip'] items-center gap-2.5 py-[7px] text-[12px] [&+&]:border-t [&+&]:border-border max-[699px]:grid-cols-[40px_minmax(0,1fr)_auto] max-[699px]:[grid-template-areas:'time_route_chip'_'time_text_text'] max-[699px]:gap-x-2.5 max-[699px]:gap-y-0.5">
                 <span className="[grid-area:time] pt-0 font-mono text-[11px] text-muted-foreground">{clockOf(item.at)}</span>
                 <span className="[grid-area:route] font-mono text-[9.5px] leading-[1.5] font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
-                <span className="[grid-area:text] overflow-hidden text-ellipsis whitespace-nowrap">{subjectOf(item)}</span>
+                <span className="[grid-area:text] flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{subjectOf(item)}</span>
+                  {item.approval !== undefined && <VerifiedGo approval={item.approval} className="flex-none" />}
+                </span>
                 <Badge className="[grid-area:chip] justify-self-end max-[699px]:justify-self-auto" data-tone={chip.tone}>
                   {chip.text}
                 </Badge>
