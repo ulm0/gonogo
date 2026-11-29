@@ -152,7 +152,7 @@ export const gitHasEnvConfig = (text: string): boolean => {
 
 /** One line for `gonogo doctor`. */
 export function doctorLine(versionText: string | null): string {
-  if (versionText === null) return `--  git  not found: agents cannot add a co-author line to their commits (needs git ${COAUTHOR_MIN_GIT} or newer)`;
+  if (versionText === null) return `--  git  not found: the Black Box, worktrees, the Recorder and co-author lines need it (git ${COAUTHOR_MIN_GIT} or newer)`;
   return gitHasEnvConfig(versionText) ? `ok  co-author line  ${versionText.trim()}` : `--  co-author line  ${versionText.trim()}: needs git ${COAUTHOR_MIN_GIT} or newer, so commits get no co-author line`;
 }
 

@@ -98,7 +98,8 @@ test('setup, login with a second factor, styles, a room with a live link and a c
   await page.locator('input[name=token]').fill(readFileSync(join(home, 'setup-token'), 'utf8').trim());
   await page.locator('input[name=password]').fill(PASSWORD);
   await page.locator('form button[type=submit], form input[type=submit]').first().click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/setup'));
+  // with one room the setup lands in it: / first, then the rooms page replaces itself with /r/main/, so wait for the room, not just for leaving /setup
+  await page.waitForURL((url) => url.pathname === '/r/main/');
   expect(await page.locator('.topbar').count()).toBeGreaterThan(0);
 
   // the second factor: the page's own fetch (cookie and Origin as the browser sends them), then log out

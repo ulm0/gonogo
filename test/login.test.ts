@@ -277,6 +277,15 @@ describe('setup, login and the session cookie', () => {
     expect(old.text).toContain('That address was for the first setup, before a login existed. Sign in with your name and password.');
   });
 
+  it('the plain-http warning is for a page opened from another machine, not for 127.0.0.1 reached through a Docker bridge (t115)', async () => {
+    // the trusted proxy stands in for the bridge: the client is 172.17.0.1, a private address, as gonogo in a container sees the browser on the host
+    await boot({ trustedProxies: ['127.0.0.1'] });
+    const page = (host: string) => call('GET', '/setup', { host, 'x-forwarded-for': '172.17.0.1' });
+    expect((await page('127.0.0.1:7777')).text).not.toContain('Opened over plain http');
+    expect((await page('localhost:7777')).text).not.toContain('Opened over plain http');
+    expect((await page('192.168.1.5:7777')).text).toContain('Opened over plain http');
+  });
+
   it('a spoofed X-Forwarded-For changes nothing without --trusted-proxy: the same bucket', async () => {
     await boot();
     await setUp();

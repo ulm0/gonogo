@@ -469,6 +469,18 @@ describe('an install with one room opens straight into it', () => {
     expect(replaced).toEqual(['/r/main/']);
   });
 
+  it('goes to /r/main/ right after the setup or the login form, as from a typed address (t115)', async () => {
+    for (const referrer of ['http://127.0.0.1:7777/setup', 'http://127.0.0.1:7777/login', 'http://127.0.0.1:7777/login?old=1']) {
+      const { replaced } = run({ rooms: [main()], referrer });
+      await settle();
+      expect(replaced, referrer).toEqual(['/r/main/']);
+    }
+    // the ROOMS link of a room is a choice of the list: it stays
+    const { replaced } = run({ rooms: [main()], referrer: 'http://127.0.0.1:7777/r/main/' });
+    await settle();
+    expect(replaced).toEqual([]);
+  });
+
   it('decides on the first load only: a later poll that finds one room does not leave the list', async () => {
     const rooms = [main(), main({ id: 'two', name: 'Two' })];
     const { replaced, ctx } = run({ token: 'a'.repeat(64), rooms, referrer: '' });

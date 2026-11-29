@@ -40,7 +40,7 @@ It prints an address and a setup line (next step). Also: `brew install ulm0/tap/
 `pnpm --config.minimum-release-age-exclude=@ulm0/gonogo dlx @ulm0/gonogo@%VERSION%`. Use the scoped name (the unscoped `gonogo` on npm is another project and would run with your credentials) and the version: where `minimumReleaseAge` is set, pnpm refuses a young release or picks an older one for `@latest`.
 :::
 
-**With Docker**, credential first. On a machine where `claude` is signed in run `claude setup-token` (it opens a browser on that machine to sign in, then prints the token) and keep the token, or use `ANTHROPIC_API_KEY`; one of the two. Then, in an empty folder (as root, drop `sudo`):
+**With Docker**, credential first. On a machine where `claude` is signed in run `claude setup-token` (it opens a browser on that machine to sign in, then prints the token) and keep the token, or use `ANTHROPIC_API_KEY`; one of the two. Then, in an empty folder:
 
 ```
 export CLAUDE_CODE_OAUTH_TOKEN=PASTE_THE_TOKEN_HERE

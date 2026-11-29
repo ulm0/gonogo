@@ -253,7 +253,8 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
   /** Where a passkey can be offered: a public domain name, with the origin it will be signed for. */
   const rpOf = (req: IncomingMessage, who: Who) => relyingParty(req.headers.host, who.cls);
 
-  const plainHttp = (req: IncomingMessage, who: Who): boolean => isLocalClass(who.cls) && who.cls !== 'loopback' && !(req.socket as { encrypted?: boolean }).encrypted;
+  // a Host of 127.0.0.1 or localhost is a page on this machine even when the peer is not loopback (gonogo in a container sees the browser on the host from the bridge)
+  const plainHttp = (req: IncomingMessage, who: Who): boolean => isLocalClass(who.cls) && who.cls !== 'loopback' && hostClass(req.headers.host) !== 'loopback' && !(req.socket as { encrypted?: boolean }).encrypted;
 
   async function post(req: IncomingMessage, res: ServerResponse, which: 'login' | 'setup' | 'second'): Promise<void> {
     const who = whoOf(req);

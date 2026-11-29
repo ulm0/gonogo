@@ -28,5 +28,5 @@ For Claude Code, `CLAUDE.md` can contain `@AGENTS.md` to share one file; you add
 
 - Engines in the last row get no rules (a terminal with a lamp). Put the rules in their own files.
 - The room rules and the project's file can disagree; nothing says which wins and nothing checks it.
-- `gonogo doctor` prints this table (which engine loads `AGENTS.md`, which takes a role from gonogo).
+- `gonogo doctor` prints this table (which engine loads `AGENTS.md`, which takes a role from gonogo) for the installed engines; `gonogo doctor --all` for every one.
 - "Not known" means the engine's documentation was not clear; the pointer is then sent, and an engine that reads the file anyway sees one extra sentence.
