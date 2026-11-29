@@ -1226,6 +1226,104 @@ describe('a dock in another room of a station, and its address', () => {
   });
 });
 
+describe('a Director go across the dock (docs/director-approval-spec.md)', () => {
+  const HOUR = 60 * 60_000;
+  const go = (over: Record<string, unknown> = {}) => ({ id: 'm40', via: 'web', at: T0, expires: T0 + 12 * HOUR, words: 'yes, merge #12', answering: { from: 'ana', subject: 'merge?', body: 'may I merge #12?' }, ...over });
+  const msg = (approval: unknown, over: Record<string, unknown> = {}) => ({ from: 'ana', to: 'bob', subject: 'merge #12', body: 'please', hops: 1, approval, ...over }) as unknown as StationMessage;
+  async function trusting(trust = true): Promise<{ w: World; a: Station; b: Station; bSees: string }> {
+    const w = world();
+    const a = await w.make('alpha', 'http://a.test');
+    const b = await w.make('beta', 'http://b.test');
+    const { bSees } = await pair(a, b);
+    if (trust) b.docking.setRules(bSees, { trustApprovals: true });
+    return { w, a, b, bSees };
+  }
+
+  it('is off by default: the message is delivered, the go dropped, and the sender told why', async () => {
+    const { a, b } = await trusting(false);
+    await expect(a.docking.send('beta', msg(go()))).resolves.toMatchObject({ ok: true, approval: 'not-trusted' });
+    expect(b.delivered).toEqual([{ station: 'alpha', message: { from: 'ana', to: 'bob', subject: 'merge #12', body: 'please', hops: 1 } }]);
+  });
+
+  it('a trusting dock takes it once, built again field by field with the home room; the seen set is on disk (0600) and survives a restart and a re-dock', async () => {
+    const { w, a, b, bSees } = await trusting();
+    const sent = msg(go({ extra: 'x' }), { inReplyTo: 'm1', via: 'web' });
+    await expect(a.docking.send('beta', sent)).resolves.toMatchObject({ ok: true, approval: 'accepted' });
+    expect(b.delivered.at(-1)).toEqual({ station: 'alpha', message: { from: 'ana', to: 'bob', subject: 'merge #12', body: 'please', hops: 1, approval: { ...go(), room: 'main' } } });
+    expect(b.told).toContain("alpha/main relayed its Director's go to bob");
+    const file = join(b.dir, 'approvals-seen.json');
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(file, 'utf8')).stations).toEqual({ [b.docking.view().docks[0]!.id]: { 'main:m40': T0 + 12 * HOUR } });
+    // again: delivered, not taken
+    await expect(a.docking.send('beta', msg(go()))).resolves.toMatchObject({ ok: true, approval: 'used' });
+    expect(b.delivered.at(-1)?.message.approval).toBeUndefined();
+    // a restart of beta
+    w.stations.delete(b.origin);
+    const again = await w.make('beta', b.origin, { dir: b.dir });
+    await expect(a.docking.send('beta', msg(go()))).resolves.toMatchObject({ approval: 'used' });
+    // undock and dock again: still seen (keyed by alpha's station id)
+    await expect(again.docking.undock(bSees)).resolves.toEqual({ told: true });
+    expect(a.docking.view().docks).toEqual([]);
+    const { bSees: again2 } = await pair(a, again);
+    again.docking.setRules(again2, { trustApprovals: true });
+    await expect(a.docking.send('beta', msg(go()))).resolves.toMatchObject({ approval: 'used' });
+    // another go is taken
+    await expect(a.docking.send('beta', msg(go({ id: 'm41' })))).resolves.toMatchObject({ approval: 'accepted' });
+  });
+
+  it('drops an expired one, one from the future, one longer than 12 hours, another room, and a bad shape', async () => {
+    const { w, a } = await trusting();
+    const outcome = async (approval: unknown): Promise<unknown> => (await a.docking.send('beta', msg(approval))).approval;
+    w.clock.now = T0 + 12 * HOUR + 5 * 60_000 + 1;
+    expect(await outcome(go())).toBe('expired');
+    w.clock.now = T0;
+    expect(await outcome(go({ at: T0 + 6 * 60_000, expires: T0 + 6 * 60_000 + HOUR }))).toBe('invalid');
+    expect(await outcome(go({ expires: T0 + 12 * HOUR + 1 }))).toBe('invalid');
+    expect(await outcome(go({ words: 'y'.repeat(2001) }))).toBe('invalid');
+    expect(await outcome(go({ answering: { from: 'ana', subject: '', body: 'q'.repeat(2001) } }))).toBe('invalid');
+    expect(await outcome(go({ via: 'cli' }))).toBe('invalid');
+    expect(await outcome(go({ words: '' }))).toBe('invalid');
+    expect(await outcome('yes')).toBe('invalid');
+  });
+
+  it('the room is the one of the address the dock is called at: a station cannot speak for another of its rooms', async () => {
+    const w = world();
+    const r2 = await w.make('alpha-r2', 'http://a.test/r/r2');
+    const b = await w.make('beta', 'http://b.test');
+    const { bSees } = await pair(r2, b);
+    b.docking.setRules(bSees, { trustApprovals: true });
+    await expect(r2.docking.send('beta', msg(go()))).resolves.toMatchObject({ approval: 'accepted' });
+    expect(b.delivered.at(-1)?.message.approval).toMatchObject({ room: 'r2' });
+    // the sending station puts in its own room; a signed call from r2 that says main is dropped
+    const dock = (JSON.parse(readFileSync(join(b.dir, 'docking.json'), 'utf8')) as { docks: Array<{ id: string; secret: string }> }).docks[0]!;
+    const body = JSON.stringify(msg(go({ id: 'm50', room: 'main' })));
+    const ts = String(w.clock.now);
+    const nonce = 'ab'.repeat(16);
+    const headers = { 'x-gonogo-station': dock.id, 'x-gonogo-timestamp': ts, 'x-gonogo-nonce': nonce, 'x-gonogo-signature': signCall(dock.secret, dock.id, 'POST', '/dock/message', ts, nonce, body), 'content-type': 'application/json' };
+    await expect(b.docking.handle('message', 'POST', '/dock/message', headers, Buffer.from(body))).resolves.toMatchObject({ ok: true, approval: 'invalid' });
+    expect(b.delivered.at(-1)?.message.approval).toBeUndefined();
+  });
+
+  it('an older receiver (no answer field) reads as "does not take approvals"', async () => {
+    const { a, b } = await trusting();
+    const original = b.docking.handle.bind(b.docking);
+    b.docking.handle = async (...args) => {
+      const answer = (await original(...args)) as Record<string, unknown>;
+      delete answer.approval;
+      return answer;
+    };
+    await expect(a.docking.send('beta', msg(go()))).resolves.toMatchObject({ ok: true, approval: 'unsupported' });
+  });
+
+  it('the rule is checked, kept in docking.json and read as off from an older file', async () => {
+    const { b, bSees } = await trusting(false);
+    expect(() => b.docking.setRules(bSees, { trustApprovals: 'yes' })).toThrow(/trustApprovals is true or false/);
+    b.docking.setRules(bSees, { trustApprovals: true });
+    await eventually(() => expect(JSON.parse(readFileSync(join(b.dir, 'docking.json'), 'utf8')).docks[0].rules.trustApprovals).toBe(true));
+    expect(b.docking.rules(bSees).trustApprovals).toBe(true);
+  });
+});
+
 describe('undock', () => {
   it('removes the dock on both sides, and what the other side signs afterwards is refused', async () => {
     const w = world();
@@ -1784,8 +1882,8 @@ describe('links: the flow', () => {
 
   it('the rules: defaults, changed field by field and checked, kept in docking.json, and shown in the dock', async () => {
     const { a, dock } = await linked();
-    expect(a.docking.view().docks[0]?.rules).toEqual({ handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false });
-    expect(a.docking.setRules(dock, { staleHours: 6, handoff: 'allow' })).toEqual({ handoff: 'allow', incoming: 'auto', autoAccept: false, staleHours: 6, reportCost: false, serve: false, ask: false });
+    expect(a.docking.view().docks[0]?.rules).toEqual({ handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false, trustApprovals: false });
+    expect(a.docking.setRules(dock, { staleHours: 6, handoff: 'allow' })).toEqual({ handoff: 'allow', incoming: 'auto', autoAccept: false, staleHours: 6, reportCost: false, serve: false, ask: false, trustApprovals: false });
     for (const bad of [{ handoff: 'sometimes' }, { incoming: 'ask' }, { autoAccept: 'yes' }, { staleHours: -1 }, { staleHours: 1.5 }, { staleHours: 721 }, { nope: 1 }]) expect(() => a.docking.setRules(dock, bad), JSON.stringify(bad)).toThrow();
     await eventually(() => expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).docks[0].rules).toMatchObject({ handoff: 'allow', staleHours: 6 }));
   });

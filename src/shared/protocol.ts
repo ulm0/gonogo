@@ -1200,6 +1200,32 @@ export interface DockHandoffRequest {
   onward?: boolean;
   budget?: number;
 }
+/**
+ * A Director's go that travels to a docked station (docs/director-approval-spec.md). Built by the home server from a message of
+ * its Director (a record with `via`), never by an agent, and carried inside the signed body of `/dock/message`. Words only: it
+ * grants nothing on either server.
+ */
+export interface DirectorApproval {
+  /** The Director's message id at home, e.g. "m4271". */
+  id: string;
+  /** The home room id. */
+  room: string;
+  via: DirectorChannel;
+  /** When the Director said it. */
+  at: number;
+  /** at + DIRECTOR_APPROVAL_TTL_MS. */
+  expires: number;
+  /** The Director's message, verbatim, at most DIRECTOR_APPROVAL_MAX_CHARS. */
+  words: string;
+  /** The message his inReplyTo names, the body at most DIRECTOR_APPROVAL_MAX_CHARS. */
+  answering: { from: string; subject: string; body: string };
+}
+/** An approval as the receiving station keeps it on the delivered message: `station` is the name of the dock that relayed it. */
+export interface ReceivedApproval extends DirectorApproval {
+  station: string;
+}
+/** What the receiving station did with an approval: `accepted`, or dropped (the message itself is delivered all the same); `unsupported` is the home side's reading of an older receiver. */
+export type ApprovalOutcome = 'accepted' | 'not-trusted' | 'expired' | 'used' | 'invalid' | 'unsupported';
 /** What crosses a dock as a message: `from` is an agent name of the sending station, `to` an agent name or "boss" of the receiving one. */
 export interface StationMessage {
   from: string;
@@ -1208,6 +1234,8 @@ export interface StationMessage {
   body: string;
   /** The hops of the message when it left, which count towards the hop limit of the station that gets it. */
   hops: number;
+  /** The home Director's go, attached by the home server (send_message `approval`); checked by docking.ts before it reaches the hub. */
+  approval?: DirectorApproval;
 }
 
 /** Flight Plan: one task of the board (docs/flight-plan-spec.md). One entry of tasks.json. */
@@ -1264,6 +1292,8 @@ export interface DockRules {
   autoAccept: boolean;
   /** Hours of silence on an accepted link before this station's boss is told; 0 is never. */
   staleHours: number;
+  /** Messages from this dock may carry its Director's go (docs/director-approval-spec.md): typed to the agent as his words. Default off; words only, never step-up, a gate or a poll. */
+  trustApprovals: boolean;
   /** The boss of this station may ask this dock for knowledge with the `knowledge_ask` tool (an agent-started request that leaves for another station). Default off; the Director's own ask on the page needs no rule. */
   ask: boolean;
   /** This station answers this dock's knowledge requests, from the entries and claims the Director marked shareable for it only. Default off. */
@@ -1679,6 +1709,12 @@ export interface MessageRecord {
   /** Human reason shown next to the status (exact strings in contract section 5.8), or null. */
   note: string | null;
   updatedAt: number;
+  /** Set by sendFromDirector only: the checked place the Director wrote this message from. Nothing else sets it. */
+  via?: DirectorChannel;
+  /** On a Director message (`via`): it was attached once as an approval (send_message `approval`) and cannot be again. */
+  approvalUsed?: true;
+  /** On a message from a docked station: the home Director's go it carried, checked by this station. */
+  approval?: ReceivedApproval;
 }
 /** MessageRecord as sent to browsers: body cut to ACTIVITY_WIRE_BODY_CHARS. */
 export interface ActivityItem extends MessageRecord {
@@ -2856,6 +2892,8 @@ export interface Home {
    * { id, status, note, updatedAt } (the body is stored once). Writes are queued in order; failures are logged, never thrown.
    */
   appendMessage(record: MessageRecord): void;
+  /** Resolves once every line appended so far is written (or failed and was logged). */
+  messagesWritten(): Promise<void>;
   /** The last `limit` distinct ids found in the last MESSAGES_TAIL_BYTES of the file (lines folded by id), ordered by `at` ascending. */
   loadRecentMessages(limit: number): MessageRecord[];
   /** Highest N seen in ids "mN" in the tail of messages.jsonl (and of messages.jsonl.1 when the first has none), 0 when none. */
@@ -2935,6 +2973,8 @@ export interface HubIo {
   loadHistory(limit: number): Promise<MessageRecord[]>;
   /** Append a record (every creation and every status change). */
   logMessage(record: MessageRecord): void;
+  /** Resolves once every line given to logMessage so far is on disk (or failed and was logged). Optional for fakes. */
+  messagesWritten?(): Promise<void>;
   /** The launcher renames agents/<old>; the glue in cli.ts also moves the terminal host's finished record (TerminalHost.rename) and the agent's keys. */
   renameAgentFiles(oldName: string, newName: string): Promise<void>;
   /**
@@ -3004,7 +3044,7 @@ export interface DockLink {
   /** The agents of every docked station, as the last pull saw them (stations with none are left out). */
   rosters(): Array<{ station: string; agents: DockedAgent[] }>;
   /** Hands one message to a docked station. Never rejects: a station that cannot be reached is `ok: false` with the reason. */
-  send(station: string, message: StationMessage): Promise<{ ok: boolean; note: string | null }>;
+  send(station: string, message: StationMessage): Promise<{ ok: boolean; note: string | null; approval?: ApprovalOutcome }>;
 }
 
 export interface HubOptions {
@@ -3026,6 +3066,8 @@ export interface AgentSendRequest {
   subject: string;
   body: string;
   inReplyTo?: string;
+  /** The id of a message the Director sent this agent, to go with a message to name@station as his go (the server builds it). */
+  approval?: string;
 }
 export interface ReadMessage {
   id: string;
@@ -3034,6 +3076,8 @@ export interface ReadMessage {
   body: string;
   inReplyTo: string | null;
   at: number;
+  /** A message from a docked station that carried its Director's go, checked by this station. */
+  approval?: ReceivedApproval;
 }
 export interface ReadMessagesResult {
   /** The messages in this result, which holds at most READ_MAX_MESSAGES of them (constants.ts). */

@@ -36,6 +36,8 @@ export function bodyMatters(method: string, path: string): boolean {
   if (method === 'PUT' && (path === '/api/global-mcp' || path === '/api/auto-review')) return true;
   if (method === 'POST' && path === '/api/semantic/managed') return true;
   if (method === 'PUT' && path === '/api/relief/rules') return true;
+  // trustApprovals: false alone is the one rule change that needs no step-up
+  if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path)) return true;
   return (method === 'PATCH' || method === 'PUT') && /^\/api\/agents\/[^/]+$/.test(path);
 }
 
@@ -132,6 +134,8 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   if (/^\/api\/egress(\/|$)/.test(path)) return 'where a Clean Room keeps its API key';
   // the rules of the room reach every agent at the authority of a system prompt
   if (/^\/api\/rules(\/|$)/.test(path)) return 'the rules of the room';
+  // trust in a station's Director approvals can be cut at once (docs/director-approval-spec.md): a PATCH of only trustApprovals: false asks for nothing; anything else with it asks
+  if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path) && body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => k === 'trustApprovals' && v === false)) return null;
   if (/^\/api\/(uplinks|relay|docking)(\/|$)/.test(path)) return 'a secret of Uplink, Relay or Docking';
   if (/^\/api\/engines?(\/|$)/.test(path)) return 'the keys of an engine';
   // auto-update runs code of the publisher unattended: turning it on or moving its window asks; turning it off and SKIP THIS VERSION never do (they only make it do less)

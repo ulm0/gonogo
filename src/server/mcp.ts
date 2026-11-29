@@ -140,12 +140,14 @@ export function createMcpHandler(deps: McpDeps): (req: IncomingMessage, res: Ser
           subject: z.string().max(SUBJECT_MAX_CHARS).optional(),
           body: z.string().min(1).max(BODY_MAX_CHARS),
           in_reply_to: z.string().max(40).optional(),
+          approval: z.string().max(40).optional(),
         },
       },
       (args) =>
         guarded('send_message', () => {
           const request: AgentSendRequest = { to: args.to, subject: args.subject ?? '', body: args.body };
           if (args.in_reply_to !== undefined) request.inReplyTo = args.in_reply_to;
+          if (args.approval !== undefined) request.approval = args.approval;
           const r = hub.sendFromAgent(agent, generation, request);
           return toolResult({ ok: r.ok, id: r.id, to: r.to, status: r.status, note: r.note }, !r.ok);
         }),

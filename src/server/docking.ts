@@ -42,6 +42,8 @@ import type {
   DockedAgent,
   Deliverable,
   DockLink,
+  ApprovalOutcome,
+  DirectorApproval,
   DockRules,
   HandoffAsk,
   DockHints,
@@ -67,6 +69,10 @@ import {
   DOCK_UNDOCK_RETRY_MS,
   DOCK_UNDOCK_TIMEOUT_MS,
   DOCKING_FILE,
+  APPROVALS_SEEN_FILE,
+  APPROVALS_SEEN_MAX,
+  DIRECTOR_APPROVAL_MAX_CHARS,
+  DIRECTOR_APPROVAL_TTL_MS,
   FILE_MODE,
   ROSTER_ROLE_CHARS,
   STATION_FILE,
@@ -175,7 +181,7 @@ interface Dock {
   unverified?: true;
 }
 
-const DEFAULT_RULES: DockRules = { handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false };
+const DEFAULT_RULES: DockRules = { handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false, trustApprovals: false };
 
 /** Rules from a file or a request, field by field: what is not valid keeps its default. */
 function readRules(raw: unknown, base: DockRules = DEFAULT_RULES): DockRules {
@@ -188,6 +194,7 @@ function readRules(raw: unknown, base: DockRules = DEFAULT_RULES): DockRules {
     reportCost: typeof r.reportCost === 'boolean' ? r.reportCost : base.reportCost,
     serve: typeof r.serve === 'boolean' ? r.serve : base.serve,
     ask: typeof r.ask === 'boolean' ? r.ask : base.ask,
+    trustApprovals: typeof r.trustApprovals === 'boolean' ? r.trustApprovals : base.trustApprovals,
   };
 }
 
@@ -376,6 +383,7 @@ export function readCode(raw: unknown): { u: string; t: string; r?: string } {
 }
 
 const ROOM_ID_RE = /^[a-z][a-z0-9-]{0,23}$/;
+const APPROVAL_OUTCOMES: readonly ApprovalOutcome[] = ['accepted', 'not-trusted', 'expired', 'used', 'invalid'];
 /** The room an address names: its /r/<room>, else main. */
 const roomOfUrl = (url: string): string => /\/r\/([a-z][a-z0-9-]{0,23})$/.exec(url)?.[1] ?? MAIN_ROOM;
 
@@ -727,12 +735,86 @@ export function createDocking(options: DockingOptions): Docking {
     return { id, name: options.name, nonce: mine, ack: mac(token, 'ack', nonce, mine, id, options.name) };
   }
 
-  function acceptMessage(dock: Dock, body: Record<string, unknown>): SendResult {
+  /* ---------------------------------------------------------------- a Director's go from a dock (docs/director-approval-spec.md) */
+
+  /** The approvals each station had taken: station id to "<room>:<message id>" to its expiry. Kept past an undock, so a re-dock cannot replay one. */
+  const seen = new Map<string, Map<string, number>>();
+  const saveSeen = (): Promise<void> => {
+    const stations: Record<string, Record<string, number>> = {};
+    for (const [station, keys] of seen) {
+      for (const [key, expires] of keys) if (expires + DOCK_SKEW_MS < now()) keys.delete(key);
+      if (keys.size > 0) stations[station] = Object.fromEntries(keys);
+      else seen.delete(station);
+    }
+    return writeAtomic(APPROVALS_SEEN_FILE, JSON.stringify({ version: 1, stations }, null, 2));
+  };
+  async function loadSeen(): Promise<void> {
+    let saved: unknown;
+    try {
+      saved = JSON.parse(await readFile(join(dir, APPROVALS_SEEN_FILE), 'utf8'));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      // unreadable: every approval it held could be taken again, so it is kept aside and the approvals of the next 12 h are refused instead
+      log.error(`${APPROVALS_SEEN_FILE} could not be read; it is kept as ${APPROVALS_SEEN_FILE}.bad and no approval is taken until ${new Date(now() + DIRECTOR_APPROVAL_TTL_MS).toISOString()}`, error instanceof SyntaxError ? 'not valid JSON' : error);
+      await rename(join(dir, APPROVALS_SEEN_FILE), join(dir, `${APPROVALS_SEEN_FILE}.bad`)).catch(() => undefined);
+      seenBlindUntil = now() + DIRECTOR_APPROVAL_TTL_MS + DOCK_SKEW_MS;
+      return;
+    }
+    const stations = isRecord(saved) && isRecord(saved.stations) ? saved.stations : {};
+    for (const [station, keys] of Object.entries(stations)) {
+      if (!HEX32_RE.test(station) || !isRecord(keys)) continue;
+      const map = new Map<string, number>();
+      for (const [key, expires] of Object.entries(keys)) if (typeof expires === 'number' && Number.isFinite(expires)) map.set(key, expires);
+      seen.set(station, map);
+    }
+  }
+  /** Until then no approval is taken (the seen set was lost). */
+  let seenBlindUntil = 0;
+
+  /** The approval of a message from this dock, as this station takes it, or why it is dropped. Marks it seen (on disk) before it is taken. */
+  async function takeApproval(dock: Dock, raw: unknown): Promise<{ outcome: Exclude<ApprovalOutcome, 'unsupported'>; approval?: DirectorApproval }> {
+    if (!rulesOf(dock).trustApprovals) return { outcome: 'not-trusted' };
+    if (!isRecord(raw) || !isRecord(raw.answering)) return { outcome: 'invalid' };
+    const { id: mid, room, via, at, expires, words } = raw;
+    const { from, subject, body } = raw.answering;
+    const text = (v: unknown, max: number, min = 0): v is string => typeof v === 'string' && v.length >= min && v.length <= max;
+    if (!text(mid, 40, 1) || !/^m\d+$/.test(mid) || !text(room, 24, 1) || !ROOM_ID_RE.test(room) || (via !== 'web' && via !== 'telegram')) return { outcome: 'invalid' };
+    if (typeof at !== 'number' || !Number.isFinite(at) || typeof expires !== 'number' || !Number.isFinite(expires)) return { outcome: 'invalid' };
+    if (!text(words, DIRECTOR_APPROVAL_MAX_CHARS, 1) || !text(from, 64, 1) || !text(subject, 200) || !text(body, DIRECTOR_APPROVAL_MAX_CHARS)) return { outcome: 'invalid' };
+    // a station cannot speak for another of its rooms: the room is the one of the address this dock is called at
+    if (room !== roomOfUrl(dock.url)) return { outcome: 'invalid' };
+    if (expires - at > DIRECTOR_APPROVAL_TTL_MS || expires < at) return { outcome: 'invalid' };
+    if (at > now() + DOCK_SKEW_MS) return { outcome: 'invalid' };
+    if (expires <= now() - DOCK_SKEW_MS) return { outcome: 'expired' };
+    if (now() < seenBlindUntil) return { outcome: 'used' };
+    const keys = seen.get(dock.id) ?? new Map<string, number>();
+    const key = `${room}:${mid}`;
+    if (keys.has(key)) return { outcome: 'used' };
+    if (keys.size >= APPROVALS_SEEN_MAX) return { outcome: 'invalid' };
+    keys.set(key, expires);
+    seen.set(dock.id, keys);
+    try {
+      await saveSeen();
+    } catch (error) {
+      // not on disk: it could be taken again after a restart, so it is not taken now (it stays marked here)
+      log.error(`${APPROVALS_SEEN_FILE} could not be written; the approval of ${dock.name} is dropped`, error);
+      return { outcome: 'invalid' };
+    }
+    // built again field by field: nothing else the other side put in it reaches the hub
+    return { outcome: 'accepted', approval: { id: mid, room, via, at, expires, words, answering: { from, subject, body } } };
+  }
+
+  async function acceptMessage(dock: Dock, body: Record<string, unknown>): Promise<SendResult & { approval?: ApprovalOutcome }> {
     // a thread tag has to name a link with the station that sends the message, else the message is refused (a station cannot write into the thread of another)
     const tag = typeof body.subject === 'string' ? THREAD_RE.exec(body.subject)?.[1] : undefined;
     if (tag !== undefined && links.of(dock.id, tag) === undefined) throw new HubError('bad_request', `the thread ${tag} is not a link with ${dock.name}`, 'subject');
-    // the hub checks every field of a message from a station, as it does for one from an agent
-    return options.deliver(dock.name, body as unknown as StationMessage);
+    // the hub checks every field of a message from a station, as it does for one from an agent; only these fields go to it, and an approval only as this station took it
+    const message = { from: body.from, to: body.to, subject: body.subject, body: body.body, hops: body.hops } as unknown as StationMessage;
+    if (body.approval === undefined) return options.deliver(dock.name, message);
+    const taken = await takeApproval(dock, body.approval);
+    const result = options.deliver(dock.name, taken.approval === undefined ? message : { ...message, approval: taken.approval });
+    if (taken.approval !== undefined) options.notify?.(`${dock.name}/${taken.approval.room} relayed its Director's go to ${typeof body.to === 'string' ? body.to : 'an agent'}`);
+    return { ...result, approval: taken.outcome };
   }
 
   /* ---------------------------------------------------------------- what a link does to the tasks and to the Director */
@@ -1043,6 +1125,7 @@ export function createDocking(options: DockingOptions): Docking {
   const api: Docking = {
     async load() {
       await shares.load();
+      await loadSeen();
       let saved: unknown = null;
       try {
         saved = JSON.parse(await readFile(join(dir, STATION_FILE), 'utf8'));
@@ -1106,14 +1189,16 @@ export function createDocking(options: DockingOptions): Docking {
       const thread = tag === undefined ? undefined : links.of(dock.id, tag);
       if (tag !== undefined && thread === undefined) return { ok: false, note: `the thread ${tag} is not a link with ${station}` };
       try {
-        const answer = await call(dock, 'POST', 'message', message);
+        // the home room goes with a go: the receiver checks it against the address it calls this station at
+        const answer = await call(dock, 'POST', 'message', message.approval === undefined ? message : { ...message, approval: { ...message.approval, room: ownRoom } });
+        const outcome: ApprovalOutcome | undefined = message.approval === undefined ? undefined : APPROVAL_OUTCOMES.includes(answer.approval as ApprovalOutcome) ? (answer.approval as ApprovalOutcome) : 'unsupported';
         const status = typeof answer.status === 'string' ? clip(answer.status) : 'unknown';
         const note = typeof answer.note === 'string' && answer.note !== '' ? `, ${clip(answer.note)}` : '';
         // the other hub's own words: its message is "undelivered" when it went to its Director
-        if (answer.ok !== true) return { ok: false, note: `${station} did not deliver it: ${status}${note}` };
+        if (answer.ok !== true) return { ok: false, note: `${station} did not deliver it: ${status}${note}`, ...(outcome === undefined ? {} : { approval: outcome }) };
         // a thread message is also an event of its link (a question or a reply; its words are the subject, the mail keeps the body)
         if (thread !== undefined) links.record(thread, /^\[dl_[0-9a-f]{16}\]\s*re:/i.test(message.subject) ? 'reply' : 'ask', `${NAME_RE.test(message.from) ? message.from : 'agent'}@${options.name}`, message.subject.replace(THREAD_RE, '').trim());
-        return { ok: true, note: `accepted by ${station}: ${status}${note}` };
+        return { ok: true, note: `accepted by ${station}: ${status}${note}`, ...(outcome === undefined ? {} : { approval: outcome }) };
       } catch (error) {
         return { ok: false, note: error instanceof Error ? error.message : String(error) };
       }
@@ -1362,13 +1447,14 @@ export function createDocking(options: DockingOptions): Docking {
     setRules(dockId, input) {
       const dock = find(dockId);
       if (!isRecord(input)) throw bad('request body must be a JSON object');
-      for (const key of Object.keys(input)) if (!['handoff', 'incoming', 'autoAccept', 'staleHours', 'reportCost', 'serve', 'ask'].includes(key)) throw bad(`unknown field "${key}"`, key);
+      for (const key of Object.keys(input)) if (!['handoff', 'incoming', 'autoAccept', 'staleHours', 'reportCost', 'serve', 'ask', 'trustApprovals'].includes(key)) throw bad(`unknown field "${key}"`, key);
       if (input.handoff !== undefined && input.handoff !== 'ask' && input.handoff !== 'allow') throw bad('handoff is ask or allow', 'handoff');
       if (input.incoming !== undefined && input.incoming !== 'auto' && input.incoming !== 'off') throw bad('incoming is auto or off', 'incoming');
       if (input.autoAccept !== undefined && typeof input.autoAccept !== 'boolean') throw bad('autoAccept is true or false', 'autoAccept');
       if (input.reportCost !== undefined && typeof input.reportCost !== 'boolean') throw bad('reportCost is true or false', 'reportCost');
       if (input.serve !== undefined && typeof input.serve !== 'boolean') throw bad('serve is true or false', 'serve');
       if (input.ask !== undefined && typeof input.ask !== 'boolean') throw bad('ask is true or false', 'ask');
+      if (input.trustApprovals !== undefined && typeof input.trustApprovals !== 'boolean') throw bad('trustApprovals is true or false', 'trustApprovals');
       if (input.staleHours !== undefined && (typeof input.staleHours !== 'number' || !Number.isInteger(input.staleHours) || input.staleHours < 0 || input.staleHours > 720)) throw bad('staleHours is a whole number of hours from 0 to 720', 'staleHours');
       dock.rules = readRules(input, rulesOf(dock));
       save().catch((error: unknown) => log.error('docking could not write', error));

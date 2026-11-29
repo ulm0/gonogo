@@ -640,7 +640,7 @@ Streamable HTTP, **stateless** (what `docs/facts/claude-code-hooks-mcp.md` secti
 
 | Tool | Input (zod) | Result object |
 |---|---|---|
-| `send_message` | `to: string (1..64)`, `subject: string (0..200), optional`, `body: string (1..20000)`, `in_reply_to: string (max 40), optional` | `{"ok":true,"id":"m12","to":"ben","status":"queued","note":"waiting: ben is working"}`; undelivered (stopped recipient, hop cap): `isError`, `{"ok":false,"id":"m14","to":"ben","status":"undelivered","note":"ben is stopped; the message went to the user"}`; rejected by the hub (unknown recipient, to self, empty body, stale session): `isError`, `{"ok":false,"error":"<HubError message>"}` |
+| `send_message` | `to: string (1..64)`, `subject: string (0..200), optional`, `body: string (1..20000)`, `in_reply_to: string (max 40), optional`, `approval: string (max 40), optional` (the id of a Director message to pass on to `name@station` as his go; refused with the reason when it cannot go, docs/director-approval-spec.md) | `{"ok":true,"id":"m12","to":"ben","status":"queued","note":"waiting: ben is working"}`; undelivered (stopped recipient, hop cap): `isError`, `{"ok":false,"id":"m14","to":"ben","status":"undelivered","note":"ben is stopped; the message went to the user"}`; rejected by the hub (unknown recipient, to self, empty body, stale session): `isError`, `{"ok":false,"error":"<HubError message>"}` |
 | `list_roster` | none | `RosterResult` (a `HubError` becomes `isError`, `{"ok":false,"error":"..."}`) |
 | `read_messages` | none | `ReadMessagesResult` (same for a `HubError`) |
 
