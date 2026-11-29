@@ -248,6 +248,29 @@ describe('analyzeScreen', () => {
     expect(analyzeScreen(['> why does it say Not logged in · Run /login?', ...box('')], 80).signedOut).toBe(false);
   });
 
+  it('reads "Not logged in" in the notice row of Claude Code 2.1.325, right above the box (t115)', () => {
+    // FLIGHT's real first screen in the Docker image with no credential (46 columns): the notice row comes right under the header
+    const header = [
+      ' ▐▛███▛█   Claude Code v2.1.325',
+      '▝▜██████▀  Opus 5.5 · API Usage Billing',
+      ' ▝▝   ▝▝   /work/gonogo-data/projects',
+      '                  Not logged in · Run /login',
+    ];
+    const box = ['─'.repeat(46), `${PROMPT_GLYPH}${NBSP}`, '─'.repeat(46), '  ⏸ manual mode on'];
+    expect(analyzeScreen([...header, ...box], 46).signedOut).toBe(true);
+    // narrower, with another notice on the row: Claude Code cuts "Run /login" to "…"
+    const cut = [...header.slice(0, 3), '  Not logged in · … · ✘ Auto-update failed:…'];
+    expect(analyzeScreen([...cut, ...box], 46).signedOut).toBe(true);
+    // 120 columns: the header at the top, the notice row 30 rows down, right above the rule
+    const wide = ['', ...header.slice(0, 3), ...Array(30).fill(''), `${' '.repeat(22)}Not logged in · Run /login · ✘ Auto-update failed: no write permission to npm prefix · Run clau…`, '─'.repeat(120), `${PROMPT_GLYPH}${NBSP}`, '─'.repeat(120), '', '  ⏸ manual mode on'];
+    expect(analyzeScreen(wide, 120).signedOut).toBe(true);
+    // a /login that worked writes under the header: the header's words are then the past
+    const after = [...header, `${PROMPT_GLYPH} /login`, '  ⎿  Login successful', '', ...box];
+    expect(analyzeScreen(after, 46).signedOut).toBe(false);
+    // a signed-in header says the plan, not "Not logged in"
+    expect(analyzeScreen([...header.slice(0, 3), '', ...box], 46).signedOut).toBe(false);
+  });
+
   it('finds the box on the real screen of FLIGHT (t110): 42 columns and a plugin banner set into the rule above the box', () => {
     const rows = [
       '✻ Churned for 13s · done 1:37 AM',

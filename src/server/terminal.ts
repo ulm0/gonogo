@@ -78,6 +78,8 @@ const BOX_PREFIX = PROMPT_GLYPH + NBSP;
 const GENERIC_DIALOG = new RegExp(GENERIC_DIALOG_PATTERN, 'i');
 /** With no prompt box found, the last rows are the footer. */
 const FOOTER_ROWS_NO_BOX = 6;
+/** Claude Code's notice row, the row right above the box's top rule: the words alone say it there, a narrow screen cuts "· Run /login" to "…". */
+const NOTICE_SIGNED_OUT = /^\s*(Not logged in\b|Invalid API key\b)/;
 const SIGNED_OUT = new RegExp(SIGNED_OUT_PATTERN, 'i');
 const AUTH_REJECTED = new RegExp(AUTH_REJECTED_PATTERN, 'i');
 const DIALOGS = DIALOG_PATTERNS.map(({ kind, source }) => ({ kind, regex: new RegExp(source) }));
@@ -162,8 +164,9 @@ export function analyzeScreen(rows: readonly string[], cols: number, engine?: Pr
     // not a dialog (six other paths turn a dialog into needs_you): only the safety net that types waiting mail reads it
     modal: boxRow < 0 && lines.some((line) => GENERIC_DIALOG.test(line)),
     // Claude Code prints these in its footer, BELOW the live box (with no box: on the last rows). Anything above the box is the transcript: tool output and the
-    // assistant's own lines quote these words all the time, and are not a state.
-    signedOut: footer.some((line) => SIGNED_OUT.test(line)),
+    // assistant's own lines quote these words all the time, and are not a state. One row above is not transcript: Claude Code 2.1.325 puts its notices right above
+    // the box's top rule, and with no login "Not logged in · Run /login" is one of them (the hub reads it only before the first hook, when there is no transcript yet).
+    signedOut: footer.some((line) => SIGNED_OUT.test(line)) || (other === null && boxRow >= 2 && NOTICE_SIGNED_OUT.test(lines[boxRow - 2])),
     authRejected: footer.some((line) => AUTH_REJECTED.test(line)),
     // opencode 2.4.1 with no model available to it (its free models off, no credential for the provider): its agent line says so, and a prompt opens this dialog
     ...(engine === 'opencode' ? { noModel: opencodeNoModel(rows, other) } : {}),

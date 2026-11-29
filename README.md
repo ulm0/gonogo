@@ -18,7 +18,7 @@ pnpm install && pnpm build && pnpm start   # from a clone
 
 `EACCES` on `npm i -g`: use nvm or fnm, or `npm config set prefix ~/.npm-global` and `export PATH=~/.npm-global/bin:$PATH` (add it to `~/.bashrc` to keep it).
 
-Docker, credential first (`claude setup-token` on a machine where `claude` is signed in; without it FLIGHT looks ready but is "Not logged in"). Set `VERSION` to the latest [release](https://github.com/ulm0/gonogo/releases) number; as root drop `sudo`; `claude setup-token` opens a browser on that machine and prints the token:
+Docker, credential first (`claude setup-token` on a machine where `claude` is signed in; without it FLIGHT needs you: "Claude Code isn't signed in"). Set `VERSION` to the latest [release](https://github.com/ulm0/gonogo/releases) number; as root drop `sudo`; `claude setup-token` opens a browser on that machine and prints the token:
 
 ```
 VERSION=0.23.1
