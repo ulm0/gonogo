@@ -2722,7 +2722,7 @@ describe('mcp', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...MCP_TOOL_NAMES].sort());
     const send_message = tools.find((t) => t.name === 'send_message');
-    expect(Object.keys(send_message?.inputSchema.properties ?? {}).sort()).toEqual(['body', 'in_reply_to', 'subject', 'to']);
+    expect(Object.keys(send_message?.inputSchema.properties ?? {}).sort()).toEqual(['approval', 'body', 'in_reply_to', 'subject', 'to']);
     expect([...(send_message?.inputSchema.required ?? [])].sort()).toEqual(['body', 'to']);
     expect(send_message?.description).toContain('Send a message to another agent');
     for (const name of ['list_roster', 'read_messages']) {
@@ -3951,8 +3951,8 @@ describe('web: REST', () => {
           linkViews: () => [],
           linkTrail: () => null,
           outbound: () => [],
-          rules: () => ({ handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false }),
-          setRules: () => ({ handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false }),
+          rules: () => ({ handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false, trustApprovals: false }),
+          setRules: () => ({ handoff: 'ask', incoming: 'auto', autoAccept: false, staleHours: 24, reportCost: false, serve: false, ask: false, trustApprovals: false }),
           returnTask: async () => ({}) as never,
           handOffMission: async () => ({}) as never,
           recallTask: async () => ({}) as never,

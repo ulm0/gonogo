@@ -1050,6 +1050,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       saveRoster: (r) => home.saveRoster(r),
       loadHistory: async (n) => home.loadRecentMessages(n),
       logMessage: (r) => home.appendMessage(r),
+      messagesWritten: () => home.messagesWritten(),
       renameAgentFiles: async (oldName, newName) => {
         await launcher.renameAgentFiles(oldName, newName);
         try {

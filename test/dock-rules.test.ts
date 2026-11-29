@@ -15,7 +15,7 @@ describe('the rules', () => {
     expect(RULE_FIELDS.find((f) => f.key === 'incoming')?.options.map((o) => o.value)).toEqual(['auto', 'off']);
   });
   it('show a boolean as a choice and patch it back as a boolean', () => {
-    expect(valueOf({ handoff: 'ask', incoming: 'auto', autoAccept: true, staleHours: 24, serve: false, reportCost: false, ask: false }, 'autoAccept')).toBe('true');
+    expect(valueOf({ handoff: 'ask', incoming: 'auto', autoAccept: true, staleHours: 24, serve: false, reportCost: false, ask: false, trustApprovals: false }, 'autoAccept')).toBe('true');
     expect(patchOf('autoAccept', 'false')).toEqual({ autoAccept: false });
     expect(patchOf('handoff', 'allow')).toEqual({ handoff: 'allow' });
     expect(patchOf('serve', 'true')).toEqual({ serve: true });

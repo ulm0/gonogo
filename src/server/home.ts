@@ -491,6 +491,18 @@ interface PartialLine {
   status: ActivityStatus;
   note: string | null;
   updatedAt: number;
+  /** A Director message that was attached as a go: written at once, so that a restart cannot attach it again. */
+  approvalUsed?: true;
+}
+
+/** The approval a delivered message carried (docking.ts checked it when it came): its shape, or nothing. */
+function readApproval(value: unknown): MessageRecord['approval'] {
+  if (!isRecord(value) || !isRecord(value.answering)) return undefined;
+  const { id, room, via, at, expires, words, station } = value;
+  const { from, subject, body } = value.answering;
+  if (typeof id !== 'string' || typeof room !== 'string' || (via !== 'web' && via !== 'telegram') || typeof at !== 'number' || typeof expires !== 'number') return undefined;
+  if (typeof words !== 'string' || typeof station !== 'string' || typeof from !== 'string' || typeof subject !== 'string' || typeof body !== 'string') return undefined;
+  return { id, room, via, at, expires, words, station, answering: { from, subject, body } };
 }
 
 function isStatus(x: unknown): x is ActivityStatus {
@@ -509,7 +521,7 @@ function parseMessageLine(line: string): MessageRecord | PartialLine | null {
   const { id, status } = o;
   const note = typeof o.note === 'string' ? o.note : null;
   if (typeof o.from !== 'string') {
-    return typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? { id, status, note, updatedAt: o.updatedAt } : null;
+    return typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? { id, status, note, updatedAt: o.updatedAt, ...(o.approvalUsed === true ? { approvalUsed: true as const } : {}) } : null;
   }
   const { to, body, at } = o;
   if (typeof to !== 'string' || typeof body !== 'string' || typeof at !== 'number' || !Number.isFinite(at)) return null;
@@ -525,6 +537,9 @@ function parseMessageLine(line: string): MessageRecord | PartialLine | null {
     status,
     note,
     updatedAt: typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? o.updatedAt : at,
+    ...(o.via === 'web' || o.via === 'telegram' ? { via: o.via } : {}),
+    ...(o.approvalUsed === true ? { approvalUsed: true as const } : {}),
+    ...(readApproval(o.approval) === undefined ? {} : { approval: readApproval(o.approval) }),
   };
 }
 
@@ -726,7 +741,7 @@ export function openHome(dir: string, log: Logger = nullLogger, options: OpenHom
       let line: string;
       try {
         line = writtenIds.has(record.id)
-          ? JSON.stringify({ id: record.id, status: record.status, note: record.note, updatedAt: record.updatedAt })
+          ? JSON.stringify({ id: record.id, status: record.status, note: record.note, updatedAt: record.updatedAt, ...(record.approvalUsed === true ? { approvalUsed: true } : {}) })
           : JSON.stringify(record);
       } catch (e) {
         logger.error(`could not serialise message ${String(record.id)}: ${errMessage(e)}`);
@@ -742,6 +757,10 @@ export function openHome(dir: string, log: Logger = nullLogger, options: OpenHom
         .catch((e: unknown) => logger.error(`could not append to ${MESSAGES_FILE}: ${errMessage(e)}`));
     },
 
+    messagesWritten(): Promise<void> {
+      return messageChain;
+    },
+
     loadRecentMessages(limit: number): MessageRecord[] {
       const lines = readTailLines(messagesPath, MESSAGES_TAIL_BYTES);
       if (!lines || !(limit >= 1)) return [];
@@ -755,7 +774,7 @@ export function openHome(dir: string, log: Logger = nullLogger, options: OpenHom
           byId.set(parsed.id, parsed);
         } else {
           const current = byId.get(parsed.id);
-          if (current) byId.set(parsed.id, { ...current, status: parsed.status, note: parsed.note, updatedAt: parsed.updatedAt });
+          if (current) byId.set(parsed.id, { ...current, status: parsed.status, note: parsed.note, updatedAt: parsed.updatedAt, ...(parsed.approvalUsed === true || current.approvalUsed === true ? { approvalUsed: true as const } : {}) });
         }
       }
       if (unreadable > 0) logger.warn(`${MESSAGES_FILE}: ignored ${unreadable} line(s) that could not be read`);

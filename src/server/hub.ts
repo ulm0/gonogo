@@ -12,6 +12,9 @@
  * of a rule to remember at every call site.
  */
 import type {
+  DirectorApproval,
+  DockLink,
+  ReceivedApproval,
   ActivityItem,
   ActivityStatus,
   AgentRecord,
@@ -117,6 +120,8 @@ import {
   NEEDS_YOU_CLEAR_MS,
   PASTE_END,
   PERMISSION_SUMMARY_CHARS,
+  DIRECTOR_APPROVAL_MAX_CHARS,
+  DIRECTOR_APPROVAL_TTL_MS,
   DIRECTOR_REPLY_TAIL,
   DIRECTOR_TURN_CHARS,
   DIRECTOR_STUCK_ALERT_MS,
@@ -209,6 +214,18 @@ const MODEL_RE = new RegExp(MODEL_PATTERN);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENGINE_SESSION_RE = new RegExp(ENGINE_SESSION_PATTERN);
 const REPLY_ID_RE = /^m\d+$/;
+/** How much of a docked go's two parts is typed (both are whole in read_messages): together within DIRECTOR_TURNS_TOTAL_CHARS. */
+const APPROVAL_WORDS_CHARS = 700;
+const APPROVAL_ANSWERED_CHARS = 450;
+
+/** The shape docking.ts hands over (it checked the rest). */
+function isApproval(value: unknown): value is DirectorApproval {
+  if (typeof value !== 'object' || value === null) return false;
+  const a = value as Record<string, unknown>;
+  const answering = a.answering as Record<string, unknown> | undefined;
+  return typeof a.id === 'string' && typeof a.room === 'string' && (a.via === 'web' || a.via === 'telegram') && typeof a.at === 'number' && typeof a.expires === 'number' && typeof a.words === 'string' &&
+    typeof answering === 'object' && answering !== null && typeof answering.from === 'string' && typeof answering.subject === 'string' && typeof answering.body === 'string';
+}
 const REPLY_ID_MAX_CHARS = 40;
 const RECIPIENT_MAX_CHARS = 64;
 const ESC = '\x1b';
@@ -847,7 +864,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
 
   function sanitizeHistory(value: unknown): MessageRecord | null {
     if (!isRecord(value)) return null;
-    const { id, from, to, subject, body, inReplyTo, hops, at, status, note, updatedAt } = value;
+    const { id, from, to, subject, body, inReplyTo, hops, at, status, note, updatedAt, via, approvalUsed, approval } = value;
     if (typeof id !== 'string' || typeof from !== 'string' || typeof to !== 'string') return null;
     if (typeof body !== 'string' || typeof status !== 'string') return null;
     const known: readonly string[] = ['queued', 'held', 'delivered', 'read', 'undelivered', 'to_user'];
@@ -865,6 +882,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       status: status as ActivityStatus,
       note: typeof note === 'string' ? note : null,
       updatedAt: typeof updatedAt === 'number' && Number.isFinite(updatedAt) ? updatedAt : time,
+      // the Director's mark and a go's used mark survive a restart; a docked go as the log kept it (checked when it came)
+      ...(from === 'user' && (via === 'web' || via === 'telegram') ? { via } : {}),
+      ...(approvalUsed === true ? { approvalUsed: true as const } : {}),
+      ...(from.includes('@') && isApproval(approval) && typeof (approval as { station?: unknown }).station === 'string' ? { approval: approval as ReceivedApproval } : {}),
     };
   }
 
@@ -2852,7 +2873,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
 
   /* ---- messages (contract 5.2, 5.6) ---- */
 
-  type Sender = { kind: 'user' } | { kind: 'agent'; name: string; generation: number } | { kind: 'station'; name: string; hops: number };
+  type Sender = { kind: 'user'; via?: DirectorChannel } | { kind: 'agent'; name: string; generation: number } | { kind: 'station'; name: string; hops: number; approval?: ReceivedApproval };
 
   function knownRecipients(): string {
     return [...sortedAgents().map((rt) => rt.record.name), ...['boss', 'user']].join(', ');
@@ -2884,6 +2905,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       typeof req.inReplyTo === 'string' && req.inReplyTo.length <= REPLY_ID_MAX_CHARS && REPLY_ID_RE.test(req.inReplyTo)
         ? req.inReplyTo
         : null;
+
+    if (req.approval !== undefined && (typeof req.approval !== 'string' || !REPLY_ID_RE.test(req.approval))) throw new HubError('bad_request', 'approval must be the id of a message the Director sent you, such as m4271', 'approval');
+    const approvalId = typeof req.approval === 'string' ? req.approval : null;
 
     let recipient: Rt | null = null;
     let recipientName = 'user';
@@ -2918,6 +2942,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       }
     }
 
+    // checked before anything is stored: a go that cannot go is an error the agent sees, never a plain send
+    const approval = approvalId === null ? null : approvalFor(sender, to, approvalId);
+
     const hops = sender.kind === 'station' ? sender.hops : senderRt === null ? 0 : senderRt.trigger ? senderRt.trigger.maxHops + 1 : 1;
     const at = io.now();
     const id = io.newMessageId();
@@ -2943,6 +2970,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       status: 'to_user',
       note: null,
       updatedAt: at,
+      ...(sender.kind === 'user' && sender.via !== undefined ? { via: sender.via } : {}),
+      ...(sender.kind === 'station' && sender.approval !== undefined ? { approval: sender.approval } : {}),
     };
     const result = (): SendResult => ({ ok: record.status !== 'undelivered', id: record.id, to: record.to, status: record.status, note: record.note });
     // Before the recipient is looked at: a flood to the user or to a stopped agent grows the log all the same.
@@ -2954,7 +2983,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       if (senderRt.limitNoted) return result();
       senderRt.limitNoted = true;
     } else if (docked) {
-      routeDocked(record);
+      routeDocked(record, approval);
     } else {
       route(record, recipient);
     }
@@ -2989,8 +3018,41 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
   }
 
+  /**
+   * The Director's go that an agent attaches to a message for name@station (docs/director-approval-spec.md): built here from his
+   * own record, never from the agent's words. Throws the reason it cannot go; does not mark it used (routeDocked does, once it leaves).
+   */
+  function approvalFor(sender: Sender, to: string, id: string): { record: MessageRecord; approval: Omit<DirectorApproval, 'room'> } {
+    const refuse = (why: string): HubError => new HubError('bad_request', `approval ${id}: ${why}`, 'approval');
+    if (sender.kind !== 'agent') throw refuse('only an agent attaches the Director\'s go');
+    if (!to.includes('@')) throw refuse('a go is attached only to a message for name@station');
+    const record = messages.get(id);
+    if (record === undefined) throw refuse('this room does not hold that message any more (or never did): ask the Director again');
+    if (record.via === undefined || record.from !== 'user') throw refuse('it is not a message the Director sent from a checked place (web or Telegram)');
+    if (record.to !== sender.name) throw refuse(`it was sent to ${record.to}, not to you`);
+    if (io.now() - record.at >= DIRECTOR_APPROVAL_TTL_MS) throw refuse('it is more than 12 hours old: ask the Director again');
+    if (record.approvalUsed === true) throw refuse('it was attached once already: ask the Director again');
+    const answered = record.inReplyTo === null ? undefined : messages.get(record.inReplyTo);
+    if (answered === undefined) throw refuse('it answers no question this room still holds: a go is the answer to a question, so ask him one');
+    if (record.body.length > DIRECTOR_APPROVAL_MAX_CHARS) throw refuse(`his words are longer than ${DIRECTOR_APPROVAL_MAX_CHARS} characters: a long go is not sent cut`);
+    if (answered.body.length > DIRECTOR_APPROVAL_MAX_CHARS) throw refuse(`the question he answered is longer than ${DIRECTOR_APPROVAL_MAX_CHARS} characters: a long one is not sent cut`);
+    return {
+      record,
+      approval: { id: record.id, via: record.via, at: record.at, expires: record.at + DIRECTOR_APPROVAL_TTL_MS, words: record.body, answering: { from: answered.from, subject: answered.subject, body: answered.body } },
+    };
+  }
+
+  const OUTCOME_TEXT: Record<string, string> = {
+    accepted: 'taken as his go',
+    'not-trusted': 'not taken: that station does not trust this one\'s approvals',
+    expired: 'not taken: expired',
+    used: 'not taken: it was taken once already',
+    invalid: 'not taken: invalid',
+    unsupported: 'not taken: that station does not take approvals',
+  };
+
   /** The message goes to the other station in the background: it is queued until that answers, then delivered or undelivered with its reason. */
-  function routeDocked(record: MessageRecord): void {
+  function routeDocked(record: MessageRecord, attached: ReturnType<typeof approvalFor> | null = null): void {
     const at = record.to.indexOf('@');
     const station = record.to.slice(at + 1);
     if (record.hops > maxHops) {
@@ -3000,10 +3062,23 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
     record.status = 'queued';
     record.note = `sending to ${station}`;
-    const message = { from: record.from, to: record.to.slice(0, at), subject: record.subject, body: record.body, hops: record.hops };
+    const message: StationMessage = { from: record.from, to: record.to.slice(0, at), subject: record.subject, body: record.body, hops: record.hops };
     const done = (ok: boolean, note: string | null): void => setMessage(record, ok ? 'delivered' : 'undelivered', note);
-    void io.dock?.send(station, message).then(
-      (result) => done(result.ok, result.note),
+    if (attached !== null) {
+      // used before the call leaves, and on disk first: a send that fails leaves it used (the Director is asked again), never twice
+      attached.record.approvalUsed = true;
+      persistMessage(attached.record);
+      message.approval = attached.approval as DirectorApproval; // the room is added by docking.ts, which knows it
+    }
+    const go = (): Promise<Awaited<ReturnType<DockLink['send']>>> | undefined => io.dock?.send(station, message);
+    void (attached === null ? Promise.resolve(go()) : Promise.resolve(io.messagesWritten?.()).then(go)).then(
+      (result) => {
+        if (result === undefined) return done(false, `could not send to ${station}`);
+        if (attached === null) return done(result.ok, result.note);
+        const outcome = result.approval ?? 'unsupported';
+        done(result.ok, `${result.note ?? ''}; your go ${attached.record.id}: ${OUTCOME_TEXT[outcome] ?? OUTCOME_TEXT.invalid}`.replace(/^; /, ''));
+        io.notify?.('flight-plan', `${record.from} sent your go ${attached.record.id} to ${record.to}${outcome === 'accepted' ? '' : ` (${OUTCOME_TEXT[outcome] ?? OUTCOME_TEXT.invalid})`}`);
+      },
       (error: unknown) => {
         log.warn('a docked send failed', error);
         done(false, `could not send to ${station}`);
@@ -3075,9 +3150,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   const DIRECTOR_CHANNELS: readonly string[] = ['web', 'telegram'];
 
   function sendFromDirector(request: UserMessageRequest, channel: DirectorChannel, said?: string): SendResult {
-    const result = send({ kind: 'user' }, request);
-    // only a channel this code names, and only a message that is waiting for a pointer
-    if (!DIRECTOR_CHANNELS.includes(channel)) return result;
+    // only a channel this code names: it is the one thing that marks a message as the Director's (via), and only here
+    if (!DIRECTOR_CHANNELS.includes(channel)) return send({ kind: 'user' }, request);
+    const result = send({ kind: 'user', via: channel }, request);
     const record = messages.get(result.id);
     // a long text is typed as what the message carries (its path and first lines), never the whole of it
     const text = directorLine(said ?? record?.body ?? (typeof request.body === 'string' ? request.body : ''));
@@ -3107,15 +3182,28 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const pointer = pointerText(records);
     const parts: string[] = [];
     let total = 0;
+    let director = false;
     for (const record of records) {
+      // a docked station's go: two parts, so that the two authors stay apart; the words of the agent that sent it are only in read_messages
+      if (record.approval !== undefined && io.featureOn?.('director-turns') !== false && (rt.pointed.get(record.id) ?? 0) === 0) {
+        const a = record.approval;
+        const pair = [`[Director's go, verified by ${a.station}/${a.room}] ${directorLine(a.words, APPROVAL_WORDS_CHARS)}`, `[the question he answered, from ${a.answering.from}@${a.station}] ${directorLine(`${a.answering.subject}: ${a.answering.body}`, APPROVAL_ANSWERED_CHARS)}`];
+        const size = pair[0]!.length + pair[1]!.length + 2;
+        if (total + size > DIRECTOR_TURNS_TOTAL_CHARS) break;
+        parts.push(...pair);
+        total += size;
+        continue;
+      }
       const turn = directorTurnOf(rt, record.id);
       if (turn === undefined || record.from !== 'user') continue;
       const part = `[Director via ${CHANNEL_LABEL[turn.channel]}] ${turn.text}`;
       if (total + part.length + 1 > DIRECTOR_TURNS_TOTAL_CHARS) break;
       parts.push(part);
       total += part.length + 1;
+      director = true;
     }
-    return parts.length === 0 ? pointer : `${pointer} ${parts.join(' ')} ${DIRECTOR_REPLY_TAIL}`;
+    // where an answer goes is said for this station's Director only: a docked station's go is answered to the agent that sent it
+    return parts.length === 0 ? pointer : `${pointer} ${parts.join(' ')}${director ? ` ${DIRECTOR_REPLY_TAIL}` : ''}`;
   }
 
   function sendFromStation(station: string, request: StationMessage): SendResult {
@@ -3123,7 +3211,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (typeof req.from !== 'string' || !NAME_RE.test(req.from)) throw new HubError('bad_request', 'from must be an agent name', 'from');
     if (typeof req.hops !== 'number' || !Number.isSafeInteger(req.hops) || req.hops < 0) throw new HubError('bad_request', 'hops must be a whole number', 'hops');
     // only these fields cross: an id another station names (inReplyTo) is not one of this station's
-    return send({ kind: 'station', name: `${req.from}@${station}`, hops: req.hops }, { to: req.to, subject: req.subject, body: req.body });
+    // an approval reaches here only from docking.ts, which checked it (and built it again from its fields): it is kept on the record as words, never as the Director
+    const approval = isApproval(req.approval) ? { ...req.approval, answering: { ...req.approval.answering }, station } : undefined;
+    return send({ kind: 'station', name: `${req.from}@${station}`, hops: req.hops, ...(approval === undefined ? {} : { approval }) }, { to: req.to, subject: req.subject, body: req.body });
   }
 
   function sendFromAgent(from: string, generation: number, request: AgentSendRequest): SendResult {
@@ -3147,6 +3237,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         body: record.body,
         inReplyTo: record.inReplyTo,
         at: record.at,
+        ...(record.approval === undefined ? {} : { approval: record.approval }),
       };
       chars += JSON.stringify(message).length;
       if (result.length >= READ_MAX_MESSAGES || (result.length > 0 && chars > READ_MAX_CHARS)) break;
