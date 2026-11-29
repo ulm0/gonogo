@@ -45,7 +45,7 @@ ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048
 # on the host's Docker, this Dockerfile included, which needs BuildKit for COPY --chmod). No daemon, no compose plugin.
 ARG DOCKER_CLI_IMAGE=docker:29.10.1-cli
 # The pnpm that installs Claude Code in the runtime stage: the same release as package.json `packageManager`.
-ARG PNPM_VERSION=12.21.0
+ARG PNPM_VERSION=12.23.0
 # The gh CLI (binary only), pinned; the sha256 of each archive is from gh_<version>_checksums.txt of the release.
 ARG GH_VERSION=2.103.3
 ARG GH_SHA256_AMD64=4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d
