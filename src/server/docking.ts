@@ -1074,8 +1074,9 @@ export function createDocking(options: DockingOptions): Docking {
       for (const raw of isRecord(saved) && Array.isArray(saved.undocking) ? saved.undocking : []) {
         if (!isRecord(raw) || typeof raw.id !== 'string' || !HEX32_RE.test(raw.id) || typeof raw.name !== 'string' || !STATION_RE.test(raw.name)) continue;
         if (typeof raw.secret !== 'string' || !HEX64_RE.test(raw.secret) || typeof raw.url !== 'string' || typeof raw.undockedAt !== 'number') continue;
-        if (docks.some((d) => d.id === raw.id) || undocking.some((u) => u.id === raw.id)) continue;
-        undocking.push({ id: raw.id, name: raw.name, url: raw.url, secret: raw.secret, since: typeof raw.since === 'number' ? raw.since : now(), undockedAt: raw.undockedAt, ...(raw.unverified === true ? { unverified: true as const } : {}) });
+        // an unverified address is never retried (undock does not keep one), so one in the file is not either
+        if (raw.unverified === true || docks.some((d) => d.id === raw.id) || undocking.some((u) => u.id === raw.id)) continue;
+        undocking.push({ id: raw.id, name: raw.name, url: raw.url, secret: raw.secret, since: typeof raw.since === 'number' ? raw.since : now(), undockedAt: raw.undockedAt });
       }
       lastSig = JSON.stringify(view());
       await links.load();

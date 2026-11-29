@@ -1288,6 +1288,17 @@ describe('undock', () => {
     expect(JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
   });
 
+  it('an unverified undock entry in the file is not loaded, and the next save drops it', async () => {
+    const w = world();
+    const dir = mkdtempSync(join(tmpdir(), 'gonogo-dock-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, 'docking.json'), JSON.stringify({ version: 1, docks: [], undocking: [{ id: 'c'.repeat(32), name: 'beta', url: 'http://b.test', secret: 'd'.repeat(64), since: T0, undockedAt: T0, unverified: true }] }));
+    const a = await w.make('alpha', 'http://a.test', { dir });
+    const b = await w.make('beta', 'http://b.test');
+    await pair(a, b);
+    expect(JSON.parse(readFileSync(join(dir, 'docking.json'), 'utf8')).undocking).toBeUndefined();
+  });
+
   it('an undock that is not heard is dropped when the other side removed the dock itself, or after a week; an unverified address gets none', async () => {
     const w = world();
     const a = await w.make('alpha', 'http://a.test');
