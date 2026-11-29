@@ -150,7 +150,8 @@ function Git({ agent }: { agent: string }): ReactElement {
         <section className="module rc-box" aria-label="Changes">
           <div className="rc-head">
             <h2 className="label">Changes</h2>
-            <Badge data-tone="quiet">
+            {/* a long branch name (and its ahead/behind) wraps inside the box on a phone */}
+            <Badge data-tone="quiet" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">
               {status.branch}
             </Badge>
             <Button type="button" data-kind="quiet" onClick={() => refresh()}>
