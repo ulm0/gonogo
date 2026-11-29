@@ -17,9 +17,9 @@ The newcomer knows Claude Code but not gonogo, and has only the README and the d
 
 *Stops the newcomer completely, and the screen says all is well. This is a bug: the product means to catch it and does not.*
 
-Seen: `docker compose up -d` with no `CLAUDE_CODE_OAUTH_TOKEN` (compose does not ask). FLIGHT's console shows Claude Code's welcome header with `Not logged in · Run /login`. FLIGHT's state is `idle` (green). Commissioning says "1 of 5 done", with "Staff FLIGHT, done". A brief "Say hello and list the files" goes to **DELIVERED**. Claude prints `⎿ Not logged in · Please run /login` under it, and 40 s later FLIGHT is still `IDLE`, with `needsKind: null`.
+Seen: `docker compose up -d` with no `CLAUDE_CODE_OAUTH_TOKEN` (compose does not ask). FLIGHT's console shows `Not logged in · Run /login` under Claude Code's welcome header. FLIGHT's state is `idle` (green). Commissioning says "1 of 5 done", with "Staff FLIGHT, done". A brief "Say hello and list the files" goes to **DELIVERED**. Claude prints `⎿ Not logged in · Please run /login` under it, and 40 s later FLIGHT is still `IDLE`, with `needsKind: null`.
 
-Cause: gonogo has the check (`SIGNED_OUT_PATTERN`, `src/server/constants.ts:318`), the reason text (`SIGNED_OUT_REASON`, `constants.ts:324`) and the switch to needs-you (`src/server/hub.ts:1750`). But `analyzeScreen` looks for the words only in the footer, **below** the input box (`src/server/terminal.ts:166`). Claude Code 2.1.325 prints them in the welcome header, **above** the box:
+Cause: gonogo has the check (`SIGNED_OUT_PATTERN`, `src/server/constants.ts:318`), the reason text (`SIGNED_OUT_REASON`, `constants.ts:324`) and the switch to needs-you (`src/server/hub.ts:1750`). But `analyzeScreen` looks for the words only in the footer, **below** the input box (`src/server/terminal.ts:166`). Claude Code 2.1.325 prints them in its notice row, right **above** the box's top rule. At 46 columns that row comes right under the welcome header; at 120 it is 30 rows below it:
 
 ```
  ▝▝   ▝▝   /work/gonogo-data/projects
@@ -33,7 +33,7 @@ Cause: gonogo has the check (`SIGNED_OUT_PATTERN`, `src/server/constants.ts:318`
 The unit test only covers the footer position (`test/terminal.test.ts:228`). Getting started's "No credential in Docker" box describes this as expected ("FLIGHT looks ready (green)").
 
 Fix:
-- **Product (SURGEON or CONTROL):** also read the welcome header. That means the rows from the Claude Code logo down to the first rule, while no transcript line (`●`, `⎿`) is above them. Add the screen above as a test.
+- **Product:** also read the notice row right above the box's top rule. Fixed in #361 (SURGEON), with the real screens as tests.
 - **Docs, after that fix:** the "No credential in Docker" box says what the page then shows (FLIGHT needs you: "Claude Code isn't signed in").
 
 ### 2. Signing Claude in from the web console: the login URL wraps, and "c to copy" does nothing
@@ -155,7 +155,7 @@ Fix: print that hint only when the server listens on `0.0.0.0` (the image does; 
 
 | 0.13.0 point | Now |
 |---|---|
-| 1. Docker without a credential looks ready | **Still there**: the check exists but misses Claude Code 2.1.325's header (point 1 above) |
+| 1. Docker without a credential looks ready | **Still there**: the check exists but misses Claude Code 2.1.325's notice row above the box (point 1 above; fixed in #361) |
 | 2. Claude's first-run dialogs in the web terminal | Caught and named; the README says to run `claude` once. Sign-in from the console is point 2 above |
 | 3. The ready address skips the setup | Fixed: setup strip on the first screen |
 | 4. First page is a list of one room | Fixed for the ready address; still the landing after setup (point 3) |
