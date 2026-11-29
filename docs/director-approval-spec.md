@@ -1,6 +1,6 @@
 # Director approval across a dock (spec)
 
-Issue #374, task t175, FIDO, 2026-11-29. Status: spec, rev 2 (RSO NO-GO m4995 folded in), for RSO to review again.
+Issue #374, task t175, FIDO, 2026-11-29. Status: spec, rev 3: RSO GO (m5007), PR 0 changed to t176 as RSO asked.
 
 ## Intent
 
@@ -21,8 +21,11 @@ memory. `from: 'user'` alone is not proof, because schedules, Uplinks and missio
 `sendFromDirector` (web with `x-gonogo-director`, Telegram) stamps `via: 'web' | 'telegram'` on the `MessageRecord`, and
 that field is persisted in `messages.jsonl`. Nothing else sets `via`. `via` is only as strong as the two checks behind it:
 - **web:** `web.ts:970` takes `x-gonogo-director: web` from any caller of the room socket today, and an agent can call
-  that socket. GUIDO's separate fix (FLIGHT, after RSO m4995) binds the header to a per-boot secret that only the
-  supervisor holds. **This spec depends on that fix: PR 1 does not merge before it.**
+  that socket. A per-boot secret would not stop that: an agent with the same uid can read any file and edit gonogo
+  itself (guido m5003, RSO agreed). The boundary is the Clean Room. A Clean Room agent cannot reach `<home>/run` or
+  the room socket, because `run/` is not mounted, and guido's t176 adds a test that pins this. For any console outside
+  a Clean Room, t176 (docs only) states in docs/security.md that it can type as the Director. **PR 1 does not merge
+  before t176.**
 - **Telegram:** with a webhook, `X-Telegram-Bot-Api-Secret-Token` is checked (`relaykinds.ts:193`). With long polling,
   the call is our own `getUpdates`. In both cases the update counts only from the configured private chat, with
   `chat.id == from.id` (`telegramroute.ts:37`).
@@ -91,8 +94,9 @@ fido".
   The sending agent picks which of his messages to attach; it cannot change what they say. Remaining risk: an agent
   attaches a real go for X to a message asking for Y. The receiving agent sees X in the verified line and the instruction
   limits it to that text. Once only, 12 h, bound to its recipient.
-- **Forgery by an agent: only from inside a Clean Room.** An agent in a Clean Room holds no key and cannot set `via`,
-  once GUIDO's header fix is in. **An agent outside a Clean Room on the home station runs as the same OS user as gonogo.
+- **Forgery by an agent: never from inside a Clean Room.** An agent in a Clean Room holds no key and cannot set `via`.
+  It cannot reach `<home>/run` or the room socket (`run/` is not mounted; the t176 test pins it), and it cannot read
+  `docking.json`. **An agent outside a Clean Room on the home station runs as the same OS user as gonogo.
   It can read `docking.json`, take the dock secret, and sign `/dock/message` calls with any approval in them.** So
   trusting a station's approvals means trusting every agent there that is not in a Clean Room, as much as its Director.
   The toggle says this in words.
@@ -117,8 +121,8 @@ phase 1 is in use.
 
 | # | PR | Who | Size |
 |---|---|---|---|
-| 0 | Bind `x-gonogo-director` to a per-boot supervisor secret (`web.ts:970`). | guido (separate, already assigned) | S |
-| 1 | Server, after PR 0: `MessageRecord.via` (set only by `sendFromDirector`), `send_message.approval` with its checks (inReplyTo required, caps refused, used mark written before the send), `StationMessage.approval`, `DockRules.trustApprovals` (read with a default, so older `docking.json` loads), receiver checks (`at`, `expires`, `room`, the seen set in `approvals-seen.json` by station id), the two-part typed line, the `read_messages` field, the answer reason, the instruction sentence, both Downlink lines. Tests: forged header without the secret, wrong recipient, bare go, over the cap, expired, `at` in the future, room mismatch, replay after a restart and after a re-dock, rule off, older receiver, typed text, and that no step-up, gate or poll accepts an approval. | dps-2 (owns docking) | M |
+| 0 | t176, docs only: docs/security.md says that a console outside a Clean Room can type as the Director, plus a test that a Clean Room does not mount `<home>/run`. | guido (separate, already assigned) | S |
+| 1 | Server, after PR 0: `MessageRecord.via` (set only by `sendFromDirector`), `send_message.approval` with its checks (inReplyTo required, caps refused, used mark written before the send), `StationMessage.approval`, `DockRules.trustApprovals` (read with a default, so older `docking.json` loads), receiver checks (`at`, `expires`, `room`, the seen set in `approvals-seen.json` by station id), the two-part typed line, the `read_messages` field, the answer reason, the instruction sentence, both Downlink lines. Tests: wrong recipient, bare go, over the cap, expired, `at` in the future, room mismatch, replay after a restart and after a re-dock, rule off, older receiver, typed text, and that no step-up, gate or poll accepts an approval. | dps-2 (owns docking) | M |
 | 2 | UI: a toggle in `DockRulesBlock.tsx`, "Trust this station's Director approvals". Under it: "Its agents outside a Clean Room can read the dock secret and make one, and so can anyone who takes over that station. They reach your agents' words only, never your step-up or gates." Plus a "verified go" chip on such messages in COMMS. | control | S |
 | 3 | Docs: a section in docs/features on docking, with the element shown (l11), and this spec's decisions copied into docs/docking-spec.md. | dps-2 | S |
 
