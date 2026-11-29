@@ -276,6 +276,8 @@ describe('station name', () => {
       expect(start('umbral', docked)).toEqual({ name: 'lab', pinned: 'lab', setting: 'lab' });
       // a docking.json that cannot be read counts as docked
       expect(start('umbral', '{ not json')).toEqual({ name: 'lab', pinned: 'lab', setting: 'lab' });
+      // a GONOGO_STATION that cuts to nothing is no name: the docked room is still pinned
+      expect(start('umbral', docked, { GONOGO_STATION: '!!!' })).toEqual({ name: 'lab', pinned: 'lab', setting: 'lab' });
     });
 
     it('GONOGO_STATION or a room setting wins, and nothing is written over it', () => {

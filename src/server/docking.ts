@@ -94,18 +94,20 @@ const THREAD_RE = /^\[(dl_[0-9a-f]{16})\]/;
 
 export const DOCK_ROUTES: Readonly<Record<string, 'GET' | 'POST'>> = { pair: 'POST', roster: 'GET', message: 'POST', task: 'POST', link: 'POST', knowledge: 'POST', undock: 'POST' };
 
+/** A text cut to the shape of a station name: lowercase letters, digits and inner dashes, at most max characters ('' when nothing is left). */
+const cut = (text: string, max = 31): string =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, max)
+    .replace(/-+$/, '');
+
 /**
  * The name of this station: GONOGO_STATION (or the Station name setting), else the first label of the host name, cut to the shape of a name.
  * A room other than main adds `-<room>` to the host name, so that two rooms of one machine can dock with each other; the room id is kept whole.
  */
 export function stationName(raw: string | undefined, host: string, room: string = MAIN_ROOM): string {
-  const cut = (text: string, max = 31): string =>
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+/, '')
-      .slice(0, max)
-      .replace(/-+$/, '');
   const own = cut(raw ?? '');
   if (own !== '') return own;
   const base = cut(host.split('.')[0] ?? '') || 'station';
@@ -122,7 +124,8 @@ export function stationName(raw: string | undefined, host: string, room: string 
  */
 export function pinStationName(options: { dir: string; room: string; host: string; explicit: string | undefined; set: (name: string) => void }): string | null {
   const { dir, room, host, explicit, set } = options;
-  if (room === MAIN_ROOM || (explicit ?? '').trim() !== '') return null;
+  // an explicit name that cuts to nothing (such as "!!!") is no name: stationName falls back to the default, so it is pinned too
+  if (room === MAIN_ROOM || cut(explicit ?? '') !== '') return null;
   let docked: boolean;
   try {
     const parsed: unknown = JSON.parse(readFileSync(join(dir, DOCKING_FILE), 'utf8'));
