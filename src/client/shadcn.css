@@ -68,14 +68,18 @@
 
 /* The little of Preflight that shadcn files need, only on their elements (every shadcn v4 element sets data-slot). */
 @layer base {
-  [data-slot],
-  [data-slot] * {
+  /* only the shadcn elements themselves: their content is the app's (a key's label, a popover's or a dialog's body) and keeps its own fonts */
+  [data-slot] {
     border: 0 solid;
+  }
+  button[data-slot],
+  input[data-slot],
+  select[data-slot],
+  textarea[data-slot] {
     font: inherit;
     color: inherit;
   }
-  button[data-slot],
-  [data-slot] button {
+  button[data-slot] {
     background: none;
     padding: 0;
     cursor: pointer;
@@ -84,4 +88,5 @@
     margin: 0;
     resize: none;
   }
+}
 }
