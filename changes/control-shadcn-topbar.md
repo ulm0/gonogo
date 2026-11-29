@@ -1,1 +1,0 @@
-- The top bar, the phone's bottom bar and the status strip are laid out with Tailwind utilities instead of their CSS (shell.css, layout.css), the rooms list and the login page included; they look the same. Dead rules of the old bar went with it.

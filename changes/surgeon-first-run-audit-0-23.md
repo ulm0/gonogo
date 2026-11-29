@@ -1,1 +1,0 @@
-- **Docs: the first-run audit, redone on 0.23.1.** `docs/first-run-audit.md` now lists what a newcomer meets in the first ten minutes of the npm and Docker installs of 0.23.1, worst first, each with a fix, and what became of the first audit's points. No change for users.

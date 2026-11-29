@@ -2306,7 +2306,7 @@ Client only; no server change. `ClientState.view` loses `loop`, `downlink` and `
 
 `EditRequest.provider?` (any engine but `custom`, never from `custom`; 400 field `provider`) and `EditRequest.switchNow?` (400 field `switchNow`; alone: apply the pending switch, 400 when there is none). `AgentView.pendingEngine?` (`Provider | null`). The request is checked against the new engine; settings it did not name that the new engine does not take are dropped (Downlink `startup` event); a new `sessionId`; `bypassPermissions` carried to another engine needs `confirmBypass`. Stopped: saved. Not working: saved and restarted. Working: the whole edit is kept in memory (`Rt.pendingEdit`) and applied on the agent's queue when the turn ends; meanwhile no Stop block and no typed pointer (`waiting: <name> is switching to <engine>`). A new engine without the gonogo tools: the waiting mail is undelivered. Design: `docs/engine-switch-spec.md`.
 
-### Brief dialog (0.24.0)
+### Brief dialog (0.23.1)
 
 Brief FLIGHT in a dialog over any screen (spec `docs/shell-spec.md`, section "Brief dialog"). Client only: no route, frame, state file or protocol type changed.
 
