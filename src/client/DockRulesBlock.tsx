@@ -3,7 +3,8 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import type { DockRules, DockView } from '../shared/protocol.js';
 import * as api from './api.js';
-import { patchOf, RULE_FIELDS, STALE_HELP, staleProblem, valueOf } from './dockRules.js';
+import { patchOf, RULE_FIELDS, STALE_HELP, staleProblem, TRUST_LABEL, TRUST_TEXT, valueOf } from './dockRules.js';
+import { Switch } from '@/ui/checkbox.js';
 import { useRun } from './WallView.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
@@ -68,6 +69,25 @@ export function DockRulesBlock({ dock }: { dock: DockView }): ReactElement {
               </p>
             </div>
           ))}
+          <div className="field">
+            {/* off by default; turning it on asks for the password again (the server's step-up), turning it off does not, so trust can be cut at once */}
+            <span className="flex min-h-11 items-center gap-3">
+              <Switch
+                id={`${id}-trust`}
+                role="switch"
+                checked={rules.trustApprovals === true}
+                aria-disabled={busy || undefined}
+                aria-describedby={`${id}-trust-h`}
+                onChange={(e) => {
+                  if (!busy) save({ trustApprovals: e.target.checked });
+                }}
+              />
+              <label htmlFor={`${id}-trust`}>{TRUST_LABEL}</label>
+            </span>
+            <p className="hint" id={`${id}-trust-h`}>
+              {TRUST_TEXT}
+            </p>
+          </div>
           <form className="field dk-stale" onSubmit={submitStale} noValidate>
             <label htmlFor={`${id}-stale`}>Tell my boss when a task is quiet for (hours)</label>
             <div className="dk-handoff">

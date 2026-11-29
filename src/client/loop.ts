@@ -1,5 +1,5 @@
 import { SUBJECT_MAX_CHARS } from '../shared/protocol.js';
-import type { ActivityItem, AgentView, UserMessageRequest } from '../shared/protocol.js';
+import type { ActivityItem, AgentView, ReceivedApproval, UserMessageRequest } from '../shared/protocol.js';
 import { positionById } from '../shared/positions.js';
 import { plainActivityNote } from './wording.js';
 
@@ -78,3 +78,11 @@ export const trafficOf = (items: readonly ActivityItem[], name: string, limit = 
 
 /** The messages to or from one agent, all of them (the TRAFFIC filter); null is everyone. */
 export const ofAgent = (items: readonly ActivityItem[], name: string | null): readonly ActivityItem[] => (name === null ? items : items.filter((item) => item.from === name || item.to === name));
+
+/**
+ * What a message's verified go says (docs/director-approval-spec.md): the station whose Director gave it, his words and the message he
+ * answered, verbatim. Words only: it grants nothing here.
+ */
+export function approvalText(a: ReceivedApproval): string {
+  return `Verified go: the Director of ${a.station} said "${a.words}", answering ${a.answering.from}: ${a.answering.subject}`;
+}
