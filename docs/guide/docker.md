@@ -29,6 +29,7 @@ Set one credential: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `AN
 | Topic | What to know |
 |---|---|
 | Port | Binds `0.0.0.0` inside but prints `127.0.0.1:7777`; with `-p 127.0.0.1:8080:7777` open it with `8080` |
+| Host network (`network_mode: host`) | `ports:` and `GONOGO_HOST` no longer apply: gonogo listens on `0.0.0.0:7777` of the host itself, on every interface, so set up your login first or firewall the port. The room ports (127.0.0.1) are then reachable from the host's own loopback, still behind the token |
 | Environment, command, health check, stopping, pinning the base image | [Configuration](../reference/configuration.md#in-the-docker-image) |
 | Seed mode, who runs as whom, `docker exec` | [Security](../reference/security.md#the-docker-image). Use `docker exec -u node ...` for `gh auth login`, `opencode` and `pi` |
 | Update | With the socket mounted (compose does) and a moving tag, Update pulls and recreates the container with a health check, rollback and UNDO; otherwise the page shows `docker compose pull && docker compose up -d`, or calls `GONOGO_UPDATE_HOOK` ([Update](../features/update.md#in-a-container-update-recreates-gonogo-itself)) |
