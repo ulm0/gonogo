@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactElement } from 'react';
 import { FUEL_WINDOWS } from '../shared/protocol.js';
-import type { Budget, CostGauge, FuelBreakdownRow, CostReport, CostView, DayCost, FuelGauge, FuelLimits, FuelWindow, PlanQuota } from '../shared/protocol.js';
+import type { Budget, UnpricedEstimate, CostGauge, FuelBreakdownRow, CostReport, CostView, DayCost, FuelGauge, FuelLimits, FuelWindow, PlanQuota } from '../shared/protocol.js';
 import { ageText, NO_PLAN_TEXT, PLAN_LABEL, planRows } from './quota.js';
 import { moneyText } from '../shared/prices.js';
 import type { ModelPrice, PricesView } from '../shared/prices.js';
@@ -107,7 +107,8 @@ export function FuelMeter({
       >
         <span style={{ width: `${share * 100}%` }} />
       </div>
-      {money && <p className="hint fuel-note">API-equivalent estimate{unpriced > 0 ? `; ${tokenText(unpriced)} tokens unpriced` : ''}.</p>}
+      {money && <p className="hint fuel-note">{`API-equivalent estimate${unpriced > 0 ? `; ${tokenText(unpriced)} tokens unpriced` : ''}${(cost.estimated?.[window] ?? 0) > 0 ? `; ${moneyText(cost.estimated?.[window] ?? 0)} of it is an estimate for models with no price (estimated (unpriced)): a cap it trips holds the agent until you confirm in Cost` : ''}.`}</p>}
+      {!money && <p className="hint fuel-note">Counts input, cache-write and output tokens. Cache reads are not counted.</p>}
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -188,7 +189,7 @@ export function RoomFuel(): ReactElement {
 export function BreakdownTable({ rows, caption }: { rows: FuelBreakdownRow[]; caption: string }): ReactElement {
   if (rows.length === 0) return <p className="hint">No use in this window.</p>;
   const sum = (pick: (r: FuelBreakdownRow) => number): number => rows.reduce((s, r) => s + pick(r), 0);
-  const dollars = (r: Pick<FuelBreakdownRow, 'usd' | 'unpriced' | 'free'>): string => (r.free ? 'free' : r.unpriced > 0 && r.usd === 0 ? `no price (${tokenText(r.unpriced)})` : moneyText(r.usd) + (r.unpriced > 0 ? ` + ${tokenText(r.unpriced)} unpriced` : ''));
+  const dollars = (r: Pick<FuelBreakdownRow, 'usd' | 'unpriced' | 'free' | 'estimated'>): string => (r.estimated === true ? `${moneyText(r.usd)} estimated (unpriced)` : r.free ? 'free' : r.unpriced > 0 && r.usd === 0 ? `no price (${tokenText(r.unpriced)})` : moneyText(r.usd) + (r.unpriced > 0 ? ` + ${tokenText(r.unpriced)} unpriced` : ''));
   return (
     <table className="fuel-table" data-testid="fuel-breakdown">
       <caption>{caption}</caption>
@@ -265,6 +266,39 @@ export function CostByKind({ spent }: { spent: number }): ReactElement {
   return <CostKindsTable report={report} />;
 }
 
+/**
+ * Models with no price in the table or the bundled snapshot: estimated at the provider's highest price. A dollar budget counts that guess, and a cap that only the
+ * guess reaches holds the agent (no new turns, nothing killed). "Confirm" here counts the model at Claude Code's reported total instead, and is remembered;
+ * adding a price row in PRICES replaces the guess.
+ */
+export function UnpricedList({ estimates }: { estimates: UnpricedEstimate[] }): ReactElement {
+  const [confirmed, setConfirmed] = useState<string[]>(() => estimates.filter((m) => m.confirmed).map((m) => m.model));
+  const run = useRun();
+  const toggle = (model: string): void => {
+    const next = confirmed.includes(model) ? confirmed.filter((m) => m !== model) : [...confirmed, model];
+    run.run(async () => {
+      await api.setPropellant({ budget: { confirmUnpriced: next } });
+      setConfirmed(next);
+    });
+  };
+  return (
+    <div data-testid="unpriced-estimates">
+      <p className="label">ESTIMATED (UNPRICED)</p>
+      <ul>
+        {estimates.map((m) => (
+          <li key={m.model}>
+            <code>{m.model}</code> {moneyText(m.usd)} (estimated){' '}
+            <Button type="button" data-kind="quiet" aria-pressed={confirmed.includes(m.model)} aria-disabled={run.busy || undefined} onClick={() => !run.busy && toggle(m.model)}>
+              {confirmed.includes(m.model) ? 'Confirmed: counted at the reported total (undo)' : 'Confirm: count it at the reported total'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {run.error !== null && <p className="error" role="alert">{run.error}</p>}
+    </div>
+  );
+}
+
 /** The table itself: estimates by kind of token, and the reported figure beside them. */
 export function CostKindsTable({ report }: { report: CostReport }): ReactElement {
   const rows = Object.entries(report.agents).filter(([, s]) => s.usd > 0 || s.unpriced > 0);
@@ -307,8 +341,9 @@ export function CostKindsTable({ report }: { report: CostReport }): ReactElement
       {report.breakdown !== undefined && report.breakdown.length > 0 && <BreakdownTable rows={report.breakdown} caption={`Use ${report.from} to ${report.to}, by engine, provider and model`} />}
       <p className="hint">
         Total, Input, Output and Cache are <strong>estimates</strong> at list prices (tokens times price), not a bill, and are what the budgets use. Reported is what Claude Code says its sessions cost, shown beside them and never added to them: at least that much, and for a claude.ai subscription it is an equivalent, not a charge. Other engines have no reported figure. Prices as of {report.priceAsOf} unless you changed them.
-        {report.unpricedModels.length > 0 ? ` No price for: ${report.unpricedModels.join(', ')}.` : ''}
+        {report.unpricedModels.length > 0 ? ` No price for: ${report.unpricedModels.join(', ')}: shown below as estimated (unpriced), at the provider's highest price.` : ''}
       </p>
+      {(report.unpricedEstimates?.length ?? 0) > 0 && <UnpricedList estimates={report.unpricedEstimates ?? []} />}
     </div>
   );
 }
@@ -370,7 +405,7 @@ export function CostDays({ cost }: { cost: CostView }): ReactElement {
         </tbody>
       </table>
       <p className="hint">
-        An API-equivalent estimate, not a bill. Clean Room agents and subagent (Task tool) transcripts are not counted.
+        An API-equivalent estimate, not a bill. Subagent (Task tool) spend is counted with its agent; Clean Room agents are not.
         {unpriced > 0 && ` ${tokenText(unpriced)} tokens in these days are unpriced.`}
       </p>
     </div>

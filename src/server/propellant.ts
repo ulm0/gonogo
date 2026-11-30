@@ -4,11 +4,11 @@
  *
  * A transcript is JSON lines; an assistant line carries `message.usage`, and one reply is written as several lines (one
  * per content block) that repeat the same `message.id` and the same usage, so only the first line of an id counts.
- * Tokens = input + cache creation + output. Cache reads are left out: in a long session they dwarf the rest and would
- * make every limit meaningless. The ledger also keeps the split per model (i, cw, o, cr) so the use can be priced when the view
+ * Tokens = input + cache creation + output. Cache reads are left out of the TOKEN limits (and said so on the page): in a long session they dwarf the rest and
+ * would make every limit meaningless. The DOLLAR budgets do price them (docs/cost-spec.md). The ledger also keeps the split per model (i, cw, o, cr) so the use can be priced when the view
  * is built (docs/cost-spec.md); an old line without a model counts for tokens and shows as unpriced.
  *
- * shortcut: subagent (Task tool) transcripts are other files and are not counted; read them too if that spend matters.
+ * Subagent (Task tool) transcripts are other files (`<session>/subagents/agent-<id>.jsonl`) and ARE counted, under the parent's name (subagentFiles below).
  * shortcut: the ledger and the limits are keyed by agent name, so a rename starts from zero; key by record id if renames get common.
  */
 import { appendFile, open, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
@@ -26,6 +26,7 @@ import type {
   CostScope,
   CostView,
   FuelBreakdownRow,
+  UnpricedEstimate,
   DayCost,
   DownlinkNotify,
   FuelGauge,
@@ -36,7 +37,7 @@ import type {
   PropellantView,
 } from '../shared/protocol.js';
 import type { Reported } from './reported.js';
-import { moneyText, costOf, costSplit, isFree, mergePrices, priceFor, PRICES_AS_OF } from '../shared/prices.js';
+import { moneyText, costOf, costSplit, isFree, mergePrices, resolvePrice, PRICES_AS_OF } from '../shared/prices.js';
 import type { ModelPrice, TokenSplit } from '../shared/prices.js';
 import { tokenText } from '../shared/fuel.js';
 import { BUDGET_MAX_USD, FILE_MODE, FUEL_KEEP_MS, FUEL_LIMIT_MAX, METER_READ_MAX_BYTES, PROPELLANT_FILE as LIMITS_FILE } from './constants.js';
@@ -65,6 +66,9 @@ export interface FuelEntry {
 }
 /** An engine or provider name in the ledger: short and plain, from an agent's own process or a file. */
 const LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
+/** A model id as the ledger holds it (and as a confirmation names it). */
+const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,119}$/;
+const CONFIRMED_MAX = 100;
 const MISSION_ID_RE = /^ms[1-9]\d{0,5}$/;
 const LINK_ID_RE = /^dl_[0-9a-f]{16}$/;
 const TASK_ID_RE = /^t[1-9]\d{0,5}$/;
@@ -81,6 +85,8 @@ interface Saved {
   budget: { room: Budget; agents: Record<string, Budget>; /** Mission id to dollars in all. */ missions: Record<string, number>; /** Docking link id to dollars on its one linked task. */ links: Record<string, number>; /** `engine:<name>` or `provider:<name>` to its budget: the use of that engine or provider, whoever ran it. */ groups: Record<string, Budget> };
   /** Transcript path to the byte offset already counted, so a restart of gonogo does not count a turn twice. */
   cursors: Record<string, number>;
+  /** Models with no price anywhere that the Director said to count against the dollar budgets, at the estimate (the provider's highest price). */
+  confirmed: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -202,7 +208,7 @@ export function parsePropellantRequest(body: Record<string, unknown>): { ok: tru
   if (body.budget !== undefined) {
     if (!isRecord(body.budget)) return { ok: false, error: 'budget must be an object with room and agents', field: 'budget' };
     for (const key of Object.keys(body.budget)) {
-      if (key !== 'room' && key !== 'agents' && key !== 'missions' && key !== 'links' && key !== 'engines' && key !== 'providers') return { ok: false, error: `budget: unknown field "${key}"`, field: 'budget' };
+      if (key !== 'room' && key !== 'agents' && key !== 'missions' && key !== 'links' && key !== 'engines' && key !== 'providers' && key !== 'confirmUnpriced') return { ok: false, error: `budget: unknown field "${key}"`, field: 'budget' };
     }
     const budget: NonNullable<PropellantRequest['budget']> = {};
     if (body.budget.room !== undefined) {
@@ -219,6 +225,11 @@ export function parsePropellantRequest(body: Record<string, unknown>): { ok: tru
         if (typeof b === 'string') return { ok: false, error: b, field: 'budget' };
         budget.agents[name] = b;
       }
+    }
+    if (body.budget.confirmUnpriced !== undefined) {
+      const list = body.budget.confirmUnpriced;
+      if (!Array.isArray(list) || list.length > CONFIRMED_MAX || !list.every((m) => typeof m === 'string' && MODEL_RE.test(m))) return { ok: false, error: `budget.confirmUnpriced must be a list of at most ${CONFIRMED_MAX} model names`, field: 'budget' };
+      budget.confirmUnpriced = [...new Set(list as string[])];
     }
     for (const kind of ['engines', 'providers'] as const) {
       const raw = body.budget[kind];
@@ -322,7 +333,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
   const ledgerPath = join(dir, LEDGER_FILE);
   const limitsPath = join(dir, LIMITS_FILE);
   let entries: FuelEntry[] = [];
-  const saved: Saved = { room: {}, agents: {}, budget: { room: {}, agents: {}, missions: {}, links: {}, groups: {} }, cursors: {} };
+  const saved: Saved = { room: {}, agents: {}, budget: { room: {}, agents: {}, missions: {}, links: {}, groups: {} }, cursors: {}, confirmed: [] };
   const priceTable = options.prices ?? ((): Record<string, ModelPrice> => mergePrices());
   /** Scopes (agent or room, and window) that already told Downlink they are at 80 %; cleared when the window drops below it. */
   const warned = new Set<string>();
@@ -367,11 +378,31 @@ export function createPropellant(options: PropellantOptions): Propellant {
     return { used, limits: { ...limits } };
   };
 
-  /** Dollars and unpriced tokens of one ledger line at the current prices. */
-  const priced = (e: FuelEntry, table: Record<string, ModelPrice>): { usd: number; unpriced: number } => {
-    const price = e.model === undefined ? null : priceFor(table, e.model, e.provider);
-    if (price === null) return { usd: 0, unpriced: e.tokens };
-    return { usd: costOf({ i: e.i ?? 0, cw: e.cw ?? 0, o: e.o ?? 0, cr: e.cr ?? 0 }, price), unpriced: 0 };
+  /**
+   * One ledger line at the current prices. `known` is a real price (your rows, the built-in ones, the snapshot); `open` is the estimate for a model with no price
+   * anywhere, at the provider's highest price. `shown` is both, for the page. `usd` is what a budget counts on its own: both. A line with no model at all is
+   * unpriced tokens.
+   */
+  const priced = (e: FuelEntry, table: Record<string, ModelPrice>): { usd: number; known: number; open: number; shown: number; unpriced: number } => {
+    const found = resolvePrice(table, e.model, e.provider);
+    if (found === null) return { usd: 0, known: 0, open: 0, shown: 0, unpriced: e.tokens };
+    const dollars = costOf({ i: e.i ?? 0, cw: e.cw ?? 0, o: e.o ?? 0, cr: e.cr ?? 0 }, found.price);
+    if (found.kind !== 'highest') return { usd: dollars, known: dollars, open: 0, shown: dollars, unpriced: 0 };
+    // confirmed or not, the guess counts where gonogo has no real figure to put in its place (costGauge): an engine that reports no total keeps it
+    return { usd: dollars, known: 0, open: dollars, shown: dollars, unpriced: 0 };
+  };
+
+  /** Claude Code's reported dollars (reported.ts) per agent in a rolling window. Read at most every 2 s: the sessions are summed, not cheap. */
+  const reportedCache = new Map<string, { at: number; by: Record<string, number> }>();
+  const reportedBy = (w: FuelWindow): Record<string, number> => {
+    if (options.reported === undefined) return {};
+    const t = now();
+    const hit = reportedCache.get(w);
+    if (hit !== undefined && t - hit.at < 2000) return hit.by;
+    const got = options.reported.window(t - WINDOW_MS[w], () => '');
+    const by = Object.fromEntries(Object.entries(got.agents).map(([name, a]) => [name, a.usd]));
+    reportedCache.set(w, { at: t, by });
+    return by;
   };
 
   /** Whether a ledger line belongs to a group (`engine:pi`, `provider:openai`). A line from before the engine was written belongs to none. */
@@ -383,21 +414,60 @@ export function createPropellant(options: PropellantOptions): Propellant {
     return false;
   };
 
+  /**
+   * The dollars a BUDGET counts, per window. For an agent: its known prices, plus the estimate for a model with no price; BUT when Claude Code
+   * reported a total for it, that total stands in for the estimate (this is what "confirm" counts at): the agent counts the larger of its known prices and the reported figure (a wrong or missing
+   * price cannot hide spend, and a guess does not trip a cap that Claude's own number says is not reached). The room is the sum of its agents; an engine or provider
+   * group has no reported figure. `estimated` is the part of `usd` that is such a guess.
+   */
   const costGauge = (agent: string | null, budget: Budget, table: Record<string, ModelPrice>, group?: string): CostGauge => {
     const t = now();
-    const usd = { '5h': 0, day: 0, week: 0, month: 0 } as Record<FuelWindow, number>;
-    const unpriced = { '5h': 0, day: 0, week: 0, month: 0 } as Record<FuelWindow, number>;
+    const zero = (): Record<FuelWindow, number> => ({ '5h': 0, day: 0, week: 0, month: 0 });
+    const unpriced = zero();
+    const per = new Map<string, { known: Record<FuelWindow, number>; open: Record<FuelWindow, number> }>();
     for (const e of entries) {
       if (agent !== null && e.agent !== agent) continue;
       if (group !== undefined && !inGroupLine(e, group)) continue;
       const p = priced(e, table);
+      const mine = per.get(e.agent) ?? { known: zero(), open: zero() };
+      per.set(e.agent, mine);
       for (const w of FUEL_WINDOWS) {
         if (t - e.at >= WINDOW_MS[w]) continue;
-        usd[w] += p.usd;
+        mine.known[w] += p.known;
+        mine.open[w] += p.open;
         unpriced[w] += p.unpriced;
       }
     }
-    return { usd, unpriced, budget: { ...budget } };
+    const usd = zero();
+    const estimated = zero();
+    for (const w of FUEL_WINDOWS) {
+      const reported = group === undefined ? reportedBy(w) : {};
+      const names = new Set([...per.keys(), ...(agent === null && group === undefined ? Object.keys(reported) : [])]);
+      for (const name of names) {
+        const mine = per.get(name);
+        const r = reported[name] ?? 0;
+        const known = mine?.known[w] ?? 0;
+        const open = mine?.open[w] ?? 0;
+        if (r > 0) usd[w] += Math.max(known, r);
+        else {
+          usd[w] += known + open;
+          estimated[w] += open;
+        }
+      }
+    }
+    return { usd, unpriced, budget: { ...budget }, ...(FUEL_WINDOWS.some((w) => estimated[w] > 0) ? { estimated } : {}) };
+  };
+
+  /** The models with no price anywhere that an agent (or the room) used in a window, and which of them the Director confirmed. */
+  const openModels = (agent: string | null, w: FuelWindow, table: Record<string, ModelPrice>): { all: string[]; unconfirmed: string[] } => {
+    const t = now();
+    const out = new Set<string>();
+    for (const e of entries) {
+      if ((agent !== null && e.agent !== agent) || t - e.at >= WINDOW_MS[w] || e.model === undefined) continue;
+      if (resolvePrice(table, e.model, e.provider)?.kind === 'highest') out.add(e.model);
+    }
+    const all = [...out].sort();
+    return { all, unconfirmed: all.filter((m) => !saved.confirmed.includes(m)) };
   };
 
   const dayKey = (at: number): string => {
@@ -417,9 +487,9 @@ export function createPropellant(options: PropellantOptions): Propellant {
       const day = out.get(dayKey(e.at));
       if (day === undefined) continue;
       const p = priced(e, table);
-      day.usd += p.usd;
+      day.usd += p.shown;
       day.unpriced += p.unpriced;
-      if (p.usd > 0) day.byAgent[e.agent] = (day.byAgent[e.agent] ?? 0) + p.usd;
+      if (p.shown > 0) day.byAgent[e.agent] = (day.byAgent[e.agent] ?? 0) + p.shown;
     }
     return [...out.values()];
   };
@@ -449,21 +519,33 @@ export function createPropellant(options: PropellantOptions): Propellant {
       const key = `${engine}\0${provider}\0${model}`;
       let row = rows.get(key);
       if (row === undefined) {
-        const price = e.model === undefined ? null : priceFor(table, e.model, e.provider);
-        row = { engine, provider, model, tokens: 0, cacheRead: 0, usd: 0, unpriced: 0, free: price !== null && isFree(price), claudePlan: plan && engine === 'claude', agents: {} };
+        const found = resolvePrice(table, e.model, e.provider);
+        row = { engine, provider, model, tokens: 0, cacheRead: 0, usd: 0, unpriced: 0, free: found !== null && found.kind !== 'highest' && isFree(found.price), ...(found?.kind === 'highest' ? { estimated: true } : {}), claudePlan: plan && engine === 'claude', agents: {} };
         rows.set(key, row);
       }
       const p = priced(e, table);
       row.tokens += e.tokens;
       row.cacheRead += e.cr ?? 0;
-      row.usd += p.usd;
+      row.usd += p.shown;
       row.unpriced += p.unpriced;
       const a = (row.agents[e.agent] ??= { tokens: 0, usd: 0, unpriced: 0 });
       a.tokens += e.tokens;
-      a.usd += p.usd;
+      a.usd += p.shown;
       a.unpriced += p.unpriced;
     }
     return [...rows.values()].sort((x, y) => y.usd - x.usd || y.tokens - x.tokens);
+  };
+
+  /** The models estimated at the provider's highest price (no price in the table or the snapshot), with what that estimate comes to and whether the Director counted it. */
+  const estimates = (table: Record<string, ModelPrice>): UnpricedEstimate[] => {
+    const by = new Map<string, UnpricedEstimate>();
+    for (const e of entries) {
+      if (e.model === undefined || resolvePrice(table, e.model, e.provider)?.kind !== 'highest') continue;
+      const row = by.get(e.model) ?? { model: e.model, usd: 0, confirmed: saved.confirmed.includes(e.model) };
+      row.usd += priced(e, table).shown;
+      by.set(e.model, row);
+    }
+    return [...by.values()].sort((a, b) => b.usd - a.usd);
   };
 
   const costView = (): CostView => {
@@ -492,6 +574,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       links,
       days: days(table),
       pricedSince: modelled.length === 0 ? null : Math.min(...modelled),
+      unpricedEstimates: estimates(table),
       groups: Object.fromEntries(Object.entries(saved.budget.groups).map(([key, b]) => [key, costGauge(null, b, table, key)])),
       breakdown: Object.fromEntries(FUEL_WINDOWS.map((w) => [w, breakdownSince(now() - WINDOW_MS[w], Infinity, table)])) as Record<FuelWindow, FuelBreakdownRow[]>,
     };
@@ -499,13 +582,14 @@ export function createPropellant(options: PropellantOptions): Propellant {
 
   const emptyScope = (): CostScope => ({ usd: 0, usdSplit: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, unpriced: 0 });
   const addTo = (scope: CostScope, e: FuelEntry, table: Record<string, ModelPrice>): void => {
-    const price = e.model === undefined ? null : priceFor(table, e.model, e.provider);
-    if (price === null) {
+    const found = resolvePrice(table, e.model, e.provider);
+    if (found === null) {
       scope.unpriced += e.tokens;
       return;
     }
     const split = { i: e.i ?? 0, cw: e.cw ?? 0, o: e.o ?? 0, cr: e.cr ?? 0 };
-    const usd = costSplit(split, price);
+    const usd = costSplit(split, found.price);
+    if (found.kind === 'highest') scope.estimated = (scope.estimated ?? 0) + usd.input + usd.output + usd.cacheWrite + usd.cacheRead;
     scope.usdSplit.input += usd.input;
     scope.usdSplit.output += usd.output;
     scope.usdSplit.cacheWrite += usd.cacheWrite;
@@ -534,7 +618,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
     for (const e of entries) {
       const day = byDate.get(dayKey(e.at));
       if (day === undefined) continue;
-      if (e.model !== undefined && priceFor(table, e.model, e.provider) === null) unpricedModels.add(e.model);
+      if (e.model !== undefined && resolvePrice(table, e.model, e.provider)?.kind === 'highest') unpricedModels.add(e.model);
       addTo(room, e, table);
       addTo((scopes[e.agent] ??= emptyScope()), e, table);
       const before = day.usd;
@@ -565,6 +649,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       agents,
       days: dayList,
       unpricedModels: [...unpricedModels].sort(),
+      unpricedEstimates: estimates(table),
       partial: cutOff && startMs < now() - FUEL_KEEP_MS,
       sessions: have.reduce((s, a) => s + a.sessions, 0),
       pricedSince: modelled.length === 0 ? null : Math.min(...modelled),
@@ -574,12 +659,25 @@ export function createPropellant(options: PropellantOptions): Propellant {
   };
 
   /** The first window whose spend has reached its budget, with the numbers for the reason text. */
-  const budgetOver = (g: CostGauge): { window: FuelWindow; spent: number; limit: number } | null => {
+  const budgetOver = (g: CostGauge): { window: FuelWindow; spent: number; limit: number; guess: boolean } | null => {
     for (const w of FUEL_WINDOWS) {
       const limit = g.budget[w];
-      if (limit !== undefined && g.usd[w] >= limit) return { window: w, spent: g.usd[w], limit };
+      // `guess`: without the estimate for a model with no price the budget would not be reached
+      if (limit !== undefined && g.usd[w] >= limit) return { window: w, spent: g.usd[w], limit, guess: g.usd[w] - (g.estimated?.[w] ?? 0) < limit };
     }
     return null;
+  };
+
+  /** Why a dollar budget is over: the plain sentence, or, when only an estimate for a model with no price reaches it, the one that asks the Director what to do. */
+  const costReason = (scope: string | null, over: { window: FuelWindow; spent: number; limit: number; guess: boolean }, table: Record<string, ModelPrice>): string => {
+    if (!over.guess) return `${scope === null ? 'room out of propellant: the room' : `out of propellant: ${scope}`} spent ${moneyText(over.spent)} of ${moneyText(over.limit)} in ${WINDOW_LABEL[over.window]}`;
+    const { all, unconfirmed } = openModels(scope, over.window, table);
+    const who = scope === null ? 'the room ' : '';
+    const names = (unconfirmed.length > 0 ? unconfirmed : all).join(', ');
+    const verb = names.includes(',') ? 'have' : 'has';
+    // confirmed already, and still over: there is no reported total to count it at (an engine that reports none, or no report yet), so only a price or a higher cap helps
+    if (unconfirmed.length === 0) return `${who}stopped at your ${moneyText(over.limit)} cap on an estimate: ${names} ${verb} no price and no reported total to count it at. Add a price or raise the cap.`;
+    return `${who}stopped at your ${moneyText(over.limit)} cap on an estimate: ${names} ${verb} no price. Confirm (count it at the reported total) or raise the cap.`;
   };
 
   /** Every scope with a budget and its share spent per window. */
@@ -783,6 +881,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
               }
             }
           }
+          if (Array.isArray(data.confirmed)) saved.confirmed = data.confirmed.filter((m): m is string => typeof m === 'string' && MODEL_RE.test(m)).slice(0, CONFIRMED_MAX);
           if (isRecord(data.cursors)) {
             for (const [path, n] of Object.entries(data.cursors)) {
               if (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0) saved.cursors[path] = n;
@@ -882,6 +981,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
     },
 
     async setBudget(budget) {
+      if (budget.confirmUnpriced !== undefined) saved.confirmed = [...budget.confirmUnpriced];
       if (budget.room !== undefined) saved.budget.room = { ...budget.room };
       for (const [name, b] of Object.entries(budget.agents ?? {})) {
         if (Object.keys(b).length === 0) delete saved.budget.agents[name];
@@ -917,7 +1017,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       const table = priceTable();
       const ownCost = budgetOver(costGauge(agent, saved.budget.agents[agent] ?? {}, table));
       if (ownCost !== null) {
-        return { scope: 'agent', reason: `out of propellant: ${agent} spent ${moneyText(ownCost.spent)} of ${moneyText(ownCost.limit)} in ${WINDOW_LABEL[ownCost.window]}` };
+        return { scope: 'agent', reason: costReason(agent, ownCost, table) };
       }
       for (const [key, b] of Object.entries(saved.budget.groups)) {
         if (!inGroup(agent, key)) continue;
@@ -953,7 +1053,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       }
       const roomCost = budgetOver(costGauge(null, saved.budget.room, table));
       if (roomCost !== null) {
-        return { scope: 'room', reason: `room out of propellant: the room spent ${moneyText(roomCost.spent)} of ${moneyText(roomCost.limit)} in ${WINDOW_LABEL[roomCost.window]}` };
+        return { scope: 'room', reason: costReason(null, roomCost, table) };
       }
       return null;
     },

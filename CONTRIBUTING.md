@@ -34,7 +34,7 @@ Do not edit `CHANGELOG.md` in your pull request. Add one file in `changes/`, nam
 - **A short bold name.** What changed for the person who uses gonogo, in one or two sentences.
 ```
 
-The release pull request folds the fragments into `CHANGELOG.md` with `pnpm changelog:release` and deletes them. Details: [changes/README.md](https://github.com/ulm0/gonogo/blob/main/changes/README.md).
+The release pull request folds the fragments into `CHANGELOG.md` with `pnpm changelog:release` and deletes them. Details: [changes/README.md](https://github.com/ulm0/gonogo/blob/main/changes/README.md). In the release pull request also run `node scripts/refresh-prices.mjs` (the bundled price snapshot, `docs/features/cost.md`) and commit the file if it changed.
 
 ## Say what you did not run
 

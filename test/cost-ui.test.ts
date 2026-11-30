@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BreakdownTable, CostByKind, CostDays, CostKindsTable, FuelMeter } from '../src/client/Propellant.js';
+import { BreakdownTable, CostByKind, CostDays, CostKindsTable, FuelMeter, UnpricedList } from '../src/client/Propellant.js';
 import { commands } from '../src/client/shell.js';
 import type { CostReport, CostView, FuelBreakdownRow } from '../src/shared/protocol.js';
 
@@ -109,5 +109,20 @@ describe('use by engine, provider and model', () => {
   });
   it('says so when there is no use', () => {
     expect(renderToString(createElement(BreakdownTable, { caption: 'c', rows: [] }))).toContain('No use in this window');
+  });
+});
+
+describe('a model with no price: estimated (unpriced), counted only when confirmed', () => {
+  it('the table says estimated (unpriced) and not $0', () => {
+    const html = renderToString(createElement(BreakdownTable, { caption: 'c', rows: [{ engine: 'pi', provider: 'acme', model: 'mystery-1', tokens: 1000, cacheRead: 0, usd: 0.42, unpriced: 0, free: false, estimated: true, claudePlan: false, agents: {} }] }));
+    expect(html).toContain('$0.42 estimated (unpriced)');
+    expect(html).not.toContain('free');
+  });
+  it('lists each estimated model with its dollars and a key to count it against the budgets', () => {
+    const html = renderToString(createElement(UnpricedList, { estimates: [{ model: 'mystery-1', usd: 1.5, confirmed: false }, { model: 'mystery-2', usd: 2, confirmed: true }] }));
+    expect(html).toContain('ESTIMATED (UNPRICED)');
+    expect(html).toContain('mystery-1');
+    expect(html).toContain('Confirm: count it at the reported total');
+    expect(html).toContain('Confirmed: counted at the reported total (undo)');
   });
 });

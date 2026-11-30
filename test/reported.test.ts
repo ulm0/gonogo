@@ -295,7 +295,8 @@ describe('beside the estimate', () => {
       expect(r.room.reportedAgents).toEqual({ have: 0, of: 1 });
       expect(r.agents.ana).toMatchObject({ basis: 'estimated', reported: null });
       expect(r.unpricedModels).toEqual(['claude-mystery-9']);
-      expect(r.room.unpriced).toBe(10);
+      expect(r.room.unpriced).toBe(0);
+      expect(r.room.estimated).toBeGreaterThan(0);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

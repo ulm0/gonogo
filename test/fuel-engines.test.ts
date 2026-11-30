@@ -80,7 +80,9 @@ describe('the ledger carries the engine and the provider', () => {
     const rows = p.view().cost.breakdown?.day ?? [];
     expect(rows.find((r) => r.model === 'claude-sonnet-5-5')).toMatchObject({ engine: 'unknown', provider: 'unknown', free: false, tokens: 15 });
     expect(rows.find((r) => r.model === 'unknown')).toMatchObject({ unpriced: 40, free: false });
-    expect(rows.find((r) => r.model === 'mystery-1')).toMatchObject({ engine: 'pi', provider: 'acme', unpriced: 7, free: false });
+    // a model nobody priced is an estimate at the provider's highest price, labelled so, and it is not free
+    expect(rows.find((r) => r.model === 'mystery-1')).toMatchObject({ engine: 'pi', provider: 'acme', unpriced: 0, free: false, estimated: true });
+    expect(rows.find((r) => r.model === 'mystery-1')!.usd).toBeGreaterThan(0);
   });
 
   it('claudePlan is set for Claude Code only when the room has a plan quota', async () => {

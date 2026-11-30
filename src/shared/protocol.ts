@@ -878,6 +878,8 @@ export interface CostGauge {
   /** Tokens (input + cache creation + output) in each window that could not be priced: an old ledger line or a model with no price. */
   unpriced: Record<FuelWindow, number>;
   budget: Budget;
+  /** Of `usd`, the dollars per window that are an ESTIMATE for models with no price (at the provider's highest price), not confirmed by the Director. Absent when there are none. */
+  estimated?: Record<FuelWindow, number>;
 }
 /** One local calendar day of spend. */
 export interface DayCost {
@@ -903,8 +905,10 @@ export interface CostScope {
   usdSplit: { input: number; output: number; cacheWrite: number; cacheRead: number };
   /** The tokens that were priced, by kind. */
   tokens: { input: number; output: number; cacheWrite: number; cacheRead: number };
-  /** Tokens (all kinds) that could not be priced: an old ledger line or a model with no price. */
+  /** Tokens (all kinds) that could not be priced: an old ledger line (no model). */
   unpriced: number;
+  /** Of `usd`, the part that is an ESTIMATE for models with no price anywhere, charged at the provider's highest price: "estimated (unpriced)". */
+  estimated?: number;
 }
 export interface CostAgentScope extends CostScope {
   /** Dollars the engine itself reported for its sessions in the window (at least this much), or null when it reported none: Claude Code's status line only. Shown beside the estimate, never added to it. */
@@ -941,6 +945,8 @@ export interface CostReport {
   days: CostDay[];
   /** Models seen in the window that have no price (their tokens are in `unpriced`, never costed). */
   unpricedModels: string[];
+  /** The same models with their estimate and whether the Director counted it against the budgets. */
+  unpricedEstimates?: UnpricedEstimate[];
   /** True when the ledger was cut inside the window (it keeps 31 days), so the oldest days are short. */
   partial: boolean;
   /** Sessions the engines reported on in the window. */
@@ -951,6 +957,12 @@ export interface CostReport {
   priceAsOf: string;
   /** The days of the report by engine, provider and model, each with its agents. */
   breakdown?: FuelBreakdownRow[];
+}
+/** A model with no price in the table or the bundled snapshot: estimated at the provider's highest price, and counted against a dollar budget only once confirmed. */
+export interface UnpricedEstimate {
+  model: string;
+  usd: number;
+  confirmed: boolean;
 }
 /** One row of the use by engine, provider and model (an old ledger line says `unknown`). */
 export interface FuelBreakdownRow {
@@ -967,6 +979,8 @@ export interface FuelBreakdownRow {
   free: boolean;
   /** Claude Code with a claude.ai plan quota in the room: this use counts against the plan. Everything else is API or another provider. */
   claudePlan: boolean;
+  /** The model has no price in the table or the snapshot: `usd` is an estimate at the provider's highest price. */
+  estimated?: boolean;
   agents: Record<string, { tokens: number; usd: number; unpriced: number }>;
 }
 export interface CostView {
@@ -985,6 +999,8 @@ export interface CostView {
   breakdown?: Record<FuelWindow, FuelBreakdownRow[]>;
   /** The gauges of the engine and provider budgets, by `engine:<name>` / `provider:<name>`. */
   groups?: Record<string, CostGauge>;
+  /** Models estimated at the provider's highest price, and whether each is counted against the budgets. */
+  unpricedEstimates?: UnpricedEstimate[];
 }
 
 /** The history of triggers (docs/features/triggers.md): what fired by itself or came in from outside. `uplink` is a webhook delivery, `telegram` an update read by long polling, `schedule` a Launch Window run, `docking` a hand-off to or a call from a station. */
@@ -2074,7 +2090,7 @@ export interface PropellantRequest {
   room?: FuelLimits;
   agents?: Record<string, FuelLimits>;
   /** Dollar budgets; same rules as the limits. */
-  budget?: { room?: Budget; agents?: Record<string, Budget>; /** Engine name (claude, pi, opencode) to its budget: the use of that engine; Redline holds only its agents. An empty budget clears it. */ engines?: Record<string, Budget>; /** Provider name (anthropic, opencode, openai) to its budget; Redline holds the agents whose latest reply used it. */ providers?: Record<string, Budget>; /** Mission id to dollars in all, or null to clear. */ missions?: Record<string, number | null>; /** Docking link id to dollars on that one linked task, or null to clear: held at the cap, never a Redline of the room or an agent. */ links?: Record<string, number | null> };
+  budget?: { /** Models with no price that count against the dollar budgets (the Director's confirmation); replaces the list, `[]` clears it. */ confirmUnpriced?: string[]; room?: Budget; agents?: Record<string, Budget>; /** Engine name (claude, pi, opencode) to its budget: the use of that engine; Redline holds only its agents. An empty budget clears it. */ engines?: Record<string, Budget>; /** Provider name (anthropic, opencode, openai) to its budget; Redline holds the agents whose latest reply used it. */ providers?: Record<string, Budget>; /** Mission id to dollars in all, or null to clear. */ missions?: Record<string, number | null>; /** Docking link id to dollars on that one linked task, or null to clear: held at the cap, never a Redline of the room or an agent. */ links?: Record<string, number | null> };
 }
 /** POST /api/schedules. */
 export interface ScheduleRequest {

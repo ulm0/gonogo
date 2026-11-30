@@ -57,6 +57,7 @@ export function listProblems(entries, serverModules) {
     'package/dist/shared/livery.js',
     'package/dist/shared/longtext.js',
     'package/dist/shared/prices.js',
+    'package/dist/shared/litellm-prices.js',
     'package/dist/shared/features.js',
     'package/dist/shared/registry.js',
     'package/dist/client/index.html',
@@ -69,7 +70,7 @@ export function listProblems(entries, serverModules) {
     /^package\/package\.json$/,
     /^package\/README\.md$/,
     /^package\/licen[cs]e(\.[^/]+)?$/i,
-    /^package\/dist\/shared\/(protocol|positions|fuel|controls|cron|details|diff|layout|livery|longtext|prices|features|registry)\.js$/,
+    /^package\/dist\/shared\/(protocol|positions|fuel|controls|cron|details|diff|layout|livery|longtext|prices|litellm-prices|features|registry)\.js$/,
     /^package\/dist\/client\/.+/,
   ];
   for (const e of entries) {

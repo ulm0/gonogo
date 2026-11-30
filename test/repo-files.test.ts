@@ -434,6 +434,7 @@ describe('scripts/check-pack.mjs file list', () => {
     'package/dist/shared/livery.js',
     'package/dist/shared/longtext.js',
     'package/dist/shared/prices.js',
+    'package/dist/shared/litellm-prices.js',
     'package/dist/shared/features.js',
     'package/dist/shared/registry.js',
     'package/dist/client/index.html',
