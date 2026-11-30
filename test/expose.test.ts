@@ -135,11 +135,25 @@ describe('the public URL and the start-up rules', () => {
     // the lock and the account file were released each time
     // a wide bind in a container with no Docker socket to ask: unknown, so refused (heuristics row 2), and the message says how to fix it
     await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true, containerInspect: async () => { throw new Error('no socket'); } })).rejects.toThrow(/cannot tell who reaches its published ports.*mount the Docker socket.*GONOGO_PUBLISHED=local/s);
+    // the Director's word does not override a fact: Docker says 0.0.0.0, so GONOGO_PUBLISHED=local is ignored and the start is refused as wide
+    await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: [], inContainer: true, containerInspect: async () => ({ HostConfig: { PortBindings: { '7777/tcp': [{ HostIp: '' }] } } }), env: { ...base.env, GONOGO_PUBLISHED: 'local' } })).rejects.toThrow(/published ports are open to other machines/);
     // and the way out works: the Director says the ports are loopback-only, gonogo starts and logs it
     sup = await startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true, containerInspect: async () => { throw new Error('no socket'); }, env: { ...base.env, GONOGO_PUBLISHED: 'local' } });
     expect(sup.port).toBeGreaterThan(0);
     await sup.stop();
     sup = undefined;
+    // past the start: the Director said only this machine reaches the port, so the gateway peer is not NAT and the first setup is offered; without his word it is refused
+    const setupPage = async (env: Record<string, string>): Promise<number> => {
+      const s = await startSupervisor({ ...base, host: '127.0.0.1', allowedHosts: [], inContainer: true, gateway: '127.0.0.1', containerInspect: async () => { throw new Error('no socket'); }, env: { ...base.env, ...env } });
+      try {
+        await s.whenReady(15_000);
+        return (await fetch(`http://127.0.0.1:${s.port}/setup`)).status;
+      } finally {
+        await s.stop();
+      }
+    };
+    expect(await setupPage({ GONOGO_PUBLISHED: 'local' })).toBe(200);
+    expect(await setupPage({})).toBe(403);
     sup = await startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: false, ...{ exposureCheck: false } });
     expect(sup.port).toBeGreaterThan(0);
   });

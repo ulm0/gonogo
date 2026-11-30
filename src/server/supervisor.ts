@@ -206,6 +206,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   // one supervisor per home; the lock is released by stop() (and by the process ending, for the stale-pid rule)
   const releaseLock = acquireSupervisorLock(options.home);
   let inspected: unknown = null;
+  let publishedLocal = false;
   let directorToken: string | null = null;
   const children = new Map<string, Child>();
   const alertsWaiting: string[] = [];
@@ -261,10 +262,13 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     }
     // in a container: who can reach the published ports is a fact Docker knows (row 2 of docs/heuristics-review.md); read it once, here and for the gateway below
     if (options.inContainer === true) inspected = await (options.containerInspect ?? (() => inspectSelf(socketCall(options.env.GONOGO_DOCKER_SOCKET || SOCKET_PATH), options.env.HOSTNAME || osHostname())))().catch(() => null);
-    // the Director's own word, for a container that cannot be asked (no Docker socket, or nothing published because a proxy container reaches it)
-    const said = options.inContainer === true && options.env.GONOGO_PUBLISHED === 'local';
-    const seen = options.inContainer === true ? (said ? ({ kind: 'local' } as const) : containerExposure(inspected)) : undefined;
-    if (said) log.warn('exposure: GONOGO_PUBLISHED=local: the Director says the published ports are reachable from this machine only (or only through his proxy); gonogo did not check');
+    // the Director's own word counts only where Docker cannot say (no socket, or nothing published): a fact Docker reports is never overridden
+    const asked = options.inContainer === true ? containerExposure(inspected) : undefined;
+    const said = options.env.GONOGO_PUBLISHED === 'local';
+    publishedLocal = asked?.kind === 'unknown' && said;
+    const seen = publishedLocal ? ({ kind: 'local' } as const) : asked;
+    if (publishedLocal) log.warn('exposure: GONOGO_PUBLISHED=local: the Director says the published ports are reachable from this machine only (or only through his proxy); gonogo did not check');
+    else if (asked !== undefined && said) log.warn(`exposure: GONOGO_PUBLISHED=local ignored: Docker says ${asked.kind === 'host' ? 'the host network' : asked.kind === 'local' ? 'loopback only' : `bindings ${(asked.bindings ?? []).join(', ')}`}`);
     if (seen !== undefined) log.info(`exposure: bindings ${seen.kind === 'host' ? 'none (host network)' : seen.kind === 'local' ? 'loopback only' : (seen.bindings ?? []).length === 0 ? 'none' : (seen.bindings ?? []).join(', ')} (${inspected === null ? 'docker inspect unavailable: unknown' : 'from docker inspect'})`);
     // docs/expose-spec.md: gonogo does not start on a name other machines use until the login (and its second factor) stands behind it
     const problem = exposureProblem({ ...(seen === undefined ? {} : { containerExposure: seen }), pages: [...split.pages], hooks: [...split.hooks], bindHost: options.host, port: options.port, inContainer: options.inContainer === true, publicUrl, account: auth.state(), mfa: auth.mfa().enabled });
@@ -604,7 +608,8 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   // Row 1: in a container, the bridge gateway is every internet peer's address, so it counts as public. Only the host can reach loopback-only published ports: then it stays what it says.
   let natGateway: string | null = options.inContainer === true ? (options.gateway ?? readGateway()) : null;
   if (natGateway !== null) {
-    if (inspected !== null && loopbackOnlyBindings(inspected)) natGateway = null;
+    // only this machine (or his proxy) reaches the port, by loopback bindings or by the Director's word where Docker cannot say
+    if ((inspected !== null && loopbackOnlyBindings(inspected)) || publishedLocal) natGateway = null;
     log.info(natGateway === null ? 'login: no gateway NAT to treat as public' : `login: peers from the container gateway ${natGateway} are treated as public (a Docker NAT hides the client); publish on 127.0.0.1, use https or --trusted-proxy ${natGateway} to change that`);
   }
   /** Requests that came in on the local socket. */
@@ -773,6 +778,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       hooks: [...split.hooks],
       requestHost: localReqs.has(req) ? '127.0.0.1' : req.headers.host,
       requestHttps: proxied || (req.socket as { encrypted?: boolean }).encrypted === true,
+      publishedAsserted: publishedLocal,
       dockerSocketMounted: options.inContainer === true && existsSync(options.env.GONOGO_DOCKER_SOCKET || SOCKET_PATH),
       trustedProxies: options.trustedProxies ?? [],
       keys: auth.keys().map((k) => ({ id: k.id, name: k.name, scope: k.scope, remote: k.remote, created: k.created, expires: k.expires })),

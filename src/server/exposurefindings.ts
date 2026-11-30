@@ -40,6 +40,8 @@ export interface FindingsInput {
   requestHost: string | undefined;
   requestHttps: boolean;
   dockerSocketMounted: boolean;
+  /** GONOGO_PUBLISHED=local is in effect (Docker could not say): the Director's word, not checked. */
+  publishedAsserted?: boolean;
   /** The addresses --trusted-proxy believes. */
   trustedProxies: readonly string[];
   /** The API keys: names and times, never the secret. */
@@ -74,6 +76,9 @@ export function findingsOf(input: FindingsInput): Finding[] {
   const beyond = (!input.inContainer && !LOOPBACK_BIND.includes(input.bindHost)) || input.pages.some((name) => hostClass(name) !== 'loopback') || reachedBeyondLoopback;
   if (!hasLogin && beyond) {
     add('no-login', 'high', 'Anyone who can reach this address can open gonogo: there is no login yet.', 'Set up the login: open gonogo from this machine or your local network and choose a name and a password.', String(input.accountEpoch));
+  }
+  if (input.publishedAsserted === true && !hasLogin) {
+    add('published-unchecked', 'medium', 'Unchecked: you said (GONOGO_PUBLISHED=local) that this container\'s ports are reachable from this machine only, or only through your proxy. gonogo cannot see them, and there is no login yet.', 'Set up the login, or mount the Docker socket so gonogo can read the port bindings itself.');
   }
   if (reachedBeyondLoopback && !input.requestHttps) {
     add('plain-http', 'medium', 'You are on plain http: the password and the token travel in the clear on this network.', 'On a network you trust that is acceptable. For anything wider, use a name with https (see Exposing gonogo safely).', input.requestHost ?? '');

@@ -13,6 +13,12 @@ const base: FindingsInput = { account: 'account', accountEpoch: 0, roomModes: []
 const ids = (input: Partial<FindingsInput>): string[] => findingsOf({ ...base, ...input }).map((f) => f.kind);
 
 describe('findingsOf', () => {
+  it('GONOGO_PUBLISHED=local with no account is flagged as unchecked, and is gone once the login exists', () => {
+    expect(ids({ account: 'fresh', inContainer: true, bindHost: '0.0.0.0', publishedAsserted: true })).toContain('published-unchecked');
+    expect(ids({ account: 'account', inContainer: true, bindHost: '0.0.0.0', publishedAsserted: true })).not.toContain('published-unchecked');
+    expect(ids({ account: 'fresh', inContainer: true, bindHost: '0.0.0.0' })).not.toContain('published-unchecked');
+  });
+
   it('has nothing to say about a login on this machine', () => {
     expect(ids({})).toEqual([]);
     expect(ids({ account: 'fresh' })).toEqual([]); // no login, but nothing reaches it beyond this machine
