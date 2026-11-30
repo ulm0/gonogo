@@ -37,11 +37,13 @@ import { isPushPath, pushApi } from './pushhttp.js';
 import { addRoom, updateRoom, loadRooms, recordMainHome, roomText, MAIN_ROOM, removeRoom, removeSupervisorFile, RoomsError, roomHome, validRoomId, writeSupervisorFile } from './rooms.js';
 import type { RoomEntry } from './rooms.js';
 import { exposureProblem, parsePublicUrl } from './exposure.js';
-import { isIpLiteralHost, splitAllowed } from './hosts.js';
+import { isIpLiteralHost, splitAllowed, trustedProxyProblem } from './hosts.js';
 import { forbiddenHostText } from './forbiddenhost.js';
 import { dismiss as dismissFinding, findingsOf, readDismissed } from './exposurefindings.js';
 import type { Finding } from './exposurefindings.js';
-import { SOCKET_PATH } from './dockerupdate.js';
+import { inspectSelf, SOCKET_PATH, socketCall } from './dockerupdate.js';
+import { hostname as osHostname } from 'node:os';
+import { loopbackOnlyBindings, readGateway } from './gateway.js';
 import { hostName } from './web.js';
 
 const DIRECTOR_TOKEN_FILE = 'token';
@@ -103,6 +105,8 @@ export interface SupervisorOptions {
   exposureCheck?: boolean;
   /** Inside a container the wildcard bind is normal and says nothing about exposure. */
   inContainer?: boolean;
+  /** The container's default gateway (tests); read from /proc/net/route when not given. */
+  gateway?: string | null;
   /** The command that starts a gonogo: [node, entry]. */
   command: string[];
   env: NodeJS.ProcessEnv;
@@ -193,6 +197,10 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   if (typeof split === 'string') throw new Error(split);
   const publicUrl = options.publicUrl === undefined ? null : parsePublicUrl(options.publicUrl);
   if (typeof publicUrl === 'string') throw new Error(publicUrl);
+  for (const address of options.trustedProxies ?? []) {
+    const problem = trustedProxyProblem(address);
+    if (problem !== null) throw new Error(`--trusted-proxy ${problem}`);
+  }
   // one supervisor per home; the lock is released by stop() (and by the process ending, for the stale-pid rule)
   const releaseLock = acquireSupervisorLock(options.home);
   let directorToken: string | null = null;
@@ -583,6 +591,14 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     return name !== null && (['127.0.0.1', 'localhost', '::1'].includes(name) || allowedNames.has(name) || isIpLiteralHost(header));
   };
 
+  // Row 1: in a container, the bridge gateway is every internet peer's address, so it counts as public. Only the host can reach loopback-only published ports: then it stays what it says.
+  let natGateway: string | null = options.inContainer === true ? (options.gateway ?? readGateway()) : null;
+  if (natGateway !== null) {
+    const hostname = options.env.HOSTNAME || osHostname();
+    const inspected = await inspectSelf(socketCall(options.env.GONOGO_DOCKER_SOCKET || SOCKET_PATH), hostname).catch(() => null);
+    if (inspected !== null && loopbackOnlyBindings(inspected)) natGateway = null;
+    log.info(natGateway === null ? 'login: no gateway NAT to treat as public' : `login: peers from the container gateway ${natGateway} are treated as public (a Docker NAT hides the client); publish on 127.0.0.1, use https or --trusted-proxy ${natGateway} to change that`);
+  }
   /** Requests that came in on the local socket. */
   const localReqs = new WeakSet<http.IncomingMessage>();
   const authHttp = createAuthHttp({
@@ -595,6 +611,8 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     devices: createDevices({ auth, now: options.now ?? Date.now, alert: tell, notice }),
     ...(options.trustedProxies === undefined ? {} : { trustedProxies: options.trustedProxies }),
     ...(options.clientIpHeader === undefined ? {} : { clientIpHeader: options.clientIpHeader }),
+    ...(natGateway === null ? {} : { natGateway }),
+    note: notice,
     exposure: { pages: [...split.pages], hooks: [...split.hooks], publicUrl: publicUrl === null ? null : publicUrl.origin },
     log: log.child('login'),
   });

@@ -69,6 +69,13 @@ export function isIpLiteralHost(header: string | undefined): boolean {
   return range === 'loopback' || range === 'private';
 }
 
+/** Row 19: a trusted proxy is matched by exact address, so a range matches nothing, and a public address is not a proxy in front of this machine. Null when fine. */
+export function trustedProxyProblem(address: string): string | null {
+  if (isIP(address) === 0) return `"${address.slice(0, 80)}" is not an IP address (a range matches nothing: list each address)`;
+  if (hostIpRange(isIP(address) === 6 ? `[${address}]` : address) === 'public') return `"${address}" is a public address (a reverse proxy in front of gonogo is on a private or loopback one)`;
+  return null;
+}
+
 export interface AllowedHosts {
   /** Hosts that serve the page (and everything else). */
   pages: Set<string>;

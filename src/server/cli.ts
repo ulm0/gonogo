@@ -115,7 +115,7 @@ import { createEgressSettings } from './egresssettings.js';
 import { runKnowledgeCli } from './knowledgecli.js';
 import { doorTable } from './door.js';
 import { isIP } from 'node:net';
-import { splitAllowed } from './hosts.js';
+import { splitAllowed, trustedProxyProblem } from './hosts.js';
 import { parsePublicUrl } from './exposure.js';
 import { MANAGERS, realHost, serviceControl, serviceInstall, serviceStatus, serviceUninstall, type Manager, type ServiceOptions } from './service.js';
 import { cachedLatest, createRollout, installKind, installNote, isNewer, updateCheckOff, updateCommand, updateText } from './rollout.js';
@@ -338,8 +338,10 @@ function parseService(rest: readonly string[]): ParsedArgs {
         if (typeof checked === 'string') return { kind: 'error', message: `--allow-host: ${checked}` };
         options.allowedHosts = [...(options.allowedHosts ?? []), ...names];
       } else if (flag === '--trusted-proxy') {
-        const bad = splitList(value).find((address) => isIP(address) === 0);
-        if (bad !== undefined) return { kind: 'error', message: `--trusted-proxy "${bad.slice(0, 80)}" is not an IP address` };
+        for (const address of splitList(value)) {
+          const problem = trustedProxyProblem(address);
+          if (problem !== null) return { kind: 'error', message: `--trusted-proxy ${problem}` };
+        }
         options.trustedProxies = [...(options.trustedProxies ?? []), ...splitList(value)];
       } else if (flag === '--public-url') {
         const parsed = parsePublicUrl(value);

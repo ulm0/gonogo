@@ -439,6 +439,10 @@ export interface Who {
   cls: HostClass;
   /** The `gonogo-device` cookie value, when the request had one. */
   device?: string;
+  /** The peer was the container's gateway (a Docker NAT): the real client is unknown, so the class is public. */
+  natted?: boolean;
+  /** The trusted proxy the address was forwarded by. */
+  proxy?: string;
 }
 
 export type LoginResult =

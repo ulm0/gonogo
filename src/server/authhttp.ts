@@ -56,6 +56,13 @@ export interface AuthHttpOptions {
   clientIpHeader?: string;
   /** Where the page is for people outside, and the names that serve it: shown in the Director's own view of the login. */
   exposure?: { pages: readonly string[]; hooks: readonly string[]; publicUrl: string | null };
+  /**
+   * Row 1: the address of the container's default gateway. Behind a Docker bridge's NAT every internet peer is that address, so a peer equal to it (and not a trusted proxy) is public.
+   * Null: no gateway, or the published ports are loopback-only (only the host reaches them), so it stays what its address says.
+   */
+  natGateway?: string | null;
+  /** A line for the Black Box and the Downlink: who logged in, in server words (the class, the client address, the proxy; never a name or a password). */
+  note?(text: string): void;
   log?: Logger;
 }
 
@@ -122,6 +129,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
   const { auth, local } = options;
   const log = options.log ?? nullLogger;
   const trusted = new Set(options.trustedProxies ?? []);
+  const warnedNoHeader = new Set<string>();
 
   /**
    * Local means BOTH the Host the request names AND the address it came from are local (loopback or private): a Host header is whatever the sender
@@ -141,6 +149,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
   const whoOf = (req: IncomingMessage): Who => {
     const peer = local.has(req) ? 'socket' : stripMapped(req.socket.remoteAddress ?? 'unknown');
     let address = peer;
+    const natted = options.natGateway != null && peer === options.natGateway && !trusted.has(peer);
     if (trusted.has(peer)) {
       // the rightmost forwarded address that is not one of our own proxies: the one the last trusted proxy saw
       const forwarded = String(req.headers[options.clientIpHeader ?? 'x-forwarded-for'] ?? '')
@@ -149,11 +158,17 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
         .filter((a) => a !== '');
       const real = [...forwarded].reverse().find((a) => !trusted.has(a));
       if (real !== undefined) address = real;
+      else if (forwarded.length === 0 && !warnedNoHeader.has(peer)) {
+        // the proxy did not say who the client is: every request through it looks like its own, and a login is judged by its address
+        warnedNoHeader.add(peer);
+        log.warn(`trusted proxy ${peer} sent no ${options.clientIpHeader ?? 'x-forwarded-for'} header: its requests are taken as its own address (is it forwarding the client address?)`);
+      }
     }
     const cookies = parseCookies(req.headers.cookie);
     // a user agent is shown on a page and put in an alert: no control character, no markup
     const agent = String(req.headers['user-agent'] ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>&"'`]/g, '?').slice(0, 200);
-    return { address, agent, cls: classOf(req, address, trusted.has(peer)), device: cookies[DEVICE_COOKIE] };
+    const cls: HostClass = natted ? 'public' : classOf(req, address, trusted.has(peer));
+    return { address, agent, cls, device: cookies[DEVICE_COOKIE], ...(natted ? { natted: true } : {}), ...(address !== peer ? { proxy: peer } : {}) };
   };
 
   const originOk = (req: IncomingMessage): boolean => {
@@ -272,6 +287,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
         return sendJson(res, 200, { ok: false, second: true, pending: result.pending });
       }
       if (result.ok) {
+        options.note?.(`login from ${who.cls}${who.natted === true ? ' (gateway NAT: treated public)' : ''}: client ${who.address}${who.proxy === undefined ? '' : ` via proxy ${who.proxy}`}`);
         const cookies = cookiesFor(who, result);
         if (asHtml) return redirect(res, '/', cookies);
         return sendJson(res, 200, { ok: true, user: result.user }, { 'Set-Cookie': cookies as unknown as string });
