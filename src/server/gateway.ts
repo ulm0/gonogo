@@ -28,3 +28,17 @@ export function readGateway(file = '/proc/net/route'): string | null {
     return null;
   }
 }
+
+/** Row 2: what `docker inspect` says about who can reach the published ports. host: no bindings to read (NetworkMode=host), the listen address decides. */
+export type ContainerExposure = { kind: 'local' | 'host'; bindings?: undefined } | { kind: 'wide' | 'unknown'; bindings: string[] };
+
+export function containerExposure(inspect: unknown): ContainerExposure {
+  const host = (inspect as { HostConfig?: { NetworkMode?: unknown } } | null)?.HostConfig?.NetworkMode;
+  if (host === 'host') return { kind: 'host' };
+  const ports = (inspect as { HostConfig?: { PortBindings?: Record<string, Array<{ HostIp?: unknown }> | null> } } | null)?.HostConfig?.PortBindings;
+  if (ports === undefined || ports === null || typeof ports !== 'object') return { kind: 'unknown', bindings: [] };
+  const bindings = Object.entries(ports).flatMap(([port, list]) => (list ?? []).map((b) => `${typeof b.HostIp === 'string' && b.HostIp !== '' ? b.HostIp : '0.0.0.0'}:${port}`));
+  // nothing published is not proof: another container on the network reaches it. Unknown means refuse, never local.
+  if (bindings.length === 0) return { kind: 'unknown', bindings };
+  return loopbackOnlyBindings(inspect) ? { kind: 'local' } : { kind: 'wide', bindings };
+}

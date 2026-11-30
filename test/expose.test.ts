@@ -115,6 +115,17 @@ describe('the public URL and the start-up rules', () => {
     expect(exposureProblem({ ...ok, bindHost: '127.0.0.1', account: 'fresh' })).toBeNull();
   });
 
+  it('heuristics row 2: in a container the published ports decide: loopback-only is fine, anything wider or unknown needs the login', () => {
+    const wide = { ...ok, bindHost: '0.0.0.0', account: 'fresh' as const, inContainer: true };
+    expect(exposureProblem({ ...wide, containerExposure: { kind: 'local' } })).toBeNull();
+    expect(exposureProblem({ ...wide, containerExposure: { kind: 'wide', bindings: ['0.0.0.0:7777/tcp'] } })).toMatch(/open to other machines \(0.0.0.0:7777\/tcp\).*set up the login.*127.0.0.1:7777:7777/s);
+    expect(exposureProblem({ ...wide, containerExposure: { kind: 'unknown', bindings: [] } })).toMatch(/cannot tell who reaches/);
+    expect(exposureProblem({ ...wide, containerExposure: { kind: 'host' } })).toMatch(/shares the host's network/);
+    // with the account, or a loopback bind, nothing is refused
+    expect(exposureProblem({ ...wide, account: 'account', containerExposure: { kind: 'wide', bindings: [] } })).toBeNull();
+    expect(exposureProblem({ ...wide, bindHost: '127.0.0.1', containerExposure: { kind: 'unknown', bindings: [] } })).toBeNull();
+  });
+
   it('the supervisor refuses to start on these and holds nothing after it: a second start works', async () => {
     const base = { home, host: '127.0.0.1', port: 0, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 };
     await expect(startSupervisor({ ...base, allowedHosts: ['gonogo.example.com'], publicUrl: 'https://gonogo.example.com' })).rejects.toThrow(/public page address, but the login is not set up/);
@@ -122,7 +133,9 @@ describe('the public URL and the start-up rules', () => {
     await expect(startSupervisor({ ...base, allowedHosts: ['a b'] })).rejects.toThrow(/not a host name/);
     await expect(startSupervisor({ ...base, allowedHosts: [], publicUrl: 'nonsense' })).rejects.toThrow(/not a URL/);
     // the lock and the account file were released each time
-    sup = await startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true });
+    // a wide bind in a container with no Docker socket to ask: unknown, so refused (heuristics row 2), and the message says how to fix it
+    await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true, containerInspect: async () => { throw new Error('no socket'); } })).rejects.toThrow(/cannot tell who reaches its published ports.*set up the login.*publish the port on 127.0.0.1 only/s);
+    sup = await startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: false, ...{ exposureCheck: false } });
     expect(sup.port).toBeGreaterThan(0);
   });
 });
@@ -414,7 +427,7 @@ describe('the Director\'s own container still starts (RETRO 7)', () => {
     for (const name of settings.allowedHosts) expect(hostClass(name), name).toBe('private');
     expect(exposureProblem({ pages: [...settings.allowedHosts], hooks: [], bindHost: settings.host, port: settings.port, inContainer: true, publicUrl: null, account: 'fresh', mfa: false })).toBeNull();
     // and the real start, on a free port (7777 may be taken here)
-    sup = await startSupervisor({ home, host: settings.host, port: 0, allowedHosts: settings.allowedHosts, inContainer: true, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
+    sup = await startSupervisor({ home, host: settings.host, port: 0, allowedHosts: settings.allowedHosts, inContainer: true, containerInspect: async () => ({ HostConfig: { PortBindings: { '7777/tcp': [{ HostIp: '127.0.0.1' }] } } }), command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
     expect(sup.port).toBeGreaterThan(0);
     // outside a container the same bind with no account is the refusal the CHANGELOG describes
     await sup.stop();
@@ -423,7 +436,7 @@ describe('the Director\'s own container still starts (RETRO 7)', () => {
   });
 
   it('every private name answers the page on the real front port in that config', async () => {
-    sup = await startSupervisor({ home, host: '0.0.0.0', port: 0, allowedHosts: ['zimaos', 'zimaos.local', '192.168.86.28', '192.168.86.67'], inContainer: true, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
+    sup = await startSupervisor({ home, host: '0.0.0.0', port: 0, allowedHosts: ['zimaos', 'zimaos.local', '192.168.86.28', '192.168.86.67'], inContainer: true, containerInspect: async () => ({ HostConfig: { PortBindings: { '7777/tcp': [{ HostIp: '127.0.0.1' }] } } }), command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
     await sup.whenReady(15_000);
     for (const host of ['zimaos', 'zimaos.local:7777', '192.168.86.28', '192.168.86.67:7777']) {
       const status = await new Promise<number>((resolve, reject) => {

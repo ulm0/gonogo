@@ -288,13 +288,13 @@ describe('setup, login and the session cookie', () => {
   });
 
   it('heuristics row 1: a peer that is the container gateway is public (a Docker NAT hides the client): first setup is refused from it; another gateway leaves the peer as its address says', async () => {
-    await boot({ inContainer: true, gateway: '127.0.0.1' });
+    await boot({ inContainer: true, gateway: '127.0.0.1', containerInspect: async () => { throw new Error('no socket'); } });
     const res = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), host: `127.0.0.1:${sup.port}` }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
     expect(res.status).toBe(403);
   });
 
   it('heuristics row 1 (control): with another gateway the same peer sets up as before', async () => {
-    await boot({ inContainer: true, gateway: '172.17.0.1' });
+    await boot({ inContainer: true, gateway: '172.17.0.1', containerInspect: async () => { throw new Error('no socket'); } });
     const cookies = await setUp();
     expect(Object.keys(cookies)).not.toContain(SESSION_COOKIE_PUBLIC);
   });

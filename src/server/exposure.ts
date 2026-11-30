@@ -34,6 +34,8 @@ export interface ExposureInput {
   publicUrl: { origin: string; host: string } | null;
   account: AccountState;
   mfa: boolean;
+  /** In a container: who can reach the published ports (docker inspect). Not given: the old rule, the wildcard bind is normal in a container. */
+  containerExposure?: { kind: 'local' | 'host' | 'wide' | 'unknown'; bindings?: string[] };
 }
 
 const LOOPBACK_BIND = ['127.0.0.1', '::1', 'localhost'];
@@ -69,6 +71,15 @@ export function exposureProblem(input: ExposureInput): string | null {
   // a bind that other machines can reach, outside a container (where the wildcard bind is normal), needs the login
   if (!input.inContainer && !LOOPBACK_BIND.includes(input.bindHost) && input.account !== 'account') {
     return `gonogo would listen on ${input.bindHost}, which other machines can reach, and the login is not set up. ${wayOut({ ...input, inContainer: false }, `--host ${input.bindHost}`)}`;
+  }
+  // in a container the wildcard bind is normal, but published to every interface (or not knowable) it is as open as outside one
+  const seen = input.containerExposure;
+  if (input.inContainer && seen !== undefined && input.account !== 'account' && !LOOPBACK_BIND.includes(input.bindHost)) {
+    const open = seen.kind === 'wide' || seen.kind === 'unknown' || (seen.kind === 'host' && !LOOPBACK_BIND.includes(input.bindHost));
+    if (open) {
+      const why = seen.kind === 'wide' ? `its published ports are open to other machines (${(seen.bindings ?? []).join(', ')})` : seen.kind === 'unknown' ? 'gonogo cannot tell who reaches its published ports (no Docker socket, or nothing published)' : `it shares the host's network`;
+      return `gonogo listens on ${input.bindHost} in this container, ${why}, and the login is not set up. To fix it, either set up the login (start it once with the port published on 127.0.0.1 only, open http://127.0.0.1:<the published port>/ and make the account and the second factor), or publish the port on 127.0.0.1 only (-p 127.0.0.1:${input.port === 0 ? '7777' : input.port}:${input.port === 0 ? '7777' : input.port}, or the same in compose).`;
+    }
   }
   return null;
 }
