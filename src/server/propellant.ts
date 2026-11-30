@@ -379,17 +379,17 @@ export function createPropellant(options: PropellantOptions): Propellant {
   };
 
   /**
-   * One ledger line at the current prices. `known` is a real price (your rows, the built-in ones, the snapshot); `guess` is the estimate for a model with no price
-   * anywhere, at the provider's highest price. `shown` is both, for the page. `usd` is what a budget counts on its own: the known part plus the guess of a model
-   * the Director has not confirmed. A line with no model at all is unpriced tokens.
+   * One ledger line at the current prices. `known` is a real price (your rows, the built-in ones, the snapshot); `open` is the estimate for a model with no price
+   * anywhere, at the provider's highest price. `shown` is both, for the page. `usd` is what a budget counts on its own: both. A line with no model at all is
+   * unpriced tokens.
    */
   const priced = (e: FuelEntry, table: Record<string, ModelPrice>): { usd: number; known: number; open: number; shown: number; unpriced: number } => {
     const found = resolvePrice(table, e.model, e.provider);
     if (found === null) return { usd: 0, known: 0, open: 0, shown: 0, unpriced: e.tokens };
     const dollars = costOf({ i: e.i ?? 0, cw: e.cw ?? 0, o: e.o ?? 0, cr: e.cr ?? 0 }, found.price);
     if (found.kind !== 'highest') return { usd: dollars, known: dollars, open: 0, shown: dollars, unpriced: 0 };
-    const open = saved.confirmed.includes(e.model ?? '') ? 0 : dollars;
-    return { usd: open, known: 0, open, shown: dollars, unpriced: 0 };
+    // confirmed or not, the guess counts where gonogo has no real figure to put in its place (costGauge): an engine that reports no total keeps it
+    return { usd: dollars, known: 0, open: dollars, shown: dollars, unpriced: 0 };
   };
 
   /** Claude Code's reported dollars (reported.ts) per agent in a rolling window. Read at most every 2 s: the sessions are summed, not cheap. */
@@ -415,8 +415,8 @@ export function createPropellant(options: PropellantOptions): Propellant {
   };
 
   /**
-   * The dollars a BUDGET counts, per window. For an agent: its known prices, plus the estimate for a model with no price (not confirmed); BUT when Claude Code
-   * reported a total for it, that total stands in for the estimate: the agent counts the larger of its known prices and the reported figure (a wrong or missing
+   * The dollars a BUDGET counts, per window. For an agent: its known prices, plus the estimate for a model with no price; BUT when Claude Code
+   * reported a total for it, that total stands in for the estimate (this is what "confirm" counts at): the agent counts the larger of its known prices and the reported figure (a wrong or missing
    * price cannot hide spend, and a guess does not trip a cap that Claude's own number says is not reached). The room is the sum of its agents; an engine or provider
    * group has no reported figure. `estimated` is the part of `usd` that is such a guess.
    */
@@ -458,15 +458,16 @@ export function createPropellant(options: PropellantOptions): Propellant {
     return { usd, unpriced, budget: { ...budget }, ...(FUEL_WINDOWS.some((w) => estimated[w] > 0) ? { estimated } : {}) };
   };
 
-  /** The models with no price anywhere that an agent (or the room) used in a window and that the Director has not confirmed. */
-  const openModels = (agent: string | null, w: FuelWindow, table: Record<string, ModelPrice>): string[] => {
+  /** The models with no price anywhere that an agent (or the room) used in a window, and which of them the Director confirmed. */
+  const openModels = (agent: string | null, w: FuelWindow, table: Record<string, ModelPrice>): { all: string[]; unconfirmed: string[] } => {
     const t = now();
     const out = new Set<string>();
     for (const e of entries) {
       if ((agent !== null && e.agent !== agent) || t - e.at >= WINDOW_MS[w] || e.model === undefined) continue;
-      if (resolvePrice(table, e.model, e.provider)?.kind === 'highest' && !saved.confirmed.includes(e.model)) out.add(e.model);
+      if (resolvePrice(table, e.model, e.provider)?.kind === 'highest') out.add(e.model);
     }
-    return [...out].sort();
+    const all = [...out].sort();
+    return { all, unconfirmed: all.filter((m) => !saved.confirmed.includes(m)) };
   };
 
   const dayKey = (at: number): string => {
@@ -670,8 +671,13 @@ export function createPropellant(options: PropellantOptions): Propellant {
   /** Why a dollar budget is over: the plain sentence, or, when only an estimate for a model with no price reaches it, the one that asks the Director what to do. */
   const costReason = (scope: string | null, over: { window: FuelWindow; spent: number; limit: number; guess: boolean }, table: Record<string, ModelPrice>): string => {
     if (!over.guess) return `${scope === null ? 'room out of propellant: the room' : `out of propellant: ${scope}`} spent ${moneyText(over.spent)} of ${moneyText(over.limit)} in ${WINDOW_LABEL[over.window]}`;
-    const models = openModels(scope, over.window, table).join(', ');
-    return `${scope === null ? 'the room ' : ''}stopped at your ${moneyText(over.limit)} cap on an estimate: ${models} ${models.includes(',') ? 'have' : 'has'} no price. Confirm (count it at the reported total) or raise the cap.`;
+    const { all, unconfirmed } = openModels(scope, over.window, table);
+    const who = scope === null ? 'the room ' : '';
+    const names = (unconfirmed.length > 0 ? unconfirmed : all).join(', ');
+    const verb = names.includes(',') ? 'have' : 'has';
+    // confirmed already, and still over: there is no reported total to count it at (an engine that reports none, or no report yet), so only a price or a higher cap helps
+    if (unconfirmed.length === 0) return `${who}stopped at your ${moneyText(over.limit)} cap on an estimate: ${names} ${verb} no price and no reported total to count it at. Add a price or raise the cap.`;
+    return `${who}stopped at your ${moneyText(over.limit)} cap on an estimate: ${names} ${verb} no price. Confirm (count it at the reported total) or raise the cap.`;
   };
 
   /** Every scope with a budget and its share spent per window. */

@@ -94,18 +94,26 @@ describe('budgets and the unpriced estimate', () => {
     const over = p.over('ana');
     expect(over).toMatchObject({ scope: 'agent' });
     expect(over?.reason).toBe('stopped at your $0.50 cap on an estimate: gpt-99-mystery has no price. Confirm (count it at the reported total) or raise the cap.');
-    // confirmed: its guess is no longer counted (it is counted at the reported total, which is none here), so the cap does not trip; remembered across a restart
+    // confirmed, but ana has no reported total to count it at (an engine that reports none, or no report yet): the guess keeps counting, the cap still trips,
+    // and the sentence now says that only a price or a higher cap helps
     await p.setBudget({ confirmUnpriced: ['gpt-99-mystery'] });
-    expect(p.over('ana')).toBeNull();
-    expect(p.view().cost.agents.ana?.estimated).toBeUndefined();
+    expect(p.over('ana')).toMatchObject({ scope: 'agent' });
+    expect(p.over('ana')?.reason).toBe('stopped at your $0.50 cap on an estimate: gpt-99-mystery has no price and no reported total to count it at. Add a price or raise the cap.');
+    expect(p.view().cost.agents.ana?.estimated?.day).toBeCloseTo(row!.usd, 6);
     expect(p.view().cost.unpricedEstimates?.[0]?.confirmed).toBe(true);
+    // the confirmation is remembered across a restart, and the cap still holds
     await p.close();
     const again = await make();
-    expect(again.over('ana')).toBeNull();
-    // taking the confirmation back brings the trip back
-    await again.setBudget({ confirmUnpriced: [] });
-    expect(again.over('ana')).toMatchObject({ scope: 'agent' });
+    expect(again.over('ana')?.reason).toMatch(/no reported total to count it at/);
+    // a price row replaces the guess for good: no estimate, no trip
+    await again.close();
+    const priced = createPropellant({ dir: join(root, 'home'), projectsRoot: join(root, 'projects'), now: () => NOW, log: quiet, prices: () => mergePrices({ 'gpt-99-mystery': { input: 0.1, output: 0.1, cacheWrite: 0.1, cacheRead: 0.1 } }) });
+    made.push(priced);
+    await priced.load();
+    expect(priced.over('ana')).toBeNull();
+    expect(priced.view().cost.unpricedEstimates).toEqual([]);
   });
+
 
   it('a cap that REAL prices reach says so plainly, not as an estimate', async () => {
     const p = await make();
