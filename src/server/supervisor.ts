@@ -43,7 +43,7 @@ import { dismiss as dismissFinding, findingsOf, readDismissed } from './exposure
 import type { Finding } from './exposurefindings.js';
 import { inspectSelf, SOCKET_PATH, socketCall } from './dockerupdate.js';
 import { hostname as osHostname } from 'node:os';
-import { loopbackOnlyBindings, readGateway } from './gateway.js';
+import { containerExposure, loopbackOnlyBindings, readGateway } from './gateway.js';
 import { hostName } from './web.js';
 
 const DIRECTOR_TOKEN_FILE = 'token';
@@ -105,6 +105,8 @@ export interface SupervisorOptions {
   exposureCheck?: boolean;
   /** Inside a container the wildcard bind is normal and says nothing about exposure. */
   inContainer?: boolean;
+  /** `docker inspect` of this container (tests); the Docker socket is asked when not given. */
+  containerInspect?: () => Promise<unknown>;
   /** The container's default gateway (tests); read from /proc/net/route when not given. */
   gateway?: string | null;
   /** The command that starts a gonogo: [node, entry]. */
@@ -203,6 +205,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   }
   // one supervisor per home; the lock is released by stop() (and by the process ending, for the stale-pid rule)
   const releaseLock = acquireSupervisorLock(options.home);
+  let inspected: unknown = null;
   let directorToken: string | null = null;
   const children = new Map<string, Child>();
   const alertsWaiting: string[] = [];
@@ -256,8 +259,12 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       rmSync(join(options.home, DIRECTOR_TOKEN_FILE), { force: true });
       rmSync(join(options.home, 'rooms-token'), { force: true });
     }
+    // in a container: who can reach the published ports is a fact Docker knows (row 2 of docs/heuristics-review.md); read it once, here and for the gateway below
+    if (options.inContainer === true) inspected = await (options.containerInspect ?? (() => inspectSelf(socketCall(options.env.GONOGO_DOCKER_SOCKET || SOCKET_PATH), options.env.HOSTNAME || osHostname())))().catch(() => null);
+    const seen = options.inContainer === true ? containerExposure(inspected) : undefined;
+    if (seen !== undefined) log.info(`exposure: bindings ${seen.kind === 'host' ? 'none (host network)' : seen.kind === 'local' ? 'loopback only' : (seen.bindings ?? []).length === 0 ? 'none' : (seen.bindings ?? []).join(', ')} (${inspected === null ? 'docker inspect unavailable: unknown' : 'from docker inspect'})`);
     // docs/expose-spec.md: gonogo does not start on a name other machines use until the login (and its second factor) stands behind it
-    const problem = exposureProblem({ pages: [...split.pages], hooks: [...split.hooks], bindHost: options.host, port: options.port, inContainer: options.inContainer === true, publicUrl, account: auth.state(), mfa: auth.mfa().enabled });
+    const problem = exposureProblem({ ...(seen === undefined ? {} : { containerExposure: seen }), pages: [...split.pages], hooks: [...split.hooks], bindHost: options.host, port: options.port, inContainer: options.inContainer === true, publicUrl, account: auth.state(), mfa: auth.mfa().enabled });
     if (problem !== null && options.exposureCheck !== false) {
       auth.close();
       throw new Error(problem);
@@ -594,8 +601,6 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   // Row 1: in a container, the bridge gateway is every internet peer's address, so it counts as public. Only the host can reach loopback-only published ports: then it stays what it says.
   let natGateway: string | null = options.inContainer === true ? (options.gateway ?? readGateway()) : null;
   if (natGateway !== null) {
-    const hostname = options.env.HOSTNAME || osHostname();
-    const inspected = await inspectSelf(socketCall(options.env.GONOGO_DOCKER_SOCKET || SOCKET_PATH), hostname).catch(() => null);
     if (inspected !== null && loopbackOnlyBindings(inspected)) natGateway = null;
     log.info(natGateway === null ? 'login: no gateway NAT to treat as public' : `login: peers from the container gateway ${natGateway} are treated as public (a Docker NAT hides the client); publish on 127.0.0.1, use https or --trusted-proxy ${natGateway} to change that`);
   }

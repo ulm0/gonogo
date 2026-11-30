@@ -2,7 +2,7 @@
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { createAuthHttp } from '../src/server/authhttp.js';
-import { defaultGateway, loopbackOnlyBindings } from '../src/server/gateway.js';
+import { containerExposure, defaultGateway, loopbackOnlyBindings } from '../src/server/gateway.js';
 import { trustedProxyProblem } from '../src/server/hosts.js';
 
 const ROUTE = 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\neth0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\neth0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n';
@@ -77,5 +77,20 @@ describe('row 19: the trusted proxy', () => {
     const who = h.whoOf({ headers: { host: 'nas.local', 'x-forwarded-for': '192.168.1.9' }, socket: { remoteAddress: '10.0.0.2' } } as unknown as IncomingMessage);
     expect(who.address).toBe('192.168.1.9');
     expect(who.proxy).toBe('10.0.0.2');
+  });
+});
+
+describe('row 2: containerExposure reads docker inspect', () => {
+  const bind = (...ips: string[]) => ({ HostConfig: { NetworkMode: 'bridge', PortBindings: { '7777/tcp': ips.map((HostIp) => ({ HostIp })) } } });
+  it('loopback only is local; an empty HostIp or 0.0.0.0 is wide (every interface)', () => {
+    expect(containerExposure(bind('127.0.0.1'))).toEqual({ kind: 'local' });
+    expect(containerExposure(bind(''))).toEqual({ kind: 'wide', bindings: ['0.0.0.0:7777/tcp'] });
+    expect(containerExposure(bind('127.0.0.1', '0.0.0.0'))).toMatchObject({ kind: 'wide' });
+  });
+  it('host network has no bindings to read; a failed inspect or nothing published is unknown, never local', () => {
+    expect(containerExposure({ HostConfig: { NetworkMode: 'host' } })).toEqual({ kind: 'host' });
+    expect(containerExposure(null)).toMatchObject({ kind: 'unknown' });
+    expect(containerExposure({ HostConfig: { PortBindings: {} } })).toMatchObject({ kind: 'unknown' });
+    expect(containerExposure({})).toMatchObject({ kind: 'unknown' });
   });
 });
