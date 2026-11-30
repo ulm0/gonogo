@@ -472,6 +472,8 @@ const committed = [
   'README.md',
   'CHANGELOG.md',
   'CONTRIBUTING.md',
+  'AGENTS.md',
+  'CLAUDE.md',
   'Dockerfile',
   '.dockerignore',
   'compose.yaml',
