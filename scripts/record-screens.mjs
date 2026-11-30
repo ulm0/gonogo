@@ -22,6 +22,8 @@ const version = execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim
 const out = join(process.cwd(), 'test', 'fixtures', 'screens', `claude-${version}`);
 mkdirSync(out, { recursive: true });
 
+// The welcome box of a signed-in claude shows the account's email and organisation: nobody's account details go into the repo.
+const redact = (row) => row.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<redacted>').replace(/^(.*\b(?:Organization|Org|organization)\b.*)$/i, '<redacted: organisation line>').replace(/(Welcome back,?\s+)[^!\n│]+/i, '$1<redacted>');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function run(name, { keys = [], useCreds = false, seed = false }) {
@@ -47,9 +49,9 @@ async function run(name, { keys = [], useCreds = false, seed = false }) {
       await quiet();
     }
     const rows = [];
-    for (let y = 0; y < ROWS; y += 1) rows.push(term.buffer.active.getLine(y)?.translateToString(true) ?? '');
+    for (let y = 0; y < ROWS; y += 1) rows.push(redact(term.buffer.active.getLine(y)?.translateToString(true) ?? ''));
     writeFileSync(join(out, `${name}.json`), `${JSON.stringify({ engine: 'claude', version, cols: COLS, recorded: 'real', scenario: name, rows }, null, 1)}\n`);
-    console.log(`${name}: ${rows.filter((r) => r.trim() !== '').length} rows`);
+    console.log(`${name}: ${rows.filter((r) => r.trim() !== '').length} rows. READ the file before you commit it: the script redacts emails, an organisation line and the welcome name, and nothing else.`);
     pty.kill();
   } finally {
     rmSync(config, { recursive: true, force: true });

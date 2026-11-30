@@ -340,6 +340,8 @@ interface Rec {
   title: TitleInfo | null;
   /** The last OSC 7501 report (a hint: see ProgramStatus). */
   status: ProgramStatus | null;
+  /** When the last answer to an OSC 7501 probe was written. */
+  probeReplyAt: number | null;
   ready: boolean;
   /** The process is gone (set by the first line of the exit handling). */
   exited: boolean;
@@ -444,8 +446,10 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
   /** OSC 7501: `?` is Claude Code asking whether this terminal reads its reports (answer it, the answer is the same fixed text); anything else is a report. */
   const onProgramStatus = (rec: Rec, data: string): boolean => {
     if (data.startsWith('?')) {
-      // fixed text, nothing of the agent's in it: the reply cannot be made to carry a message into its own input
-      if (rec.pty !== null && isLive(rec)) {
+      // fixed text, nothing of the agent's in it: the reply cannot be made to carry a message into its own input. At most one in PROBE_REPLY_MIN_MS, so a loop of probes cannot fill the input
+      const at = now();
+      if (rec.pty !== null && isLive(rec) && (rec.probeReplyAt === null || at - rec.probeReplyAt >= PROBE_REPLY_MIN_MS)) {
+        rec.probeReplyAt = at;
         try {
           rec.pty.write(`\x1b]${PROGRAM_STATUS_OSC};?\x07`);
         } catch (error) {
@@ -607,6 +611,7 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
       probe: null,
       title: null,
       status: null,
+      probeReplyAt: null,
       ready: false,
       exited: false,
       running: true,
@@ -837,6 +842,8 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
 
 /** The OSC number of the Program Status Protocol (Claude Code 2.1.295 or later). */
 export const PROGRAM_STATUS_OSC = 7501;
+/** The probe is answered once in this long per agent: Claude Code asks once at start. */
+const PROBE_REPLY_MIN_MS = 5_000;
 
 /**
  * One report: `state=working|idle|done|blocked|error[:app=claude-code][:id=..][:kind=permission|question|auth][:progress=..][:title=..][:msg=..]`.

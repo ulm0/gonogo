@@ -690,6 +690,15 @@ describe('terminal host with a real pty', () => {
       expect(host.title('a')).toMatchObject({ glyph: 'unknown', status: { state: 'working' } });
       await host.stop('a');
     });
+    it('a loop of probes is answered once: the replies cannot fill the agent\'s input', async () => {
+      const host = makeHost();
+      const probe = JSON.stringify(`${ESC}]7501;?${BEL}`);
+      const script = `process.stdin.setRawMode(true); process.stdin.resume(); let got = ''; process.stdin.on('data', (d) => { got += d.toString(); }); for (let i = 0; i < 20; i += 1) process.stdout.write(${probe}); setTimeout(() => { process.stdout.write('COUNT:' + (got.split('7501').length - 1) + ':END\\r\\n'); }, 600); setInterval(() => {}, 1000);`;
+      host.spawn('a', 1, nodeSpec(script));
+      await until(async () => (await textOf(host, 'a')).includes(':END'), 'the count');
+      expect(await textOf(host, 'a')).toContain('COUNT:1:END');
+      await host.stop('a');
+    });
     it('the probe ESC]7501;? is answered with the same fixed text on the pty, and a forged report text is never echoed', async () => {
       const host = makeHost();
       // the child asks, reads what the terminal types back, and prints what it got as a report of its own
