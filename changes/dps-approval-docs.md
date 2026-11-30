@@ -1,1 +1,0 @@
-- **Docs: your go to a docked station.** A section in Docking shows what the other station's agent sees when it trusts your approvals, when it does not, and when a go was used. What was not verified lists what only tests cover.
