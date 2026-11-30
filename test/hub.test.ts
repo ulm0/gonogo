@@ -80,6 +80,7 @@ import type {
   RosterFile,
   RunEntry,
   StartupSettings,
+  ProgramState,
   ScreenProbe,
   SendResult,
   SessionFlag,
@@ -190,6 +191,8 @@ interface Harness {
   exit(name: string, info?: Partial<ExitInfo>): void;
   setScreen(name: string, probe: Partial<ScreenProbe> | null): void;
   setTitle(name: string, glyph: TitleGlyph | null, since?: number, textSince?: number): void;
+  /** The OSC 7501 report the terminal gave (a hint the agent controls); null removes it. */
+  setStatus(name: string, state: ProgramState | null, kind?: 'permission' | 'question' | 'auth'): void;
   setOutput(name: string, bytes: number): void;
   frames(name: string): AgentView[];
   items(id: string): ActivityItem[];
@@ -486,6 +489,12 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     setTitle: (name, glyph, since, textSince) => {
       if (glyph === null) titles.set(name, null);
       else titles.set(name, { glyph, title: glyph === 'idle' ? '✳ Claude Code' : '◐ Claude Code', since: since ?? now, ...(textSince === undefined ? {} : { textSince }) });
+    },
+    setStatus: (name, state, kind) => {
+      const current = titles.has(name) ? titles.get(name) ?? null : { glyph: 'idle' as const, title: '✳ Claude Code', since: 0 };
+      const base = current ?? { glyph: 'unknown' as const, title: '', since: now };
+      const { status: _old, ...rest } = base;
+      titles.set(name, state === null ? rest : { ...rest, status: { state, ...(kind === undefined ? {} : { kind }), at: now, since: now } });
     },
     setOutput: (name, bytes) => void output.set(name, bytes),
     frames: (name) =>
@@ -1446,6 +1455,82 @@ describe('delivery to each recipient state (5.9)', () => {
     await h.advance(RECONCILE_TICK_MS);
     expect(h.typed).toHaveLength(1);
     expect(h.msg('m1').note).toBe(CONFIRMING);
+  });
+
+  describe('OSC 7501, a hint the agent controls (heuristics rows 5-9, 14)', () => {
+    it('a forged idle while a permission dialog is on screen keeps needs_you, and nothing is typed', async () => {
+      const h = await withAna();
+      h.hook('ana', 'PermissionRequest', PERMISSION_PAYLOAD);
+      expect(h.view('ana').state).toBe('needs_you');
+      h.setScreen('ana', { promptBox: false, dialog: 'permission' as never });
+      h.setStatus('ana', 'idle');
+      h.send('user', 'ana', 'hello');
+      await h.advance(DIRECTOR_STUCK_FORCE_MS * 2);
+      expect(h.view('ana').state).toBe('needs_you');
+      expect(h.typed).toHaveLength(0);
+      h.setStatus('ana', 'done');
+      await h.advance(DIRECTOR_STUCK_FORCE_MS * 2);
+      expect(h.view('ana').state).toBe('needs_you');
+      expect(h.typed).toHaveLength(0);
+    });
+    it('a blocked report holds the mail with its reason said as a guess, and is never forced past, however long it waits', async () => {
+      const h = await withAna();
+      h.setScreen('ana', { promptBox: true, dialog: null, promptText: '' });
+      h.setStatus('ana', 'blocked');
+      h.send('user', 'ana', 'hello');
+      await h.advance(DIRECTOR_STUCK_FORCE_MS * 3);
+      expect(h.typed).toHaveLength(0);
+      expect(h.msg('m1').note).toMatch(/not ready for input \(guessed: its terminal reports blocked\)/);
+      await h.advance(DIRECTOR_STUCK_ALERT_MS);
+      const told = h.notices.filter(([kind]) => kind === 'redline');
+      expect(told).toHaveLength(1);
+      expect(told[0]?.[1]).toMatch(/guessed: its terminal reports blocked/);
+      expect(h.audits.map(([, text]) => text)).toEqual([expect.stringMatching(/on a guess: its terminal reports blocked \(OSC 7501, a hint the agent controls\)/)]);
+      // its own newer report is what releases it
+      h.setStatus('ana', 'idle');
+      await h.advance(RECONCILE_TICK_MS);
+      expect(h.typed).toHaveLength(1);
+    });
+    it('a working report holds the mail like the working glyph, and goes stale the same way when the hooks say idle', async () => {
+      const h = await withAna();
+      h.setScreen('ana', { promptBox: true, dialog: null, promptText: '' });
+      h.setStatus('ana', 'working');
+      h.send('user', 'ana', 'hello');
+      await h.advance(DELIVERY_COALESCE_MS * 4);
+      expect(h.typed).toHaveLength(0);
+      await h.advance(TITLE_STALE_MS + RECONCILE_TICK_MS * 2);
+      expect(h.typed).toHaveLength(1);
+    });
+    it('idle and done never type by themselves: a screen with no box stays held', async () => {
+      const h = await withAna();
+      await h.hireRaw('ben');
+      h.setScreen('ana', { promptBox: false });
+      h.setStatus('ana', 'idle');
+      h.send('ben', 'ana', 'a request');
+      await h.advance(DIRECTOR_STUCK_FORCE_MS * 3);
+      expect(h.typed).toHaveLength(0);
+    });
+    it('StopFailure with a sign-in error holds the agent at needs_you with its reason from the hook; the screen and a report never clear it, a good turn does', async () => {
+      const h = await withAna();
+      h.hook('ana', 'StopFailure', { error: 'authentication_failed' });
+      expect(h.view('ana').state).toBe('needs_you');
+      expect(h.view('ana').needsReason).toMatch(/sign-in failed \(from StopFailure\)/);
+      h.setScreen('ana', { promptBox: true, dialog: null, promptText: '' });
+      h.setStatus('ana', 'idle');
+      await h.advance(NEEDS_YOU_CLEAR_MS * 6);
+      expect(h.view('ana').state).toBe('needs_you');
+      h.send('user', 'ana', 'hi');
+      await h.advance(DELIVERY_COALESCE_MS * 4);
+      expect(h.typed).toHaveLength(0);
+      expect(h.msg('m1').note).toBe("waiting: ana isn't signed in");
+      h.hook('ana', 'Stop');
+      expect(h.view('ana').state).not.toBe('needs_you');
+    });
+    it('another StopFailure error is an error, not a sign-in problem', async () => {
+      const h = await withAna();
+      h.hook('ana', 'StopFailure', { error: 'rate_limit' });
+      expect(h.view('ana').state).toBe('idle');
+    });
   });
 
   describe("the Director's message and a screen that is not ready (t110)", () => {

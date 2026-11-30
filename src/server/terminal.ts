@@ -10,6 +10,7 @@ import { spawn as ptySpawn } from '@lydell/node-pty';
 import type { IPty } from '@lydell/node-pty';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import xtermHeadless from '@xterm/headless';
+import { PROGRAM_STATES } from '../shared/protocol.js';
 import type { Terminal as HeadlessTerminal } from '@xterm/headless';
 import type {
   Attachment,
@@ -17,6 +18,8 @@ import type {
   Logger,
   Provider,
   OutputListener,
+  ProgramState,
+  ProgramStatus,
   ScreenProbe,
   SpawnSpec,
   TerminalEvent,
@@ -335,6 +338,8 @@ interface Rec {
   version: number;
   probe: { version: number; value: ScreenProbe } | null;
   title: TitleInfo | null;
+  /** The last OSC 7501 report (a hint: see ProgramStatus). */
+  status: ProgramStatus | null;
   ready: boolean;
   /** The process is gone (set by the first line of the exit handling). */
   exited: boolean;
@@ -434,6 +439,27 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
     rec.pending -= 1;
     rec.version += 1;
     guarded('ready check', () => checkReady(rec));
+  };
+
+  /** OSC 7501: `?` is Claude Code asking whether this terminal reads its reports (answer it, the answer is the same fixed text); anything else is a report. */
+  const onProgramStatus = (rec: Rec, data: string): boolean => {
+    if (data.startsWith('?')) {
+      // fixed text, nothing of the agent's in it: the reply cannot be made to carry a message into its own input
+      if (rec.pty !== null && isLive(rec)) {
+        try {
+          rec.pty.write(`\x1b]${PROGRAM_STATUS_OSC};?\x07`);
+        } catch (error) {
+          log.debug(`status reply to ${rec.name} failed: ${errorMessage(error)}`);
+        }
+      }
+      return true;
+    }
+    const parsed = parseProgramStatus(data);
+    if (parsed === null) return true;
+    const at = now();
+    const previous = rec.status;
+    rec.status = { ...parsed, at, since: previous !== null && previous.state === parsed.state && previous.kind === parsed.kind ? previous.since : at };
+    return true;
   };
 
   const onTitle = (rec: Rec, title: string): void => {
@@ -580,6 +606,7 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
       version: 0,
       probe: null,
       title: null,
+      status: null,
       ready: false,
       exited: false,
       running: true,
@@ -592,6 +619,7 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
     };
     records.set(name, rec);
     mirror.onTitleChange((title) => guarded('title handler', () => onTitle(rec, title)));
+    mirror.parser.registerOscHandler(PROGRAM_STATUS_OSC, (data: string) => guarded('status handler', () => onProgramStatus(rec, data)) ?? true);
     pty.onData((data: string | Uint8Array) => guarded('data handler', () => onChunk(rec, data)));
     pty.onExit(({ exitCode, signal }) => guarded('exit handler', () => finishExit(rec, exitCode, signal ?? 0)));
     log.debug(`spawned ${name} generation ${generation} pid ${rec.pid} at ${cols}x${rows}`);
@@ -767,8 +795,12 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
   };
 
   const titleOf = (name: string): TitleInfo | null => {
-    const current = records.get(name)?.title;
-    return current ? { ...current } : null;
+    const rec = records.get(name);
+    const current = rec?.title;
+    const status = rec?.status ?? undefined;
+    if (current) return { ...current, ...(status === undefined ? {} : { status: { ...status } }) };
+    // a report with no window title yet: the glyph is unknown, the status is the whole news
+    return status === undefined ? null : { glyph: 'unknown', title: '', since: status.since, status: { ...status } };
   };
 
   const info = (name: string): TerminalInfo | null => {
@@ -801,4 +833,24 @@ export function createTerminalHost(options: TerminalHostOptions = {}): TerminalH
       };
     },
   };
+}
+
+/** The OSC number of the Program Status Protocol (Claude Code 2.1.295 or later). */
+export const PROGRAM_STATUS_OSC = 7501;
+
+/**
+ * One report: `state=working|idle|done|blocked|error[:app=claude-code][:id=..][:kind=permission|question|auth][:progress=..][:title=..][:msg=..]`.
+ * Null for anything that is not that (a forged or unknown text is dropped, never guessed at). Only the state and the kind are kept: the title and the message are text somebody wrote.
+ */
+export function parseProgramStatus(data: string): { state: ProgramState; kind?: 'permission' | 'question' | 'auth' } | null {
+  if (data.length > 2000) return null;
+  const fields = new Map<string, string>();
+  for (const part of data.split(':')) {
+    const at = part.indexOf('=');
+    if (at > 0 && !fields.has(part.slice(0, at))) fields.set(part.slice(0, at), part.slice(at + 1));
+  }
+  const state = fields.get('state');
+  if (state === undefined || !(PROGRAM_STATES as readonly string[]).includes(state)) return null;
+  const kind = fields.get('kind');
+  return { state: state as ProgramState, ...(kind === 'permission' || kind === 'question' || kind === 'auth' ? { kind } : {}) };
 }

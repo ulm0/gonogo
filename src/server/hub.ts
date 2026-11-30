@@ -153,6 +153,8 @@ import {
   SESSION_MISSING_TEXT,
   STARTUP_DIALOG_REASON,
   SIGNED_OUT_REASON,
+  STOP_FAILURE_AUTH_ERRORS,
+  STOP_FAILURE_AUTH_REASON,
   NO_MODEL_ROUTE_REASON,
   AUTH_REJECTED_REASON,
   STARTUP_READY_TIMEOUT_MS,
@@ -516,6 +518,10 @@ interface Rt {
   signedOut: boolean;
   /** The credential Claude Code has was refused: the same hold as no login, with its own words. */
   authRejected: boolean;
+  /** A StopFailure said the sign-in failed (a hook, not a screen): only a good turn (Stop) clears it, never a screen or a report. */
+  authError: string | null;
+  /** The report (OSC 7501) that was written to the Black Box as a guess, once per episode. */
+  reportLogged: string | null;
   /** opencode's screen says it has no model it may use ("Connect an integration" at start): held at needs_you until it is gone. */
   noModel: boolean;
   /** The last tool call (name and input) and how many times in a row it came, for the agent itself ('main') and for each subagent by its agent_id (docs/subagents-spec.md). */
@@ -637,6 +643,20 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
   }
 
+  /**
+   * What the terminal says about itself over OSC 7501, as a HINT that only makes gonogo more careful: `blocked` holds mail and is never forced past; `working` counts like the working glyph (and goes stale the same way).
+   * `idle` and `done` are never read: a process the agent runs can write them, so they never type, clear a dialog or needs_you, clear a sign-in problem, or fire, restart or hire.
+   */
+  function reportHold(rt: Rt, now: number): { why: string } | null {
+    const status = titleOf(rt)?.status;
+    if (status === undefined) return null;
+    // blocked holds until a newer report: a dialog gonogo's regexes do not know would take the Enter of a pointer, and an old report is no proof it is gone (a forged one pages the Director, who opens the console)
+    if (status.state === 'blocked') return { why: `its terminal reports blocked${status.kind === undefined ? '' : ` (${status.kind})`}` };
+    // a working report the hooks have long contradicted is a spinner left behind
+    if (status.state === 'working' && !(rt.state === 'idle' && now - rt.stateSince >= TITLE_STALE_MS && now - status.since >= TITLE_STALE_MS)) return { why: 'its terminal reports working' };
+    return null;
+  }
+
   function titleOf(rt: Rt): TitleInfo | null {
     try {
       return io.title(rt.record.name) ?? null;
@@ -721,6 +741,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       stuckLogged: null,
       signedOut: false,
       authRejected: false,
+      authError: null,
+      reportLogged: null,
       noModel: false,
       repeat: new Map(),
       toolFailAt: new Map(),
@@ -1045,7 +1067,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       case 'working':
         return `waiting: ${name} is working`;
       case 'needs_you':
-        return rt.authRejected ? `waiting: ${name}'s credential was rejected` : rt.signedOut ? `waiting: ${name} isn't signed in` : `waiting: ${name} needs you`;
+        return rt.authRejected ? `waiting: ${name}'s credential was rejected` : rt.signedOut || rt.authError !== null ? `waiting: ${name} isn't signed in` : `waiting: ${name} needs you`;
       case 'idle':
         return 'waiting: about to type the pointer';
       case 'starting':
@@ -1442,14 +1464,17 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       // and a title that is still changing is a spinner that is alive (another plugin's Stop hook can start a turn the hooks never announce): only one that has not changed its text for as long is stale
       const live = titleOf(rt);
       const glyph = live?.glyph === 'working' && rt.state === 'idle' && io.now() - rt.stateSince >= TITLE_STALE_MS && io.now() - (live.textSince ?? live.since) >= TITLE_STALE_MS ? 'stale' : live?.glyph;
-      if (!probe.promptBox || probe.dialog !== null || glyph === 'working') {
+      // the hint holds the mail like the glyph does, with its reason said as a guess; it is never a reason to type
+      const reported = reportHold(rt, io.now());
+      if (!probe.promptBox || probe.dialog !== null || glyph === 'working' || reported !== null) {
         // Nobody's mail waits unseen on a screen that shows nothing wrong, and the Director is told when his own words do: a screen gonogo cannot read (no prompt box where claude's input is) would hold them for ever.
         const first = queued(rt).find((record) => record.from === 'user');
         const waited = first === undefined ? 0 : io.now() - first.at;
         if (first !== undefined && waited >= DIRECTOR_STUCK_ALERT_MS && rt.stuckAlerted !== first.id) {
           rt.stuckAlerted = first.id;
-          const why = probe.dialog !== null ? `a ${probe.dialog} dialog is on its screen` : !probe.promptBox ? 'gonogo cannot see its input box' : 'its window title says it is working';
+          const why = probe.dialog !== null ? `a ${probe.dialog} dialog is on its screen` : !probe.promptBox ? 'gonogo cannot see its input box' : glyph === 'working' ? 'its window title says it is working' : `guessed: ${reported?.why ?? 'not ready'}`;
           log.warn(`the Director's message ${first.id} has waited ${Math.round(waited / 1000)} s for ${name}: ${why}`);
+          if (reported !== null && probe.dialog === null && probe.promptBox && glyph !== 'working') io.audit?.('audit', `held the Director's message ${first.id} for ${name} for ${Math.round(waited / 60_000)} min on a guess: ${reported.why} (OSC 7501, a hint the agent controls)`);
           io.notify?.('redline', `Your message to ${name} has waited ${Math.round(waited / 60_000)} min: ${why}. Open its terminal.`);
         }
         // Only the Director's own mail is forced, and only on a screen that shows nothing wrong: no dialog, no working glyph, and the hooks say idle. Another agent's mail never is: it waits for a screen gonogo can read, so that an Enter typed blind cannot answer a dialog (a process the agent runs can write what it likes to its terminal, so a state it reports is not enough either).
@@ -1459,9 +1484,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
           // which of the three checks failed, once per wait (the screen's own lines are not here: the probe is a summary, the pty host keeps the rest)
           log.warn(`mail for ${name} has waited ${Math.round((io.now() - oldest.at) / 1000)} s on a screen that is not ready: promptBox=${String(probe.promptBox)} dialog=${String(probe.dialog)} titleGlyph=${String(glyph)} state=${rt.state} screen=${String(probe.cols)}x${String(probe.rows)} promptText=${JSON.stringify((probe.promptText ?? '').slice(0, 80))}`);
         }
-        const force = oldest !== undefined && oldest.from === 'user' && io.now() - oldest.at >= DIRECTOR_STUCK_FORCE_MS && probe.dialog === null && probe.modal !== true && glyph !== 'working' && rt.state === 'idle';
+        const force = reported === null && oldest !== undefined && oldest.from === 'user' && io.now() - oldest.at >= DIRECTOR_STUCK_FORCE_MS && probe.dialog === null && probe.modal !== true && glyph !== 'working' && rt.state === 'idle';
         if (!force) {
-          setWaitNotes(rt, notReady);
+          setWaitNotes(rt, reported !== null && probe.promptBox && probe.dialog === null && glyph !== 'working' ? `${notReady} (guessed: ${reported.why})` : notReady);
           return;
         }
         log.warn(`typing the pointer for the Director's message into ${name} although no input box is on its screen (idle by its hooks for ${Math.round(waited / 1000)} s)`);
@@ -1618,6 +1643,12 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         break;
       case 'StopFailure':
         onStopFailure(rt);
+        // the hook names a sign-in problem: the Director's to fix; only a good turn (Stop) clears it, never a screen or a report
+        if (typeof payload.error === 'string' && (STOP_FAILURE_AUTH_ERRORS as readonly string[]).includes(payload.error)) {
+          rt.authError = payload.error;
+          setState(rt, 'needs_you', { kind: 'dialog', reason: STOP_FAILURE_AUTH_REASON });
+          log.warn(`${rt.record.name}: StopFailure ${payload.error}: held at needs_you`);
+        }
         // opencode with no credential for the model's provider (and its free models off): the Director's to fix, not a turn to retry
         if (isRecord(payload.error) && payload.error.type === 'provider.no-route') setState(rt, 'needs_you', { kind: 'dialog', reason: NO_MODEL_ROUTE_REASON });
         if (countRecent(rt.apiErrorAt, io.now(), REDLINE_API_ERROR_WINDOW_MS) >= REDLINE_API_ERRORS) {
@@ -1705,6 +1736,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
 
   function onStop(rt: Rt): HookReply {
     const now = io.now();
+    rt.authError = null;
     rt.trigger = null;
     redeliver(rt);
     // The state is written once, at the end, so a block never shows a transient idle.
@@ -1788,7 +1820,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       }
     } else if (rt.state === 'idle') {
       if (info?.glyph === 'working' && now - since >= TITLE_WORKING_CONFIRM_MS) setState(rt, 'working');
-    } else if (rt.state === 'needs_you' && rt.needsKind !== 'startup_dialog' && !rt.signedOut) {
+    } else if (rt.state === 'needs_you' && rt.needsKind !== 'startup_dialog' && !rt.signedOut && rt.authError === null) {
       if (probe && info && probe.promptBox && probe.dialog === null && info.glyph === 'idle') {
         // R2: the dialog was answered without a hook (denied, Esc). The title alone proves nothing, it shows the idle
         // glyph while a permission dialog is open; the screen says the dialog is gone.
