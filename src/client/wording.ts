@@ -55,12 +55,12 @@ export function displayName(name: string): string {
   return name === 'user' ? 'Director' : name;
 }
 
-const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working\)$/;
+const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working(?:, (\d+) with no hook for (\d+) min: stale)?\)$/;
 
 /** A note of the hub in the room's words; a note that is not listed is shown as it came. */
 export function plainActivityNote(note: string): string {
   const load = LOAD_LIMIT_NOTE.exec(note);
-  if (load !== null) return `waiting for Max Q: ${load[1]} of ${load[2]} agents working`;
+  if (load !== null) return `waiting for Max Q: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
   return note;
 }
 

@@ -3034,6 +3034,8 @@ export interface HubIo {
   forget?(name: string): void;
   /** To every connected browser. */
   emit(event: HubEvent): void;
+  /** A fresh per-pointer token (`p7f3a1`) that the typed pointer carries and its UserPromptSubmit must show. Optional for fakes: none, no token. */
+  nonce?(): string;
   /** Downlink: something the Director should see (a Redline trip, a T-minus result), one line. Optional for fakes. */
   notify?(kind: DownlinkEventKind, text: string, ref?: DownlinkRef): void;
   /** The Black Box: a decision the server made on a guess (a forced pointer), in server words: names, ids and counts, never a message's text. Optional for fakes. */

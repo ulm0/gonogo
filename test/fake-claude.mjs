@@ -53,7 +53,7 @@ const ALLOWED_TOOLS = [
   'mcp__gonogo__fire_agent',
 ];
 const PERMISSION_MODES = ['default', 'acceptEdits', 'auto', 'bypassPermissions'];
-const POINTER_RE = /^gonogo: (\d+) new messages? from (.+)\. Call read_messages\.$/;
+const POINTER_RE = /^gonogo: (\d+) new messages? from (.+)\. Call read_messages\.(?: \[p[0-9a-f]{6}\])?$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Claude Code ignores the 9th consecutive Stop block (the count resets on a tool call). */
 const STOP_BLOCK_CAP = 8;
