@@ -157,6 +157,8 @@ interface Harness {
   metered: Array<{ name: string; generation: number; transcriptPath: string }>;
   /** What the hub told the Downlink: kind and text. */
   notices: Array<[string, string]>;
+  /** What the hub told the Black Box. */
+  audits: Array<[string, string]>;
   spawns: SpawnRequest[];
   /** The directories the hub asked the Clean Room check about. */
   cleanRoomChecks: string[];
@@ -229,6 +231,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
   const pressed: Array<{ name: string; generation: number; data: string }> = [];
   const metered: Array<{ name: string; generation: number; transcriptPath: string }> = [];
   const notices: Array<[string, string]> = [];
+  const audits: Array<[string, string]> = [];
   const spawns: SpawnRequest[] = [];
   const cleanRoomChecks: string[] = [];
   const cleanRoomFlavorsAsked: string[] = [];
@@ -378,6 +381,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
   if (options.saveHolds) io.saveHolds = options.saveHolds;
   io.meter = (name, generation, transcriptPath) => void metered.push({ name, generation, transcriptPath });
   io.notify = (kind, text) => void notices.push([kind, text]);
+  io.audit = (kind, text) => void audits.push([kind, text]);
   if (options.startup) io.startup = () => options.startup as StartupSettings;
   if (options.runSet !== undefined) io.runSet = () => options.runSet ?? null;
   if (options.marks) io.markRun = (name, running, working) => void options.marks?.push([name, running, working]);
@@ -420,6 +424,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     pressed,
     metered,
     notices,
+    audits,
     spawns,
     cleanRoomChecks,
     cleanRoomFlavorsAsked,
@@ -1454,6 +1459,26 @@ describe('delivery to each recipient state (5.9)', () => {
       expect(h.typed).toHaveLength(1);
       expect(h.notices.filter(([kind]) => kind === 'redline')).toEqual([]);
       expect(h.warnings.filter((w) => /has waited \d+ s on a screen that is not ready: promptBox=false dialog=null/.test(w))).toHaveLength(1);
+      // a forced type is a guess that decided something: the Black Box says so, in server words
+      expect(h.audits).toEqual([['audit', expect.stringMatching(/^forced the pointer for the Director's message m\d+ into ana: no input box on its screen, no dialog, idle by its hooks, waited \d+ s$/)]]);
+    });
+    it('only the Director\'s mail is forced: another agent\'s mail on a screen with no input box waits however long, and the Black Box says nothing', async () => {
+      const h = await withAna();
+      await h.hire('ben');
+      h.setScreen('ana', { promptBox: false });
+      h.send('ben', 'ana', 'a request');
+      await h.advance(DIRECTOR_STUCK_FORCE_MS * 3);
+      expect(h.typed).toHaveLength(0);
+      expect(h.audits).toEqual([]);
+      // the Director\'s words behind it are not forced past it either (the oldest decides), and he is told
+      h.send('user', 'ana', 'hello');
+      await h.advance(DIRECTOR_STUCK_ALERT_MS + DIRECTOR_STUCK_FORCE_MS);
+      expect(h.typed).toHaveLength(0);
+      expect(h.notices.filter(([kind]) => kind === 'redline').length).toBeGreaterThan(0);
+      // a box that shows up types both
+      h.setScreen('ana', { promptBox: true });
+      await h.advance(RECONCILE_TICK_MS);
+      expect(h.typed).toHaveLength(1);
     });
     it('a dialog or a working title is never forced; the Director is told once, with the reason, and it types when the screen is ready', async () => {
       const h = await withAna();
@@ -1552,14 +1577,15 @@ describe('delivery to each recipient state (5.9)', () => {
       await h.advance(DIRECTOR_STUCK_FORCE_MS * 3);
       expect(h.typed).toHaveLength(0);
     });
-    it('a message from an agent is typed after the same wait, but nobody is alerted', async () => {
+    it('a message from an agent is never typed blind (only the Director\'s is forced), and nobody is alerted', async () => {
       const h = await withAna();
       await h.hireRaw('bob');
       h.setScreen('ana', { promptBox: false });
       h.send('bob', 'ana');
       await h.advance(DIRECTOR_STUCK_FORCE_MS + RECONCILE_TICK_MS * 2);
-      expect(h.typed).toHaveLength(1);
+      expect(h.typed).toHaveLength(0);
       expect(h.notices).toEqual([]);
+      expect(h.audits).toEqual([]);
     });
   });
 

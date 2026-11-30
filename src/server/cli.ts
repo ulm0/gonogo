@@ -1132,6 +1132,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         push.send(pushEventOfHub(event));
       },
       notify: tell,
+      audit,
       log: log.child('hub'),
     };
     const hubInstance = createHub(io, { maxHops: Number(fromFiles('maxHops') ?? maxHops), bossDir: () => projectFolder.get().dir, maxWorking: filesWorking() === undefined ? maxWorking : (filesWorking() as number | null), redline, defaultEngine: () => modelDefaults.engine() });
