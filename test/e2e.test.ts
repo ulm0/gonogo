@@ -2479,7 +2479,9 @@ describe('end to end with the stand-in agent', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://registry.npmjs.org/@ulm0%2Fgonogo/latest');
     expect(calls[0]?.init?.headers).toEqual({ accept: 'application/json' });
-    expect(JSON.parse(readFileSync(join(on.home, 'rollout.json'), 'utf8'))).toMatchObject({ version: 1, latest: '99.1.0' });
+    // the state has the answer before the file is written (rollout.ts sets latest, then saves): wait for the file itself
+    const saved = await waitFor(() => (existsSync(join(on.home, 'rollout.json')) ? readFileSync(join(on.home, 'rollout.json'), 'utf8') : null), 5000, 'rollout.json');
+    expect(JSON.parse(saved)).toMatchObject({ version: 1, latest: '99.1.0' });
     expect(statSync(join(on.home, 'rollout.json')).mode & 0o777).toBe(0o600);
     // update from the page: no update runs without an install it can update; a wrong version is a 400; nothing was installed
     // (a container or a git checkout, whichever this test runs in: neither can be updated here)
