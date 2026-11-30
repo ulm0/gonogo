@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import type { IncomingHttpHeaders } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DOCK_ROUTES, createDocking, lanAddresses, pinStationName, publicUrl, signCall, stationName } from '../src/server/docking.js';
 import { createSettings } from '../src/server/settings.js';
 import { readDeliverable, readDeliverables, readOffer } from '../src/server/links.js';
@@ -1677,6 +1677,8 @@ describe('links: the core', () => {
     await settle();
     expect(b.docking.linkViews()[0]).toMatchObject({ waiting: 1 });
     expect(b.docking.view().docks[0]).toMatchObject({ waiting: 1 });
+    // the outbox is written after links.json and nobody awaits it (links.ts save): wait for the file itself
+    await vi.waitFor(() => expect(existsSync(join(b.dir, 'dock-outbox.json'))).toBe(true), { timeout: 5000 });
     expect(JSON.parse(readFileSync(join(b.dir, 'dock-outbox.json'), 'utf8'))).toMatchObject({ version: 1 });
     expect(statSync(join(b.dir, 'dock-outbox.json')).mode & 0o777).toBe(0o600);
     // a restart of b: the file is read again
