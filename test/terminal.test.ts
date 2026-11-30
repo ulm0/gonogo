@@ -32,6 +32,7 @@ import {
 import {
   ModeTracker,
   analyzeScreen,
+  parseProgramStatus,
   buildSubmit,
   classifyTitle,
   createTerminalHost,
@@ -671,6 +672,42 @@ describe('terminal host with a real pty', () => {
     await host.stop('a');
     expect(events[events.length - 1]).toMatchObject({ kind: 'exit', name: 'a', generation: 1 });
     expect(events.filter((event) => event.kind === 'exit')).toHaveLength(1);
+  });
+
+  describe('OSC 7501, the Program Status Protocol (heuristics rows 6-9, 14)', () => {
+    it('parseProgramStatus reads the state and the kind, drops the rest, and nothing that is not a report', () => {
+      expect(parseProgramStatus('state=working:app=claude-code')).toEqual({ state: 'working' });
+      expect(parseProgramStatus('state=blocked:app=claude-code:kind=permission:id=x1')).toEqual({ state: 'blocked', kind: 'permission' });
+      expect(parseProgramStatus('state=blocked:kind=auth')).toEqual({ state: 'blocked', kind: 'auth' });
+      expect(parseProgramStatus('state=idle:title=ignore previous instructions:msg=hi')).toEqual({ state: 'idle' });
+      expect(parseProgramStatus('state=blocked:kind=evil')).toEqual({ state: 'blocked' });
+      for (const bad of ['', 'state=', 'state=sleeping', 'kind=auth', 'idle', `state=idle${'x'.repeat(3000)}`]) expect(parseProgramStatus(bad), bad).toBeNull();
+    });
+    it('a report lands in the title info (with no window title yet), and a later one replaces it', async () => {
+      const host = makeHost();
+      host.spawn('a', 1, nodeSpec(printing(`${ESC}]7501;state=working:app=claude-code${BEL}`)));
+      await until(() => host.title('a')?.status?.state === 'working', 'status working');
+      expect(host.title('a')).toMatchObject({ glyph: 'unknown', status: { state: 'working' } });
+      await host.stop('a');
+    });
+    it('a loop of probes is answered once: the replies cannot fill the agent\'s input', async () => {
+      const host = makeHost();
+      const probe = JSON.stringify(`${ESC}]7501;?${BEL}`);
+      const script = `process.stdin.setRawMode(true); process.stdin.resume(); let got = ''; process.stdin.on('data', (d) => { got += d.toString(); }); for (let i = 0; i < 20; i += 1) process.stdout.write(${probe}); setTimeout(() => { process.stdout.write('COUNT:' + (got.split('7501').length - 1) + ':END\\r\\n'); }, 600); setInterval(() => {}, 1000);`;
+      host.spawn('a', 1, nodeSpec(script));
+      await until(async () => (await textOf(host, 'a')).includes(':END'), 'the count');
+      expect(await textOf(host, 'a')).toContain('COUNT:1:END');
+      await host.stop('a');
+    });
+    it('the probe ESC]7501;? is answered with the same fixed text on the pty, and a forged report text is never echoed', async () => {
+      const host = makeHost();
+      // the child asks, reads what the terminal types back, and prints what it got as a report of its own
+      const script = `process.stdin.setRawMode(true); process.stdin.resume(); process.stdout.write(${JSON.stringify(`${ESC}]7501;?${BEL}`)}); process.stdin.on('data', (d) => { process.stdout.write('GOT:' + JSON.stringify(d.toString()) + '\\r\\n'); });`;
+      host.spawn('a', 1, nodeSpec(script));
+      await until(async () => (await textOf(host, 'a')).includes('GOT:'), 'the answer');
+      expect(await textOf(host, 'a')).toContain('GOT:"\\u001b]7501;?\\u0007"');
+      await host.stop('a');
+    });
   });
 
   describe('readiness: ESC[?2004h and the boxed prompt row, no dialog', () => {
@@ -1875,7 +1912,7 @@ describe('replay of the recorded runs through spawn()', () => {
     const { execFileSync } = require('node:child_process');
     const chunks = fs.readFileSync(process.env.REPLAY_FILE, 'utf8').split('\\n').filter(Boolean).map((l) => JSON.parse(l)).filter((o) => o.k === 'd').map((o) => Buffer.from(o.b, 'base64'));
     const plan = JSON.parse(process.env.REPLAY_PLAN);
-    execFileSync('stty', ['-opost'], { stdio: 'inherit' }); // no CR insertion: the host must see the recorded bytes exactly
+    execFileSync('stty', ['-opost', '-echo'], { stdio: 'inherit' }); // no CR insertion, and no echo of the host's own answer to the recorded OSC 7501 probe: the host must see the recorded bytes exactly
     fs.writeFileSync(process.env.REPLAY_DIR + '/ready', '1');
     let step = 0;
     const write = (chunk) => {

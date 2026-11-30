@@ -2677,7 +2677,23 @@ export interface ScreenProbe {
   /** opencode (2.4.1) says "No provider selected" or shows "Connect an integration": it has no model it may use. Absent from an older pty host. */
   noModel?: boolean;
 }
+/**
+ * What Claude Code says about itself over OSC 7501 ("Program Status Protocol", terminal-config docs): a HINT from the agent's own terminal, which any process the agent runs can forge.
+ * It may make gonogo more careful (hold mail, ask the Director), and never less: it never alone types, clears a dialog or needs_you, clears signed-out, or fires, restarts or hires.
+ */
+export const PROGRAM_STATES = ['working', 'idle', 'done', 'blocked', 'error'] as const;
+export type ProgramState = (typeof PROGRAM_STATES)[number];
+export interface ProgramStatus {
+  state: ProgramState;
+  /** With `blocked`: permission, question or auth; absent when a dialog is open without a kind. */
+  kind?: 'permission' | 'question' | 'auth';
+  /** ms epoch of the last report, and of the last change of state. */
+  at: number;
+  since: number;
+}
 export interface TitleInfo {
+  /** The OSC 7501 report, when Claude Code sent one (see ProgramStatus: a hint, not a fact). Absent from an older pty host. */
+  status?: ProgramStatus;
   glyph: TitleGlyph;
   /** Whole window title as set by OSC 0/2 ("✳ Claude Code"). */
   title: string;

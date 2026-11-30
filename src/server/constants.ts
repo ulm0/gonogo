@@ -321,6 +321,9 @@ export const AUTH_REJECTED_PATTERN = 'authentication rejected|authentication_err
 export const AUTH_REJECTED_REASON = 'Claude Code rejected its credential: check the token (or run /login)';
 /** opencode found no model it may use (provider.no-route): its provider has no credential for this agent, and gonogo keeps its free models off unless one was chosen. */
 export const NO_MODEL_ROUTE_REASON = "opencode has no usable model: give this agent its model provider's key (its Keys or the room's, such as ANTHROPIC_API_KEY), or pick an opencode/ model; it does not fall back to a free model on its own";
+/** StopFailure.error values that mean the credential is the problem (Claude Code hooks reference): the Director's to fix, not a turn to retry. */
+export const STOP_FAILURE_AUTH_ERRORS = ['authentication_failed', 'oauth_org_not_allowed', 'account_on_hold', 'cloud_credential_error'] as const;
+export const STOP_FAILURE_AUTH_REASON = "Claude Code says its sign-in failed (from StopFailure): open this console and run /login (or set the credential)";
 export const SIGNED_OUT_REASON = "Claude Code isn't signed in: open this console and run /login (or set the credential)";
 /** needs_you reason when a dialog is on screen but no PermissionRequest hook announced it. */
 export const SCREEN_DIALOG_REASON = 'a dialog is waiting in the terminal: answer it there';
