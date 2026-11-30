@@ -297,8 +297,29 @@ describe('setup, login and the session cookie', () => {
     await boot({ inContainer: true, gateway: '127.0.0.1' });
     const page = await call('GET', '/setup', { host: 'localhost:7777' });
     expect(page.status).toBe(403);
-    expect(page.text).toContain('sees this browser as the Docker gateway');
-    expect(page.text).toContain('-p 127.0.0.1:7777:7777');
+    expect(page.text).toContain('sees this browser as the Docker gateway (127.0.0.1)');
+    expect(page.text).toContain('--trusted-proxy 127.0.0.1');
+    expect(page.text).toContain('gonogo auth setup');
+  });
+
+  it('heuristics row 1: a natted, socketless container with no account: setup is refused from the browser, and each way out in the note works', async () => {
+    // way out 1: the gateway is listed as a trusted proxy, so the browser'"'"'s own address counts and the first setup is offered
+    await boot({ inContainer: true, gateway: '127.0.0.1', trustedProxies: ['127.0.0.1'] });
+    expect((await call('GET', '/setup', { host: '127.0.0.1:7777', 'x-forwarded-for': '192.168.1.9' })).status).toBe(200);
+    await sup.stop();
+    stopped = true;
+    // way out 2: the CLI makes the account over the local socket, with no flag
+    await boot({ inContainer: true, gateway: '127.0.0.1' });
+    expect((await call('POST', '/api/auth/setup', { ...FORM, ...origin(), host: `127.0.0.1:${sup.port}` }, form({ token: setupToken(), user: 'director', password: PASSWORD }))).status).toBe(403);
+    const out: string[] = [];
+    const err: string[] = [];
+    const io = { out: (x: string) => void out.push(x), err: (x: string) => void err.push(x), readLine: async () => PASSWORD };
+    expect(await authCommand(['setup', 'director'], home, io), err.join('')).toBe(0);
+    expect(out.join('')).toContain('account director made');
+    expect((await call('GET', '/api/auth/status', {})).status).toBeLessThan(500);
+    // the account exists now: a second setup is refused, and the setup token is gone
+    expect(await authCommand(['setup', 'other'], home, io)).toBe(1);
+    stopped = false;
   });
 
   it('heuristics row 1 (control): with another gateway the same peer sets up as before', async () => {

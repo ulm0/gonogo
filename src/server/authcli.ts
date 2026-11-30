@@ -2,6 +2,7 @@
  * `gonogo auth ...` (docs/login-spec.md): the account from the command line.
  *
  *   gonogo auth reset [--home <dir>]                          empty the account (offline write; a running gonogo notices and alerts)
+ *   gonogo auth setup <name> [--home <dir>]                   make the first account (the password on stdin), over the local socket: no browser, no flag
  *   gonogo auth status [--home <dir>]                         whether an account exists, over the local socket
  *   gonogo auth key add <name> [--scope read|act|full] [--expires 90d] [--remote]
  *   gonogo auth key list | gonogo auth key revoke <id>
@@ -11,11 +12,12 @@
  * and nothing is typed on a command line that `ps` could show.
  */
 import http from 'node:http';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { resetAuthFiles } from './auth.js';
+import { resetAuthFiles, SETUP_TOKEN_FILE } from './auth.js';
 
 export const AUTH_USAGE = `Usage: gonogo auth reset [--home <dir>]
+       gonogo auth setup <name> [--home <dir>]     (the password is read from standard input)
        gonogo auth status [--home <dir>]
        gonogo auth key add <name> [--scope read|act|full] [--expires 90d] [--remote] [--home <dir>]
        gonogo auth key list [--home <dir>]
@@ -24,6 +26,8 @@ export const AUTH_USAGE = `Usage: gonogo auth reset [--home <dir>]
 
   reset     empties the account: every session and key ends, login is off until a new account is set up with the new setup token,
             which is written to <home>/setup-token and is not printed
+  setup     makes the first account over the local socket, with the setup token read from <home>/setup-token (the file permissions are the credential). Use it when the page
+            refuses setup (gonogo in a container behind Docker's NAT sees the browser as a public address)
   key add   prints a key once; the default scope is read and the default life 90 days; --remote lets it be used from a public name
   confirm   after "auth.json changed outside gonogo", remote logins stay refused until the Director confirms with the password
 `;
@@ -87,6 +91,27 @@ export async function authCommand(args: readonly string[], home: string, io: Aut
     if (rest.length > 0) return (io.err(`gonogo auth: reset takes only --home\n\n${AUTH_USAGE}`), 2);
     io.out(`${resetAuthFiles(home)}\n`);
     return 0;
+  }
+  if (action === 'setup') {
+    const user = rest.shift();
+    if (user === undefined || user.startsWith('-') || rest.length > 0) return (io.err('gonogo auth: setup needs one name\n'), 2);
+    if (!need()) return 1;
+    let token: string;
+    try {
+      token = readFileSync(join(home, SETUP_TOKEN_FILE), 'utf8').trim();
+    } catch {
+      io.err(`gonogo auth: no setup token in ${home} (the account exists already, or gonogo has not started there)\n`);
+      return 1;
+    }
+    const password = (await io.readLine()).replace(/\r?\n$/, '');
+    try {
+      const answer = await socketCall(sock, 'POST', '/api/auth/setup', { token, user, password });
+      if (answer.status === 200 && answer.body.ok === true) return (io.out(`account ${user} made: log in from a browser (a public address needs the second factor)\n`), 0);
+      io.err(`gonogo auth: ${said(answer)}\n`);
+      return 1;
+    } catch (error) {
+      return fail(error);
+    }
   }
   if (action === 'status') {
     if (!need()) return 1;
