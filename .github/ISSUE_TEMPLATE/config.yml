@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/ulm0/gonogo/security/advisories/new
+    about: Report it privately. Never in a public issue. See SECURITY.md.
+  - name: Documentation
+    url: https://gonogo.ulm0.com/
+    about: Setup, features and troubleshooting.

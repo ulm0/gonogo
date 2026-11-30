@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in gonogo does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem goes to [private reporting](https://github.com/ulm0/gonogo/security/advisories/new), not here.
+        Do not paste tokens, keys, passwords or other people's data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: gonogo version
+      description: "`gonogo --version`, or the image tag."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it runs
+      options:
+        - npm
+        - Docker
+        - Homebrew
+        - From a clone
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, browser and engine
+      description: For example "macOS 15 arm64, Safari 19, Claude Code 2.1.325".
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: The relevant lines only. Remove secrets first.
+      render: text
