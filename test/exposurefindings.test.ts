@@ -13,6 +13,20 @@ const base: FindingsInput = { account: 'account', accountEpoch: 0, roomModes: []
 const ids = (input: Partial<FindingsInput>): string[] => findingsOf({ ...base, ...input }).map((f) => f.kind);
 
 describe('findingsOf', () => {
+  it('the Docker gateway: a natted request over plain http is flagged, over https it is not', () => {
+    expect(ids({ requestNatted: true, requestHttps: false })).toContain('nat-gateway');
+    expect(ids({ requestNatted: true, requestHttps: true })).not.toContain('nat-gateway');
+    expect(ids({})).not.toContain('nat-gateway');
+  });
+
+  it('a container whose port is published wide, or cannot be seen, with no login is flagged; loopback-only, or an account, is not', () => {
+    const c = { account: 'fresh', inContainer: true, bindHost: '0.0.0.0' };
+    expect(ids({ ...c, containerExposure: { kind: 'wide', bindings: ['0.0.0.0:7777/tcp'] } })).toContain('container-published');
+    expect(ids({ ...c, containerExposure: { kind: 'unknown', bindings: [] } })).toContain('container-published');
+    expect(ids({ ...c, containerExposure: { kind: 'local' } })).not.toContain('container-published');
+    expect(ids({ ...c, account: 'account', containerExposure: { kind: 'wide', bindings: [] } })).not.toContain('container-published');
+  });
+
   it('has nothing to say about a login on this machine', () => {
     expect(ids({})).toEqual([]);
     expect(ids({ account: 'fresh' })).toEqual([]); // no login, but nothing reaches it beyond this machine

@@ -61,6 +61,8 @@ export interface AuthHttpOptions {
    * Null: no gateway, or the published ports are loopback-only (only the host reaches them), so it stays what its address says.
    */
   natGateway?: string | null;
+  /** A public URL or name is set: a peer that is the gateway cannot be told from the internet, so it is public. Otherwise it is what its address says (the LAN), and the banner warns. */
+  natPublic?: boolean;
   /** A line for the Black Box and the Downlink: who logged in, in server words (the class, the client address, the proxy; never a name or a password). */
   note?(text: string): void;
   log?: Logger;
@@ -167,7 +169,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     const cookies = parseCookies(req.headers.cookie);
     // a user agent is shown on a page and put in an alert: no control character, no markup
     const agent = String(req.headers['user-agent'] ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>&"'`]/g, '?').slice(0, 200);
-    const cls: HostClass = natted ? 'public' : classOf(req, address, trusted.has(peer));
+    const cls: HostClass = natted && options.natPublic === true ? 'public' : classOf(req, address, trusted.has(peer));
     return { address, agent, cls, device: cookies[DEVICE_COOKIE], ...(natted ? { natted: true } : {}), ...(address !== peer ? { proxy: peer } : {}) };
   };
 
@@ -287,7 +289,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
         return sendJson(res, 200, { ok: false, second: true, pending: result.pending });
       }
       if (result.ok) {
-        options.note?.(`login from ${who.cls}${who.natted === true ? ' (gateway NAT: treated public)' : ''}: client ${who.address}${who.proxy === undefined ? '' : ` via proxy ${who.proxy}`}`);
+        options.note?.(`login from ${who.cls}${who.natted === true ? ' (gateway NAT: the client behind Docker is unknown)' : ''}: client ${who.address}${who.proxy === undefined ? '' : ` via proxy ${who.proxy}`}`);
         const cookies = cookiesFor(who, result);
         if (asHtml) return redirect(res, '/', cookies);
         return sendJson(res, 200, { ok: true, user: result.user }, { 'Set-Cookie': cookies as unknown as string });

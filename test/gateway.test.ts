@@ -2,7 +2,7 @@
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { createAuthHttp } from '../src/server/authhttp.js';
-import { defaultGateway, loopbackOnlyBindings } from '../src/server/gateway.js';
+import { containerExposure, defaultGateway, loopbackOnlyBindings } from '../src/server/gateway.js';
 import { trustedProxyProblem } from '../src/server/hosts.js';
 
 const ROUTE = 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\neth0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\neth0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n';
@@ -26,20 +26,25 @@ describe('row 1: the container gateway', () => {
     expect(loopbackOnlyBindings(null)).toBe(false);
   });
 
-  const http = (natGateway: string | null, trustedProxies: string[] = []) => {
+  const http = (natGateway: string | null, trustedProxies: string[] = [], natPublic = false) => {
     const warned: string[] = [];
-    const h = createAuthHttp({ auth: {} as never, legacyToken: () => null, hostOk: () => true, stylesheet: null, local: new WeakSet<IncomingMessage>(), trustedProxies, natGateway, log: { warn: (m: string) => void warned.push(m), error() {}, info() {}, debug() {}, child() { return this; } } as never });
+    const h = createAuthHttp({ auth: {} as never, legacyToken: () => null, hostOk: () => true, stylesheet: null, local: new WeakSet<IncomingMessage>(), trustedProxies, natGateway, natPublic, log: { warn: (m: string) => void warned.push(m), error() {}, info() {}, debug() {}, child() { return this; } } as never });
     return { h, warned };
   };
   const req = (host: string, address: string, headers: Record<string, string> = {}): IncomingMessage => ({ headers: { host, ...headers }, socket: { remoteAddress: address } }) as unknown as IncomingMessage;
 
-  it('a peer equal to the gateway is public whatever Host says, and says so', () => {
+  it('a peer equal to the gateway is what its address says (the LAN), and is marked natted so the banner can say so', () => {
     const { h } = http('172.17.0.1');
     const who = h.whoOf(req('192.168.1.5:7777', '172.17.0.1'));
-    expect(who.cls).toBe('public');
+    expect(who.cls).toBe('private');
     expect(who.natted).toBe(true);
-    // another bridge address is a container next to it: private, as before
-    expect(h.whoOf(req('192.168.1.5:7777', '172.17.0.7')).cls).toBe('private');
+    expect(h.whoOf(req('192.168.1.5:7777', '172.17.0.7')).natted).toBeUndefined();
+  });
+  it('a public name or a public URL makes the gateway peer public: it cannot be told from the internet', () => {
+    const { h: withUrl } = http('172.17.0.1', [], true);
+    expect(withUrl.whoOf(req('192.168.1.5:7777', '172.17.0.1')).cls).toBe('public');
+    const { h } = http('172.17.0.1');
+    expect(h.whoOf(req('gonogo.example.com', '172.17.0.1')).cls).toBe('public');
   });
   it('a trusted proxy that is the gateway is believed, not NAT', () => {
     const { h } = http('172.17.0.1', ['172.17.0.1']);
@@ -47,9 +52,9 @@ describe('row 1: the container gateway', () => {
     expect(who.cls).toBe('private');
     expect(who.natted).toBeUndefined();
   });
-  it('with no gateway (loopback-only ports, or not a container) nothing changes', () => {
+  it('with no gateway (loopback-only ports, or not a container) nothing is natted', () => {
     const { h } = http(null);
-    expect(h.whoOf(req('localhost:7777', '172.17.0.1')).cls).toBe('private');
+    expect(h.whoOf(req('localhost:7777', '172.17.0.1')).natted).toBeUndefined();
   });
 });
 
@@ -77,5 +82,20 @@ describe('row 19: the trusted proxy', () => {
     const who = h.whoOf({ headers: { host: 'nas.local', 'x-forwarded-for': '192.168.1.9' }, socket: { remoteAddress: '10.0.0.2' } } as unknown as IncomingMessage);
     expect(who.address).toBe('192.168.1.9');
     expect(who.proxy).toBe('10.0.0.2');
+  });
+});
+
+describe('row 2: containerExposure reads docker inspect (a warning, never a refusal)', () => {
+  const bind = (...ips: string[]) => ({ HostConfig: { NetworkMode: 'bridge', PortBindings: { '7777/tcp': ips.map((HostIp) => ({ HostIp })) } } });
+  it('loopback only is local; an empty HostIp or 0.0.0.0 is wide (every interface)', () => {
+    expect(containerExposure(bind('127.0.0.1'))).toEqual({ kind: 'local' });
+    expect(containerExposure(bind(''))).toEqual({ kind: 'wide', bindings: ['0.0.0.0:7777/tcp'] });
+    expect(containerExposure(bind('127.0.0.1', '0.0.0.0'))).toMatchObject({ kind: 'wide' });
+  });
+  it('host network has no bindings to read; a failed inspect or nothing published is unknown, never local', () => {
+    expect(containerExposure({ HostConfig: { NetworkMode: 'host' } })).toEqual({ kind: 'host' });
+    expect(containerExposure(null)).toMatchObject({ kind: 'unknown' });
+    expect(containerExposure({ HostConfig: { PortBindings: {} } })).toMatchObject({ kind: 'unknown' });
+    expect(containerExposure({})).toMatchObject({ kind: 'unknown' });
   });
 });

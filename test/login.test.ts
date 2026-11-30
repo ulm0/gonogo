@@ -287,16 +287,23 @@ describe('setup, login and the session cookie', () => {
     expect((await page('192.168.1.5:7777')).text).toContain('Opened over plain http');
   });
 
-  it('heuristics row 1: a peer that is the container gateway is public (a Docker NAT hides the client): first setup is refused from it; another gateway leaves the peer as its address says', async () => {
-    await boot({ inContainer: true, gateway: '127.0.0.1' });
-    const res = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), host: `127.0.0.1:${sup.port}` }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
-    expect(res.status).toBe(403);
-  });
-
-  it('heuristics row 1 (control): with another gateway the same peer sets up as before', async () => {
-    await boot({ inContainer: true, gateway: '172.17.0.1' });
+  it('heuristics row 1 (warn only): a peer that is the container gateway is what its address says, so a LAN browser behind Docker can still set up and log in', async () => {
+    await boot({ inContainer: true, gateway: '127.0.0.1', containerInspect: async () => { throw new Error('no socket'); } });
     const cookies = await setUp();
     expect(Object.keys(cookies)).not.toContain(SESSION_COOKIE_PUBLIC);
+  });
+
+  it('gonogo auth setup makes the first account over the local socket, with no flag and no browser; a second one is refused', async () => {
+    await boot();
+    const out: string[] = [];
+    const err: string[] = [];
+    const io = { out: (x: string) => void out.push(x), err: (x: string) => void err.push(x), readLine: async () => PASSWORD };
+    expect(await authCommand(['setup', 'director'], home, io), err.join('')).toBe(0);
+    expect(out.join('')).toContain('account director made');
+    expect(await authCommand(['setup', 'other'], home, io)).toBe(1);
+    expect(await authCommand(['setup'], home, io)).toBe(2);
+    const login = await call('POST', '/api/auth/login', { ...JSONH, ...origin() }, JSON.stringify({ user: 'director', password: PASSWORD }));
+    expect(login.status).toBe(200);
   });
 
   it('heuristics row 19: start refuses a trusted proxy that is a range or a public address, naming it', async () => {

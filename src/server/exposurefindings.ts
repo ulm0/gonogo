@@ -40,6 +40,10 @@ export interface FindingsInput {
   requestHost: string | undefined;
   requestHttps: boolean;
   dockerSocketMounted: boolean;
+  /** This request came through the container's Docker gateway: the real client is unknown. */
+  requestNatted?: boolean;
+  /** In a container: who can reach the published ports (docker inspect). */
+  containerExposure?: { kind: 'local' | 'host' | 'wide' | 'unknown'; bindings?: string[] };
   /** The addresses --trusted-proxy believes. */
   trustedProxies: readonly string[];
   /** The API keys: names and times, never the secret. */
@@ -74,6 +78,13 @@ export function findingsOf(input: FindingsInput): Finding[] {
   const beyond = (!input.inContainer && !LOOPBACK_BIND.includes(input.bindHost)) || input.pages.some((name) => hostClass(name) !== 'loopback') || reachedBeyondLoopback;
   if (!hasLogin && beyond) {
     add('no-login', 'high', 'Anyone who can reach this address can open gonogo: there is no login yet.', 'Set up the login: open gonogo from this machine or your local network and choose a name and a password.', String(input.accountEpoch));
+  }
+  if (input.requestNatted === true && !input.requestHttps) {
+    add('nat-gateway', 'medium', "gonogo sees this browser as the Docker gateway, so it cannot tell a device on your network from the internet: anything that reaches the published port looks local, and over plain http the password travels in the clear.", "Publish the port on 127.0.0.1 only, or put https in front. List a reverse proxy with --trusted-proxy only if it sets X-Forwarded-For (Docker's own port forwarding does not).");
+  }
+  const seen = input.containerExposure;
+  if (!hasLogin && input.inContainer && seen !== undefined && (seen.kind === 'wide' || seen.kind === 'unknown')) {
+    add('container-published', seen.kind === 'wide' ? 'high' : 'medium', seen.kind === 'wide' ? `This container's port is published to other machines (${(seen.bindings ?? []).join(', ')}) and there is no login yet.` : "gonogo cannot see how this container's port is published (no Docker socket, or nothing published) and there is no login yet.", 'Set up the login now: open gonogo from this machine or your local network, or run docker exec -i <container> gonogo auth setup <name> (the password on standard input). Publish on 127.0.0.1 only (-p 127.0.0.1:7777:7777) and mount the Docker socket so gonogo can check.', String(input.accountEpoch));
   }
   if (reachedBeyondLoopback && !input.requestHttps) {
     add('plain-http', 'medium', 'You are on plain http: the password and the token travel in the clear on this network.', 'On a network you trust that is acceptable. For anything wider, use a name with https (see Exposing gonogo safely).', input.requestHost ?? '');
