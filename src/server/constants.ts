@@ -287,6 +287,8 @@ export const BOX_MAX_ROWS = 10;
 export const DIRECTOR_STUCK_FORCE_MS = 60_000;
 /** The hooks have said idle for this long and the window title still says working: Claude Code left a stale spinner, and the hooks are the ones believed (t110 follow-up). */
 export const TITLE_STALE_MS = 10_000;
+/** A slot Max Q counts as working whose agent has sent no hook for this long is called stale in the note (it is still counted: nothing here frees it). */
+export const MAX_Q_STALE_MS = 10 * 60_000;
 /** ...and after this long without a pointer the Director is told, on his phone too: his words are not silently waiting. */
 export const DIRECTOR_STUCK_ALERT_MS = 180_000;
 export const TITLE_IDLE_GLYPH = '✳'; // "✳": not running a turn (also while a permission dialog is open!)

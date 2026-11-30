@@ -127,6 +127,7 @@ import {
   DIRECTOR_STUCK_ALERT_MS,
   DIRECTOR_STUCK_FORCE_MS,
   TITLE_STALE_MS,
+  MAX_Q_STALE_MS,
   LEGACY_POINTER_MAX_CHARS,
   DIRECTOR_TURNS_TOTAL_CHARS,
   POINTER_MAX_ATTEMPTS,
@@ -434,6 +435,8 @@ interface DeliveryTimer extends TimerBox {
 /** A pointer that was typed and waits for its UserPromptSubmit (contract 5.3 step 8, 5.4). */
 interface PendingConfirm {
   text: string;
+  /** The per-pointer token typed in it (`[p7f3a1]`): memory only, never in the agent's environment or files. */
+  nonce?: string;
   ids: string[];
   at: number;
   timer: TimerBox;
@@ -441,6 +444,7 @@ interface PendingConfirm {
 /** The pointer was typed but never confirmed: nothing more is typed until a person acts (contract 5.4). */
 interface Unconfirmed {
   text: string;
+  nonce?: string;
   ids: string[];
   since: number;
   note: string;
@@ -486,6 +490,8 @@ interface Rt {
   trigger: { ids: string[]; maxHops: number } | null;
   screenClearSince: number | null;
   hooksSeen: boolean;
+  /** ms epoch of this agent's last hook: a slot held by `working` with no hook for MAX_Q_STALE_MS is shown as stale in the Max Q note. */
+  lastHookAt: number;
   lastInputAt: number;
   /** Message id to the number of times it became `delivered` (contract 5.5). */
   pointed: Map<string, number>;
@@ -721,6 +727,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       trigger: null,
       screenClearSince: null,
       hooksSeen: false,
+      lastHookAt: now,
       lastInputAt: 0,
       pointed: new Map(),
       exit: null,
@@ -1209,7 +1216,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (limit === null || io.featureOn?.('maxq') === false) return null;
     const working = workingCount();
     if (working < limit || queued(rt).some((record) => record.from === 'user')) return null;
-    return `${LOAD_LIMIT_NOTE} (${working} of ${limit} agents working)`;
+    const now = io.now();
+    let stale = 0;
+    for (const other of agents.values()) if (hooked(other) && other.state === 'working' && now - other.lastHookAt >= MAX_Q_STALE_MS) stale += 1;
+    return `${LOAD_LIMIT_NOTE} (${working} of ${limit} agents working${stale === 0 ? '' : `, ${stale} with no hook for ${Math.round(MAX_Q_STALE_MS / 60_000)} min: stale`})`;
   }
 
   function setGovernor(request: GovernorRequest): GovernorView {
@@ -1496,7 +1506,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
     const records = queued(rt);
     if (records.length === 0) return;
-    const text = typedText(rt, records);
+    // a fresh token in each pointer: the confirmation is the hook that carries it (it survives a paste that was folded or had text before it)
+    const nonce = io.nonce?.();
+    const text = typedText(rt, records, nonce);
     let typed = false;
     try {
       typed = io.typePointer(name, rt.generation, text);
@@ -1505,7 +1517,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
     if (!typed) {
       // A pty host that outlived a reload may still cap a pointer at the old 500 characters: a line with the Director's words over that is refused for ever. Those words are dropped, so the next sweep types the plain pointer.
-      if (text.length > LEGACY_POINTER_MAX_CHARS && text !== pointerText(records)) {
+      if (text.length > LEGACY_POINTER_MAX_CHARS && text !== pointerText(records) + (nonce === undefined ? '' : ` [${nonce}]`)) {
         for (const record of records) directorTurns.delete(record.id);
         log.warn(`the pointer with the Director's words for ${name} was refused (${text.length} characters; a pty host from before may take only ${LEGACY_POINTER_MAX_CHARS}): typing the pointer alone`);
       }
@@ -1517,7 +1529,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       markDelivered(rt, [...rt.queue], 'pointer typed');
       return;
     }
-    const confirm: PendingConfirm = { text, ids: [...rt.queue], at: io.now(), timer: { handle: undefined } };
+    const confirm: PendingConfirm = { text, ...(nonce === undefined ? {} : { nonce }), ids: [...rt.queue], at: io.now(), timer: { handle: undefined } };
     confirm.timer = armTimer(rt, PROMPT_SUBMIT_CONFIRM_MS, () => confirmTimedOut(rt, confirm));
     rt.pendingConfirm = confirm;
     for (const id of confirm.ids) {
@@ -1539,7 +1551,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       note = `held: no hook has reached gonogo from ${name}; is its folder trusted?`;
       log.warn(`no hook has reached gonogo from ${name}; is its folder trusted?`);
     }
-    rt.unconfirmed = { text: confirm.text, ids, since: io.now(), note };
+    rt.unconfirmed = { text: confirm.text, ...(confirm.nonce === undefined ? {} : { nonce: confirm.nonce }), ids, since: io.now(), note };
     syncHolds(rt);
   }
 
@@ -1566,6 +1578,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (!rt || input.generation !== rt.generation || !hooked(rt)) return {};
     if (!(HOOK_EVENTS as readonly string[]).includes(input.event)) return {};
     rt.hooksSeen = true;
+    rt.lastHookAt = io.now();
     // P1 and P2: a process that is going away, or gone, says nothing that matters.
     if (rt.transition !== null || rt.state === 'stopped') return {};
     // P3: a hook proves the REPL is up (claude holds hooks back until the dialogs are answered).
@@ -1665,10 +1678,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const prompt = (typeof payload.prompt === 'string' ? payload.prompt : '').replace(/\r\n?/g, '\n').trim();
     let ours = false;
     // `ends with`, not `equals`: a pointer pasted after text that was still in the box is delivered all the same.
-    if (rt.pendingConfirm && prompt.endsWith(rt.pendingConfirm.text)) {
+    const carries = (c: { text: string; nonce?: string }): boolean => prompt.endsWith(c.text) || (c.nonce !== undefined && prompt.includes(`[${c.nonce}]`));
+    if (rt.pendingConfirm && carries(rt.pendingConfirm)) {
       confirmPointer(rt, rt.pendingConfirm.ids);
       ours = true;
-    } else if (rt.unconfirmed && prompt.endsWith(rt.unconfirmed.text)) {
+    } else if (rt.unconfirmed && carries(rt.unconfirmed)) {
       confirmPointer(rt, rt.unconfirmed.ids);
       ours = true;
     }
@@ -3215,8 +3229,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   }
 
   /** What is typed for these messages: the pointer, then the Director's words of those he sent from a checked place, once each (a pointer typed again is only the pointer). */
-  function typedText(rt: Rt, records: readonly MessageRecord[]): string {
-    const pointer = pointerText(records);
+  function typedText(rt: Rt, records: readonly MessageRecord[], nonce?: string): string {
+    const pointer = pointerText(records) + (nonce === undefined ? '' : ` [${nonce}]`);
     const parts: string[] = [];
     let total = 0;
     let director = false;

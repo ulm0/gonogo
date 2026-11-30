@@ -856,6 +856,7 @@ describe('words of the room', () => {
 
   it('words the load-limit note and leaves other notes as they came', () => {
     expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for Max Q: 3 of 3 agents working');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for Max Q: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
     expect(plainActivityNote('waiting: ana is working')).toBe('waiting: ana is working');
   });
 });
