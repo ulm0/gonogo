@@ -72,6 +72,8 @@ export interface Knowledge {
   move(repoId: string, input: { from: unknown; action: unknown }): Promise<KnowledgeRepo>;
   /** Makes a claim of the anchors of a Mission Log entry. */
   promote(entry: LogEntry): Promise<KnowledgePromoted>;
+  /** Resolves when the counts announced after a change are done: they read the store under its lock, after the call that changed it has returned. */
+  idle(): Promise<void>;
 }
 
 const bad = (message: string, field?: string): HubError => new HubError('bad_request', message, field);
@@ -196,8 +198,11 @@ export function createKnowledge(options: KnowledgeOptions): Knowledge {
     }
     return out;
   }
+  let announcing: Promise<void> = Promise.resolve();
   const announce = (): void => {
-    void counts().then(options.changed, (error) => options.log.warn('knowledge counts failed', error));
+    // never rejects, and resolves to nothing: the chain neither grows nor stays rejected after one failure
+    const run = counts().then(options.changed).catch((error) => options.log.warn('knowledge counts failed', error));
+    announcing = Promise.all([announcing, run]).then(() => undefined);
   };
 
   /** Runs the engine on the first checkout of this room that is bound to the repository, and keeps the answer. */
@@ -210,6 +215,7 @@ export function createKnowledge(options: KnowledgeOptions): Knowledge {
   }
 
   return {
+    idle: () => announcing,
     async view(agentsStale) {
       if (!options.on()) return { enabled: false, repos: [], agents: {} };
       const repos: KnowledgeRepo[] = [];

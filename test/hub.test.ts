@@ -175,6 +175,8 @@ interface Harness {
   /** Timers that are armed and have not fired. */
   pendingTimers(): number;
   advance(ms: number): Promise<void>;
+  /** The clock moves on and no timer fires: for a check that reads only the time (advance would run every sweep of the span, 12 hours is 86,400 of them). */
+  jump(ms: number): void;
   alignToTick(msBefore: number): Promise<void>;
   boot(): Promise<void>;
   hire(name: string, mode?: PermissionMode): Promise<AgentView>;
@@ -440,6 +442,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     now: () => now,
     pendingTimers: () => timers.filter((timer) => timer.live).length,
     advance,
+    jump: (ms: number) => void (now += ms),
     alignToTick: async (msBefore) => {
       const phase = (now - T0) % RECONCILE_TICK_MS;
       await advance((RECONCILE_TICK_MS - phase - msBefore + RECONCILE_TICK_MS) % RECONCILE_TICK_MS);
@@ -7978,7 +7981,7 @@ describe('a Director go that travels to a docked station (docs/director-approval
     expectHubError(() => local.attach(local.go.id, 'cy'), 'bad_request', /only to a message for name@station/, 'approval');
     expectHubError(() => local.attach('m999999'), 'bad_request', /does not hold that message/, 'approval');
     expectHubError(() => local.attach('nope'), 'bad_request', /approval must be the id/, 'approval');
-    await local.h.advance(12 * HOUR);
+    local.h.jump(12 * HOUR);
     expectHubError(() => local.attach(local.go.id), 'bad_request', /more than 12 hours old/, 'approval');
     // nothing left for any of them
     for (const s of [plain, other, bare, long, longQuestion, unnamed, local]) expect(s.sent).toEqual([]);
