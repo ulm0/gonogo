@@ -28,7 +28,7 @@ All of these must pass before you say a change is done. `check:pack` needs the n
 
 ## Changelog fragments
 
-Do not edit `CHANGELOG.md` in your pull request. Add one file in `changes/`, named after your branch with each `/` written as `-` (`fix/login-redirect` becomes `changes/fix-login-redirect.md`). It holds the changelog bullet or bullets for your change:
+Do not edit `CHANGELOG.md` in your pull request. Add one file in `changes/`, named after your branch with each `/` written as `-` (`fix/login-redirect` becomes `changes/fix-login-redirect.md`). Files only: a folder in `changes/` stops the release. The file holds the changelog bullet or bullets for your change:
 
 ```
 - **A short bold name.** What changed for the person who uses gonogo, in one or two sentences.
@@ -86,7 +86,7 @@ It runs the built server with the real `claude` (haiku): it hires an agent, pass
 
 Add no dependency without a reason. pnpm runs no dependency build script unless `pnpm.onlyBuiltDependencies` in `package.json` names the package.
 
-Renovate (`renovate.json`) opens updates on Monday mornings, once a release is at least a day old. Security fixes do not wait. Updates to `@lydell/node-pty`, `@modelcontextprotocol/sdk` and `ws` get the `needs-real-smoke` label: run the real smoke before you merge them. The passkey library is never merged on its own. If pnpm refuses a version that is younger than its `minimumReleaseAge`, add an exact version (`"vitest@5.1.1"`, never a whole package) to `minimumReleaseAgeExclude` in a root `pnpm-workspace.yaml`. Remove it once the release is old enough.
+Renovate (`renovate.json`) opens updates on Monday mornings, once a release is at least a day old. Security fixes do not wait. Updates to `@lydell/node-pty`, `@modelcontextprotocol/sdk` and `ws` get the `needs-real-smoke` label: run the real smoke before you merge them. The passkey library (`@simplewebauthn/*`) waits two weeks and is never merged without a person reading its release notes. If pnpm refuses a version that is younger than its `minimumReleaseAge`, add an exact version (`"vitest@5.1.1"`, never a whole package) to `minimumReleaseAgeExclude` in a root `pnpm-workspace.yaml`. Remove it once the release is old enough.
 
 ## Saved state
 
