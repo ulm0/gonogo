@@ -261,7 +261,10 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     }
     // in a container: who can reach the published ports is a fact Docker knows (row 2 of docs/heuristics-review.md); read it once, here and for the gateway below
     if (options.inContainer === true) inspected = await (options.containerInspect ?? (() => inspectSelf(socketCall(options.env.GONOGO_DOCKER_SOCKET || SOCKET_PATH), options.env.HOSTNAME || osHostname())))().catch(() => null);
-    const seen = options.inContainer === true ? containerExposure(inspected) : undefined;
+    // the Director's own word, for a container that cannot be asked (no Docker socket, or nothing published because a proxy container reaches it)
+    const said = options.inContainer === true && options.env.GONOGO_PUBLISHED === 'local';
+    const seen = options.inContainer === true ? (said ? ({ kind: 'local' } as const) : containerExposure(inspected)) : undefined;
+    if (said) log.warn('exposure: GONOGO_PUBLISHED=local: the Director says the published ports are reachable from this machine only (or only through his proxy); gonogo did not check');
     if (seen !== undefined) log.info(`exposure: bindings ${seen.kind === 'host' ? 'none (host network)' : seen.kind === 'local' ? 'loopback only' : (seen.bindings ?? []).length === 0 ? 'none' : (seen.bindings ?? []).join(', ')} (${inspected === null ? 'docker inspect unavailable: unknown' : 'from docker inspect'})`);
     // docs/expose-spec.md: gonogo does not start on a name other machines use until the login (and its second factor) stands behind it
     const problem = exposureProblem({ ...(seen === undefined ? {} : { containerExposure: seen }), pages: [...split.pages], hooks: [...split.hooks], bindHost: options.host, port: options.port, inContainer: options.inContainer === true, publicUrl, account: auth.state(), mfa: auth.mfa().enabled });

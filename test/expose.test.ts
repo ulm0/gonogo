@@ -119,7 +119,7 @@ describe('the public URL and the start-up rules', () => {
     const wide = { ...ok, bindHost: '0.0.0.0', account: 'fresh' as const, inContainer: true };
     expect(exposureProblem({ ...wide, containerExposure: { kind: 'local' } })).toBeNull();
     expect(exposureProblem({ ...wide, containerExposure: { kind: 'wide', bindings: ['0.0.0.0:7777/tcp'] } })).toMatch(/open to other machines \(0.0.0.0:7777\/tcp\).*set up the login.*127.0.0.1:7777:7777/s);
-    expect(exposureProblem({ ...wide, containerExposure: { kind: 'unknown', bindings: [] } })).toMatch(/cannot tell who reaches/);
+    expect(exposureProblem({ ...wide, containerExposure: { kind: 'unknown', bindings: [] } })).toMatch(/cannot tell who reaches.*mount the Docker socket.*GONOGO_PUBLISHED=local/s);
     expect(exposureProblem({ ...wide, containerExposure: { kind: 'host' } })).toMatch(/shares the host's network/);
     // with the account, or a loopback bind, nothing is refused
     expect(exposureProblem({ ...wide, account: 'account', containerExposure: { kind: 'wide', bindings: [] } })).toBeNull();
@@ -134,7 +134,12 @@ describe('the public URL and the start-up rules', () => {
     await expect(startSupervisor({ ...base, allowedHosts: [], publicUrl: 'nonsense' })).rejects.toThrow(/not a URL/);
     // the lock and the account file were released each time
     // a wide bind in a container with no Docker socket to ask: unknown, so refused (heuristics row 2), and the message says how to fix it
-    await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true, containerInspect: async () => { throw new Error('no socket'); } })).rejects.toThrow(/cannot tell who reaches its published ports.*set up the login.*publish the port on 127.0.0.1 only/s);
+    await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true, containerInspect: async () => { throw new Error('no socket'); } })).rejects.toThrow(/cannot tell who reaches its published ports.*mount the Docker socket.*GONOGO_PUBLISHED=local/s);
+    // and the way out works: the Director says the ports are loopback-only, gonogo starts and logs it
+    sup = await startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: true, containerInspect: async () => { throw new Error('no socket'); }, env: { ...base.env, GONOGO_PUBLISHED: 'local' } });
+    expect(sup.port).toBeGreaterThan(0);
+    await sup.stop();
+    sup = undefined;
     sup = await startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: ['hooks.example.com:hooks'], inContainer: false, ...{ exposureCheck: false } });
     expect(sup.port).toBeGreaterThan(0);
   });
