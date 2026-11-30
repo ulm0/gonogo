@@ -293,6 +293,14 @@ describe('setup, login and the session cookie', () => {
     expect(res.status).toBe(403);
   });
 
+  it('heuristics row 1: the login page of a natted browser says why and the way out, so the login does not fail silently', async () => {
+    await boot({ inContainer: true, gateway: '127.0.0.1' });
+    const page = await call('GET', '/setup', { host: 'localhost:7777' });
+    expect(page.status).toBe(403);
+    expect(page.text).toContain('sees this browser as the Docker gateway');
+    expect(page.text).toContain('-p 127.0.0.1:7777:7777');
+  });
+
   it('heuristics row 1 (control): with another gateway the same peer sets up as before', async () => {
     await boot({ inContainer: true, gateway: '172.17.0.1' });
     const cookies = await setUp();

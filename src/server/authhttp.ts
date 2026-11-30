@@ -269,7 +269,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
   const rpOf = (req: IncomingMessage, who: Who) => relyingParty(req.headers.host, who.cls);
 
   // a Host of 127.0.0.1 or localhost is a page on this machine even when the peer is not loopback (gonogo in a container sees the browser on the host from the bridge)
-  const plainHttp = (req: IncomingMessage, who: Who): boolean => isLocalClass(who.cls) && who.cls !== 'loopback' && hostClass(req.headers.host) !== 'loopback' && !(req.socket as { encrypted?: boolean }).encrypted;
+  const plainHttp = (req: IncomingMessage, who: Who): boolean | 'nat' => who.natted === true && !(req.socket as { encrypted?: boolean }).encrypted ? 'nat' : isLocalClass(who.cls) && who.cls !== 'loopback' && hostClass(req.headers.host) !== 'loopback' && !(req.socket as { encrypted?: boolean }).encrypted;
 
   async function post(req: IncomingMessage, res: ServerResponse, which: 'login' | 'setup' | 'second'): Promise<void> {
     const who = whoOf(req);
@@ -297,7 +297,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
       const shown = result.reason === 'wait' && result.retryAfter !== undefined ? `Too many tries. Wait ${result.retryAfter} seconds, then try again.` : which === 'setup' && result.reason === 'wrong' ? 'That setup token is wrong: copy it again from the start-up output, or from the setup-token file in gonogo\'s home folder.' : message;
       if (asHtml) {
         res.setHeader('Retry-After', String(result.retryAfter ?? 0));
-        if (result.reason === 'setup') return html(res, status, 'unset');
+        if (result.reason === 'setup') return html(res, status, 'unset', { plain: plainHttp(req, who) });
         // a wrong second factor shows its own page again (the pending token is still good for a few tries); anything else the form it came from
         if (which === 'second' && result.reason === 'wrong') return html(res, status, 'second', { message: shown, pending: text(form, 'pending'), plain: plainHttp(req, who) });
         return html(res, status, which === 'setup' && result.reason !== 'off' ? 'setup' : result.reason === 'locked' ? 'locked' : result.reason === 'damaged' ? 'damaged' : 'login', { message: shown, user, plain: plainHttp(req, who) });

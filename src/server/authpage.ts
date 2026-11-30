@@ -49,9 +49,11 @@ export interface AuthPageInput {
   /** The single-use token of a login that waits for its second factor. */
   pending?: string;
   /** Whether the connection is plain http to a private name (the page says so: a LAN sniffer sees the password). */
-  plain?: boolean;
+  plain?: boolean | 'nat';
 }
 
+/** The peer is the container's Docker gateway: gonogo cannot tell who is behind it, so it treats it as public, and a public login needs https. */
+const NAT_NOTE = "gonogo sees this browser as the Docker gateway, so it treats it as a public address, and over plain http the login cannot keep a session. Publish gonogo's port on 127.0.0.1 only (-p 127.0.0.1:7777:7777), use https, or start gonogo with --trusted-proxy <the gateway address>.";
 const LOCAL_NOTE = 'Opened over plain http: on a shared network anyone listening can read the password and the session. Use this address only on a network you trust, or put https in front of it.';
 
 export function authPage(input: AuthPageInput): string {
@@ -61,9 +63,9 @@ export function authPage(input: AuthPageInput): string {
     `<h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo" height="28"></h1>`;
   const tail = `</main></body></html>`;
   const error = input.message === undefined ? '' : `<p class="error lg-warn" role="alert">${esc(input.message)}</p>`;
-  const plain = input.plain === true ? `<p class="hint">${esc(LOCAL_NOTE)}</p>` : '';
+  const plain = input.plain === 'nat' ? `<p class="hint">${esc(NAT_NOTE)}</p>` : input.plain === true ? `<p class="hint">${esc(LOCAL_NOTE)}</p>` : '';
   if (input.kind === 'unset') {
-    return `${head}<section class="module lg-form"><h2 class="label">LOGIN IS NOT SET UP</h2><p>Open gonogo from this machine or from your local network to create the account. It is not offered on a public address.</p>${error}</section>${tail}`;
+    return `${head}<section class="module lg-form"><h2 class="label">LOGIN IS NOT SET UP</h2><p>Open gonogo from this machine or from your local network to create the account. It is not offered on a public address.</p>${error}${plain}</section>${tail}`;
   }
   if (input.kind === 'damaged') {
     return `${head}<section class="module lg-form"><h2 class="label">THE ACCOUNT FILE IS DAMAGED</h2><p>Page logins are refused until it is made again. On the machine gonogo runs on, run <code>gonogo auth reset</code>, then set the account up again.</p>${error}</section>${tail}`;
