@@ -81,9 +81,12 @@ describe('the cost report', () => {
   it('an unpriced line (an old one, or a model with no price) adds to unpriced tokens and to no dollars', async () => {
     const p = await make([line(NOW - 1000, 'ana', undefined, 100, 0, 50, 0), line(NOW - 1000, 'ana', 'claude-unknown-9', 10, 0, 5, 0), line(NOW - 1000, 'ana', 'claude-test', 1_000_000, 0, 0, 0)]);
     const r = p.report(1);
-    expect(r.room.unpriced).toBe(165);
-    expect(r.room.usd).toBeCloseTo(3, 6);
-    expect(r.agents.ana?.unpriced).toBe(165);
+    // the line with no model stays unpriced tokens; claude-unknown-9 (no price anywhere) is an estimate at Anthropic's highest price, labelled
+    expect(r.room.unpriced).toBe(150);
+    expect(r.room.estimated).toBeGreaterThan(0);
+    expect(r.room.usd).toBeCloseTo(3 + (r.room.estimated ?? 0), 6);
+    expect(r.agents.ana?.unpriced).toBe(150);
+    expect(r.unpricedEstimates?.map((m) => m.model)).toEqual(['claude-unknown-9']);
     expect(r.pricedSince).toBe(NOW - 1000);
   });
 

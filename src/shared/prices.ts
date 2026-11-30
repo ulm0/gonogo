@@ -13,6 +13,9 @@
  * is not guessed to cost the same. Your own rows are prefixes, as you type them.
  */
 
+import { SNAPSHOT } from './litellm-prices.js';
+import type { SnapshotRow } from './litellm-prices.js';
+
 export interface ModelPrice {
   input: number;
   output: number;
@@ -121,4 +124,61 @@ export function costSplit(split: TokenSplit, price: ModelPrice): UsdSplit {
 export function moneyText(usd: number): string {
   if (usd < 1000) return `$${usd.toFixed(2)}`;
   return `$${+(usd / 1000).toFixed(1)}k`;
+}
+
+/** Which price answered: the table (the defaults and the owner's rows), the bundled LiteLLM snapshot, or the fail-safe estimate at the provider's highest price. */
+export type PriceKind = 'table' | 'snapshot' | 'highest';
+
+const SNAPSHOT_PROVIDERS = new Set(Object.values(SNAPSHOT).map((r) => r.p));
+/** The provider a model id belongs to, by its name, or null. */
+export function inferProvider(model: string): string | null {
+  const m = model.toLowerCase().replace(/^[a-z0-9_-]+\//, '');
+  if (m.startsWith('claude')) return 'anthropic';
+  if (/^(gpt|o\d|chatgpt|codex|text-|davinci)/.test(m)) return 'openai';
+  if (m.startsWith('gemini') || m.startsWith('gemma')) return 'gemini';
+  if (/^(mistral|codestral|ministral|mixtral|pixtral|devstral|magistral)/.test(m)) return 'mistral';
+  if (m.startsWith('deepseek')) return 'deepseek';
+  if (m.startsWith('grok')) return 'xai';
+  if (m.startsWith('command')) return 'cohere';
+  return null;
+}
+const providerOf = (model: string, provider?: string): string => {
+  const given = provider === undefined ? undefined : provider.toLowerCase().replace(/^google$/, 'gemini');
+  if (given !== undefined && SNAPSHOT_PROVIDERS.has(given)) return given;
+  const inferred = inferProvider(model);
+  return inferred !== null && SNAPSHOT_PROVIDERS.has(inferred) ? inferred : 'anthropic';
+};
+const fromRow = (r: SnapshotRow): ModelPrice => ({ input: r.i, output: r.o, cacheWrite: r.cw ?? r.i * 1.25, cacheRead: r.cr ?? r.i * 0.1 });
+
+/** The bundled snapshot's price of a model id (a date or `-latest` after it is ignored), or null. 1-hour cache writes are in the snapshot (cw1h) but the ledger does not split them: they are priced at the 5-minute rate. */
+export function snapshotPrice(model: string): ModelPrice | null {
+  const id = model.toLowerCase().replace(/^[a-z0-9_-]+\//, '').replace(/\[1m\]$/, '');
+  const row = SNAPSHOT[id] ?? SNAPSHOT[id.replace(/-(\d{8}|latest)$/, '')];
+  return row === undefined ? null : fromRow(row);
+}
+
+const highest = new Map<string, ModelPrice>();
+/** The fail-safe price of a model nobody has a price for: the dearest chat model of its provider in the snapshot (by input + output), so a cap is never tripped late by a model that costs $0 on paper. */
+export function highestPrice(provider: string): ModelPrice {
+  let found = highest.get(provider);
+  if (found === undefined) {
+    let best: SnapshotRow | null = null;
+    for (const r of Object.values(SNAPSHOT)) if (r.p === provider && (best === null || r.i + r.o > best.i + best.o)) best = r;
+    found = best === null ? highestPrice('anthropic') : fromRow(best);
+    highest.set(provider, found);
+  }
+  return found;
+}
+
+/**
+ * The price of a ledger line's model: the table first (your rows, then the built-in ones), then the bundled LiteLLM snapshot, then the fail-safe estimate at the
+ * provider's highest price (kind `highest`: it is an estimate and is shown as such). Null only when the line has no model at all.
+ */
+export function resolvePrice(table: Record<string, ModelPrice | PriceRow>, model: string | undefined, provider?: string): { price: ModelPrice; kind: PriceKind } | null {
+  if (!model) return null;
+  const own = priceFor(table, model, provider);
+  if (own !== null) return { price: own, kind: 'table' };
+  const snap = snapshotPrice(model);
+  if (snap !== null) return { price: snap, kind: 'snapshot' };
+  return { price: highestPrice(providerOf(model, provider)), kind: 'highest' };
 }

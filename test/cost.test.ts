@@ -163,13 +163,15 @@ describe('cost in the view', () => {
     const v = p.view();
     // sonnet 5.5: 1M input at $2 + 2M cache reads at $0.10 = $2.20; haiku 4.5: 1M output at $5
     expect(v.cost.room.usd.day).toBeCloseTo(7.2, 6);
-    expect(v.cost.room.unpriced.day).toBe(12_000);
+    // 'some-other-model' has no price anywhere: it is an ESTIMATE at the provider's highest price, shown but not counted by a budget until confirmed
+    expect(v.cost.room.unpriced.day).toBe(0);
+    expect(v.cost.room.pending?.day).toBeGreaterThan(0);
     expect(v.cost.agents.ana?.usd['5h']).toBeCloseTo(7.2, 6);
     expect(v.room.used.day).toBe(2_012_000);
     expect(v.cost.pricedSince).toBe(NOW);
     expect(v.cost.days).toHaveLength(14);
-    expect(v.cost.days.at(-1)?.usd).toBeCloseTo(7.2, 6);
-    expect(v.cost.days.at(-1)?.byAgent.ana).toBeCloseTo(7.2, 6);
+    expect(v.cost.days.at(-1)?.usd).toBeCloseTo(7.2 + (v.cost.room.pending?.day ?? 0), 6);
+    expect(v.cost.days.at(-1)?.byAgent.ana).toBeCloseTo(7.2 + (v.cost.room.pending?.day ?? 0), 6);
   });
 
   it('re-prices the whole history when the table changes', async () => {
