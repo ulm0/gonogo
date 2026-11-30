@@ -418,8 +418,11 @@ function logOf<T extends FakeEvent>(h: Harness, name: string, kind: T['e']): T[]
 }
 
 const starts = (h: Harness, name: string): StartEvent[] => logOf<StartEvent>(h, name, 'start');
-const prompts = (h: Harness, name: string): string[] => logOf<PromptEvent>(h, name, 'prompt').map((event) => event.text);
-const pastes = (h: Harness, name: string): string[] => logOf<PasteEvent>(h, name, 'paste').map((event) => event.text);
+// the token of each typed pointer (`[p7f3a1]`) is fresh every time: the tests compare the text without it, and one test checks that it is there
+const NONCE = / \[p[0-9a-f]{6}\](?=$| )/;
+const prompts = (h: Harness, name: string): string[] => logOf<PromptEvent>(h, name, 'prompt').map((event) => event.text.replace(NONCE, ''));
+const pastes = (h: Harness, name: string): string[] => logOf<PasteEvent>(h, name, 'paste').map((event) => event.text.replace(NONCE, ''));
+const rawPastes = (h: Harness, name: string): string[] => logOf<PasteEvent>(h, name, 'paste').map((event) => event.text);
 const hooks = (h: Harness, name: string, event?: string): HookEvent[] =>
   logOf<HookEvent>(h, name, 'hook').filter((hook) => event === undefined || hook.event === event);
 const tools = (h: Harness, name: string, tool?: string): ToolEvent[] =>
@@ -873,6 +876,7 @@ describe('end to end with the stand-in agent', () => {
     expect(pointerText([{ from: 'user' }])).toBe(pointer);
     expect(prompts(h, 'ana')).toEqual([pointer]);
     expect(pastes(h, 'ana')).toEqual([pointer]);
+    expect(rawPastes(h, 'ana')[0]).toMatch(/^gonogo: 1 new message from user\. Call read_messages\. \[p[0-9a-f]{6}\]$/);
 
     // the tool returned the body, the hooks wrapped it, and the state followed: working, then idle
     const read = tools(h, 'ana', 'read_messages');

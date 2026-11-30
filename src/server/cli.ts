@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import net from 'node:net';
 import { stat } from 'node:fs/promises';
@@ -1134,6 +1134,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         push.send(pushEventOfHub(event));
       },
       notify: tell,
+      nonce: () => `p${randomBytes(3).toString('hex')}`,
       audit,
       log: log.child('hub'),
     };

@@ -22,6 +22,7 @@ import {
   SIGNED_OUT_REASON,
   NO_MODEL_ROUTE_REASON,
   TITLE_STALE_MS,
+  MAX_Q_STALE_MS,
   DELIVERY_COALESCE_MS,
   DELIVERY_SETTLE_MS,
   DRAFT_EXPIRY_MS,
@@ -1787,6 +1788,33 @@ describe('the 2 s confirmation (5.4)', () => {
     const { h, text } = await pointed();
     h.prompt('ana', `half a thought, then\n${text}`);
     expect(h.msg('m1')).toMatchObject({ status: 'delivered', note: 'pointer typed' });
+  });
+
+  describe('the pointer nonce (heuristics row 11)', () => {
+    const withNonce = async (): Promise<{ h: Harness; text: string }> => {
+      const h = await withAna();
+      let n = 0;
+      h.io.nonce = () => `p00000${(n += 1)}`;
+      h.send('user', 'ana');
+      return { h, text: await h.pointerTyped('ana') };
+    };
+    it('the typed pointer carries a fresh token, a different one each time', async () => {
+      const { h, text } = await withNonce();
+      expect(text).toMatch(/^gonogo: 1 new message from user\. Call read_messages\. \[p000001\]/);
+      h.prompt('ana', text);
+      expect(h.msg('m1').status).toBe('delivered');
+    });
+    it('a prompt that carries the token confirms it however the text around it was folded or prefixed', async () => {
+      const { h } = await withNonce();
+      h.prompt('ana', 'half a thought [pasted text #1] gonogo: 1 new … [p000001] and more');
+      expect(h.msg('m1')).toMatchObject({ status: 'delivered', note: 'pointer typed' });
+    });
+    it('a prompt with another token, or with the old pointer words and no token, does not confirm', async () => {
+      const { h } = await withNonce();
+      h.prompt('ana', 'gonogo: 1 new message from user. Call read_messages. [p999999]');
+      h.prompt('ana', 'gonogo: 1 new message from user. Call read_messages.');
+      expect(h.msg('m1').status).not.toBe('delivered');
+    });
   });
 
   it('line endings and surrounding whitespace do not matter', async () => {
@@ -5302,6 +5330,18 @@ describe('Max Q', () => {
     const h = await loaded();
     expect(h.hub.governor()).toEqual({ limit: 1, working: 1, holding: 0 });
     expect((await started()).hub.governor()).toEqual({ limit: null, working: 0, holding: 0 });
+  });
+
+  it('a slot held by an agent with no hook for 10 minutes is called stale in the note (row 14); it is still counted', async () => {
+    const h = await loaded();
+    const fresh = h.send('bob', 'cara');
+    await h.advance(DELIVERY_SETTLE_MS * 2);
+    expect(h.msg(fresh.id).note).toBe(GATE_NOTE);
+    await h.advance(MAX_Q_STALE_MS + RECONCILE_TICK_MS);
+    const late = h.send('bob', 'cara');
+    await h.advance(DELIVERY_SETTLE_MS * 2);
+    expect(h.msg(late.id).note).toBe('waiting: load limit (1 of 1 agents working, 1 with no hook for 10 min: stale)');
+    expect(h.hub.governor()).toMatchObject({ working: 1 });
   });
 
   it('holds an agent message for an idle recipient while the working count is at the limit', async () => {
