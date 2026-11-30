@@ -26,8 +26,8 @@ export const AUTH_USAGE = `Usage: gonogo auth reset [--home <dir>]
 
   reset     empties the account: every session and key ends, login is off until a new account is set up with the new setup token,
             which is written to <home>/setup-token and is not printed
-  setup     makes the first account over the local socket, with the setup token read from <home>/setup-token (the file permissions are the credential). Use it when no browser can open the page
-            (a container with the port published to other machines, or a public URL, where setup is not offered from the page)
+  setup     makes the first account over the local socket, with the setup token read from <home>/setup-token (the file permissions are the credential). Use it when the page does not offer
+            setup (a public URL or a public Host: setup is never offered on a public address) or when no browser can reach the page
   key add   prints a key once; the default scope is read and the default life 90 days; --remote lets it be used from a public name
   confirm   after "auth.json changed outside gonogo", remote logins stay refused until the Director confirms with the password
 `;
