@@ -107,7 +107,7 @@ export function FuelMeter({
       >
         <span style={{ width: `${share * 100}%` }} />
       </div>
-      {money && <p className="hint fuel-note">{`API-equivalent estimate${unpriced > 0 ? `; ${tokenText(unpriced)} tokens unpriced` : ''}${(cost.pending?.[window] ?? 0) > 0 ? `; ${moneyText(cost.pending?.[window] ?? 0)} more is an estimate for models with no price, not counted until you confirm it in Cost` : ''}.`}</p>}
+      {money && <p className="hint fuel-note">{`API-equivalent estimate${unpriced > 0 ? `; ${tokenText(unpriced)} tokens unpriced` : ''}${(cost.estimated?.[window] ?? 0) > 0 ? `; ${moneyText(cost.estimated?.[window] ?? 0)} of it is an estimate for models with no price (estimated (unpriced)): a cap it trips holds the agent until you confirm in Cost` : ''}.`}</p>}
       {!money && <p className="hint fuel-note">Counts input, cache-write and output tokens. Cache reads are not counted.</p>}
       {error !== null && (
         <p className="error" role="alert">
@@ -267,8 +267,9 @@ export function CostByKind({ spent }: { spent: number }): ReactElement {
 }
 
 /**
- * Models with no price in the table or the bundled snapshot: estimated at the provider's highest price. A dollar budget counts that guess only after you confirm it
- * here (a cap that only a guess would trip is not tripped on its own); adding a price row in PRICES replaces the guess.
+ * Models with no price in the table or the bundled snapshot: estimated at the provider's highest price. A dollar budget counts that guess, and a cap that only the
+ * guess reaches holds the agent (no new turns, nothing killed). "Confirm" here counts the model at Claude Code's reported total instead, and is remembered;
+ * adding a price row in PRICES replaces the guess.
  */
 export function UnpricedList({ estimates }: { estimates: UnpricedEstimate[] }): ReactElement {
   const [confirmed, setConfirmed] = useState<string[]>(() => estimates.filter((m) => m.confirmed).map((m) => m.model));
@@ -288,7 +289,7 @@ export function UnpricedList({ estimates }: { estimates: UnpricedEstimate[] }): 
           <li key={m.model}>
             <code>{m.model}</code> {moneyText(m.usd)} (estimated){' '}
             <Button type="button" data-kind="quiet" aria-pressed={confirmed.includes(m.model)} aria-disabled={run.busy || undefined} onClick={() => !run.busy && toggle(m.model)}>
-              {confirmed.includes(m.model) ? 'Counted against the budgets: stop' : 'Count it against the budgets'}
+              {confirmed.includes(m.model) ? 'Confirmed: counted at the reported total (undo)' : 'Confirm: count it at the reported total'}
             </Button>
           </li>
         ))}

@@ -120,12 +120,13 @@ describe('attribution', () => {
     expect(again.view().cost.tasks).toEqual({ t1: { usd: 5, unpriced: 0 } });
   });
 
-  it('counts a model with no price as an estimate that a budget does not count until it is confirmed', async () => {
+  it('counts a model with no price as an estimate at the provider\'s highest price, not as $0', async () => {
     const p = await make();
     on = { ana: { mission: 'ms1' } };
     await appendFile(transcript, reply('a', 1000, 'us.anthropic.claude-sonnet-4-6'));
     await p.record('ana', transcript);
-    expect(p.view().cost.missions?.ms1).toEqual({ usd: 0, unpriced: 0 });
+    expect(p.view().cost.missions?.ms1).toMatchObject({ unpriced: 0 });
+    expect(p.view().cost.missions?.ms1?.usd).toBeGreaterThan(0);
     expect(p.view().cost.unpricedEstimates?.[0]).toMatchObject({ model: 'us.anthropic.claude-sonnet-4-6', confirmed: false });
   });
 });

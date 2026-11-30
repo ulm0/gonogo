@@ -878,8 +878,8 @@ export interface CostGauge {
   /** Tokens (input + cache creation + output) in each window that could not be priced: an old ledger line or a model with no price. */
   unpriced: Record<FuelWindow, number>;
   budget: Budget;
-  /** Dollars per window of the estimate for unpriced models that the budgets do NOT count yet (not confirmed). Absent when there are none. */
-  pending?: Record<FuelWindow, number>;
+  /** Of `usd`, the dollars per window that are an ESTIMATE for models with no price (at the provider's highest price), not confirmed by the Director. Absent when there are none. */
+  estimated?: Record<FuelWindow, number>;
 }
 /** One local calendar day of spend. */
 export interface DayCost {

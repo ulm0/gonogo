@@ -122,7 +122,7 @@ describe('a model with no price: estimated (unpriced), counted only when confirm
     const html = renderToString(createElement(UnpricedList, { estimates: [{ model: 'mystery-1', usd: 1.5, confirmed: false }, { model: 'mystery-2', usd: 2, confirmed: true }] }));
     expect(html).toContain('ESTIMATED (UNPRICED)');
     expect(html).toContain('mystery-1');
-    expect(html).toContain('Count it against the budgets');
-    expect(html).toContain('Counted against the budgets: stop');
+    expect(html).toContain('Confirm: count it at the reported total');
+    expect(html).toContain('Confirmed: counted at the reported total (undo)');
   });
 });

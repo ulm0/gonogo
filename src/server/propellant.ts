@@ -379,30 +379,30 @@ export function createPropellant(options: PropellantOptions): Propellant {
   };
 
   /**
-   * One ledger line at the current prices. `shown` is what the page shows; `usd` is what a BUDGET counts. They differ for a model with no price anywhere (the table
-   * or the bundled snapshot): its use is estimated at the provider's highest price (`estimated`), shown at once, but counted against a dollar cap only after the
-   * Director confirmed that model (a cap that only a guess would trip needs his word). A line with no model at all is unpriced tokens.
+   * One ledger line at the current prices. `known` is a real price (your rows, the built-in ones, the snapshot); `guess` is the estimate for a model with no price
+   * anywhere, at the provider's highest price. `shown` is both, for the page. `usd` is what a budget counts on its own: the known part plus the guess of a model
+   * the Director has not confirmed. A line with no model at all is unpriced tokens.
    */
-  const priced = (e: FuelEntry, table: Record<string, ModelPrice>): { usd: number; shown: number; unpriced: number; estimated: boolean } => {
+  const priced = (e: FuelEntry, table: Record<string, ModelPrice>): { usd: number; known: number; open: number; shown: number; unpriced: number } => {
     const found = resolvePrice(table, e.model, e.provider);
-    if (found === null) return { usd: 0, shown: 0, unpriced: e.tokens, estimated: false };
-    const usd = costOf({ i: e.i ?? 0, cw: e.cw ?? 0, o: e.o ?? 0, cr: e.cr ?? 0 }, found.price);
-    if (found.kind !== 'highest') return { usd, shown: usd, unpriced: 0, estimated: false };
-    return { usd: saved.confirmed.includes(e.model ?? '') ? usd : 0, shown: usd, unpriced: 0, estimated: true };
+    if (found === null) return { usd: 0, known: 0, open: 0, shown: 0, unpriced: e.tokens };
+    const dollars = costOf({ i: e.i ?? 0, cw: e.cw ?? 0, o: e.o ?? 0, cr: e.cr ?? 0 }, found.price);
+    if (found.kind !== 'highest') return { usd: dollars, known: dollars, open: 0, shown: dollars, unpriced: 0 };
+    const open = saved.confirmed.includes(e.model ?? '') ? 0 : dollars;
+    return { usd: open, known: 0, open, shown: dollars, unpriced: 0 };
   };
 
-  /** Claude Code's reported dollars (reported.ts) in a rolling window, for one agent or the whole room. Read at most every 2 s: the sessions are summed, not cheap. */
-  const reportedCache = new Map<string, { at: number; usd: number }>();
-  const reportedUsd = (agent: string | null, w: FuelWindow): number => {
-    if (options.reported === undefined) return 0;
+  /** Claude Code's reported dollars (reported.ts) per agent in a rolling window. Read at most every 2 s: the sessions are summed, not cheap. */
+  const reportedCache = new Map<string, { at: number; by: Record<string, number> }>();
+  const reportedBy = (w: FuelWindow): Record<string, number> => {
+    if (options.reported === undefined) return {};
     const t = now();
-    const key = `${agent ?? '*'}|${w}`;
-    const hit = reportedCache.get(key);
-    if (hit !== undefined && t - hit.at < 2000) return hit.usd;
+    const hit = reportedCache.get(w);
+    if (hit !== undefined && t - hit.at < 2000) return hit.by;
     const got = options.reported.window(t - WINDOW_MS[w], () => '');
-    const usd = agent === null ? Object.values(got.agents).reduce((s, a) => s + a.usd, 0) : (got.agents[agent]?.usd ?? 0);
-    reportedCache.set(key, { at: t, usd });
-    return usd;
+    const by = Object.fromEntries(Object.entries(got.agents).map(([name, a]) => [name, a.usd]));
+    reportedCache.set(w, { at: t, by });
+    return by;
   };
 
   /** Whether a ledger line belongs to a group (`engine:pi`, `provider:openai`). A line from before the engine was written belongs to none. */
@@ -414,25 +414,59 @@ export function createPropellant(options: PropellantOptions): Propellant {
     return false;
   };
 
+  /**
+   * The dollars a BUDGET counts, per window. For an agent: its known prices, plus the estimate for a model with no price (not confirmed); BUT when Claude Code
+   * reported a total for it, that total stands in for the estimate: the agent counts the larger of its known prices and the reported figure (a wrong or missing
+   * price cannot hide spend, and a guess does not trip a cap that Claude's own number says is not reached). The room is the sum of its agents; an engine or provider
+   * group has no reported figure. `estimated` is the part of `usd` that is such a guess.
+   */
   const costGauge = (agent: string | null, budget: Budget, table: Record<string, ModelPrice>, group?: string): CostGauge => {
     const t = now();
-    const usd = { '5h': 0, day: 0, week: 0, month: 0 } as Record<FuelWindow, number>;
-    const unpriced = { '5h': 0, day: 0, week: 0, month: 0 } as Record<FuelWindow, number>;
-    const pending = { '5h': 0, day: 0, week: 0, month: 0 } as Record<FuelWindow, number>;
+    const zero = (): Record<FuelWindow, number> => ({ '5h': 0, day: 0, week: 0, month: 0 });
+    const unpriced = zero();
+    const per = new Map<string, { known: Record<FuelWindow, number>; open: Record<FuelWindow, number> }>();
     for (const e of entries) {
       if (agent !== null && e.agent !== agent) continue;
       if (group !== undefined && !inGroupLine(e, group)) continue;
       const p = priced(e, table);
+      const mine = per.get(e.agent) ?? { known: zero(), open: zero() };
+      per.set(e.agent, mine);
       for (const w of FUEL_WINDOWS) {
         if (t - e.at >= WINDOW_MS[w]) continue;
-        usd[w] += p.usd;
+        mine.known[w] += p.known;
+        mine.open[w] += p.open;
         unpriced[w] += p.unpriced;
-        pending[w] += p.shown - p.usd;
       }
     }
-    // Claude Code's own total (reported.ts) is a floor under the estimate: a budget uses the larger, so a price that is wrong or missing cannot hide spend (not for an engine or provider group)
-    if (group === undefined) for (const w of FUEL_WINDOWS) usd[w] = Math.max(usd[w], reportedUsd(agent, w));
-    return { usd, unpriced, budget: { ...budget }, ...(FUEL_WINDOWS.some((w) => pending[w] > 0) ? { pending } : {}) };
+    const usd = zero();
+    const estimated = zero();
+    for (const w of FUEL_WINDOWS) {
+      const reported = group === undefined ? reportedBy(w) : {};
+      const names = new Set([...per.keys(), ...(agent === null && group === undefined ? Object.keys(reported) : [])]);
+      for (const name of names) {
+        const mine = per.get(name);
+        const r = reported[name] ?? 0;
+        const known = mine?.known[w] ?? 0;
+        const open = mine?.open[w] ?? 0;
+        if (r > 0) usd[w] += Math.max(known, r);
+        else {
+          usd[w] += known + open;
+          estimated[w] += open;
+        }
+      }
+    }
+    return { usd, unpriced, budget: { ...budget }, ...(FUEL_WINDOWS.some((w) => estimated[w] > 0) ? { estimated } : {}) };
+  };
+
+  /** The models with no price anywhere that an agent (or the room) used in a window and that the Director has not confirmed. */
+  const openModels = (agent: string | null, w: FuelWindow, table: Record<string, ModelPrice>): string[] => {
+    const t = now();
+    const out = new Set<string>();
+    for (const e of entries) {
+      if ((agent !== null && e.agent !== agent) || t - e.at >= WINDOW_MS[w] || e.model === undefined) continue;
+      if (resolvePrice(table, e.model, e.provider)?.kind === 'highest' && !saved.confirmed.includes(e.model)) out.add(e.model);
+    }
+    return [...out].sort();
   };
 
   const dayKey = (at: number): string => {
@@ -624,12 +658,20 @@ export function createPropellant(options: PropellantOptions): Propellant {
   };
 
   /** The first window whose spend has reached its budget, with the numbers for the reason text. */
-  const budgetOver = (g: CostGauge): { window: FuelWindow; spent: number; limit: number } | null => {
+  const budgetOver = (g: CostGauge): { window: FuelWindow; spent: number; limit: number; guess: boolean } | null => {
     for (const w of FUEL_WINDOWS) {
       const limit = g.budget[w];
-      if (limit !== undefined && g.usd[w] >= limit) return { window: w, spent: g.usd[w], limit };
+      // `guess`: without the estimate for a model with no price the budget would not be reached
+      if (limit !== undefined && g.usd[w] >= limit) return { window: w, spent: g.usd[w], limit, guess: g.usd[w] - (g.estimated?.[w] ?? 0) < limit };
     }
     return null;
+  };
+
+  /** Why a dollar budget is over: the plain sentence, or, when only an estimate for a model with no price reaches it, the one that asks the Director what to do. */
+  const costReason = (scope: string | null, over: { window: FuelWindow; spent: number; limit: number; guess: boolean }, table: Record<string, ModelPrice>): string => {
+    if (!over.guess) return `${scope === null ? 'room out of propellant: the room' : `out of propellant: ${scope}`} spent ${moneyText(over.spent)} of ${moneyText(over.limit)} in ${WINDOW_LABEL[over.window]}`;
+    const models = openModels(scope, over.window, table).join(', ');
+    return `${scope === null ? 'the room ' : ''}stopped at your ${moneyText(over.limit)} cap on an estimate: ${models} ${models.includes(',') ? 'have' : 'has'} no price. Confirm (count it at the reported total) or raise the cap.`;
   };
 
   /** Every scope with a budget and its share spent per window. */
@@ -659,28 +701,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
   };
 
   /** One Downlink event per scope and window when a budget reaches 80 %, until it drops below again. quiet: remember only. */
-  /** A dollar budget that only the estimate for an unpriced model would trip: it is not tripped on a guess, the Director is told once and decides (Cost: count it, or add a price). */
-  const pendingTold = new Set<string>();
-  const tellPending = (quiet: boolean): void => {
-    const table = priceTable();
-    const scopes: Array<[string, string, CostGauge]> = [['room', 'the room', costGauge(null, saved.budget.room, table)]];
-    for (const name of Object.keys(saved.budget.agents)) scopes.push([`agent:${name}`, name, costGauge(name, saved.budget.agents[name] ?? {}, table)]);
-    for (const [scope, who, g] of scopes) {
-      for (const w of FUEL_WINDOWS) {
-        const limit = g.budget[w];
-        const key = `${scope}|${w}`;
-        const would = limit !== undefined && g.usd[w] < limit && g.usd[w] + (g.pending?.[w] ?? 0) >= limit;
-        if (!would) pendingTold.delete(key);
-        else if (!pendingTold.has(key)) {
-          pendingTold.add(key);
-          if (!quiet) options.notify?.('redline', `${who} would be over its ${WINDOW_NAME[w]} budget, but only by an estimate for a model with no price: count it in Cost (Propellant) or add a price, and the budget will hold`);
-        }
-      }
-    }
-  };
-
   const warn = (quiet: boolean): void => {
-    tellPending(quiet);
     rearm();
     for (const x of shares()) {
       if (x.share < WARN_AT || warned.has(x.key)) continue;
@@ -990,7 +1011,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       const table = priceTable();
       const ownCost = budgetOver(costGauge(agent, saved.budget.agents[agent] ?? {}, table));
       if (ownCost !== null) {
-        return { scope: 'agent', reason: `out of propellant: ${agent} spent ${moneyText(ownCost.spent)} of ${moneyText(ownCost.limit)} in ${WINDOW_LABEL[ownCost.window]}` };
+        return { scope: 'agent', reason: costReason(agent, ownCost, table) };
       }
       for (const [key, b] of Object.entries(saved.budget.groups)) {
         if (!inGroup(agent, key)) continue;
@@ -1026,7 +1047,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       }
       const roomCost = budgetOver(costGauge(null, saved.budget.room, table));
       if (roomCost !== null) {
-        return { scope: 'room', reason: `room out of propellant: the room spent ${moneyText(roomCost.spent)} of ${moneyText(roomCost.limit)} in ${WINDOW_LABEL[roomCost.window]}` };
+        return { scope: 'room', reason: costReason(null, roomCost, table) };
       }
       return null;
     },

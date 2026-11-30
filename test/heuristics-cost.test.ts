@@ -79,7 +79,7 @@ describe('budgets and the unpriced estimate', () => {
   };
   const use = (id: string, model: string, i: number, o = 0) => ({ id, at: NOW - 60_000, model, provider: null, split: { i, cw: 0, o, cr: 0 } });
 
-  it('shows the estimate at once, labelled, but a dollar cap counts it only after the Director confirms the model', async () => {
+  it('a cap that only the estimate reaches TRIPS and holds the agent, with the sentence that asks the Director; confirming counts the model at the reported total and is remembered', async () => {
     const p = await make();
     await p.recordUsage('ana', [use('1', 'gpt-99-mystery', 1_000_000)]);
     const view = p.view().cost;
@@ -87,25 +87,56 @@ describe('budgets and the unpriced estimate', () => {
     expect(row).toMatchObject({ estimated: true, unpriced: 0 });
     expect(row!.usd).toBeGreaterThan(0);
     expect(view.unpricedEstimates).toEqual([{ model: 'gpt-99-mystery', usd: row!.usd, confirmed: false }]);
-    // a budget it would trip: not tripped on a guess, the Director is told once
     await p.setBudget({ agents: { ana: { day: 0.5 } } });
-    expect(p.over('ana')).toBeNull();
-    expect(p.view().cost.agents.ana?.usd.day).toBe(0);
-    expect(p.view().cost.agents.ana?.pending?.day).toBeCloseTo(row!.usd, 6);
-    expect(events.filter(([, t]) => /no price/.test(t))).toHaveLength(1);
-    p.recheck();
-    expect(events.filter(([, t]) => /no price/.test(t))).toHaveLength(1);
-    // confirmed: it counts, and the cap trips
+    // the estimate counts, is marked as an estimate, and reaches the cap: trip (the hub interrupts the turn and holds the mail; nothing is killed or fired)
+    expect(p.view().cost.agents.ana?.usd.day).toBeCloseTo(row!.usd, 6);
+    expect(p.view().cost.agents.ana?.estimated?.day).toBeCloseTo(row!.usd, 6);
+    const over = p.over('ana');
+    expect(over).toMatchObject({ scope: 'agent' });
+    expect(over?.reason).toBe('stopped at your $0.50 cap on an estimate: gpt-99-mystery has no price. Confirm (count it at the reported total) or raise the cap.');
+    // confirmed: its guess is no longer counted (it is counted at the reported total, which is none here), so the cap does not trip; remembered across a restart
     await p.setBudget({ confirmUnpriced: ['gpt-99-mystery'] });
-    expect(p.over('ana')).toMatchObject({ scope: 'agent' });
+    expect(p.over('ana')).toBeNull();
+    expect(p.view().cost.agents.ana?.estimated).toBeUndefined();
     expect(p.view().cost.unpricedEstimates?.[0]?.confirmed).toBe(true);
-    // and it is kept across a restart
     await p.close();
     const again = await make();
-    expect(again.over('ana')).toMatchObject({ scope: 'agent' });
-    await again.setBudget({ confirmUnpriced: [] });
     expect(again.over('ana')).toBeNull();
+    // taking the confirmation back brings the trip back
+    await again.setBudget({ confirmUnpriced: [] });
+    expect(again.over('ana')).toMatchObject({ scope: 'agent' });
   });
+
+  it('a cap that REAL prices reach says so plainly, not as an estimate', async () => {
+    const p = await make();
+    await p.recordUsage('ana', [use('1', 'gpt-4o', 1_000_000), use('2', 'gpt-99-mystery', 10)]);
+    await p.setBudget({ agents: { ana: { day: 1 } } });
+    expect(p.over('ana')?.reason).toMatch(/^out of propellant: ana spent \$/);
+  });
+
+  it('Claude Code\'s reported total stands in for the estimate: under the cap, no trip; over it, a plain trip', async () => {
+    const p = await make();
+    await p.recordUsage('ana', [use('1', 'gpt-99-mystery', 1_000_000)]);
+    await p.setBudget({ agents: { ana: { day: 5 } }, room: { day: 5 } });
+    const estimate = p.view().cost.agents.ana!.usd.day;
+    expect(estimate).toBeGreaterThan(5);
+    expect(p.over('ana')).toMatchObject({ scope: 'agent' });
+    // a reported total under the cap: it replaces the guess, nothing trips, the room (the sum of its agents) agrees
+    reportedUsd = 1;
+    await p.close();
+    const low = await make();
+    expect(low.view().cost.agents.ana!.usd.day).toBe(1);
+    expect(low.view().cost.agents.ana?.estimated).toBeUndefined();
+    expect(low.view().cost.room.usd.day).toBe(1);
+    expect(low.over('ana')).toBeNull();
+    // a reported total over the cap trips, as a plain overspend
+    reportedUsd = 6;
+    await low.close();
+    const high = await make();
+    expect(high.view().cost.agents.ana!.usd.day).toBe(6);
+    expect(high.over('ana')?.reason).toMatch(/^out of propellant: ana spent \$6\.00 of \$5\.00/);
+  });
+
 
   it('a model the snapshot knows is priced like any other: no estimate, no confirmation', async () => {
     const p = await make();
