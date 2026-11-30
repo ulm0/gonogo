@@ -96,6 +96,8 @@ beforeEach(async () => {
   build();
 });
 afterEach(async () => {
+  // the counts announced after the last call still take the store's lock: a rm under them meets a new .lock (ENOTEMPTY under load)
+  await k.idle();
   await rm(root, { recursive: true, force: true });
 });
 
@@ -166,6 +168,16 @@ describe('what an agent can do', () => {
 });
 
 describe('what the Director does', () => {
+  it('idle() waits for the counts announced after a change, which come after the call has returned (they take the store lock)', async () => {
+    await k.propose('ana', { statement: 'seed', legs: [leg] });
+    await k.idle();
+    const before = changed.length;
+    const repoId = (await k.view({})).repos[0]?.repoId ?? '';
+    await k.reject(repoId, 'p1', {});
+    await k.idle();
+    expect(changed.length).toBe(before + 1);
+  });
+
   it('accepts a proposal into K-n with its authority and source, and the agent is told only "accepted p1"', async () => {
     await k.propose('ana', { statement: 'The limit is 5', legs: [leg] });
     const repoId = (await k.view({})).repos[0]?.repoId ?? '';
