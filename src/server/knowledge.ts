@@ -198,10 +198,11 @@ export function createKnowledge(options: KnowledgeOptions): Knowledge {
     }
     return out;
   }
-  let announcing: Promise<unknown> = Promise.resolve();
+  let announcing: Promise<void> = Promise.resolve();
   const announce = (): void => {
-    const run = counts().then(options.changed, (error) => options.log.warn('knowledge counts failed', error));
-    announcing = Promise.all([announcing, run]);
+    // never rejects, and resolves to nothing: the chain neither grows nor stays rejected after one failure
+    const run = counts().then(options.changed).catch((error) => options.log.warn('knowledge counts failed', error));
+    announcing = Promise.all([announcing, run]).then(() => undefined);
   };
 
   /** Runs the engine on the first checkout of this room that is bound to the repository, and keeps the answer. */
@@ -214,7 +215,7 @@ export function createKnowledge(options: KnowledgeOptions): Knowledge {
   }
 
   return {
-    idle: () => announcing.then(() => undefined),
+    idle: () => announcing,
     async view(agentsStale) {
       if (!options.on()) return { enabled: false, repos: [], agents: {} };
       const repos: KnowledgeRepo[] = [];
