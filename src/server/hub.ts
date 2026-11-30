@@ -1452,19 +1452,21 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
           log.warn(`the Director's message ${first.id} has waited ${Math.round(waited / 1000)} s for ${name}: ${why}`);
           io.notify?.('redline', `Your message to ${name} has waited ${Math.round(waited / 60_000)} min: ${why}. Open its terminal.`);
         }
-        // Only a screen that shows nothing wrong is forced: no dialog, no working glyph, and the hooks say idle.
+        // Only the Director's own mail is forced, and only on a screen that shows nothing wrong: no dialog, no working glyph, and the hooks say idle. Another agent's mail never is: it waits for a screen gonogo can read, so that an Enter typed blind cannot answer a dialog (a process the agent runs can write what it likes to its terminal, so a state it reports is not enough either).
         const oldest = queued(rt)[0];
         if (oldest !== undefined && io.now() - oldest.at >= DIRECTOR_STUCK_FORCE_MS && rt.stuckLogged !== oldest.id) {
           rt.stuckLogged = oldest.id;
           // which of the three checks failed, once per wait (the screen's own lines are not here: the probe is a summary, the pty host keeps the rest)
           log.warn(`mail for ${name} has waited ${Math.round((io.now() - oldest.at) / 1000)} s on a screen that is not ready: promptBox=${String(probe.promptBox)} dialog=${String(probe.dialog)} titleGlyph=${String(glyph)} state=${rt.state} screen=${String(probe.cols)}x${String(probe.rows)} promptText=${JSON.stringify((probe.promptText ?? '').slice(0, 80))}`);
         }
-        const force = oldest !== undefined && io.now() - oldest.at >= DIRECTOR_STUCK_FORCE_MS && probe.dialog === null && probe.modal !== true && glyph !== 'working' && rt.state === 'idle';
+        const force = oldest !== undefined && oldest.from === 'user' && io.now() - oldest.at >= DIRECTOR_STUCK_FORCE_MS && probe.dialog === null && probe.modal !== true && glyph !== 'working' && rt.state === 'idle';
         if (!force) {
           setWaitNotes(rt, notReady);
           return;
         }
         log.warn(`typing the pointer for the Director's message into ${name} although no input box is on its screen (idle by its hooks for ${Math.round(waited / 1000)} s)`);
+        // a guess decided something: the Black Box says so (the message id and the counts, never its text)
+        io.audit?.('audit', `forced the pointer for the Director's message ${first?.id ?? '?'} into ${name}: no input box on its screen, no dialog, idle by its hooks, waited ${Math.round(waited / 1000)} s`);
       }
     }
     const records = queued(rt);

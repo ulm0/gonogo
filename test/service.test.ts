@@ -93,6 +93,8 @@ describe('gonogo service: the network flags (--allow-host, --trusted-proxy, --pu
     expect(msg(['service', 'install', '--allow-host', 'a b'])).toMatch(/--allow-host: "a b" is not a host name/);
     expect(msg(['service', 'install', '--allow-host', 'ok.example.com,bad/host'])).toMatch(/not a host name/);
     expect(msg(['service', 'install', '--trusted-proxy', 'proxy.local'])).toMatch(/--trusted-proxy "proxy.local" is not an IP address/);
+    expect(msg(['service', 'install', '--trusted-proxy', '10.0.0.0/8'])).toMatch(/--trusted-proxy "10.0.0.0\/8" is not an IP address/);
+    expect(msg(['service', 'install', '--trusted-proxy', '8.8.8.8'])).toMatch(/--trusted-proxy "8.8.8.8" is a public address/);
     expect(msg(['service', 'install', '--public-url', 'gonogo.example.com'])).toMatch(/--public-url/);
     expect(msg(['service', 'install', '--public-url', 'https://x.example.com/path'])).toMatch(/address only/);
     expect(msg(['service', 'install', '--client-ip-header', 'x-real-ip'])).toMatch(/--client-ip-header is x-forwarded-for or cf-connecting-ip/);

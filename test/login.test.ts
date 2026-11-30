@@ -11,6 +11,7 @@ import { AUTH_FILE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/se
 import { authCommand, socketCall } from '../src/server/authcli.js';
 import { createTuiClient } from '../src/server/tui-client.js';
 import { localSocketOf } from '../src/server/tui-cli.js';
+import { SESSION_COOKIE_PUBLIC } from '../src/server/authhttp.js';
 import { startSupervisor } from '../src/server/supervisor.js';
 import { phone } from './push-phone.js';
 import { softKey } from './helpers/softkey.js';
@@ -284,6 +285,23 @@ describe('setup, login and the session cookie', () => {
     expect((await page('127.0.0.1:7777')).text).not.toContain('Opened over plain http');
     expect((await page('localhost:7777')).text).not.toContain('Opened over plain http');
     expect((await page('192.168.1.5:7777')).text).toContain('Opened over plain http');
+  });
+
+  it('heuristics row 1: a peer that is the container gateway is public (a Docker NAT hides the client): first setup is refused from it; another gateway leaves the peer as its address says', async () => {
+    await boot({ inContainer: true, gateway: '127.0.0.1' });
+    const res = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), host: `127.0.0.1:${sup.port}` }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
+    expect(res.status).toBe(403);
+  });
+
+  it('heuristics row 1 (control): with another gateway the same peer sets up as before', async () => {
+    await boot({ inContainer: true, gateway: '172.17.0.1' });
+    const cookies = await setUp();
+    expect(Object.keys(cookies)).not.toContain(SESSION_COOKIE_PUBLIC);
+  });
+
+  it('heuristics row 19: start refuses a trusted proxy that is a range or a public address, naming it', async () => {
+    await expect(boot({ trustedProxies: ['10.0.0.0/8'] })).rejects.toThrow(/--trusted-proxy "10.0.0.0\/8" is not an IP address/);
+    await expect(boot({ trustedProxies: ['203.0.113.7'] })).rejects.toThrow(/--trusted-proxy "203.0.113.7" is a public address/);
   });
 
   it('a spoofed X-Forwarded-For changes nothing without --trusted-proxy: the same bucket', async () => {

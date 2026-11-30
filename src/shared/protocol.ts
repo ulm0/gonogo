@@ -3020,6 +3020,8 @@ export interface HubIo {
   emit(event: HubEvent): void;
   /** Downlink: something the Director should see (a Redline trip, a T-minus result), one line. Optional for fakes. */
   notify?(kind: DownlinkEventKind, text: string, ref?: DownlinkRef): void;
+  /** The Black Box: a decision the server made on a guess (a forced pointer), in server words: names, ids and counts, never a message's text. Optional for fakes. */
+  audit?(kind: AuditKind, text: string): void;
   /** Docking: the stations this one is docked with. Optional: without it "name@station" is not an address. */
   dock?: DockLink;
   log: Logger;
