@@ -689,13 +689,20 @@ export function serviceControl(host: ServiceHost, action: 'start' | 'stop' | 're
     if (action === 'start') {
       const now = host.run('launchctl', ['print', `${domain}/${LAUNCHD_LABEL}`]);
       if (ranOk(now) && /state = running/.test(now.stdout)) return { code: 0, lines: ['already running (launchd).'] };
-      if (ranOk(now)) {
+      // loaded but still stopping (a stop that has not finished): a kickstart now is lost when the job unloads; wait for the unload, then load it (below)
+      if (ranOk(now) && !/state = SIGTERMed|state = stopping/.test(now.stdout)) {
         const failed = step(host, [], 'launchctl', ['kickstart', `${domain}/${LAUNCHD_LABEL}`]);
         return failed ?? { code: 0, lines: ['started (launchd).'] };
       }
     }
     const failed = launchdLoad(host, [], domain, target, pinnedHome(target, host));
     return failed ?? { code: 0, lines: [`${action === 'start' ? 'started' : 'restarted'} (launchd).`] };
+  }
+  // stop: launchd's bootout returns at once; waited for, so that a start or an install right after does not meet a job that is still stopping
+  if (manager === 'launchd') {
+    const lines: string[] = [];
+    const unloaded = bootoutAndWait(host, `${domain}/${LAUNCHD_LABEL}`, lines);
+    return { code: unloaded === 'gone' ? 0 : 1, lines: [...lines, unloaded === 'gone' ? 'stopped (launchd).' : `launchd has not unloaded the job after ${STOP_TIMEOUT_S + 15} s (${unloaded}).`] };
   }
   for (const [file, args] of calls) {
     const failed = step(host, [], file, args);

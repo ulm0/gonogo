@@ -472,7 +472,8 @@ describe('gonogo service: launchd', () => {
     const f = launchd({ 'launchctl print gui/1000/com.ulm0.gonogo': { code: 0, stdout: '\tstate = running\n' } });
     serviceInstall(f.host, {});
     expect(serviceStatus(f.host, {})).toMatchObject({ code: 0 });
-    expect(serviceControl(f.host, 'stop', {}).lines).toEqual(['stopped (launchd).']);
+    // this fake never unloads (print always says running): the stop waited the whole time and says so
+    expect(serviceControl(f.host, 'stop', {}).lines.at(-1)).toMatch(/launchd has not unloaded the job after 105 s \(loaded\)/);
     // this fake says "running" to every print: the uninstall waited, said so, and removed the file
     expect(serviceUninstall(f.host, {}).lines.some((l) => /^stopped and removed /.test(l))).toBe(true);
     expect(serviceStatus(f.host, {}).code).toBe(4);
@@ -555,6 +556,25 @@ describe('gonogo service: launchd, "Bootstrap failed: 5: Input/output error"', (
     const ok = serviceInstall(later.host, {});
     expect(ok.code).toBe(0);
     expect(names(later)).toEqual([...['bootout'], ...Array(101).fill('print'), 'bootstrap', 'kickstart']);
+  });
+
+  it('stop waits for the unload; a start right after a stop that has not finished waits for it and loads the job, never kickstarts the stopping one', () => {
+    const f = slow({ loadedPolls: 20, state: 'SIGTERMed' });
+    serviceInstall(f.host, { noStart: true });
+    f.calls.length = 0;
+    expect(serviceControl(f.host, 'stop', {})).toEqual({ code: 0, lines: ['stopped (launchd).'] });
+    expect(names(f).filter((n) => n === 'print')).toHaveLength(21);
+    // a start that finds the job still stopping (CI on a real Mac: the start came while the stop was finishing)
+    const g = slow({ loadedPolls: 20, state: 'SIGTERMed' });
+    serviceInstall(g.host, { noStart: true });
+    g.host.run('launchctl', ['bootout', LABEL]); // a stop that returned before the job was gone
+    g.calls.length = 0;
+    const r = serviceControl(g.host, 'start', {});
+    expect(r.code).toBe(0);
+    const verbs = g.calls.filter(([file]) => file === 'launchctl').map(([, a]) => a[0]);
+    expect(verbs.indexOf('kickstart')).toBeGreaterThan(verbs.indexOf('bootstrap'));
+    expect(verbs).toContain('bootout');
+    expect(verbs.indexOf('bootstrap')).toBeGreaterThan(verbs.indexOf('bootout'));
   });
 
   it('uninstall waits for the unload too, so that an install right after does not meet a job that is still stopping', () => {

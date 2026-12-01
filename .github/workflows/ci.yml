@@ -404,7 +404,7 @@ jobs:
             for i in $(seq 1 40); do curl -fsS http://127.0.0.1:7788/rooms/health >/dev/null && break; sleep 1; done
             # without root: the sudo line comes first
             su ana -c "gonogo service install --pty-host --port 7788" > /tmp/out.txt 2>&1 && exit 1
-            head -1 /tmp/out.txt | grep -q "This needs root: run .sudo gonogo service install --port 7788 --pty-host."
+            head -1 /tmp/out.txt | grep -q "This needs root: run .sudo gonogo service install --port 7788.$"
             gonogo service uninstall
             [ ! -e /etc/init.d/gonogo ]
             [ -z "$(pgrep -u ana -f "gonogo --home")" ]
