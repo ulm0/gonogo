@@ -1,1 +1,0 @@
-- **Tests: two flakes under load fixed.** A hub test ran 12 hours of fake sweeps (21 s, past its limit on a busy host) and now jumps the clock. The knowledge tests now wait for the counts that a change announces in the background before they delete their folder. No change for users.

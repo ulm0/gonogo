@@ -21,7 +21,7 @@ pnpm install && pnpm build && pnpm start   # from a clone
 Docker, credential first (`claude setup-token` on a machine where `claude` is signed in; without it FLIGHT needs you: "Claude Code isn't signed in"). Set `VERSION` to the latest [release](https://github.com/ulm0/gonogo/releases) number; `claude setup-token` opens a browser on that machine and prints the token:
 
 ```
-VERSION=0.25.0
+VERSION=0.26.0
 export CLAUDE_CODE_OAUTH_TOKEN=PASTE_THE_TOKEN_HERE
 curl -fsSLO https://raw.githubusercontent.com/ulm0/gonogo/v$VERSION/compose.yaml
 docker compose up -d
