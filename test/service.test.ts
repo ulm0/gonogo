@@ -354,6 +354,9 @@ describe('gonogo service install, uninstall, start, stop, restart, status: syste
     const moved = serviceInstall(f.host, {});
     expect(readFileSync(unitPath(f.host), 'utf8')).toContain('--pty-host');
     expect(text(moved)).toContain('the agents restart once: the running install had no pty host');
+    // what it exposes is said too, with the way back (RSO)
+    expect(text(moved)).toContain('any agent outside a Clean Room can type into the other agents through it');
+    expect(text(moved)).toContain('gonogo service install --no-pty-host turns it off');
     // and after that, nothing to say
     expect(text(serviceInstall(f.host, {}))).not.toContain('restart once');
   });

@@ -569,7 +569,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
   // never as root (OpenRC for another user): root would write into a folder that user owns; there the agents restart, as before
   const holder = start && host.uid !== 0 && options.ptyHost !== false && existsSync(target) && !hadNoPtyHost(target) ? (host.lockHolder?.(spec.home) ?? null) : null;
   const nonce = holder === null ? null : writeHandover(spec.home, holder);
-  const pty = options.ptyHost !== false && hadNoPtyHost(target) ? ['the agents restart once: the running install had no pty host. From now on a reload and an Update keep them running.'] : [];
+  const pty = options.ptyHost !== false && hadNoPtyHost(target) ? ['the agents restart once: the running install had no pty host. From now on a reload and an Update keep them running.', 'the pty host is on now: any agent outside a Clean Room can type into the other agents through it (docs: reference/security). gonogo service install --no-pty-host turns it off.'] : [];
   const port = options.port ?? DEFAULT_PORT;
   const tryHost = options.host === undefined || options.host === '0.0.0.0' || options.host === '::' ? '127.0.0.1' : options.host;
   const handed = (): string[] => (nonce === null ? [] : handoverResult(host, spec.home, nonce, tryHost, port));
