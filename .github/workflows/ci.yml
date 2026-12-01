@@ -439,6 +439,33 @@ jobs:
   # compose
   # Every compose file must parse and interpolate: compose.yaml alone, and with each overlay (compose.*.yaml). Placeholder values only;
   # nothing is pulled or started, so no real tunnel or secret is involved.
+  # TEMPORARY (t188): what launchd does with --pty-host on a real Mac. Removed before merge.
+  launchd-probe:
+    needs: pack
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: pack
+      - run: npm install -g "$PWD"/pack/*.tgz
+      - name: A stand-in claude
+        run: |
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nexec sleep 1234567\n' > "$HOME/bin/claude"
+          chmod +x "$HOME/bin/claude"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/ci/launchd-probe.sh
+
   parse:
     needs: changes
     if: ${{ needs.changes.outputs.compose == 'true' }}
