@@ -1,1 +1,0 @@
-- **Tests: the Rollout scenario waits for its file.** e2e scenario 33 read `rollout.json` as soon as the state had the answer, before the file was written, and failed the v0.25.0 publish once. No change for users.

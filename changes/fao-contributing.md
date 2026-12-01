@@ -1,1 +1,0 @@
-- **Contributing.** CONTRIBUTING.md now describes how a change lands (checks, changelog fragments, reviews, squash merges). New: an AGENTS.md for AI coding agents, issue forms for bugs and features, and a pull request template.

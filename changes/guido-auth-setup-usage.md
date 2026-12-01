@@ -1,1 +1,0 @@
-- **`gonogo auth setup` usage:** says when to use it: the page does not offer setup on a public address (a public URL or Host), or no browser can reach it.
