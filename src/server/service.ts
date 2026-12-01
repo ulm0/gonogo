@@ -28,17 +28,14 @@ const DOAS = '/usr/bin/doas';
 const USER_BIN_DIRS = ['.npm-global/bin', '.local/bin', 'bin', '.local/share/pnpm'];
 
 /**
- * Root installing for another user records root's PATH (doas keeps no user PATH, sudo has secure_path). A folder of the user's home that holds
- * claude or gonogo and is not on it would be missing at boot: say which, and how to run the install again with the user's PATH.
+ * Root installing for another user records root's PATH (doas keeps no user PATH, sudo has secure_path), so a folder of the user's home that
+ * holds claude or gonogo would be missing at boot. Those folders are appended to the service's PATH, last: the service runs as that user, and
+ * root's own PATH is never touched (a user-writable folder first on root's PATH would let what the user's agents write there run as root).
  */
-export function missingUserPath(host: ServiceHost, userHome: string, path: string, action: string, options: ServiceOptions): string[] {
+export function missingUserDirs(host: ServiceHost, userHome: string, path: string): string[] {
   const on = new Set(path.split(':'));
   const has = host.exists ?? existsSync;
-  const missing = USER_BIN_DIRS.map((d) => join(userHome, d)).filter((dir) => !on.has(dir) && (has(join(dir, 'claude')) || has(join(dir, 'gonogo'))));
-  if (missing.length === 0) return [];
-  const via = host.env.DOAS_USER && !host.env.SUDO_USER ? 'doas' : 'sudo';
-  const tail = `service ${action}${flagsText(options) === '' ? '' : ` ${flagsText(options)}`}`;
-  return [`warning: ${missing.join(', ')} ${missing.length === 1 ? 'holds' : 'hold'} claude or gonogo but ${missing.length === 1 ? 'is' : 'are'} not on this PATH (root's, under ${via}), so the service would not find ${missing.length === 1 ? 'it' : 'them'}. Run it again with your PATH:`, `  ${via} env PATH="$PATH" gonogo ${tail}`];
+  return USER_BIN_DIRS.map((d) => join(userHome, d)).filter((dir) => !on.has(dir) && (has(join(dir, 'claude')) || has(join(dir, 'gonogo'))));
 }
 export const LAUNCHD_LABEL = 'com.ulm0.gonogo';
 /** How long a manager waits for gonogo to stop its rooms before it kills the main process. */
@@ -515,7 +512,9 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
   }
   // OpenRC may run as root for another user: the default --home and the working folder are that user's
   const who = manager === 'openrc' ? (root ? rootTarget(host, options) : { user: host.user, group: host.group }) : { user: host.user, group: host.group };
-  const spec = resolveSpec(manager === 'openrc' && root ? { ...host, userHome: passwdHome(who.user) } : host, options);
+  const resolved = resolveSpec(manager === 'openrc' && root ? { ...host, userHome: passwdHome(who.user) } : host, options);
+  const added = manager === 'openrc' && root ? missingUserDirs(host, resolved.cwd, resolved.path) : [];
+  const spec = added.length === 0 ? resolved : { ...resolved, path: checkText('PATH', [resolved.path, ...added].join(':')) };
   const target = filePath(host, manager);
   const pty = options.ptyHost === true ? [] : ['tip: add --pty-host to the install so that a reload and an Update keep the agents running (gonogo service install --pty-host).'];
   const port = options.port ?? DEFAULT_PORT;
@@ -562,7 +561,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     return { code: 1, lines };
   }
   const replaced = write(target, text, 0o755);
-  lines.push(`${replaced ? 'replaced' : 'wrote'} ${target} (it runs gonogo as ${user})`, `runs: ${spec.argv.join(' ')}`, `in: ${spec.cwd}`, ...missingUserPath(host, spec.cwd, spec.path, 'install', options));
+  lines.push(`${replaced ? 'replaced' : 'wrote'} ${target} (it runs gonogo as ${user})`, `runs: ${spec.argv.join(' ')}`, `in: ${spec.cwd}`, ...(added.length === 0 ? [] : [`added ${added.join(', ')} to the service's PATH, after the system folders (root's PATH did not have ${added.length === 1 ? 'it' : 'them'}).`]));
   if (!start) return { code: 0, lines: [...lines, 'not started (--no-start). To start it now and at boot:', `  rc-update add ${SERVICE_NAME} default`, `  rc-service ${SERVICE_NAME} start`, ...pty] };
   const wasActive = isActive(host, manager);
   if (!wasActive && host.portInUse(tryHost, port)) return { code: 1, lines: [...lines, ...portRefusal(port)] };

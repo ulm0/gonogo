@@ -33,7 +33,7 @@ This needs root: run `sudo gonogo service install --port 7777 --pty-host`
 
 with the flags you gave; where `/usr/bin/doas` exists the line also gives the `doas` command. Run it. Under `sudo` or `doas` the service still runs as **you** (`SUDO_USER` or `DOAS_USER`), never as root; as root with no one behind them, say who with `--user <name>`. gonogo never runs `sudo` or `doas` itself.
 
-OpenRC records the `PATH` of the install, and under `doas` (or `sudo`'s `secure_path`) that is root's, without your `~/.npm-global/bin`. When a folder of your home holds `claude` or `gonogo` and is not on that `PATH`, the install warns and gives the line to run again with yours: `doas env PATH="$PATH" gonogo service install ...`.
+OpenRC records the `PATH` of the install, and under `doas` (or `sudo`'s `secure_path`) that is root's, without your `~/.npm-global/bin`. When a folder of your home (`~/.npm-global/bin`, `~/.local/bin`, `~/bin`, `~/.local/share/pnpm`) holds `claude` or `gonogo` and is not on that `PATH`, the install adds it to the end of the service's `PATH` and says so. Root's own `PATH` is left alone: a folder you and your agents can write must never come first for a command that runs as root.
 
 ## What goes in the file
 
