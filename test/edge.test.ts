@@ -7708,17 +7708,17 @@ describe('bin/gonogo.js', () => {
     expect(runBin(fakeInstall("throw 'a\\n\\nb\\tc';").bin).stderr).toBe('gonogo: a b c\n');
   });
 
-  it('on musl, a pty.node that does not load gets a second line: install gcompat (the real libc.js decides, with musl faked)', async () => {
+  it('on musl, a pty.node that does not load gets a second line: use the Docker image (the real libc.js decides, with musl faked)', async () => {
     const pty = "throw new Error('Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module');";
     const musl = fakeInstall(pty);
     // the built libc.js with only the musl test answered as on Alpine: the hint text is the real one
     const real = readFileSync(join(PROJECT_ROOT, 'src', 'server', 'libc.ts'), 'utf8');
-    const hint = /export const GCOMPAT_HINT = ('[^']*');/.exec(real)?.[1];
+    const hint = /export const MUSL_HINT = ('[^']*');/.exec(real)?.[1];
     expect(hint).toBeDefined();
-    writeFileSync(join(musl.root, 'dist', 'server', 'libc.js'), `export const isMusl = () => true;\nexport const GCOMPAT_HINT = ${hint};\nexport const ptyLoadHint = (m, musl) => (musl && /pty\\.node|node-pty/.test(m) ? GCOMPAT_HINT : null);\n`);
+    writeFileSync(join(musl.root, 'dist', 'server', 'libc.js'), `export const isMusl = () => true;\nexport const MUSL_HINT = ${hint};\nexport const ptyLoadHint = (m, musl) => (musl && /pty\\.node|node-pty/.test(m) ? MUSL_HINT : null);\n`);
     const run = runBin(musl.bin);
     expect(run.status).toBe(1);
-    expect(run.stderr).toBe('gonogo: Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module\ngonogo: this is a musl system (Alpine), and the terminal library is built for glibc: install gcompat: apk add gcompat\n');
+    expect(run.stderr).toBe('gonogo: Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module\ngonogo: this is a musl system (Alpine), which gonogo does not support natively yet (its terminal library is built for glibc): use the Docker image, https://gonogo.ulm0.com/guide/docker\n');
     // glibc, or no libc.js at all (an older dist): the one line only
     const glibc = fakeInstall(pty);
     writeFileSync(join(glibc.root, 'dist', 'server', 'libc.js'), 'export const isMusl = () => false;\nexport const ptyLoadHint = () => null;\n');
