@@ -22,7 +22,7 @@ function glibcRuntime(): unknown {
   return report?.header?.glibcVersionRuntime;
 }
 
-export const GCOMPAT_HINT = 'this is a musl system (Alpine), and the terminal library is built for glibc: install gcompat: apk add gcompat (tested only to start; not verified with agents running)';
+export const GCOMPAT_HINT = 'the terminal library is built for glibc, and this is musl. musl (Alpine) is not verified natively. gcompat (apk add gcompat) lets it start, but agents were never seen running. Docker is the supported way: https://gonogo.ulm0.com/guide/docker';
 
 /** The hint to add to an error when it is the terminal library failing to load on musl, else null. */
 export function ptyLoadHint(message: string, musl: boolean): string | null {
@@ -30,4 +30,4 @@ export function ptyLoadHint(message: string, musl: boolean): string | null {
 }
 
 /** doctor's line on musl: it got this far, so the terminal library loaded, through gcompat. */
-export const MUSL_DOCTOR_LINE = 'libc: musl (Alpine): the terminal library runs through gcompat; keep it installed (apk add gcompat). On musl gonogo was tested only to start; not verified with agents running.';
+export const MUSL_DOCTOR_LINE = 'libc: musl (Alpine) is not verified natively. gcompat (apk add gcompat) lets it start, but agents were never seen running. Docker is the supported way: https://gonogo.ulm0.com/guide/docker';

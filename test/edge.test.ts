@@ -7718,7 +7718,7 @@ describe('bin/gonogo.js', () => {
     writeFileSync(join(musl.root, 'dist', 'server', 'libc.js'), `export const isMusl = () => true;\nexport const GCOMPAT_HINT = ${hint};\nexport const ptyLoadHint = (m, musl) => (musl && /pty\\.node|node-pty/.test(m) ? GCOMPAT_HINT : null);\n`);
     const run = runBin(musl.bin);
     expect(run.status).toBe(1);
-    expect(run.stderr).toBe('gonogo: Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module\ngonogo: this is a musl system (Alpine), and the terminal library is built for glibc: install gcompat: apk add gcompat (tested only to start; not verified with agents running)\n');
+    expect(run.stderr).toBe('gonogo: Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module\ngonogo: the terminal library is built for glibc, and this is musl. musl (Alpine) is not verified natively. gcompat (apk add gcompat) lets it start, but agents were never seen running. Docker is the supported way: https://gonogo.ulm0.com/guide/docker\n');
     // glibc, or no libc.js at all (an older dist): the one line only
     const glibc = fakeInstall(pty);
     writeFileSync(join(glibc.root, 'dist', 'server', 'libc.js'), 'export const isMusl = () => false;\nexport const ptyLoadHint = () => null;\n');

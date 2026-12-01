@@ -16,7 +16,7 @@ brew install ulm0/tap/gonogo              # Homebrew (macOS, Linux)
 pnpm install && pnpm build && pnpm start   # from a clone
 ```
 
-`EACCES` on `npm i -g`: use nvm or fnm, or `npm config set prefix ~/.npm-global` and `export PATH=~/.npm-global/bin:$PATH` (add it to `~/.bashrc`, or `~/.profile` under ash or sh, to keep it). Alpine (musl): `apk add gcompat` first, because the terminal library is built for glibc (tested only to start; not verified with agents running).
+`EACCES` on `npm i -g`: use nvm or fnm, or `npm config set prefix ~/.npm-global` and `export PATH=~/.npm-global/bin:$PATH` (add it to `~/.bashrc`, or `~/.profile` under ash or sh, to keep it). Musl (Alpine) is not verified natively. gcompat (`apk add gcompat`) lets it start, but agents were never seen running. Docker is the supported way: [Running in Docker](https://gonogo.ulm0.com/guide/docker).
 
 Docker, credential first (`claude setup-token` on a machine where `claude` is signed in; without it FLIGHT needs you: "Claude Code isn't signed in"). Set `VERSION` to the latest [release](https://github.com/ulm0/gonogo/releases) number; `claude setup-token` opens a browser on that machine and prints the token:
 

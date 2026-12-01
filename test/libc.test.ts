@@ -20,6 +20,7 @@ describe('libc: musl and the gcompat hint', () => {
     const alpine = 'Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module';
     expect(ptyLoadHint(alpine, true)).toBe(GCOMPAT_HINT);
     expect(GCOMPAT_HINT).toContain('apk add gcompat');
+    expect(GCOMPAT_HINT).toContain('Docker is the supported way');
     expect(ptyLoadHint(alpine, false)).toBeNull();
     expect(ptyLoadHint('The @lydell/node-pty package could not find the platform-specific package', true)).toBe(GCOMPAT_HINT);
     expect(ptyLoadHint('EADDRINUSE 127.0.0.1:7777', true)).toBeNull();

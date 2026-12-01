@@ -21,7 +21,7 @@ gonogo service uninstall
 | macOS | `~/Library/LaunchAgents/com.ulm0.gonogo.plist` (log: `~/Library/Logs/gonogo.log`) | `launchctl` |
 | OpenRC (Gentoo, Artix, Devuan) | `/etc/init.d/gonogo`, running as your user | `rc-service` |
 
-On Alpine (musl), install `gcompat` first (`apk add gcompat`): the terminal library is built for glibc, and without it gonogo does not start (with it, tested only to start; not verified with agents running). Anything else gets "no service manager found": run gonogo yourself, for example in `tmux`. A container is its own service: use [Docker](./docker.md).
+Musl (Alpine) is not verified natively. gcompat (`apk add gcompat`) lets it start, but agents were never seen running. Docker is the supported way: [Docker](./docker.md). Anything else gets "no service manager found": run gonogo yourself, for example in `tmux`. A container is its own service: use [Docker](./docker.md).
 
 ## When it needs root
 
