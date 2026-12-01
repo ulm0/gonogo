@@ -57,3 +57,35 @@ describe('the screen corpus', () => {
   }
 });
 
+
+describe('row 8: the words of a dialog in the transcript above the live box are not a dialog', () => {
+  const load = (name: string): Fixture => JSON.parse(readFileSync(join(root, 'claude-2.1.325', `${name}.json`), 'utf8')) as Fixture;
+  const quoted = ['  ● The dialog said:', '    Do you want to create hello.txt?', '    ❯ 1. Yes', '      2. No'];
+  const withQuoted = (): { rows: string[]; cols: number } => {
+    const idle = load('idle');
+    const at = idle.rows.findIndex((row) => row.includes('Auto mode lets Claude'));
+    expect(at).toBeGreaterThan(0);
+    return { rows: [...idle.rows.slice(0, at), ...quoted, ...idle.rows.slice(at + quoted.length)], cols: idle.cols };
+  };
+  it('the permission words and the numbered menu quoted above the live box of the idle screen are no dialog', () => {
+    const screen = withQuoted();
+    expect(analyzeScreen(screen.rows, screen.cols, 'claude')).toMatchObject({ promptBox: true, dialog: null });
+  });
+  it('another engine, or none, keeps the whole-screen scan: the same quoted permission words are still a dialog (no hook holds them there)', () => {
+    const screen = withQuoted();
+    for (const engine of ['codex', 'gemini', undefined] as const) {
+      expect(analyzeScreen(screen.rows, screen.cols, engine), String(engine)).toMatchObject({ promptBox: true, dialog: 'permission' });
+    }
+  });
+  it('a startup dialog quoted or drawn above a live box is still found (a box was seen under one)', () => {
+    const screen = withQuoted();
+    screen.rows[2] = '  Quick safety check: Is this a project you created or one you trust?';
+    expect(analyzeScreen(screen.rows, screen.cols, 'claude')).toMatchObject({ promptBox: true, dialog: 'trust' });
+  });
+  it('the real permission screen (no box) and the real trust screen are still dialogs', () => {
+    for (const [name, dialog] of [['permission', 'permission'], ['trust', 'trust']] as const) {
+      const screen = load(name);
+      expect(analyzeScreen(screen.rows, screen.cols, 'claude'), name).toMatchObject({ promptBox: false, dialog });
+    }
+  });
+});

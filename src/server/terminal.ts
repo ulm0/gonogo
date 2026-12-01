@@ -98,9 +98,10 @@ function findPromptBox(rows: readonly string[]): number {
   return -1;
 }
 
-function findDialog(lines: readonly string[]): DialogKind | null {
+function findDialog(lines: readonly string[], skip: readonly DialogKind[] = []): DialogKind | null {
   const hasMenu = (): boolean => DIALOGS.some((d) => d.kind === 'menu' && lines.some((line) => d.regex.test(line)));
   for (const { kind, regex } of DIALOGS) {
+    if (skip.includes(kind)) continue;
     if (!lines.some((line) => regex.test(line))) continue;
     // "Do you want to ..." without a numbered menu is assistant prose, not a permission dialog.
     if (kind === 'permission' && !hasMenu()) continue;
@@ -163,7 +164,11 @@ export function analyzeScreen(rows: readonly string[], cols: number, engine?: Pr
     cols,
     rows: rows.length,
     promptBox: boxRow >= 0,
-    dialog: findDialog(lines),
+    // A permission dialog and a numbered menu REPLACE the live input box (the corpus: claude-2.1.325/permission), so with the box on screen the same words above it are the transcript (an
+    // assistant line or a printed file quoting "Do you want to ..." or "❯ 1.") and are not a dialog; only the rows below the box can hold one. The startup dialogs (theme, login, trust, ...)
+    // are still found anywhere: a box was seen drawn under one. A dialog this misses is still held by its hook (R2 clears a hook-announced one only on a hook).
+    // Only for claude: its PermissionRequest hook holds a dialog this misses. Codex, Gemini and the rest have no permission hook wired yet, so for them the screen is the only guard.
+    dialog: boxRow >= 0 && engine === 'claude' ? (findDialog(footer) ?? findDialog(lines, ['permission', 'menu'])) : findDialog(lines),
     // not a dialog (six other paths turn a dialog into needs_you): only the safety net that types waiting mail reads it
     modal: boxRow < 0 && lines.some((line) => GENERIC_DIALOG.test(line)),
     // Claude Code prints these in its footer, BELOW the live box (with no box: on the last rows). Anything above the box is the transcript: tool output and the
