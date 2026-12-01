@@ -11,7 +11,11 @@ if (Number(process.versions.node.split('.')[0]) < MIN_NODE_MAJOR) {
     const { main } = await import('../dist/server/cli.js');
     await main(process.argv.slice(2));
   } catch (e) {
-    process.stderr.write('gonogo: ' + (e instanceof Error ? e.message : String(e)).replace(/\s+/g, ' ').trim() + '\n');
+    const message = e instanceof Error ? e.message : String(e);
+    process.stderr.write('gonogo: ' + message.replace(/\s+/g, ' ').trim() + '\n');
+    // on musl the pty binary needs glibc's compatibility layer: say so (libc.js imports nothing that could fail the same way)
+    const hint = await import('../dist/server/libc.js').then((m) => m.ptyLoadHint(message, m.isMusl()), () => null);
+    if (hint !== null) process.stderr.write('gonogo: ' + hint + '\n');
     if (process.env.GONOGO_LOG_LEVEL === 'debug' && e instanceof Error) process.stderr.write(String(e.stack) + '\n');
     process.exit(1);
   }

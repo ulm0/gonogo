@@ -23,6 +23,23 @@ export type Manager = 'systemd' | 'launchd' | 'openrc';
 export const MANAGERS: readonly Manager[] = ['systemd', 'launchd', 'openrc'];
 
 export const SERVICE_NAME = 'gonogo';
+const DOAS = '/usr/bin/doas';
+/** Where a per-user npm, pnpm or installer puts claude and gonogo: the folders root's PATH (sudo's secure_path, doas) leaves out. */
+const USER_BIN_DIRS = ['.npm-global/bin', '.local/bin', 'bin', '.local/share/pnpm'];
+
+/**
+ * Root installing for another user records root's PATH (doas keeps no user PATH, sudo has secure_path). A folder of the user's home that holds
+ * claude or gonogo and is not on it would be missing at boot: say which, and how to run the install again with the user's PATH.
+ */
+export function missingUserPath(host: ServiceHost, userHome: string, path: string, action: string, options: ServiceOptions): string[] {
+  const on = new Set(path.split(':'));
+  const has = host.exists ?? existsSync;
+  const missing = USER_BIN_DIRS.map((d) => join(userHome, d)).filter((dir) => !on.has(dir) && (has(join(dir, 'claude')) || has(join(dir, 'gonogo'))));
+  if (missing.length === 0) return [];
+  const via = host.env.DOAS_USER && !host.env.SUDO_USER ? 'doas' : 'sudo';
+  const tail = `service ${action}${flagsText(options) === '' ? '' : ` ${flagsText(options)}`}`;
+  return [`warning: ${missing.join(', ')} ${missing.length === 1 ? 'holds' : 'hold'} claude or gonogo but ${missing.length === 1 ? 'is' : 'are'} not on this PATH (root's, under ${via}), so the service would not find ${missing.length === 1 ? 'it' : 'them'}. Run it again with your PATH:`, `  ${via} env PATH="$PATH" gonogo ${tail}`];
+}
 export const LAUNCHD_LABEL = 'com.ulm0.gonogo';
 /** How long a manager waits for gonogo to stop its rooms before it kills the main process. */
 const STOP_TIMEOUT_S = 90;
@@ -355,13 +372,15 @@ export function flagsText(options: ServiceOptions): string {
 /** The first lines when a step needs root and this is not root: the exact command to run again with sudo. */
 export function needsRoot(host: ServiceHost, action: string, options: ServiceOptions): string[] {
   const tail = `service ${action}${flagsText(options) === '' ? '' : ` ${flagsText(options)}`}`;
-  return [`This needs root: run \`sudo gonogo ${tail}\``, `(if sudo does not find gonogo: sudo ${host.node} ${host.entry ?? 'gonogo'} ${tail})`, 'The service still runs as you, never as root.'];
+  // Alpine and some BSD-minded setups have doas instead of (or next to) sudo
+  const doas = (host.exists ?? existsSync)(DOAS) ? ` (or with doas: \`doas gonogo ${tail}\`)` : '';
+  return [`This needs root: run \`sudo gonogo ${tail}\`${doas}`, `(if sudo does not find gonogo: sudo ${host.node} ${host.entry ?? 'gonogo'} ${tail})`, 'The service still runs as you, never as root.'];
 }
 
-/** The user a root-run command is for: --user, or the one who ran sudo. Never root. */
+/** The user a root-run command is for: --user, or the one who ran sudo or doas. Never root. */
 function targetUser(host: ServiceHost, options: ServiceOptions): string {
-  const name = options.user ?? host.env.SUDO_USER;
-  if (name === undefined || name === '' || name === 'root') throw new Error('this runs as root, and gonogo does not run agents as root: run it with sudo from the account that should own the agents, or say which user with --user <name>');
+  const name = options.user ?? (host.env.SUDO_USER || host.env.DOAS_USER);
+  if (name === undefined || name === '' || name === 'root') throw new Error('this runs as root, and gonogo does not run agents as root: run it with sudo or doas from the account that should own the agents, or say which user with --user <name>');
   if (!/^[a-z_][a-z0-9_-]*\$?$/i.test(name)) throw new Error(`"${name}" is not a user name`);
   return name;
 }
@@ -543,7 +562,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     return { code: 1, lines };
   }
   const replaced = write(target, text, 0o755);
-  lines.push(`${replaced ? 'replaced' : 'wrote'} ${target} (it runs gonogo as ${user})`, `runs: ${spec.argv.join(' ')}`, `in: ${spec.cwd}`);
+  lines.push(`${replaced ? 'replaced' : 'wrote'} ${target} (it runs gonogo as ${user})`, `runs: ${spec.argv.join(' ')}`, `in: ${spec.cwd}`, ...missingUserPath(host, spec.cwd, spec.path, 'install', options));
   if (!start) return { code: 0, lines: [...lines, 'not started (--no-start). To start it now and at boot:', `  rc-update add ${SERVICE_NAME} default`, `  rc-service ${SERVICE_NAME} start`, ...pty] };
   const wasActive = isActive(host, manager);
   if (!wasActive && host.portInUse(tryHost, port)) return { code: 1, lines: [...lines, ...portRefusal(port)] };
