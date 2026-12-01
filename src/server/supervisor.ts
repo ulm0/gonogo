@@ -23,7 +23,7 @@ import { createDevices } from './devicelogin.js';
 import { createPasskeys } from './passkeys.js';
 import { GLOBAL_SETTINGS_FILE, globalSetting } from './settings.js';
 import { checkFolder, checkWithWarning, FolderError, folderWarning, readFolder, writeFolder } from './projectfolder.js';
-import { KNOWLEDGE_DIR, nullLogger, SHUTDOWN_MAX_MS } from './constants.js';
+import { KNOWLEDGE_DIR, nullLogger, REPLACED_EXIT, SHUTDOWN_MAX_MS } from './constants.js';
 import { sendApiError, sendJson, sendText } from './hooks.js';
 import { cachedLatest, isNewer, updateCheckOff } from './rollout.js';
 import { clientStylesheet, ROOMS_PATH, roomsPage, roomsPageHeaders } from './roomspage.js';
@@ -440,6 +440,11 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
         child.port = null;
         if (stopping || !child.wanted) {
           child.state = 'stopped';
+        } else if (code === REPLACED_EXIT) {
+          // another gonogo took its agents over: starting it again would take them back, and the two would fight; its note says why
+          child.state = 'stopped';
+          child.wanted = false;
+          log.error(`room ${child.entry.id} stopped: another gonogo took over its agents (${child.lastError ?? 'no detail'})`);
         } else if (reloading && code === RELOAD_EXIT) {
           // asked for: it handed its agents to its pty host and left; the supervisor re-executes itself next (S6: an unasked 75 is a crash)
           child.state = 'stopped';

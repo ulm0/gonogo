@@ -21,6 +21,8 @@ export {
 
 /* ---- startup and readiness ---- */
 /** Design: not ready 5 s after spawn while the pty is producing output means a startup dialog is waiting. */
+/** The exit code of a room whose pty host another gonogo took over: the supervisor leaves it stopped instead of starting it again (which would take the agents back). */
+export const REPLACED_EXIT = 76;
 export const STARTUP_READY_TIMEOUT_MS = 5_000;
 /** Autostart (docs/autostart-spec.md): agents started at once after the boss, and how long a wave may take before the next one begins. */
 export const STARTUP_WAVE = 3;

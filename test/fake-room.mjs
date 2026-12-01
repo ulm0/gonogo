@@ -62,6 +62,8 @@ setTimeout(() => server.listen(0, '127.0.0.1', () => {
   }
   // a room that leaves with 75 although nobody asked it to
   if (process.env.FAKE_ROOM_EXIT75) setTimeout(() => process.exit(75), 200);
+  // a room whose pty host another gonogo took over: it says so as gonogo does, and leaves with 76 (REPLACED_EXIT)
+  if (process.env.FAKE_ROOM_REPLACED) setTimeout(() => { process.stderr.write(`gonogo: another gonogo (pid 4242) took over this room's agents in the pty host; this gonogo (pid ${process.pid}) stops.\n`); process.exit(76); }, 200);
   const crash = process.env.FAKE_ROOM_CRASH_ONCE;
   if (crash && !existsSync(crash)) {
     writeFileSync(crash, 'x');

@@ -177,14 +177,17 @@ describe('the remote terminal host', () => {
 
   it('lets a newer hub take the host over, and the old hub does not take it back', async () => {
     host = await startPtyHost({ homeDir: home, host: inner });
-    const older = client();
+    const told: Array<number | null> = [];
+    const older = client({ onReplaced: (pid) => told.push(pid) });
     await older.connect();
-    const newer = client();
+    const newer = client({ onReplaced: () => told.push(-1) });
     await newer.connect();
     await until(() => !older.connected(), 4000, 'the old hub to be dropped');
     await new Promise((r) => setTimeout(r, 800));
     expect(older.connected(), 'the old hub does not reconnect').toBe(false);
     expect(newer.connected()).toBe(true);
+    // the old one is told once, with the pid the new one said in its hello (both live in this test process); the new one is told nothing
+    expect(told).toEqual([process.pid]);
   });
 
   it('starts the host itself when none answers, through startHost', async () => {

@@ -29,6 +29,7 @@ import {
   AGENTS_DIR,
   KNOWLEDGE_DIR,
   KNOWLEDGE_PROPOSALS_DIR,
+  REPLACED_EXIT,
 } from './constants.js';
 import type { LogLevel } from './constants.js';
 import { createSettings, globalSetting } from './settings.js';
@@ -183,6 +184,8 @@ export interface StartOptions {
   ptyHost?: boolean;
   /** [node, entry] that starts the pty host, default the entry this process was started with. A test hands in its own. */
   ptyHostCommand?: string[];
+  /** How this process ends after another gonogo took its pty host over (REPLACED_EXIT), default process.exit. A test hands in its own. */
+  replacedExit?: (code: number) => void;
   /** A room of the rooms supervisor: shut down gracefully when stdin ends, so a supervisor that is killed leaves no room running. */
   exitWithStdin?: boolean;
   /** This process is a room of the supervisor (`gonogo __room`): its browser token is `run/room-token`, new at each start, and it asks for the port it had. */
@@ -725,10 +728,13 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     home.loadRoster();
     // Live reload: the ptys live in a pty host process of their own; this gonogo is only its client
     const entry = process.argv[1];
+    // set once the server runs: what this gonogo does when another one takes its pty host over
+    let onReplaced: ((pid: number | null) => void) | null = null;
     const remote: RemoteTerminalHost | null = settings.ptyHost
       ? createRemoteTerminalHost({
           homeDir: home.dir,
           log: log.child('ptyhost'),
+          onReplaced: (pid) => onReplaced?.(pid),
           startHost: () => spawnHostProcess(home.dir, options.ptyHostCommand ?? (entry === undefined ? ['gonogo'] : [process.execPath, entry])),
         })
       : null;
@@ -1876,6 +1882,19 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       return stopping;
     };
     const stop = (): Promise<void> => stopWith(false);
+    // a reload or a stop hands the host over on purpose (stopping is set first). Anything else is a second gonogo on this home: this one says so where the
+    // Director looks (the inbox, the log, the supervisor's note of the room), leaves the agents to the other one, and exits with a code that is not restarted
+    onReplaced = (pid) => {
+      if (stopping !== undefined) return;
+      const who = pid === null ? 'another gonogo' : `another gonogo (pid ${pid})`;
+      const line = `${who} took over this room's agents in the pty host; this gonogo (pid ${process.pid}) stops. Two gonogo processes ran on one home: check the service and any gonogo started by hand.`;
+      log.error(line);
+      downlink.post('startup', line[0]?.toUpperCase() + line.slice(1));
+      void stopWith(true).finally(() => {
+        process.stderr.write(`gonogo: ${line}\n`);
+        (options.replacedExit ?? exit)(REPLACED_EXIT);
+      });
+    };
     const release = async (): Promise<void> => {
       // fails closed: a hold that is not on disk would be released by the new server
       if (remote !== null) hubInstance.saveHoldsNow();
