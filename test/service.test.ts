@@ -72,8 +72,17 @@ describe('gonogo service: the arguments', () => {
     expect(parseArgs(['service', 'install', '--now'])).toMatchObject({ kind: 'error', message: expect.stringMatching(/--no-start/) });
   });
 
+  it('--no-pty-host opts out of the default; --pty-host is still taken; the last of the two wins; both are install-only', () => {
+    expect(parseArgs(['service', 'install', '--no-pty-host'])).toEqual({ kind: 'service', action: 'install', options: { ptyHost: false } });
+    expect(parseArgs(['service', 'install', '--pty-host'])).toEqual({ kind: 'service', action: 'install', options: { ptyHost: true } });
+    expect(parseArgs(['service', 'install', '--pty-host', '--no-pty-host'])).toMatchObject({ options: { ptyHost: false } });
+    expect(parseArgs(['service', 'start', '--no-pty-host'])).toMatchObject({ kind: 'error' });
+  });
+
   it('prints the flags back as they were given, quoted when needed', () => {
-    expect(flagsText({ home: '/h/with space', port: 7000, ptyHost: true, noStart: true, user: 'ana' })).toBe("--home '/h/with space' --port 7000 --pty-host --no-start --user ana");
+    // --pty-host is the default (t188): only the opt-out is printed back
+    expect(flagsText({ home: '/h/with space', port: 7000, ptyHost: true, noStart: true, user: 'ana' })).toBe("--home '/h/with space' --port 7000 --no-start --user ana");
+    expect(flagsText({ ptyHost: false })).toBe('--no-pty-host');
     expect(flagsText({})).toBe('');
   });
 });
@@ -112,7 +121,7 @@ describe('gonogo service: the network flags (--allow-host, --trusted-proxy, --pu
     const parsed = parseArgs(NET);
     if (parsed.kind !== 'service') throw new Error('not a service');
     const spec = resolveSpec(host, parsed.options);
-    expect(spec.argv.slice(2)).toEqual(['--home', join(host.userHome, '.gonogo'), '--host', '0.0.0.0', '--allow-host', '192.168.86.173', '--allow-host', 'shitmini', '--allow-host', 'shitmini.local', '--allow-host', 'dock.example.com:hooks', '--trusted-proxy', '10.0.0.2', '--trusted-proxy', '::1', '--public-url', 'https://gonogo.example.com', '--client-ip-header', 'cf-connecting-ip']);
+    expect(spec.argv.slice(2)).toEqual(['--home', join(host.userHome, '.gonogo'), '--host', '0.0.0.0', '--pty-host', '--allow-host', '192.168.86.173', '--allow-host', 'shitmini', '--allow-host', 'shitmini.local', '--allow-host', 'dock.example.com:hooks', '--trusted-proxy', '10.0.0.2', '--trusted-proxy', '::1', '--public-url', 'https://gonogo.example.com', '--client-ip-header', 'cf-connecting-ip']);
     expect(flagsText(parsed.options)).toBe('--host 0.0.0.0 --allow-host 192.168.86.173 --allow-host shitmini --allow-host shitmini.local --allow-host dock.example.com:hooks --trusted-proxy 10.0.0.2 --trusted-proxy ::1 --public-url https://gonogo.example.com --client-ip-header cf-connecting-ip');
   });
 
@@ -191,7 +200,9 @@ describe('gonogo service: what the unit runs', () => {
   it('defaults the home to ~/.gonogo as an absolute path, runs in the user home, and pins only the flags given', () => {
     const { host } = fake();
     const spec = resolveSpec(host, {});
-    expect(spec.argv).toEqual(['/opt/node/bin/node', '/usr/local/bin/gonogo', '--home', join(host.userHome, '.gonogo')]);
+    // the pty host is on by default (t188)
+    expect(spec.argv).toEqual(['/opt/node/bin/node', '/usr/local/bin/gonogo', '--home', join(host.userHome, '.gonogo'), '--pty-host']);
+    expect(resolveSpec(host, { ptyHost: false }).argv).toEqual(['/opt/node/bin/node', '/usr/local/bin/gonogo', '--home', join(host.userHome, '.gonogo')]);
     expect(spec.cwd).toBe(host.userHome);
     expect(resolveSpec(host, { home: 'rel/h', host: '0.0.0.0', port: 8080, ptyHost: true }).argv.slice(2)).toEqual(['--home', join(process.cwd(), 'rel/h'), '--host', '0.0.0.0', '--port', '8080', '--pty-host']);
   });
@@ -308,7 +319,7 @@ describe('gonogo service install, uninstall, start, stop, restart, status: syste
     const { host } = fake({}, { ...SYSTEMD_UP, 'loginctl show-user ana --property=Linger --value': { code: 0, stdout: 'no\n' }, 'loginctl enable-linger ana': { code: 1, stderr: 'Interactive authentication required.' } });
     const r = serviceInstall(host, { port: 7000, ptyHost: true });
     expect(r.code).toBe(0);
-    expect(text(r)).toContain('This needs root: run `sudo gonogo service install --port 7000 --pty-host`');
+    expect(text(r)).toContain('This needs root: run `sudo gonogo service install --port 7000`');
     expect(text(r)).toContain('never as root');
     const ok = fake({}, { ...SYSTEMD_UP, 'loginctl show-user ana --property=Linger --value': { code: 0, stdout: 'no\n' }, 'loginctl enable-linger ana': { code: 0 } });
     expect(text(serviceInstall(ok.host, {}))).toContain('lingering turned on');
@@ -332,8 +343,18 @@ describe('gonogo service install, uninstall, start, stop, restart, status: syste
     expect(() => serviceInstall(host, {})).toThrow(/--user/);
   });
 
-  it('suggests --pty-host when it was not given', () => {
-    expect(text(serviceInstall(fake({}, SYSTEMD_UP).host, {}))).toContain('tip: add --pty-host');
+  it('runs with --pty-host by default and --no-pty-host leaves it out; over an install without it, it says the agents restart once', () => {
+    const f = fake({}, SYSTEMD_UP);
+    const first = serviceInstall(f.host, { ptyHost: false });
+    expect(readFileSync(unitPath(f.host), 'utf8')).not.toContain('--pty-host');
+    expect(text(first)).not.toContain('restart once');
+    expect(text(first)).not.toContain('tip:');
+    // the next install, with the default, moves the agents to a pty host: once
+    const moved = serviceInstall(f.host, {});
+    expect(readFileSync(unitPath(f.host), 'utf8')).toContain('--pty-host');
+    expect(text(moved)).toContain('the agents restart once: the running install had no pty host');
+    // and after that, nothing to say
+    expect(text(serviceInstall(f.host, {}))).not.toContain('restart once');
   });
 
   it('start, stop and restart are thin wrappers; not installed says so', () => {
@@ -405,7 +426,8 @@ describe('gonogo service: launchd', () => {
     serviceInstall(f.host, {});
     expect(serviceStatus(f.host, {})).toMatchObject({ code: 0 });
     expect(serviceControl(f.host, 'stop', {}).lines).toEqual(['stopped (launchd).']);
-    expect(serviceUninstall(f.host, {}).lines[0]).toMatch(/^stopped and removed /);
+    // this fake says "running" to every print: the uninstall waited, said so, and removed the file
+    expect(serviceUninstall(f.host, {}).lines.some((l) => /^stopped and removed /.test(l))).toBe(true);
     expect(serviceStatus(f.host, {}).code).toBe(4);
   });
 });
@@ -413,7 +435,7 @@ describe('gonogo service: launchd', () => {
 describe('gonogo service: launchd, "Bootstrap failed: 5: Input/output error"', () => {
   const LABEL = 'gui/1000/com.ulm0.gonogo';
   /** A machine where launchctl print says "loaded" for `loadedPolls` calls after the bootout (it unloads asynchronously), then "not found". */
-  function slow(opts: { loadedPolls: number; bootstrap?: Array<Partial<Ran>>; disabled?: boolean }): Fake & { slept: number[] } {
+  function slow(opts: { loadedPolls: number; bootstrap?: Array<Partial<Ran>>; disabled?: boolean; state?: string }): Fake & { slept: number[] } {
     const f = fake({ platform: 'darwin' });
     const slept: number[] = [];
     let polls = 0;
@@ -431,7 +453,7 @@ describe('gonogo service: launchd, "Bootstrap failed: 5: Input/output error"', (
       if (args[0] === 'print') {
         if (!booted) return { code: 1, stdout: '', stderr: '' };
         polls += 1;
-        return polls <= opts.loadedPolls ? { code: 0, stdout: '\tstate = running\n', stderr: '' } : { code: 113, stdout: '', stderr: 'Could not find service' };
+        return polls <= opts.loadedPolls ? { code: 0, stdout: `\tstate = ${opts.state ?? 'running'}\n`, stderr: '' } : { code: 113, stdout: '', stderr: 'Could not find service' };
       }
       if (args[0] === 'print-disabled') return { code: 0, stdout: opts.disabled === true ? `disabled services = {\n\t"com.ulm0.gonogo" => disabled\n}\n` : 'disabled services = {\n}\n', stderr: '' };
       if (args[0] === 'bootstrap') return { code: 0, stdout: '', stderr: '', ...(bootstraps.shift() ?? {}) };
@@ -457,19 +479,44 @@ describe('gonogo service: launchd, "Bootstrap failed: 5: Input/output error"', (
     }
   });
 
-  it('a job that is still loaded after about ten seconds is restarted in place, not bootstrapped', () => {
-    const f = slow({ loadedPolls: 1000 });
+  it('a job that is still loaded, and not stopping, after the whole wait (ExitTimeOut and a margin) is restarted in place, not bootstrapped', () => {
+    const f = slow({ loadedPolls: 10_000 });
     const r = serviceInstall(f.host, {});
     expect(r.code).toBe(0);
-    expect(names(f).filter((n) => n === 'print')).toHaveLength(50);
-    expect(f.slept).toHaveLength(50);
+    // 105 s of 200 ms polls; the wait is said once, after 10 s
+    expect(names(f).filter((n) => n === 'print')).toHaveLength(525);
+    expect(f.slept).toHaveLength(525);
+    expect(r.lines.filter((l) => l.startsWith('waiting for the running gonogo to stop'))).toHaveLength(1);
     expect(f.calls.filter(([, a]) => a[0] === 'bootstrap')).toEqual([]);
     expect(f.calls.at(-1)).toEqual(['launchctl', ['kickstart', '-k', LABEL]]);
     expect(text(r)).toContain('restarting it in place');
-    const again = slow({ loadedPolls: 1000 });
+    const again = slow({ loadedPolls: 10_000 });
     serviceInstall(again.host, { noStart: true });
     expect(serviceControl(again.host, 'restart', {}).code).toBe(0);
     expect(again.calls.at(-1)).toEqual(['launchctl', ['kickstart', '-k', LABEL]]);
+  });
+
+  it('a job that launchd is still stopping (SIGTERMed: gonogo stopping its agents) is never kickstarted: exit 37 is EALREADY; it says to run again', () => {
+    const f = slow({ loadedPolls: 10_000, state: 'SIGTERMed' });
+    const r = serviceInstall(f.host, {});
+    expect(r.code).toBe(1);
+    expect(f.calls.some(([, a]) => a[0] === 'kickstart')).toBe(false);
+    expect(f.calls.some(([, a]) => a[0] === 'bootstrap')).toBe(false);
+    expect(text(r)).toContain('launchd is still stopping the running gonogo after 105 s');
+    // stopping for a while (a real Mac: about 20 s with real agents), then gone: loaded and started, no error
+    const later = slow({ loadedPolls: 100, state: 'SIGTERMed' });
+    const ok = serviceInstall(later.host, {});
+    expect(ok.code).toBe(0);
+    expect(names(later)).toEqual([...['bootout'], ...Array(101).fill('print'), 'bootstrap', 'kickstart']);
+  });
+
+  it('uninstall waits for the unload too, so that an install right after does not meet a job that is still stopping', () => {
+    const f = slow({ loadedPolls: 30, state: 'SIGTERMed' });
+    serviceInstall(f.host, { noStart: true });
+    f.calls.length = 0;
+    const r = serviceUninstall(f.host, {});
+    expect(r.code).toBe(0);
+    expect(names(f).filter((n) => n === 'print')).toHaveLength(31);
   });
 
   it('exit 5 from a disabled label: it is enabled once and bootstrapped again, and the output says so', () => {
@@ -604,7 +651,7 @@ describe('gonogo service: OpenRC', () => {
     const r = serviceInstall(host, { ptyHost: true, port: 7788 });
     const staged = join(host.userHome, '.gonogo/service/gonogo.initd');
     expect(r.code).toBe(1);
-    expect(r.lines[0]).toBe('This needs root: run `sudo gonogo service install --port 7788 --pty-host`');
+    expect(r.lines[0]).toBe('This needs root: run `sudo gonogo service install --port 7788`');
     expect(readFileSync(staged, 'utf8')).toContain("command_user='ana:ana'");
     expect(statSync(join(host.userHome, '.gonogo/service')).mode & 0o777).toBe(0o700);
     expect(text(r)).toContain(`sudo install -m 0755 ${staged} ${host.initDir}/gonogo`);
@@ -745,7 +792,14 @@ describe('gonogo service: a space in a path', () => {
     serviceInstall(host, { home: '/srv/my agents', ptyHost: true });
     const child = calls.find(([f, a]) => f === 'runuser' && a.includes('service'));
     const args = child?.[1] ?? [];
-    expect(args.slice(args.indexOf('service'))).toEqual(['service', 'install', '--home', '/srv/my agents', '--pty-host']);
+    expect(args.slice(args.indexOf('service'))).toEqual(['service', 'install', '--home', '/srv/my agents']);
+    // the opt-out reaches the child
+    const off = fake({ uid: 0, user: 'root', group: 'root' }, { 'id -u ana': { code: 0, stdout: '1000\n' }, 'loginctl enable-linger ana': { code: 0 } });
+    mkdirSync(off.host.systemdRunDir);
+    off.host.env.SUDO_USER = 'ana';
+    serviceInstall(off.host, { ptyHost: false });
+    const offArgs = off.calls.find(([f, a]) => f === 'runuser' && a.includes('service'))?.[1] ?? [];
+    expect(offArgs.slice(offArgs.indexOf('service'))).toEqual(['service', 'install', '--no-pty-host']);
   });
 
   it('install writes a unit that holds a spaced --home as one word', () => {

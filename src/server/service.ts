@@ -280,7 +280,8 @@ export function resolveSpec(host: ServiceHost, options: ServiceOptions): Spec {
   const flags = ['--home', home];
   if (options.host !== undefined) flags.push('--host', options.host);
   if (options.port !== undefined) flags.push('--port', String(options.port));
-  if (options.ptyHost === true) flags.push('--pty-host');
+  // on by default (t188): a reload and an Update keep the agents running; --no-pty-host opts out
+  if (options.ptyHost !== false) flags.push('--pty-host');
   for (const name of options.allowedHosts ?? []) flags.push('--allow-host', name);
   for (const address of options.trustedProxies ?? []) flags.push('--trusted-proxy', address);
   if (options.publicUrl !== undefined) flags.push('--public-url', options.publicUrl);
@@ -350,7 +351,7 @@ export function flagsArgv(options: ServiceOptions): string[] {
   if (options.home !== undefined) add('--home', options.home);
   if (options.host !== undefined) add('--host', options.host);
   if (options.port !== undefined) add('--port', options.port);
-  if (options.ptyHost === true) add('--pty-host');
+  if (options.ptyHost === false) add('--no-pty-host');
   for (const name of options.allowedHosts ?? []) add('--allow-host', name);
   for (const address of options.trustedProxies ?? []) add('--trusted-proxy', address);
   if (options.publicUrl !== undefined) add('--public-url', options.publicUrl);
@@ -423,7 +424,28 @@ function isActive(host: ServiceHost, manager: Manager): boolean {
 
 /** How long launchd gets to finish unloading a job (bootout returns before it is gone), polled this often. */
 const UNLOAD_POLL_MS = 200;
-const UNLOAD_POLLS = 50;
+/** A bootout returns at once and launchd unloads the job when gonogo has stopped: up to ExitTimeOut (its agents included), and a margin. */
+const UNLOAD_POLLS = Math.ceil(((STOP_TIMEOUT_S + 15) * 1000) / UNLOAD_POLL_MS);
+/** After this many polls (10 s) the wait is said, once. */
+const UNLOAD_SAY_AFTER = 50;
+
+/**
+ * Boots the job out and waits until launchd has unloaded it. 'gone', or what launchctl print last said: 'stopping' while launchd is still waiting for gonogo to
+ * exit (a kickstart then answers EALREADY, exit 37), 'loaded' for a job that is loaded and not stopping.
+ */
+function bootoutAndWait(host: ServiceHost, label: string, lines: string[]): 'gone' | 'stopping' | 'loaded' {
+  // a job that is not loaded cannot be booted out, and that is fine
+  host.run('launchctl', ['bootout', label]);
+  let last: 'stopping' | 'loaded' = 'loaded';
+  for (let i = 0; i < UNLOAD_POLLS; i += 1) {
+    const shown = host.run('launchctl', ['print', label]);
+    if (!ranOk(shown)) return 'gone';
+    last = /state = SIGTERMed|state = stopping/.test(shown.stdout) ? 'stopping' : 'loaded';
+    if (i === UNLOAD_SAY_AFTER) lines.push(`waiting for the running gonogo to stop and launchd to unload it (up to ${STOP_TIMEOUT_S + 15} s: it stops its agents first).`);
+    host.sleep?.(UNLOAD_POLL_MS);
+  }
+  return last;
+}
 
 /**
  * launchd: unload the job, wait until it is gone, load it again and start it. `bootout` returns while the job is still unloading, and `bootstrap` of a job that is still
@@ -431,17 +453,24 @@ const UNLOAD_POLLS = 50;
  * about ten seconds is restarted in place (`kickstart -k`) instead of loaded. The same exit 5 comes from a label that was disabled (`launchctl disable`): that is
  * enabled again once (it is the job this command was asked to run), and any other cause is named with what to look at. Returns null when the job runs.
  */
+/** True when the file of an earlier install is there and runs gonogo without --pty-host. */
+function hadNoPtyHost(file: string): boolean {
+  try {
+    return !readFileSync(file, 'utf8').includes('--pty-host');
+  } catch {
+    return false;
+  }
+}
+
 function launchdLoad(host: ServiceHost, lines: string[], domain: string, target: string, home: string): Result | null {
   const label = `${domain}/${LAUNCHD_LABEL}`;
-  // a job that is not loaded cannot be booted out, and that is fine
-  host.run('launchctl', ['bootout', label]);
-  let gone = false;
-  for (let i = 0; i < UNLOAD_POLLS && !gone; i += 1) {
-    gone = !ranOk(host.run('launchctl', ['print', label]));
-    if (!gone) host.sleep?.(UNLOAD_POLL_MS);
+  const unloaded = bootoutAndWait(host, label, lines);
+  if (unloaded === 'stopping') {
+    // a kickstart now answers EALREADY (exit 37): say what is going on instead
+    return { code: 1, lines: [...lines, `launchd is still stopping the running gonogo after ${STOP_TIMEOUT_S + 15} s. Run this again once \`launchctl print ${label}\` says it is not found; the new file is written.`] };
   }
-  if (!gone) {
-    lines.push('launchd still has the job loaded after 10 seconds: restarting it in place.');
+  if (unloaded === 'loaded') {
+    lines.push(`launchd still has the job loaded after ${STOP_TIMEOUT_S + 15} s and it is not stopping: restarting it in place.`);
     return step(host, lines, 'launchctl', ['kickstart', '-k', label]);
   }
   // a gonogo that was started in a terminal holds the lock of this home: the service would only exit at once, and launchd would start it again every few seconds
@@ -516,7 +545,8 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
   const added = manager === 'openrc' && root ? missingUserDirs(host, resolved.cwd, resolved.path) : [];
   const spec = added.length === 0 ? resolved : { ...resolved, path: checkText('PATH', [resolved.path, ...added].join(':')) };
   const target = filePath(host, manager);
-  const pty = options.ptyHost === true ? [] : ['tip: add --pty-host to the install so that a reload and an Update keep the agents running (gonogo service install --pty-host).'];
+  // an install of before the default ran its agents in gonogo itself: this one moves them to a pty host, which restarts them once
+  const pty = options.ptyHost !== false && hadNoPtyHost(target) ? ['the agents restart once: the running install had no pty host. From now on a reload and an Update keep them running.'] : [];
   const port = options.port ?? DEFAULT_PORT;
   const tryHost = options.host === undefined || options.host === '0.0.0.0' || options.host === '::' ? '127.0.0.1' : options.host;
 
@@ -591,7 +621,9 @@ export function serviceUninstall(host: ServiceHost, options: ServiceOptions): Re
     return { code: 0, lines };
   }
   if (manager === 'launchd') {
-    host.run('launchctl', ['bootout', `gui/${host.uid}/${LAUNCHD_LABEL}`]);
+    // waited for, so that an install right after does not meet a job that is still stopping
+    const unloaded = bootoutAndWait(host, `gui/${host.uid}/${LAUNCHD_LABEL}`, lines);
+    if (unloaded !== 'gone') lines.push(`launchd has not unloaded the job yet (${unloaded}); it goes when gonogo has stopped.`);
     const had = existsSync(target);
     rmSync(target, { force: true });
     lines.push(had ? `stopped and removed ${target}` : `no ${target}; nothing to remove`);
