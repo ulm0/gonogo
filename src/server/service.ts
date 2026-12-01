@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { InstallKind } from '../shared/protocol.js';
 import { DEFAULT_HOME_DIRNAME, DEFAULT_PORT } from './constants.js';
+import { clearHandover, writeHandover } from './handover.js';
 
 export type Manager = 'systemd' | 'launchd' | 'openrc';
 export const MANAGERS: readonly Manager[] = ['systemd', 'launchd', 'openrc'];
@@ -82,6 +83,8 @@ export interface ServiceHost {
   initDir: string;
   /** True when something accepts connections on host:port. */
   portInUse(host: string, port: number): boolean;
+  /** True when gonogo answers /rooms/health with 200 on host:port (absent: not asked, taken as up). */
+  healthy?(host: string, port: number): boolean;
   /** Waits this long (a test gives a fake clock; absent: launchd's unload is not waited for more than the polls themselves). */
   sleep?(ms: number): void;
   /** The pid of a live gonogo that holds the supervisor lock of this home (outside the manager when it is asked before the service starts), or null. */
@@ -453,6 +456,22 @@ function bootoutAndWait(host: ServiceHost, label: string, lines: string[]): 'gon
  * about ten seconds is restarted in place (`kickstart -k`) instead of loaded. The same exit 5 comes from a label that was disabled (`launchctl disable`): that is
  * enabled again once (it is the job this command was asked to run), and any other cause is named with what to look at. Returns null when the job runs.
  */
+/**
+ * After a restart that handed the agents over: up to 60 s for the new gonogo to answer, then what happened. A marker nobody read means the old supervisor
+ * never got the manager's SIGTERM as a handover (its agents went as on any restart). A new gonogo that does not answer leaves the agents waiting in their
+ * pty host: said, with what to do, so they are not forgotten there.
+ */
+function handoverResult(host: ServiceHost, home: string, nonce: string, addr: string, port: number): string[] {
+  let up = false;
+  for (let i = 0; i < 60 && !up; i += 1) {
+    up = host.healthy?.(addr, port) ?? true;
+    if (!up) host.sleep?.(1000);
+  }
+  if (clearHandover(home, nonce)) return ['the running gonogo did not take the handover: its agents were stopped, as on any restart.'];
+  if (!up) return [`the new gonogo did not answer on ${addr}:${port} within 60 s. The agents handed over to it still run in their pty host and wait for it: see gonogo service status and the log; gonogo service stop ends them.`];
+  return ['the running agents were handed over to the new gonogo and kept running, as on a reload.'];
+}
+
 /** True when the file of an earlier install is there and runs gonogo without --pty-host. */
 function hadNoPtyHost(file: string): boolean {
   try {
@@ -546,9 +565,14 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
   const spec = added.length === 0 ? resolved : { ...resolved, path: checkText('PATH', [resolved.path, ...added].join(':')) };
   const target = filePath(host, manager);
   // an install of before the default ran its agents in gonogo itself: this one moves them to a pty host, which restarts them once
+  // over a running install that already has a pty host, the restart below hands its agents over instead of ending them (handover.ts)
+  // never as root (OpenRC for another user): root would write into a folder that user owns; there the agents restart, as before
+  const holder = start && host.uid !== 0 && options.ptyHost !== false && existsSync(target) && !hadNoPtyHost(target) ? (host.lockHolder?.(spec.home) ?? null) : null;
+  const nonce = holder === null ? null : writeHandover(spec.home, holder);
   const pty = options.ptyHost !== false && hadNoPtyHost(target) ? ['the agents restart once: the running install had no pty host. From now on a reload and an Update keep them running.'] : [];
   const port = options.port ?? DEFAULT_PORT;
   const tryHost = options.host === undefined || options.host === '0.0.0.0' || options.host === '::' ? '127.0.0.1' : options.host;
+  const handed = (): string[] => (nonce === null ? [] : handoverResult(host, spec.home, nonce, tryHost, port));
 
   if (manager === 'systemd') {
     const replaced = write(target, renderSystemd(spec));
@@ -562,7 +586,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
       const failed = step(host, lines, 'systemctl', args);
       if (failed !== null) return failed;
     }
-    lines.push(wasActive ? 'restarted.' : 'enabled and started.', ...ensureLinger(host, options), ...pty);
+    lines.push(wasActive ? 'restarted.' : 'enabled and started.', ...handed(), ...ensureLinger(host, options), ...pty);
     return { code: 0, lines };
   }
 
@@ -577,7 +601,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     if (!wasActive && host.portInUse(tryHost, port)) return { code: 1, lines: [...lines, ...portRefusal(port)] };
     const failed = launchdLoad(host, lines, domain, target, spec.home);
     if (failed !== null) return failed;
-    lines.push(wasActive ? 'restarted (it starts again at every login).' : 'loaded and started (it starts again at every login).', ...pty);
+    lines.push(wasActive ? 'restarted (it starts again at every login).' : 'loaded and started (it starts again at every login).', ...handed(), ...pty);
     return { code: 0, lines };
   }
 
@@ -599,7 +623,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     const failed = step(host, lines, file, [...args]);
     if (failed !== null) return failed;
   }
-  lines.push(wasActive ? 'restarted.' : 'added to the default runlevel and started.', ...pty);
+  lines.push(wasActive ? 'restarted.' : 'added to the default runlevel and started.', ...handed(), ...pty);
   return { code: 0, lines };
 }
 
@@ -740,6 +764,10 @@ export function realHost(kind: InstallKind, entry: string | undefined, env: Reco
     lockHolder: (home) => supervisorLockHolder(home),
     sleep(ms) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    },
+    healthy(addr, port) {
+      const probe = "fetch('http://'+process.argv[1]+':'+process.argv[2]+'/rooms/health',{signal:AbortSignal.timeout(2000)}).then((r)=>process.exit(r.status===200?0:1),()=>process.exit(1))";
+      return spawnSync(process.execPath, ['-e', probe, addr.includes(':') ? `[${addr}]` : addr, String(port)], { timeout: 5000 }).status === 0;
     },
     portInUse(addr, port) {
       const probe = "const s=require('net').connect({host:process.argv[1],port:Number(process.argv[2])});s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2000)";

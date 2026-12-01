@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseArgs } from '../src/server/cli.js';
+import { HANDOVER_FILE, takeHandover } from '../src/server/handover.js';
 import { detectManager, stableBrewPath, flagsArgv, flagsText, renderLaunchd, renderOpenrc, renderSystemd, resolveSpec, serviceControl, serviceInstall, serviceStatus, serviceUninstall, systemdWord, xmlText, type Ran, type ServiceHost } from '../src/server/service.js';
 
 type Call = [string, string[]];
@@ -355,6 +356,52 @@ describe('gonogo service install, uninstall, start, stop, restart, status: syste
     expect(text(moved)).toContain('the agents restart once: the running install had no pty host');
     // and after that, nothing to say
     expect(text(serviceInstall(f.host, {}))).not.toContain('restart once');
+  });
+
+  it('install over a running pty-host install hands the agents over: the marker names the running supervisor, the restart reads it, the new gonogo answers', () => {
+    const run = (healthy: boolean, reads: boolean) => {
+      const f = fake({}, SYSTEMD_UP);
+      serviceInstall(f.host, {}); // the running install, with its pty host
+      const home = join(f.host.userHome, '.gonogo');
+      let seen: unknown = null;
+      const base = f.host.run;
+      // the running supervisor: pid 777, which reads the marker when the restart's SIGTERM reaches it
+      Object.assign(f.host, {
+        lockHolder: () => 777,
+        healthy: () => healthy,
+        sleep: () => undefined,
+        run: (file: string, args: string[]) => {
+          if (file === 'systemctl' && args.includes('restart')) {
+            seen = JSON.parse(readFileSync(join(home, HANDOVER_FILE), 'utf8'));
+            if (reads) takeHandover(home, 777);
+          }
+          return base(file, args);
+        },
+      });
+      f.host.env.HOME = f.host.userHome;
+      return { r: serviceInstall(f.host, {}), seen, home };
+    };
+    const ok = run(true, true);
+    expect(ok.seen).toMatchObject({ pid: 777 });
+    expect(text(ok.r)).toContain('the running agents were handed over to the new gonogo and kept running');
+    expect(existsSync(join(ok.home, HANDOVER_FILE))).toBe(false);
+    // the new gonogo never answers: the agents wait in their pty host, and the output says what to do
+    expect(text(run(false, true).r)).toContain('did not answer on 127.0.0.1:7777 within 60 s');
+    // nobody read the marker: it is removed, and the output says the agents went as on any restart
+    const unread = run(true, false);
+    expect(text(unread.r)).toContain('did not take the handover');
+    expect(existsSync(join(unread.home, HANDOVER_FILE))).toBe(false);
+  });
+
+  it('no handover over an install without a pty host (the agents restart once), with --no-pty-host, or when nothing runs', () => {
+    for (const [first, second, holder] of [[{ ptyHost: false }, {}, 777], [{}, { ptyHost: false }, 777], [{}, {}, null]] as const) {
+      const f = fake({}, SYSTEMD_UP);
+      serviceInstall(f.host, first);
+      Object.assign(f.host, { lockHolder: () => holder, healthy: () => true });
+      const r = serviceInstall(f.host, second);
+      expect(text(r)).not.toContain('handed over');
+      expect(existsSync(join(f.host.userHome, '.gonogo', HANDOVER_FILE))).toBe(false);
+    }
   });
 
   it('start, stop and restart are thin wrappers; not installed says so', () => {

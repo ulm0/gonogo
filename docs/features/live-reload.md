@@ -2,7 +2,7 @@
 
 <LiveReloadMock class="doc-mock" />
 
-With **`--pty-host`** (or `GONOGO_PTY_HOST=1`) agents' terminals live in a small process, `gonogo ptyhost`, and `gonogo reload` starts a new gonogo without touching them. **Opt-in for one release**; off is the old behaviour. Design: [`docs/live-reload-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/live-reload-spec.md).
+With **`--pty-host`** (or `GONOGO_PTY_HOST=1`) agents' terminals live in a small process, `gonogo ptyhost`, and `gonogo reload` starts a new gonogo without touching them. Off for a gonogo you start yourself; **on by default for a service** (`gonogo service install`, which writes `--pty-host` into the unit unless you give `--no-pty-host`). Design: [`docs/live-reload-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/live-reload-spec.md).
 
 ## Use it
 

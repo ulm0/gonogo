@@ -316,11 +316,13 @@ jobs:
           # one gonogo supervisor, and the agent is the very same process
           [ "$(pgrep -fc 'gonogo --home')" = 1 ]
           [ "$(pgrep -f '[s]leep 1234567' | head -1)" = "$agent" ] || { echo "::error::the agent did not survive the reload"; exit 1; }
-          # installing again rewrites the unit and restarts it
+          # installing again rewrites the unit and restarts it, and hands the agents over: the same agent runs after it (t188)
           before=$(systemctl --user show -p MainPID --value gonogo.service)
-          gonogo service install --pty-host --port 7788
+          gonogo service install --port 7788 | tee out.txt
           for i in $(seq 1 40); do health && break; sleep 1; done
           [ "$(systemctl --user show -p MainPID --value gonogo.service)" != "$before" ]
+          grep -q 'handed over to the new gonogo and kept running' out.txt
+          [ "$(pgrep -f '[s]leep 1234567' | head -1)" = "$agent" ] || { echo "::error::the agent did not survive the reinstall"; exit 1; }
           gonogo service stop
           ! systemctl --user is-active gonogo.service
           gonogo service start
@@ -422,7 +424,56 @@ jobs:
           name: tarball
           path: pack
       - run: npm install -g "$PWD"/pack/*.tgz
-      # --no-start: a CI runner has no login session to load a LaunchAgent into. The file is what has to be right.
+      - name: A stand-in claude (as an agent it just sleeps)
+        run: |
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nexec sleep 1234567\n' > "$HOME/bin/claude"
+          chmod +x "$HOME/bin/claude"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      # A macOS runner has a real Aqua session (gui/<uid>): launchd loads the agent for real (t188)
+      - name: install starts it with a pty host, an agent survives a reload and a reinstall, stop ends it, uninstall leaves nothing
+        run: |
+          set -x
+          job="gui/$(id -u)/com.ulm0.gonogo"
+          health() { curl -fsS -m 2 http://127.0.0.1:7788/rooms/health > /dev/null; }
+          mainpid() { launchctl print "$job" 2>/dev/null | awk '$1 == "pid" { print $3 }'; }
+          agentpid() { pgrep -f '[s]leep 1234567' | head -1; }
+          gonogo service install --port 7788
+          for i in $(seq 1 40); do health && break; sleep 1; done
+          health
+          plist="$HOME/Library/LaunchAgents/com.ulm0.gonogo.plist"
+          grep -q '<string>--pty-host</string>' "$plist"
+          curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.gonogo/token)" -H 'content-type: application/json' -d '{}' http://127.0.0.1:7788/api/agents/flight/restart > /dev/null
+          for i in $(seq 1 30); do agent=$(agentpid); [ -n "$agent" ] && break; sleep 1; done
+          [ -n "$agent" ] || { echo "::error::the agent did not start"; exit 1; }
+          # a reload: launchd starts the next supervisor, the agent is the same process
+          before=$(mainpid)
+          gonogo reload
+          for i in $(seq 1 40); do now=$(mainpid); [ -n "$now" ] && [ "$now" != "$before" ] && health && break; sleep 1; done
+          [ "$now" != "$before" ] || { echo "::error::launchd did not start a new gonogo after reload"; exit 1; }
+          [ "$(agentpid)" = "$agent" ] || { echo "::error::the agent did not survive the reload"; exit 1; }
+          # the Director's case: install again over the running install. No kickstart -k, no exit 37; the agent is handed over
+          before=$(mainpid)
+          gonogo service install --port 7788 | tee out.txt
+          for i in $(seq 1 40); do health && break; sleep 1; done
+          [ "$(mainpid)" != "$before" ]
+          ! grep -q 'kickstart' out.txt
+          grep -q 'handed over to the new gonogo and kept running' out.txt
+          [ "$(agentpid)" = "$agent" ] || { echo "::error::the agent did not survive the reinstall"; exit 1; }
+          # a stop is a stop: the agents end with it
+          gonogo service stop
+          for i in $(seq 1 30); do [ -z "$(agentpid)" ] && break; sleep 1; done
+          [ -z "$(agentpid)" ] || { echo "::error::service stop left the agent running"; exit 1; }
+          gonogo service start
+          for i in $(seq 1 40); do health && break; sleep 1; done
+          health
+          # uninstall waits for launchd to unload the job: nothing of gonogo is left after it
+          gonogo service uninstall
+          ! launchctl print "$job"
+          sleep 2
+          ! pgrep -fl 'gonogo (--home|__room|ptyhost)'
+      - if: failure()
+        run: tail -80 ~/Library/Logs/gonogo.log
       - name: install with --no-start, lint the plist, uninstall
         run: |
           set -x
@@ -439,33 +490,6 @@ jobs:
   # compose
   # Every compose file must parse and interpolate: compose.yaml alone, and with each overlay (compose.*.yaml). Placeholder values only;
   # nothing is pulled or started, so no real tunnel or secret is involved.
-  # TEMPORARY (t188): what launchd does with --pty-host on a real Mac. Removed before merge.
-  launchd-probe:
-    needs: pack
-    runs-on: macos-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: tarball
-          path: pack
-      - run: npm install -g "$PWD"/pack/*.tgz
-      - name: A stand-in claude
-        run: |
-          mkdir -p "$HOME/bin"
-          printf '#!/bin/sh\nexec sleep 1234567\n' > "$HOME/bin/claude"
-          chmod +x "$HOME/bin/claude"
-          echo "$HOME/bin" >> "$GITHUB_PATH"
-      - run: bash scripts/ci/launchd-probe.sh
-
   parse:
     needs: changes
     if: ${{ needs.changes.outputs.compose == 'true' }}

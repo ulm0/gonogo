@@ -97,6 +97,7 @@ import { createTelegramFiles } from './telegramfiles.js';
 import { createUplinks } from './uplinks.js';
 import { checkEngines, formatDoctor, installedProviders, onPath } from './providers.js';
 import { isMusl, MUSL_DOCTOR_LINE, ptySpawnTest } from './libc.js';
+import { takeHandover } from './handover.js';
 import { createEngineModelLists } from './enginemodels.js';
 import { createClearance } from './clearance.js';
 import { createRoomKeys } from './roomkeys.js';
@@ -2105,6 +2106,19 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
   const stop = (): void => {
     if (ending) return exit(130);
     ending = true;
+    // gonogo service install over this one left a marker for this pid: the manager's SIGTERM is a handover, as a reload, not a stop of the agents
+    if (takeHandover(settings.home, process.pid)) {
+      log.info('reinstall: every room hands its agents to its pty host; the new gonogo takes them over');
+      void running
+        .reload()
+        .then(() => running.stop())
+        .then(() => exit(0))
+        .catch((error: unknown) => {
+          log.error('the handover failed; leaving', error);
+          exit(1);
+        });
+      return;
+    }
     void running.stop().finally(() => exit(0));
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, stop);

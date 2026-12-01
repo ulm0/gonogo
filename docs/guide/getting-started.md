@@ -36,6 +36,8 @@ gonogo
 
 It prints an address and a setup line (next step). Also: `brew install ulm0/tap/gonogo`, or from a clone `pnpm install && pnpm build && pnpm start`. [Options](../reference/configuration.md#options) follow the command (`--port 7780`).
 
+To keep it running on its own, started at login or boot, run `gonogo service install` ([Run as a service](./service.md)). It writes a systemd unit, a LaunchAgent or an OpenRC script, with the agents in a pty host so that a reload, an Update and installing again keep them running.
+
 ::: details pnpm dlx
 `pnpm --config.minimum-release-age-exclude=@ulm0/gonogo dlx @ulm0/gonogo@%VERSION%`. Use the scoped name (the unscoped `gonogo` on npm is another project and would run with your credentials) and the version: where `minimumReleaseAge` is set, pnpm refuses a young release or picks an older one for `@latest`.
 :::
