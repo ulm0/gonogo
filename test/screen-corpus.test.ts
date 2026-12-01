@@ -15,6 +15,15 @@ const EXPECTED: Record<string, Record<string, Partial<ScreenProbe>>> = {
     // first screens of a new install, recorded from the real claude 2.1.325 in a pty with an empty config dir (no model call, no credential)
     fresh: { promptBox: false, dialog: 'theme', signedOut: false },
     'fresh-after-enter': { promptBox: false, dialog: 'login', signedOut: false },
+    // signed in (a credential copied into a throwaway config dir, removed after). The folder trust dialog; and the idle prompt, whose box holds claude's own placeholder text
+    trust: { promptBox: false, dialog: 'trust', modal: true, signedOut: false },
+    idle: { promptBox: true, dialog: null, signedOut: false, promptText: 'Try "how does <filepath> work?"' },
+    // mid-turn: the footer says "esc to interrupt" while the answer streams (the box is empty)
+    working: { promptBox: true, dialog: null, signedOut: false },
+    // the permission dialog replaces the box (no box, "Do you want to create hello.txt?" and its numbered menu), recorded with --permission-mode default
+    permission: { promptBox: false, dialog: 'permission', modal: true },
+    // a seeded install with no credential: the live box and the footer's "Not logged in" (real, recorded the same way)
+    'signed-out': { promptBox: true, dialog: null, signedOut: true, authRejected: false },
   },
 };
 
@@ -47,3 +56,4 @@ describe('the screen corpus', () => {
     }
   }
 });
+
