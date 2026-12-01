@@ -1133,17 +1133,21 @@ describe('end to end with the stand-in agent', () => {
       expect(hooks(h, 'flight').map((hook) => hook.event)).toEqual(['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop']);
     }, 60_000);
 
-    it('a denied prompt fires no hook; the screen brings the agent back to idle', async () => {
+    it('a prompt denied in the console fires no hook: the screen alone does not bring the agent back (a dialog the screen reader misses must not clear it); a hook does', async () => {
       const h = await startServer();
       await waitState(h, 'flight', 'idle');
       const c = await Client.open(h);
       await c.attach('flight');
       c.typeLine('flight', '@fake permission Bash');
       await waitState(h, 'flight', 'needs_you', 10_000);
-      const deniedAt = Date.now();
       c.input('flight', '2');
-      await waitState(h, 'flight', 'idle', 6000);
+      // the screen shows the box and no dialog from here on, with the idle glyph: still needs_you, however long
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      expect((await view(h, 'flight'))?.state).toBe('needs_you');
       expect(hooks(h, 'flight').map((hook) => hook.event), 'nothing after the PermissionRequest: the denial fired no hook').toEqual(['UserPromptSubmit', 'PreToolUse', 'PermissionRequest']);
+      // the next prompt is a hook: it moves the state on
+      c.typeLine('flight', 'hello');
+      await waitState(h, 'flight', 'idle', 10_000);
     }, 60_000);
 
     it('POST /api/agents/:name/answer with go presses Enter: the tool runs and the agent leaves needs you', async () => {

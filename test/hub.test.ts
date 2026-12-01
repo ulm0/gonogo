@@ -2,11 +2,14 @@
  * Unit tests of the hub (contract 10.1). The hub runs against a fake HubIo: a fake clock whose timers the test fires, scripted
  * screen and title probes, a fake terminal host that delivers exit events the way the real one does, and recorders for
  * everything the hub writes (frames, log lines, roster saves, typed pointers, spawn and stop calls). Nothing here touches the
- * file system, the network or a real timer.
+ * file system (but for the recorded screens of test/fixtures/screens, read once), the network or a real timer.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { analyzeScreen } from '../src/server/terminal.js';
 import { LONG_TEXT_MAX_CHARS } from '../src/shared/longtext.js';
 import { classifyInput, createHub, describeDoing, describePermission, directorLine, HubError, pointerText } from '../src/server/hub.js';
 import {
@@ -1220,8 +1223,9 @@ describe('reconciliation R2: needs_you, the dialog is gone', () => {
     return h;
   }
 
-  it('goes idle when the box is back, no dialog, idle glyph, for NEEDS_YOU_CLEAR_MS', async () => {
+  it('goes idle when the box is back, no dialog, idle glyph, for NEEDS_YOU_CLEAR_MS, once gonogo answered the dialog itself', async () => {
     const h = await needsYou();
+    h.hub.answer('ana', { go: false });
     await h.advance(5000);
     expect(h.view('ana').state).toBe('needs_you');
     h.setScreen('ana', { promptBox: true, dialog: null });
@@ -1233,6 +1237,7 @@ describe('reconciliation R2: needs_you, the dialog is gone', () => {
 
   it('starts counting again whenever the condition fails', async () => {
     const h = await needsYou();
+    h.hub.answer('ana', { go: false });
     h.setScreen('ana', { promptBox: true, dialog: null });
     await h.advance(NEEDS_YOU_CLEAR_MS - 700);
     h.setScreen('ana', { promptBox: true, dialog: 'permission' });
@@ -1242,6 +1247,44 @@ describe('reconciliation R2: needs_you, the dialog is gone', () => {
     expect(h.view('ana').state).toBe('needs_you');
     await h.advance(1400);
     expect(h.view('ana').state).toBe('idle');
+  });
+
+  it('the backstop: a permission dialog a hook announced is NOT cleared by the screen and the idle glyph alone, so a dialog the screen reader misses gets no Enter (t186, RSO)', async () => {
+    const h = await needsYou();
+    await h.hireRaw('ben');
+    // the screen reader misses the dialog: a live box, no dialog
+    h.setScreen('ana', { promptBox: true, dialog: null, modal: false, promptText: '' });
+    h.send('ben', 'ana', 'a request');
+    h.send('user', 'ana', 'hello');
+    await h.advance(DIRECTOR_STUCK_FORCE_MS * 4);
+    expect(h.view('ana')).toMatchObject({ state: 'needs_you', needsKind: 'permission' });
+    expect(h.typed).toHaveLength(0);
+  });
+
+  it.each([
+    ['PostToolUse', (h: Harness) => h.hook('ana', 'PostToolUse', {})],
+    ['a later PreToolUse', (h: Harness) => h.hook('ana', 'PreToolUse', {})],
+    ['Stop', (h: Harness) => h.hook('ana', 'Stop')],
+  ])('a permission dialog is cleared by a hook: %s', async (_name, hook) => {
+    const h = await needsYou();
+    h.setScreen('ana', { promptBox: true, dialog: null });
+    await h.advance(NEEDS_YOU_CLEAR_MS * 4);
+    expect(h.view('ana').state).toBe('needs_you');
+    hook(h);
+    expect(h.view('ana').state).not.toBe('needs_you');
+  });
+
+  it('the real permission screen of claude 2.1.325 (corpus) holds an agent at needs_you, and the same screen without the dialog does not clear it', async () => {
+    const fixture = JSON.parse(readFileSync(join(process.cwd(), 'test', 'fixtures', 'screens', 'claude-2.1.325', 'permission.json'), 'utf8')) as { rows: string[]; cols: number };
+    const real = analyzeScreen(fixture.rows, fixture.cols, 'claude');
+    expect(real).toMatchObject({ promptBox: false, dialog: 'permission' });
+    const h = await needsYou();
+    h.setScreen('ana', real);
+    await h.advance(5000);
+    expect(h.view('ana').state).toBe('needs_you');
+    h.setScreen('ana', { ...real, promptBox: true, dialog: null });
+    await h.advance(NEEDS_YOU_CLEAR_MS * 4);
+    expect(h.view('ana').state).toBe('needs_you');
   });
 
   it('needs the idle glyph and the box: neither a working glyph nor a missing box is enough', async () => {
@@ -1260,6 +1303,7 @@ describe('reconciliation R2: needs_you, the dialog is gone', () => {
     await armTrigger(h, 'ana');
     fillBlocks(h, 'ana');
     h.hook('ana', 'PermissionRequest', PERMISSION_PAYLOAD);
+    h.hub.answer('ana', { go: false });
     h.setScreen('ana', { promptBox: true, dialog: null });
     h.setTitle('ana', 'idle');
     await h.advance(NEEDS_YOU_CLEAR_MS + 1000);
@@ -1268,12 +1312,14 @@ describe('reconciliation R2: needs_you, the dialog is gone', () => {
     expect(blockCycle(h, 'ana').decision).toBe('block');
   });
 
-  it('applies to kind input as well, and never to a startup dialog', async () => {
+  it('does not apply to kind input (an elicitation a hook announced) nor to a startup dialog: the screen alone clears neither', async () => {
     const h = await withAna();
     h.hook('ana', 'Notification', { notification_type: 'elicitation_dialog', message: 'Which?' });
     h.setScreen('ana', { promptBox: true, dialog: null });
     h.setTitle('ana', 'idle');
-    await h.advance(NEEDS_YOU_CLEAR_MS + 1000);
+    await h.advance(NEEDS_YOU_CLEAR_MS + 5000);
+    expect(h.view('ana').state).toBe('needs_you');
+    h.hook('ana', 'Stop');
     expect(h.view('ana').state).toBe('idle');
 
     const g = await started();
@@ -2121,9 +2167,10 @@ describe('redeliver: a delivered message whose turn ended unread (5.5, conflict 
     expect(h.typed).toHaveLength(2);
   });
 
-  it('R2: a dialog that was answered without a hook is looked at too', async () => {
+  it('R2: a dialog that gonogo itself answered (no hook follows) is looked at too', async () => {
     const h = await deliveredOnce();
     h.hook('ana', 'PermissionRequest', PERMISSION_PAYLOAD);
+    h.hub.answer('ana', { go: false });
     h.setScreen('ana', { promptBox: true, dialog: null });
     h.setTitle('ana', 'idle');
     await h.advance(NEEDS_YOU_CLEAR_MS + 1000);
@@ -2469,6 +2516,7 @@ describe('hops and the trigger (5.7)', () => {
       'R2',
       async (h) => {
         h.hook('ana', 'PermissionRequest', PERMISSION_PAYLOAD);
+        h.hub.answer('ana', { go: false }); // gonogo's own key: only then may the screen say the dialog is gone
         h.setTitle('ana', 'idle');
         await h.advance(NEEDS_YOU_CLEAR_MS + 1000);
         expect(h.view('ana').state).toBe('idle');

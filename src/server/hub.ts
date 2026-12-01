@@ -526,6 +526,8 @@ interface Rt {
   authRejected: boolean;
   /** A StopFailure said the sign-in failed (a hook, not a screen): only a good turn (Stop) clears it, never a screen or a report. */
   authError: string | null;
+  /** The needSeq of the permission dialog gonogo itself answered (its own key): only then may the screen alone say the dialog is gone. */
+  answeredSeq: number | null;
   /** The report (OSC 7501) that was written to the Black Box as a guess, once per episode. */
   reportLogged: string | null;
   /** opencode's screen says it has no model it may use ("Connect an integration" at start): held at needs_you until it is gone. */
@@ -749,6 +751,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       signedOut: false,
       authRejected: false,
       authError: null,
+      answeredSeq: null,
       reportLogged: null,
       noModel: false,
       repeat: new Map(),
@@ -1259,6 +1262,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (!io.press?.(rt.record.name, rt.generation, go ? '\r' : '\x1b')) {
       throw new HubError('conflict', `could not reach the terminal of ${rt.record.name}`);
     }
+    rt.answeredSeq = rt.needSeq;
     if (!go && rt.record.provider === 'gemini') {
       // Gemini CLI ends the turn on Escape and no hook says so, and its screen is not read (Claude has R2 for this).
       // shortcut: an Escape typed in the terminal itself still leaves needs_you until the next prompt, upgrade when its screen is read.
@@ -1835,7 +1839,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     } else if (rt.state === 'idle') {
       if (info?.glyph === 'working' && now - since >= TITLE_WORKING_CONFIRM_MS) setState(rt, 'working');
     } else if (rt.state === 'needs_you' && rt.needsKind !== 'startup_dialog' && !rt.signedOut && rt.authError === null) {
-      if (probe && info && probe.promptBox && probe.dialog === null && info.glyph === 'idle') {
+      // A dialog a HOOK announced (a PermissionRequest, an elicitation) is cleared by a hook (the next PreToolUse, PostToolUse or Stop moves the state on), never by the screen and the idle glyph
+      // alone: a dialog whose words the screen reader does not know looks just like a gone one, and the pointer's Enter would answer it. A dialog only the screen found (kind 'dialog') clears the way it came.
+      // (A dialog gonogo answered itself, with its own key, is the one thing the screen may then call gone.)
+      const byHook = (rt.needsKind === 'permission' && rt.answeredSeq !== rt.needSeq) || rt.needsKind === 'input';
+      if (!byHook && probe && info && probe.promptBox && probe.dialog === null && info.glyph === 'idle') {
         // R2: the dialog was answered without a hook (denied, Esc). The title alone proves nothing, it shows the idle
         // glyph while a permission dialog is open; the screen says the dialog is gone.
         if (rt.screenClearSince === null) rt.screenClearSince = now;
