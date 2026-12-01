@@ -18,6 +18,8 @@ const EXPECTED: Record<string, Record<string, Partial<ScreenProbe>>> = {
     // signed in (a credential copied into a throwaway config dir, removed after). The folder trust dialog; and the idle prompt, whose box holds claude's own placeholder text
     trust: { promptBox: false, dialog: 'trust', modal: true, signedOut: false },
     idle: { promptBox: true, dialog: null, signedOut: false, promptText: 'Try "how does <filepath> work?"' },
+    // mid-turn: the footer says "esc to interrupt" while the answer streams (the box is empty)
+    working: { promptBox: true, dialog: null, signedOut: false },
     // a seeded install with no credential: the live box and the footer's "Not logged in" (real, recorded the same way)
     'signed-out': { promptBox: true, dialog: null, signedOut: true, authRejected: false },
   },

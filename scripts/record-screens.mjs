@@ -33,6 +33,8 @@ const redact = (row) =>
     .replace(/\b[A-Za-z0-9_-]{40,}\b/g, '<redacted-token>')
     .split(homedir()).join('~')
     .replace(/\/tmp\/rec-(config|cwd)-\w+/g, '/tmp/<throwaway>')
+    // account usage is account data too: "You've used 77% of your weekly limit · resets Mon 9am"
+    .replace(/You've used \d+% of your [^·]*?limit( · resets[^·]*)?/gi, '<redacted: usage>')
     .replace(/^(.*\b(?:Organization|Org)\b.*)$/i, '<redacted: organisation line>')
     .replace(/(Welcome back,?\s+)[^!\n│]+/i, '$1<redacted>');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -91,7 +93,8 @@ const scenarios = {
         trust: () => run('trust', { useCreds: true, seed: true, trust: false, argv: haiku }),
         idle: () => run('idle', { useCreds: true, seed: true, argv: haiku }),
         working: () => run('working', { useCreds: true, seed: true, argv: haiku, steps: [['Count from 1 to 400, one number per line. Use no tools.\r', 2500, { settle: false }]] }),
-        permission: () => run('permission', { useCreds: true, seed: true, argv: [...haiku, '--permission-mode', 'default'], steps: [['Create a file named hello.txt in the current folder that contains the word hi.\r', 20000]] }),
+        permission: () => run('permission', { useCreds: true, seed: true, argv: [...haiku, '--permission-mode', 'default'], // the text first and the Enter a moment later: the first screen's notices can swallow a key that comes in the same write
+        steps: [['Create a file named hello.txt in the current folder that contains the word hi.', 1500, { settle: false }], ['\r', 20000]] }),
       }
     : {}),
 };
