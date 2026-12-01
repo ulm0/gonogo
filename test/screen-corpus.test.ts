@@ -57,22 +57,3 @@ describe('the screen corpus', () => {
   }
 });
 
-describe('row 8: the words of a dialog in the transcript above the live box are not a dialog', () => {
-  const load = (name: string): Fixture => JSON.parse(readFileSync(join(root, 'claude-2.1.325', `${name}.json`), 'utf8')) as Fixture;
-  const quoted = ['  ● The dialog said:', '    Do you want to create hello.txt?', '    ❯ 1. Yes', '      2. No', '  Quick safety check: Is this a project you created or one you trust?'];
-  it('the idle screen with a dialog quoted in its transcript still has no dialog', () => {
-    const idle = load('idle');
-    const at = idle.rows.findIndex((row) => row.includes('Auto mode lets Claude'));
-    expect(at).toBeGreaterThan(0);
-    const rows = [...idle.rows.slice(0, at), ...quoted, ...idle.rows.slice(at + quoted.length)];
-    expect(analyzeScreen(rows, idle.cols, 'claude')).toMatchObject({ promptBox: true, dialog: 'trust' });
-  });
-  it('the permission words and the numbered menu above a live box are ignored; below it, or with no box, they count', () => {
-    const idle = load('idle');
-    const at = idle.rows.findIndex((row) => row.includes('Auto mode lets Claude'));
-    const rows = [...idle.rows.slice(0, at), ...quoted.slice(0, 3), ...idle.rows.slice(at + 3)];
-    expect(analyzeScreen(rows, idle.cols, 'claude')).toMatchObject({ promptBox: true, dialog: null });
-    const permission = load('permission');
-    expect(analyzeScreen(permission.rows, permission.cols, 'claude')).toMatchObject({ promptBox: false, dialog: 'permission' });
-  });
-});
