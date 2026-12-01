@@ -37,7 +37,7 @@ const redact = (row) =>
     .replace(/(Welcome back,?\s+)[^!\n│]+/i, '$1<redacted>');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** steps: [text to send, ms to wait after]; `seed`: write the config that skips the first-run dialogs; `trust`: the folder is already trusted. */
+/** steps: [text to send, ms to wait after, {settle: false} to capture at once after the wait instead of waiting for the screen to go quiet (a streaming turn never does)]; `seed`: write the config that skips the first-run dialogs; `trust`: the folder is already trusted. */
 async function run(name, { steps = [], useCreds = false, seed = false, trust = true, env = {}, argv = [], waitFirst = 1500 }) {
   const config = mkdtempSync(join(tmpdir(), 'rec-config-'));
   const cwd = mkdtempSync(join(tmpdir(), 'rec-cwd-'));
@@ -55,20 +55,27 @@ async function run(name, { steps = [], useCreds = false, seed = false, trust = t
       await new Promise((r) => term.write('', r));
     };
     await quiet(waitFirst);
-    for (const [text, wait] of steps) {
+    for (const [text, wait, o] of steps) {
       pty.write(text);
       await sleep(wait);
-      await quiet(Math.min(wait, 1500));
+      if (o?.settle !== false) await quiet(Math.min(wait, 1500));
+      else await new Promise((r) => term.write('', r));
     }
     const rows = [];
     for (let y = 0; y < ROWS; y += 1) rows.push(redact(term.buffer.active.getLine(y)?.translateToString(true) ?? ''));
     writeFileSync(join(out, `${name}.json`), `${JSON.stringify({ engine: 'claude', version, cols: COLS, recorded: 'real', scenario: name, rows }, null, 1)}\n`);
     console.log(`${name}: ${rows.filter((r) => r.trim() !== '').length} rows. READ the file before you commit it.`);
-    pty.kill();
+    // wait for claude to be gone before the directories are: it keeps writing into its config dir while it exits
+    await new Promise((resolve) => {
+      pty.onExit(() => resolve());
+      pty.kill();
+      setTimeout(resolve, 5000);
+    });
   } finally {
-    // the credential copy goes with its directory
-    rmSync(config, { recursive: true, force: true });
-    rmSync(cwd, { recursive: true, force: true });
+    // the credential copy goes with its directory: removed, then once more after a moment for anything written late
+    for (const dir of [config, cwd]) rmSync(dir, { recursive: true, force: true });
+    await sleep(500);
+    for (const dir of [config, cwd]) rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -83,8 +90,8 @@ const scenarios = {
     ? {
         trust: () => run('trust', { useCreds: true, seed: true, trust: false, argv: haiku }),
         idle: () => run('idle', { useCreds: true, seed: true, argv: haiku }),
-        working: () => run('working', { useCreds: true, seed: true, argv: haiku, steps: [['Reply with the single word ok.\r', 1200]] }),
-        permission: () => run('permission', { useCreds: true, seed: true, argv: [...haiku, '--permission-mode', 'default'], steps: [['Run the shell command: echo hi\r', 15000]] }),
+        working: () => run('working', { useCreds: true, seed: true, argv: haiku, steps: [['Count from 1 to 400, one number per line. Use no tools.\r', 2500, { settle: false }]] }),
+        permission: () => run('permission', { useCreds: true, seed: true, argv: [...haiku, '--permission-mode', 'default'], steps: [['Create a file named hello.txt in the current folder that contains the word hi.\r', 20000]] }),
       }
     : {}),
 };
