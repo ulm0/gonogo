@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { InstallKind } from '../shared/protocol.js';
 import { DEFAULT_HOME_DIRNAME, DEFAULT_PORT } from './constants.js';
+import { clearHandover, writeHandover } from './handover.js';
 
 export type Manager = 'systemd' | 'launchd' | 'openrc';
 export const MANAGERS: readonly Manager[] = ['systemd', 'launchd', 'openrc'];
@@ -82,6 +83,8 @@ export interface ServiceHost {
   initDir: string;
   /** True when something accepts connections on host:port. */
   portInUse(host: string, port: number): boolean;
+  /** True when gonogo answers /rooms/health with 200 on host:port (absent: not asked, taken as up). */
+  healthy?(host: string, port: number): boolean;
   /** Waits this long (a test gives a fake clock; absent: launchd's unload is not waited for more than the polls themselves). */
   sleep?(ms: number): void;
   /** The pid of a live gonogo that holds the supervisor lock of this home (outside the manager when it is asked before the service starts), or null. */
@@ -280,7 +283,8 @@ export function resolveSpec(host: ServiceHost, options: ServiceOptions): Spec {
   const flags = ['--home', home];
   if (options.host !== undefined) flags.push('--host', options.host);
   if (options.port !== undefined) flags.push('--port', String(options.port));
-  if (options.ptyHost === true) flags.push('--pty-host');
+  // on by default (t188): a reload and an Update keep the agents running; --no-pty-host opts out
+  if (options.ptyHost !== false) flags.push('--pty-host');
   for (const name of options.allowedHosts ?? []) flags.push('--allow-host', name);
   for (const address of options.trustedProxies ?? []) flags.push('--trusted-proxy', address);
   if (options.publicUrl !== undefined) flags.push('--public-url', options.publicUrl);
@@ -350,7 +354,7 @@ export function flagsArgv(options: ServiceOptions): string[] {
   if (options.home !== undefined) add('--home', options.home);
   if (options.host !== undefined) add('--host', options.host);
   if (options.port !== undefined) add('--port', options.port);
-  if (options.ptyHost === true) add('--pty-host');
+  if (options.ptyHost === false) add('--no-pty-host');
   for (const name of options.allowedHosts ?? []) add('--allow-host', name);
   for (const address of options.trustedProxies ?? []) add('--trusted-proxy', address);
   if (options.publicUrl !== undefined) add('--public-url', options.publicUrl);
@@ -423,7 +427,28 @@ function isActive(host: ServiceHost, manager: Manager): boolean {
 
 /** How long launchd gets to finish unloading a job (bootout returns before it is gone), polled this often. */
 const UNLOAD_POLL_MS = 200;
-const UNLOAD_POLLS = 50;
+/** A bootout returns at once and launchd unloads the job when gonogo has stopped: up to ExitTimeOut (its agents included), and a margin. */
+const UNLOAD_POLLS = Math.ceil(((STOP_TIMEOUT_S + 15) * 1000) / UNLOAD_POLL_MS);
+/** After this many polls (10 s) the wait is said, once. */
+const UNLOAD_SAY_AFTER = 50;
+
+/**
+ * Boots the job out and waits until launchd has unloaded it. 'gone', or what launchctl print last said: 'stopping' while launchd is still waiting for gonogo to
+ * exit (a kickstart then answers EALREADY, exit 37), 'loaded' for a job that is loaded and not stopping.
+ */
+function bootoutAndWait(host: ServiceHost, label: string, lines: string[]): 'gone' | 'stopping' | 'loaded' {
+  // a job that is not loaded cannot be booted out, and that is fine
+  host.run('launchctl', ['bootout', label]);
+  let last: 'stopping' | 'loaded' = 'loaded';
+  for (let i = 0; i < UNLOAD_POLLS; i += 1) {
+    const shown = host.run('launchctl', ['print', label]);
+    if (!ranOk(shown)) return 'gone';
+    last = /state = SIGTERMed|state = stopping/.test(shown.stdout) ? 'stopping' : 'loaded';
+    if (i === UNLOAD_SAY_AFTER) lines.push(`waiting for the running gonogo to stop and launchd to unload it (up to ${STOP_TIMEOUT_S + 15} s: it stops its agents first).`);
+    host.sleep?.(UNLOAD_POLL_MS);
+  }
+  return last;
+}
 
 /**
  * launchd: unload the job, wait until it is gone, load it again and start it. `bootout` returns while the job is still unloading, and `bootstrap` of a job that is still
@@ -431,17 +456,40 @@ const UNLOAD_POLLS = 50;
  * about ten seconds is restarted in place (`kickstart -k`) instead of loaded. The same exit 5 comes from a label that was disabled (`launchctl disable`): that is
  * enabled again once (it is the job this command was asked to run), and any other cause is named with what to look at. Returns null when the job runs.
  */
+/**
+ * After a restart that handed the agents over: up to 60 s for the new gonogo to answer, then what happened. A marker nobody read means the old supervisor
+ * never got the manager's SIGTERM as a handover (its agents went as on any restart). A new gonogo that does not answer leaves the agents waiting in their
+ * pty host: said, with what to do, so they are not forgotten there.
+ */
+function handoverResult(host: ServiceHost, home: string, nonce: string, addr: string, port: number): string[] {
+  let up = false;
+  for (let i = 0; i < 60 && !up; i += 1) {
+    up = host.healthy?.(addr, port) ?? true;
+    if (!up) host.sleep?.(1000);
+  }
+  if (clearHandover(home, nonce)) return ['the running gonogo did not take the handover: its agents were stopped, as on any restart.'];
+  if (!up) return [`the new gonogo did not answer on ${addr}:${port} within 60 s. The agents handed over to it still run in their pty host and wait for it: see gonogo service status and the log; gonogo service stop ends them.`];
+  return ['the running agents were handed over to the new gonogo and kept running, as on a reload.'];
+}
+
+/** True when the file of an earlier install is there and runs gonogo without --pty-host. */
+function hadNoPtyHost(file: string): boolean {
+  try {
+    return !readFileSync(file, 'utf8').includes('--pty-host');
+  } catch {
+    return false;
+  }
+}
+
 function launchdLoad(host: ServiceHost, lines: string[], domain: string, target: string, home: string): Result | null {
   const label = `${domain}/${LAUNCHD_LABEL}`;
-  // a job that is not loaded cannot be booted out, and that is fine
-  host.run('launchctl', ['bootout', label]);
-  let gone = false;
-  for (let i = 0; i < UNLOAD_POLLS && !gone; i += 1) {
-    gone = !ranOk(host.run('launchctl', ['print', label]));
-    if (!gone) host.sleep?.(UNLOAD_POLL_MS);
+  const unloaded = bootoutAndWait(host, label, lines);
+  if (unloaded === 'stopping') {
+    // a kickstart now answers EALREADY (exit 37): say what is going on instead
+    return { code: 1, lines: [...lines, `launchd is still stopping the running gonogo after ${STOP_TIMEOUT_S + 15} s. Run this again once \`launchctl print ${label}\` says it is not found; the new file is written.`] };
   }
-  if (!gone) {
-    lines.push('launchd still has the job loaded after 10 seconds: restarting it in place.');
+  if (unloaded === 'loaded') {
+    lines.push(`launchd still has the job loaded after ${STOP_TIMEOUT_S + 15} s and it is not stopping: restarting it in place.`);
     return step(host, lines, 'launchctl', ['kickstart', '-k', label]);
   }
   // a gonogo that was started in a terminal holds the lock of this home: the service would only exit at once, and launchd would start it again every few seconds
@@ -516,9 +564,15 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
   const added = manager === 'openrc' && root ? missingUserDirs(host, resolved.cwd, resolved.path) : [];
   const spec = added.length === 0 ? resolved : { ...resolved, path: checkText('PATH', [resolved.path, ...added].join(':')) };
   const target = filePath(host, manager);
-  const pty = options.ptyHost === true ? [] : ['tip: add --pty-host to the install so that a reload and an Update keep the agents running (gonogo service install --pty-host).'];
+  // an install of before the default ran its agents in gonogo itself: this one moves them to a pty host, which restarts them once
+  // over a running install that already has a pty host, the restart below hands its agents over instead of ending them (handover.ts)
+  // never as root (OpenRC for another user): root would write into a folder that user owns; there the agents restart, as before
+  const holder = start && host.uid !== 0 && options.ptyHost !== false && existsSync(target) && !hadNoPtyHost(target) ? (host.lockHolder?.(spec.home) ?? null) : null;
+  const nonce = holder === null ? null : writeHandover(spec.home, holder);
+  const pty = options.ptyHost !== false && hadNoPtyHost(target) ? ['the agents restart once: the running install had no pty host. From now on a reload and an Update keep them running.', 'the pty host is on now: any agent outside a Clean Room can type into the other agents through it (docs: reference/security). gonogo service install --no-pty-host turns it off.'] : [];
   const port = options.port ?? DEFAULT_PORT;
   const tryHost = options.host === undefined || options.host === '0.0.0.0' || options.host === '::' ? '127.0.0.1' : options.host;
+  const handed = (): string[] => (nonce === null ? [] : handoverResult(host, spec.home, nonce, tryHost, port));
 
   if (manager === 'systemd') {
     const replaced = write(target, renderSystemd(spec));
@@ -532,7 +586,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
       const failed = step(host, lines, 'systemctl', args);
       if (failed !== null) return failed;
     }
-    lines.push(wasActive ? 'restarted.' : 'enabled and started.', ...ensureLinger(host, options), ...pty);
+    lines.push(wasActive ? 'restarted.' : 'enabled and started.', ...handed(), ...ensureLinger(host, options), ...pty);
     return { code: 0, lines };
   }
 
@@ -547,7 +601,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     if (!wasActive && host.portInUse(tryHost, port)) return { code: 1, lines: [...lines, ...portRefusal(port)] };
     const failed = launchdLoad(host, lines, domain, target, spec.home);
     if (failed !== null) return failed;
-    lines.push(wasActive ? 'restarted (it starts again at every login).' : 'loaded and started (it starts again at every login).', ...pty);
+    lines.push(wasActive ? 'restarted (it starts again at every login).' : 'loaded and started (it starts again at every login).', ...handed(), ...pty);
     return { code: 0, lines };
   }
 
@@ -569,7 +623,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     const failed = step(host, lines, file, [...args]);
     if (failed !== null) return failed;
   }
-  lines.push(wasActive ? 'restarted.' : 'added to the default runlevel and started.', ...pty);
+  lines.push(wasActive ? 'restarted.' : 'added to the default runlevel and started.', ...handed(), ...pty);
   return { code: 0, lines };
 }
 
@@ -591,7 +645,9 @@ export function serviceUninstall(host: ServiceHost, options: ServiceOptions): Re
     return { code: 0, lines };
   }
   if (manager === 'launchd') {
-    host.run('launchctl', ['bootout', `gui/${host.uid}/${LAUNCHD_LABEL}`]);
+    // waited for, so that an install right after does not meet a job that is still stopping
+    const unloaded = bootoutAndWait(host, `gui/${host.uid}/${LAUNCHD_LABEL}`, lines);
+    if (unloaded !== 'gone') lines.push(`launchd has not unloaded the job yet (${unloaded}); it goes when gonogo has stopped.`);
     const had = existsSync(target);
     rmSync(target, { force: true });
     lines.push(had ? `stopped and removed ${target}` : `no ${target}; nothing to remove`);
@@ -633,13 +689,20 @@ export function serviceControl(host: ServiceHost, action: 'start' | 'stop' | 're
     if (action === 'start') {
       const now = host.run('launchctl', ['print', `${domain}/${LAUNCHD_LABEL}`]);
       if (ranOk(now) && /state = running/.test(now.stdout)) return { code: 0, lines: ['already running (launchd).'] };
-      if (ranOk(now)) {
+      // loaded but still stopping (a stop that has not finished): a kickstart now is lost when the job unloads; wait for the unload, then load it (below)
+      if (ranOk(now) && !/state = SIGTERMed|state = stopping/.test(now.stdout)) {
         const failed = step(host, [], 'launchctl', ['kickstart', `${domain}/${LAUNCHD_LABEL}`]);
         return failed ?? { code: 0, lines: ['started (launchd).'] };
       }
     }
     const failed = launchdLoad(host, [], domain, target, pinnedHome(target, host));
     return failed ?? { code: 0, lines: [`${action === 'start' ? 'started' : 'restarted'} (launchd).`] };
+  }
+  // stop: launchd's bootout returns at once; waited for, so that a start or an install right after does not meet a job that is still stopping
+  if (manager === 'launchd') {
+    const lines: string[] = [];
+    const unloaded = bootoutAndWait(host, `${domain}/${LAUNCHD_LABEL}`, lines);
+    return { code: unloaded === 'gone' ? 0 : 1, lines: [...lines, unloaded === 'gone' ? 'stopped (launchd).' : `launchd has not unloaded the job after ${STOP_TIMEOUT_S + 15} s (${unloaded}).`] };
   }
   for (const [file, args] of calls) {
     const failed = step(host, [], file, args);
@@ -708,6 +771,10 @@ export function realHost(kind: InstallKind, entry: string | undefined, env: Reco
     lockHolder: (home) => supervisorLockHolder(home),
     sleep(ms) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    },
+    healthy(addr, port) {
+      const probe = "fetch('http://'+process.argv[1]+':'+process.argv[2]+'/rooms/health',{signal:AbortSignal.timeout(2000)}).then((r)=>process.exit(r.status===200?0:1),()=>process.exit(1))";
+      return spawnSync(process.execPath, ['-e', probe, addr.includes(':') ? `[${addr}]` : addr, String(port)], { timeout: 5000 }).status === 0;
     },
     portInUse(addr, port) {
       const probe = "const s=require('net').connect({host:process.argv[1],port:Number(process.argv[2])});s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2000)";

@@ -97,6 +97,7 @@ import { createTelegramFiles } from './telegramfiles.js';
 import { createUplinks } from './uplinks.js';
 import { checkEngines, formatDoctor, installedProviders, onPath } from './providers.js';
 import { isMusl, MUSL_DOCTOR_LINE, ptySpawnTest } from './libc.js';
+import { takeHandover } from './handover.js';
 import { createEngineModelLists } from './enginemodels.js';
 import { createClearance } from './clearance.js';
 import { createRoomKeys } from './roomkeys.js';
@@ -218,7 +219,7 @@ export const USAGE = `Usage: gonogo [options]
        gonogo doctor
        gonogo update
        gonogo reload
-       gonogo service install [--no-start] [--home <dir>] [--host <addr>] [--port <n>] [--pty-host] [--allow-host <names>] [--trusted-proxy <ips>] [--public-url <url>] [--client-ip-header <h>] | uninstall | start | stop | restart | status
+       gonogo service install [--no-start] [--home <dir>] [--host <addr>] [--port <n>] [--no-pty-host] [--allow-host <names>] [--trusted-proxy <ips>] [--public-url <url>] [--client-ip-header <h>] | uninstall | start | stop | restart | status
        gonogo tui [--room <id>] [--url <address>] [--token <token>] [--home <dir>]
        gonogo rooms add <id> [--name <text>] [--dir <project folder>] | list | remove <id> [--home <dir>]
       gonogo rooms migrate-main [--dry-run | --undo] [--home <dir>]
@@ -321,9 +322,10 @@ function parseService(rest: readonly string[]): ParsedArgs {
   for (let i = 1; i < rest.length; i += 1) {
     const flag = rest[i] ?? '';
     if (flag === '--now') return { kind: 'error', message: '--now is gone: service install starts the service; add --no-start to only write the file' };
-    if (flag === '--no-start' || flag === '--pty-host') {
+    if (flag === '--no-start' || flag === '--pty-host' || flag === '--no-pty-host') {
       if (flag === '--no-start') options.noStart = true;
-      else options.ptyHost = true;
+      // --pty-host is the default now (t188); it is still accepted, and the last of the two wins
+      else options.ptyHost = flag === '--pty-host';
       continue;
     }
     if (!['--home', '--host', '--port', '--manager', '--user', '--allow-host', '--trusted-proxy', '--public-url', '--client-ip-header'].includes(flag)) return { kind: 'error', message: `unknown option ${flag} for service ${action}` };
@@ -361,7 +363,7 @@ function parseService(rest: readonly string[]): ParsedArgs {
       return { kind: 'error', message: e instanceof Error ? e.message : String(e) };
     }
   }
-  if (action !== 'install' && (options.host !== undefined || options.port !== undefined || options.ptyHost === true || options.noStart === true || options.allowedHosts !== undefined || options.trustedProxies !== undefined || options.publicUrl !== undefined || options.clientIpHeader !== undefined)) return { kind: 'error', message: `service ${action} takes only --home, --manager and --user` };
+  if (action !== 'install' && (options.host !== undefined || options.port !== undefined || options.ptyHost !== undefined || options.noStart === true || options.allowedHosts !== undefined || options.trustedProxies !== undefined || options.publicUrl !== undefined || options.clientIpHeader !== undefined)) return { kind: 'error', message: `service ${action} takes only --home, --manager and --user` };
   return { kind: 'service', action, options };
 }
 
@@ -2104,6 +2106,19 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
   const stop = (): void => {
     if (ending) return exit(130);
     ending = true;
+    // gonogo service install over this one left a marker for this pid: the manager's SIGTERM is a handover, as a reload, not a stop of the agents
+    if (takeHandover(settings.home, process.pid)) {
+      log.info('reinstall: every room hands its agents to its pty host; the new gonogo takes them over');
+      void running
+        .reload()
+        .then(() => running.stop())
+        .then(() => exit(0))
+        .catch((error: unknown) => {
+          log.error('the handover failed; leaving', error);
+          exit(1);
+        });
+      return;
+    }
     void running.stop().finally(() => exit(0));
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, stop);
