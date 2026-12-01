@@ -167,7 +167,8 @@ export function analyzeScreen(rows: readonly string[], cols: number, engine?: Pr
     // A permission dialog and a numbered menu REPLACE the live input box (the corpus: claude-2.1.325/permission), so with the box on screen the same words above it are the transcript (an
     // assistant line or a printed file quoting "Do you want to ..." or "❯ 1.") and are not a dialog; only the rows below the box can hold one. The startup dialogs (theme, login, trust, ...)
     // are still found anywhere: a box was seen drawn under one. A dialog this misses is still held by its hook (R2 clears a hook-announced one only on a hook).
-    dialog: boxRow >= 0 && other === null ? (findDialog(footer) ?? findDialog(lines, ['permission', 'menu'])) : findDialog(lines),
+    // Only for claude: its PermissionRequest hook holds a dialog this misses. Codex, Gemini and the rest have no permission hook wired yet, so for them the screen is the only guard.
+    dialog: boxRow >= 0 && engine === 'claude' ? (findDialog(footer) ?? findDialog(lines, ['permission', 'menu'])) : findDialog(lines),
     // not a dialog (six other paths turn a dialog into needs_you): only the safety net that types waiting mail reads it
     modal: boxRow < 0 && lines.some((line) => GENERIC_DIALOG.test(line)),
     // Claude Code prints these in its footer, BELOW the live box (with no box: on the last rows). Anything above the box is the transcript: tool output and the

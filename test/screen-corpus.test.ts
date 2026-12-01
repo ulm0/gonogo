@@ -71,6 +71,12 @@ describe('row 8: the words of a dialog in the transcript above the live box are 
     const screen = withQuoted();
     expect(analyzeScreen(screen.rows, screen.cols, 'claude')).toMatchObject({ promptBox: true, dialog: null });
   });
+  it('another engine, or none, keeps the whole-screen scan: the same quoted permission words are still a dialog (no hook holds them there)', () => {
+    const screen = withQuoted();
+    for (const engine of ['codex', 'gemini', undefined] as const) {
+      expect(analyzeScreen(screen.rows, screen.cols, engine), String(engine)).toMatchObject({ promptBox: true, dialog: 'permission' });
+    }
+  });
   it('a startup dialog quoted or drawn above a live box is still found (a box was seen under one)', () => {
     const screen = withQuoted();
     screen.rows[2] = '  Quick safety check: Is this a project you created or one you trust?';
