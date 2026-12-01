@@ -23,6 +23,20 @@ export type Manager = 'systemd' | 'launchd' | 'openrc';
 export const MANAGERS: readonly Manager[] = ['systemd', 'launchd', 'openrc'];
 
 export const SERVICE_NAME = 'gonogo';
+const DOAS = '/usr/bin/doas';
+/** Where a per-user npm, pnpm or installer puts claude and gonogo: the folders root's PATH (sudo's secure_path, doas) leaves out. */
+const USER_BIN_DIRS = ['.npm-global/bin', '.local/bin', 'bin', '.local/share/pnpm'];
+
+/**
+ * Root installing for another user records root's PATH (doas keeps no user PATH, sudo has secure_path), so a folder of the user's home that
+ * holds claude or gonogo would be missing at boot. Those folders are appended to the service's PATH, last: the service runs as that user, and
+ * root's own PATH is never touched (a user-writable folder first on root's PATH would let what the user's agents write there run as root).
+ */
+export function missingUserDirs(host: ServiceHost, userHome: string, path: string): string[] {
+  const on = new Set(path.split(':'));
+  const has = host.exists ?? existsSync;
+  return USER_BIN_DIRS.map((d) => join(userHome, d)).filter((dir) => !on.has(dir) && (has(join(dir, 'claude')) || has(join(dir, 'gonogo'))));
+}
 export const LAUNCHD_LABEL = 'com.ulm0.gonogo';
 /** How long a manager waits for gonogo to stop its rooms before it kills the main process. */
 const STOP_TIMEOUT_S = 90;
@@ -355,13 +369,15 @@ export function flagsText(options: ServiceOptions): string {
 /** The first lines when a step needs root and this is not root: the exact command to run again with sudo. */
 export function needsRoot(host: ServiceHost, action: string, options: ServiceOptions): string[] {
   const tail = `service ${action}${flagsText(options) === '' ? '' : ` ${flagsText(options)}`}`;
-  return [`This needs root: run \`sudo gonogo ${tail}\``, `(if sudo does not find gonogo: sudo ${host.node} ${host.entry ?? 'gonogo'} ${tail})`, 'The service still runs as you, never as root.'];
+  // Alpine and some BSD-minded setups have doas instead of (or next to) sudo
+  const doas = (host.exists ?? existsSync)(DOAS) ? ` (or with doas: \`doas gonogo ${tail}\`)` : '';
+  return [`This needs root: run \`sudo gonogo ${tail}\`${doas}`, `(if sudo does not find gonogo: sudo ${host.node} ${host.entry ?? 'gonogo'} ${tail})`, 'The service still runs as you, never as root.'];
 }
 
-/** The user a root-run command is for: --user, or the one who ran sudo. Never root. */
+/** The user a root-run command is for: --user, or the one who ran sudo or doas. Never root. */
 function targetUser(host: ServiceHost, options: ServiceOptions): string {
-  const name = options.user ?? host.env.SUDO_USER;
-  if (name === undefined || name === '' || name === 'root') throw new Error('this runs as root, and gonogo does not run agents as root: run it with sudo from the account that should own the agents, or say which user with --user <name>');
+  const name = options.user ?? (host.env.SUDO_USER || host.env.DOAS_USER);
+  if (name === undefined || name === '' || name === 'root') throw new Error('this runs as root, and gonogo does not run agents as root: run it with sudo or doas from the account that should own the agents, or say which user with --user <name>');
   if (!/^[a-z_][a-z0-9_-]*\$?$/i.test(name)) throw new Error(`"${name}" is not a user name`);
   return name;
 }
@@ -496,7 +512,9 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
   }
   // OpenRC may run as root for another user: the default --home and the working folder are that user's
   const who = manager === 'openrc' ? (root ? rootTarget(host, options) : { user: host.user, group: host.group }) : { user: host.user, group: host.group };
-  const spec = resolveSpec(manager === 'openrc' && root ? { ...host, userHome: passwdHome(who.user) } : host, options);
+  const resolved = resolveSpec(manager === 'openrc' && root ? { ...host, userHome: passwdHome(who.user) } : host, options);
+  const added = manager === 'openrc' && root ? missingUserDirs(host, resolved.cwd, resolved.path) : [];
+  const spec = added.length === 0 ? resolved : { ...resolved, path: checkText('PATH', [resolved.path, ...added].join(':')) };
   const target = filePath(host, manager);
   const pty = options.ptyHost === true ? [] : ['tip: add --pty-host to the install so that a reload and an Update keep the agents running (gonogo service install --pty-host).'];
   const port = options.port ?? DEFAULT_PORT;
@@ -543,7 +561,7 @@ export function serviceInstall(host: ServiceHost, options: ServiceOptions): Resu
     return { code: 1, lines };
   }
   const replaced = write(target, text, 0o755);
-  lines.push(`${replaced ? 'replaced' : 'wrote'} ${target} (it runs gonogo as ${user})`, `runs: ${spec.argv.join(' ')}`, `in: ${spec.cwd}`);
+  lines.push(`${replaced ? 'replaced' : 'wrote'} ${target} (it runs gonogo as ${user})`, `runs: ${spec.argv.join(' ')}`, `in: ${spec.cwd}`, ...(added.length === 0 ? [] : [`added ${added.join(', ')} to the service's PATH, after the system folders (root's PATH did not have ${added.length === 1 ? 'it' : 'them'}).`]));
   if (!start) return { code: 0, lines: [...lines, 'not started (--no-start). To start it now and at boot:', `  rc-update add ${SERVICE_NAME} default`, `  rc-service ${SERVICE_NAME} start`, ...pty] };
   const wasActive = isActive(host, manager);
   if (!wasActive && host.portInUse(tryHost, port)) return { code: 1, lines: [...lines, ...portRefusal(port)] };

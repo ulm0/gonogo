@@ -21,7 +21,7 @@ gonogo service uninstall
 | macOS | `~/Library/LaunchAgents/com.ulm0.gonogo.plist` (log: `~/Library/Logs/gonogo.log`) | `launchctl` |
 | OpenRC (Gentoo, Artix, Devuan) | `/etc/init.d/gonogo`, running as your user | `rc-service` |
 
-gonogo itself needs glibc, so OpenRC on Alpine (musl) starts the server but cannot run agents. Anything else gets "no service manager found": run gonogo yourself, for example in `tmux`. A container is its own service: use [Docker](./docker.md).
+Musl (Alpine) is not verified natively. gcompat (`apk add gcompat`) lets it start, but agents were never seen running. Docker is the supported way: [Docker](./docker.md). Anything else gets "no service manager found": run gonogo yourself, for example in `tmux`. A container is its own service: use [Docker](./docker.md).
 
 ## When it needs root
 
@@ -31,7 +31,9 @@ systemd and launchd need none. A step that does (OpenRC's `/etc/init.d`, `rc-upd
 This needs root: run `sudo gonogo service install --port 7777 --pty-host`
 ```
 
-with the flags you gave. Run it. Under `sudo` the service still runs as **you** (`SUDO_USER`, with your home and your `PATH`), never as root; as root with no one behind `sudo`, say who with `--user <name>`. gonogo never runs `sudo` itself.
+with the flags you gave; where `/usr/bin/doas` exists the line also gives the `doas` command. Run it. Under `sudo` or `doas` the service still runs as **you** (`SUDO_USER` or `DOAS_USER`), never as root; as root with no one behind them, say who with `--user <name>`. gonogo never runs `sudo` or `doas` itself.
+
+OpenRC records the `PATH` of the install, and under `doas` (or `sudo`'s `secure_path`) that is root's, without your `~/.npm-global/bin`. When a folder of your home (`~/.npm-global/bin`, `~/.local/bin`, `~/bin`, `~/.local/share/pnpm`) holds `claude` or `gonogo` and is not on that `PATH`, the install adds it to the end of the service's `PATH` and says so. Root's own `PATH` is left alone: a folder you and your agents can write must never come first for a command that runs as root.
 
 ## What goes in the file
 

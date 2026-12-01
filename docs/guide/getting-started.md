@@ -17,8 +17,8 @@ Run `claude` once in an ordinary terminal and finish its sign-in (theme, login).
 
 ::: details Other engines, platforms, install problems
 - Another agent CLI instead of `claude`: [Engine Bay](../features/engine-bay.md); how far each was checked: [What was not verified](../reference/not-verified.md). Telemetry and Max Q need hooks (Claude Code, Gemini CLI).
-- Not Alpine (musl), not Windows. Do not install with `--no-optional`: the terminal library's binary is an optional package, and without it `gonogo` exits with code 1.
-- `EACCES ... mkdir '/usr/local/lib/node_modules/@ulm0'` on `npm i -g`: use nvm or fnm, or `npm config set prefix ~/.npm-global`, then `export PATH=~/.npm-global/bin:$PATH` (add that line to `~/.bashrc` or `~/.zshrc` to keep it).
+- Musl (Alpine) is not verified natively. gcompat (`apk add gcompat`) lets it start, but agents were never seen running. Docker is the supported way: [Docker](./docker.md). The terminal library's binary is built for glibc; without gcompat `gonogo` stops with "Failed to load native module: pty.node" and says so. Not Windows. Do not install with `--no-optional`: the terminal library's binary is an optional package, and without it `gonogo` exits with code 1.
+- `EACCES ... mkdir '/usr/local/lib/node_modules/@ulm0'` on `npm i -g`: use nvm or fnm, or `npm config set prefix ~/.npm-global`, then `export PATH=~/.npm-global/bin:$PATH` (add that line to `~/.bashrc` or `~/.zshrc`, or `~/.profile` under ash or sh, to keep it).
 :::
 
 </div>

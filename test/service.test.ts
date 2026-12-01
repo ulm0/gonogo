@@ -647,6 +647,53 @@ describe('gonogo service: OpenRC', () => {
     expect(() => serviceInstall(withOpenrc({ uid: 0, user: 'root', group: 'root' }).host, { user: 'a b' })).toThrow(/not a user name/);
   });
 
+  it('as root through doas it writes /etc/init.d for DOAS_USER, as it does for SUDO_USER', () => {
+    const { host } = withOpenrc({ uid: 0, user: 'root', group: 'root' });
+    host.env.DOAS_USER = 'ana';
+    serviceInstall(host, { noStart: true });
+    expect(readFileSync(join(host.initDir, 'gonogo'), 'utf8')).toContain("command_user='ana:ana'");
+    // SUDO_USER wins when both are set; an empty one does not count
+    const both = withOpenrc({ uid: 0, user: 'root', group: 'root' });
+    Object.assign(both.host.env, { SUDO_USER: '', DOAS_USER: 'bea' });
+    serviceInstall(both.host, { noStart: true });
+    expect(readFileSync(join(both.host.initDir, 'gonogo'), 'utf8')).toContain("command_user='bea:bea'");
+  });
+
+  it('as root for another user it appends that user\'s folders holding claude or gonogo to the service\'s PATH, last, and never asks root to run with the user\'s PATH', () => {
+    const home = '/home/ana';
+    const has = new Set([`${home}/.npm-global/bin/claude`, `${home}/.npm-global/bin/gonogo`, `${home}/.local/bin/claude`]);
+    const { host, calls } = withOpenrc({ uid: 0, user: 'root', group: 'root', exists: (p) => has.has(p) || existsSync(p) });
+    host.env.DOAS_USER = 'ana';
+    host.env.PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+    const r = serviceInstall(host, { noStart: true });
+    const file = readFileSync(join(host.initDir, 'gonogo'), 'utf8');
+    const recorded = /export PATH="\$PATH:"'([^']*)'/.exec(file)?.[1] ?? '';
+    expect(recorded.split(':').slice(-2)).toEqual([`${home}/.npm-global/bin`, `${home}/.local/bin`]);
+    // the system folders come first: the recorded PATH never starts with a folder of a home
+    expect(recorded.startsWith('/home/')).toBe(false);
+    expect(recorded.indexOf('/usr/bin')).toBeLessThan(recorded.indexOf(home));
+    expect(text(r)).toContain(`added ${home}/.npm-global/bin, ${home}/.local/bin to the service's PATH, after the system folders`);
+    // nothing tells root to run with the user's PATH, and root's own PATH is what the install ran with
+    expect(text(r)).not.toContain('env PATH=');
+    expect(calls.some(([f]) => f === 'env')).toBe(false);
+    expect(host.env.PATH).toBe('/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin');
+    // already on the PATH, or nothing there: nothing added
+    const ok = withOpenrc({ uid: 0, user: 'root', group: 'root', exists: (p) => has.has(p) || existsSync(p) });
+    ok.host.env.DOAS_USER = 'ana';
+    ok.host.env.PATH = `/usr/bin:/bin:${home}/.npm-global/bin:${home}/.local/bin`;
+    expect(text(serviceInstall(ok.host, { noStart: true }))).not.toContain('added');
+    const none = withOpenrc({ uid: 0, user: 'root', group: 'root' });
+    none.host.env.SUDO_USER = 'ana';
+    expect(text(serviceInstall(none.host, { noStart: true }))).not.toContain('added');
+  });
+
+  it('where /usr/bin/doas exists, This needs root names doas too; without it the line is sudo only', () => {
+    const doas = withOpenrc({ exists: (p) => p === '/usr/bin/doas' || existsSync(p) });
+    expect(serviceInstall(doas.host, { port: 7788 }).lines[0]).toBe('This needs root: run `sudo gonogo service install --port 7788` (or with doas: `doas gonogo service install --port 7788`)');
+    const none = withOpenrc({ exists: (p) => p !== '/usr/bin/doas' && existsSync(p) });
+    expect(serviceInstall(none.host, { port: 7788 }).lines[0]).toBe('This needs root: run `sudo gonogo service install --port 7788`');
+  });
+
   it('uninstall and start without root say This needs root first; as root they run', () => {
     const user = withOpenrc();
     expect(serviceUninstall(user.host, {}).lines[0]).toBe('This needs root: run `sudo gonogo service uninstall`');
