@@ -1,0 +1,1 @@
+- **A second gonogo on one home.** When another gonogo takes a room's pty host over outside a reload or an Update, the room it took from no longer loses its agents silently. It posts the reason to the Director's inbox with both pids and stops with code 76. The supervisor then leaves that room stopped, with the reason as its note, so the two do not fight over the agents.

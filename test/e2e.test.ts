@@ -18,6 +18,7 @@ import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startGonogo } from '../src/server/cli.js';
 import { startPtyHost } from '../src/server/ptyhost.js';
+import { createRemoteTerminalHost } from '../src/server/remoteterminal.js';
 import type { PtyHost } from '../src/server/ptyhost.js';
 import type { Running } from '../src/server/cli.js';
 import {
@@ -141,6 +142,8 @@ interface ServerOptions {
   ptyHost?: boolean;
   /** The port of an earlier server (scenario 38): the agents it started keep posting their hooks there. Default any. */
   port?: number;
+  /** Where the server's exit after a pty host takeover goes (scenario 38b), instead of process.exit. */
+  replacedExit?: (code: number) => void;
 }
 
 const harnesses: Harness[] = [];
@@ -169,6 +172,7 @@ async function startServer(options: ServerOptions = {}): Promise<Harness> {
       fetch: options.relayFetch,
       updateCheck: options.updateCheck,
       ptyHost: options.ptyHost,
+      replacedExit: options.replacedExit,
       env: {
         ...process.env,
         // hermetic: the host's Docker socket (a dev box, a GitHub runner) must not turn on self-update; a scenario opts in with options.env
@@ -3251,6 +3255,34 @@ describe('end to end with the stand-in agent', () => {
       expect(readFileSync(join(h.home, 'black-box', day), 'utf8')).toContain('Director hired ana');
     } finally {
       await rm(empty, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('38b. Another gonogo takes the pty host over: this one says so in the inbox, leaves the agents running there, and ends with 76 (t187)', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'gng-rp-'));
+    const host: PtyHost = await startPtyHost({ homeDir: home });
+    const other = createRemoteTerminalHost({ homeDir: home });
+    try {
+      const codes: number[] = [];
+      const first = await startServer({ home, ptyHost: true, replacedExit: (code) => codes.push(code) });
+      await hire(first, 'ana');
+      await waitState(first, 'ana', 'idle', 20_000);
+      // a second client of the same host, as a second gonogo on this home would be
+      expect((await other.connect()).ok).toBe(true);
+      await waitFor(() => codes.length > 0, 15_000, 'the replaced server to end');
+      expect(codes).toEqual([76]);
+      // the agents were left to the other one: ana still runs in the host
+      expect(other.list().find((a) => a.name === 'ana')?.running).toBe(true);
+      // the Director's inbox has the reason, with both pids
+      const inbox = JSON.parse(readFileSync(join(home, 'downlink.json'), 'utf8')) as { events: Array<{ kind: string; text: string }> };
+      const said = inbox.events.find((e) => e.text.includes("took over this room's agents"));
+      expect(said?.kind).toBe('startup');
+      expect(said?.text).toContain(`(pid ${process.pid})`);
+      expect(said?.text).toMatch(/Two gonogo processes ran on one home/);
+    } finally {
+      other.disconnect();
+      await host.close(true).catch(() => undefined);
+      await rm(home, { recursive: true, force: true });
     }
   }, 60_000);
 

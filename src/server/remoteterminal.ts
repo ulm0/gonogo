@@ -29,6 +29,8 @@ export interface RemoteTerminalOptions {
   /** How long a lost connection is retried before the agents are declared gone, default 3000. */
   reconnectWindowMs?: number;
   now?: () => number;
+  /** Another gonogo took the host over (its pid when it said one): this client is out, and its owner decides what to do. */
+  onReplaced?: (pid: number | null) => void;
 }
 
 export type ConnectResult =
@@ -144,7 +146,9 @@ export function createRemoteTerminalHost(options: RemoteTerminalOptions): Remote
     if (message.op === 'replaced') {
       // another gonogo took the host over: this one is going away and must not take it back
       wanted = false;
-      log.warn('another gonogo took over the pty host');
+      const pid = Number.isSafeInteger(message.pid) && (message.pid as number) > 0 ? (message.pid as number) : null;
+      log.warn(`another gonogo${pid === null ? '' : ` (pid ${pid})`} took over the pty host`);
+      options.onReplaced?.(pid);
     } else if (message.op === 'state') {
       applyState(message.states as Record<string, CachedState | null>);
     } else if (message.op === 'event') {
@@ -185,7 +189,7 @@ export function createRemoteTerminalHost(options: RemoteTerminalOptions): Remote
         resolve(result);
       };
       const timer = setTimeout(() => settle({ ok: false, reason: 'unreachable', detail: 'the pty host did not answer hello' }), 5000);
-      s.once('connect', () => s.write(encodeJson({ op: 'hello', key, version: PTYHOST_VERSION })));
+      s.once('connect', () => s.write(encodeJson({ op: 'hello', key, version: PTYHOST_VERSION, pid: process.pid })));
       s.on('data', (chunk) => {
         let frames;
         try {

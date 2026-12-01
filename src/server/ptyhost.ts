@@ -96,6 +96,8 @@ interface Conn {
   socket: net.Socket;
   reader: FrameReader;
   authed: boolean;
+  /** The pid the client said in its hello (a client of an older version says none). */
+  pid: number | null;
   attachments: Map<number, { attachment: Attachment; started: boolean }>;
   sent: Map<string, string>;
 }
@@ -186,12 +188,13 @@ export async function startPtyHost(options: PtyHostOptions): Promise<PtyHost> {
         return;
       }
       conn.authed = true;
+      conn.pid = Number.isSafeInteger(message.pid) && (message.pid as number) > 0 ? (message.pid as number) : null;
       const old = current;
       current = conn;
       idleSince = null;
       if (old) {
         // told, so that it does not fight back by reconnecting
-        send(old, { op: 'replaced' });
+        send(old, { op: 'replaced', pid: conn.pid });
         dropAttachments(old);
         old.socket.end();
       }
@@ -262,7 +265,7 @@ export async function startPtyHost(options: PtyHostOptions): Promise<PtyHost> {
   };
 
   const server = net.createServer((socket) => {
-    const conn: Conn = { socket, reader: new FrameReader(), authed: false, attachments: new Map(), sent: new Map() };
+    const conn: Conn = { socket, reader: new FrameReader(), authed: false, pid: null, attachments: new Map(), sent: new Map() };
     // a peer that never says hello is dropped
     const hello = setTimeout(() => {
       if (!conn.authed) socket.destroy();

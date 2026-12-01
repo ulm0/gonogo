@@ -118,6 +118,9 @@ describe('one supervisor per home', () => {
   it('refuses a second one and says who holds it; the lock goes with stop(); a stale pid is taken over', async () => {
     const s = await supervise();
     await expect(startSupervisor({ home, host: '127.0.0.1', port: 0, allowedHosts: [], command: [process.execPath, FAKE], env: {} })).rejects.toThrow(/another gonogo supervisor is using .*supervisor\.lock/s);
+    // the refused one changed nothing for the one that runs (a service, say): its room stays up, started once (t187: a second gonogo on one home)
+    await until(async () => (await roomsOf(s))[0]?.state === 'running', 15_000, 'main to run');
+    expect(readFileSync(join(home, 'starts'), 'utf8').trim().split('\n')).toHaveLength(1);
     await s.stop();
     sup = null;
     expect(existsSync(join(home, 'run', 'supervisor.lock'))).toBe(false);
@@ -179,6 +182,17 @@ describe('reload through the supervisor', () => {
     expect(readFileSync(join(home, 'starts'), 'utf8').trim().split('\n')).toHaveLength(1);
     expect((await roomsOf(s))[0]?.state).toBe('crashed');
     await until(() => readFileSync(join(home, 'starts'), 'utf8').trim().split('\n').length >= 2, 10_000, 'the restart after the backoff');
+  }, 30_000);
+
+  it('a room that leaves with 76 (another gonogo took over its pty host) stays stopped, is not started again, and its note says why', async () => {
+    const s = await supervise({ FAKE_ROOM_REPLACED: '1' });
+    await until(async () => (await roomsOf(s))[0]?.state === 'stopped', 10_000, 'the room to stop');
+    // longer than the first backoff (1 s): a crash would have been started again by now
+    await new Promise((r) => setTimeout(r, 2_500));
+    expect(readFileSync(join(home, 'starts'), 'utf8').trim().split('\n')).toHaveLength(1);
+    const rooms = (await (await get(s, '/api/rooms', s.directorToken)).json()) as { rooms: Array<{ id: string; state: string; note: string | null }> };
+    expect(rooms.rooms[0]).toMatchObject({ id: 'main', state: 'stopped' });
+    expect(rooms.rooms[0]?.note).toMatch(/another gonogo \(pid 4242\) took over this room's agents/);
   }, 30_000);
 
   it('a room started by a reloaded supervisor is told so (GONOGO_RELOADED passes through), and knows its supervisor', async () => {
