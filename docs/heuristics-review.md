@@ -1,5 +1,7 @@
 # Heuristics review: real signals, fail-safe defaults, visibility, tests
 
+**Status (2026-12-01):** PRs 1 to 3 are merged (#384, #387, #389, #390, #392, #394 to #396). Rows 1 and 2 became warn-only (#387), not refusals. Row 20 (spend attribution by `prompt_id`) is not built.
+
 Task t181, FIDO, 2026-11-30. Research only; no code. It builds on the 25-row table in m5123, made at origin/main 97abb2c.
 RSO read rows 1, 2, 5 and 19: GO on all four (m5133), with its rules folded in below. Row 2 is breaking and still needs the Director's go.
 
