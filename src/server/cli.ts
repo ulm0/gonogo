@@ -96,7 +96,7 @@ import { createTriggers } from './triggers.js';
 import { createTelegramFiles } from './telegramfiles.js';
 import { createUplinks } from './uplinks.js';
 import { checkEngines, formatDoctor, installedProviders, onPath } from './providers.js';
-import { isMusl, MUSL_DOCTOR_LINE } from './libc.js';
+import { isMusl, MUSL_DOCTOR_LINE, ptySpawnTest } from './libc.js';
 import { createEngineModelLists } from './enginemodels.js';
 import { createClearance } from './clearance.js';
 import { createRoomKeys } from './roomkeys.js';
@@ -2225,7 +2225,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<void
   if (parsed.kind === 'doctor') {
     const checks = await checkEngines(env);
     const { kind } = installInfo(env);
-    process.stdout.write(formatDoctor(checks, env.GONOGO_AGENT_CMD?.trim() || null, kind === 'brew' ? `gonogo itself: ${installNote(kind, false)}` : null, parsed.all === true).replace('\ndoctor never runs', `\n${doctorLine(await gitVersion(env))}${isMusl() ? `\n${MUSL_DOCTOR_LINE}` : ''}\n\n${doorTable(parsed.all === true ? undefined : new Set(checks.filter((c) => c.path !== null).map((c) => c.provider)))}\n\ndoctor never runs`));
+    process.stdout.write(formatDoctor(checks, env.GONOGO_AGENT_CMD?.trim() || null, kind === 'brew' ? `gonogo itself: ${installNote(kind, false)}` : null, parsed.all === true).replace('\ndoctor never runs', `\n${doctorLine(await gitVersion(env))}${isMusl() ? `\n${MUSL_DOCTOR_LINE}\n    spawn test (/bin/true in a pty, in a child process): ${ptySpawnTest().text}` : ''}\n\n${doorTable(parsed.all === true ? undefined : new Set(checks.filter((c) => c.path !== null).map((c) => c.provider)))}\n\ndoctor never runs`));
     // Docker self-update: only in gonogo's own image (it sets GONOGO_INSTALL), not an npm install that happens to run in a container
     if (env.GONOGO_INSTALL === 'docker') {
       const socket = env.GONOGO_DOCKER_SOCKET || SOCKET_PATH;

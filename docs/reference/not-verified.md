@@ -36,6 +36,7 @@ Used by nobody in this room, so still **not run**: Hold on a console and ALL STO
 ## Not run
 
 - **Browsers:** every view was driven by script in Chrome (1440, 1280, 1024 px, a 500 px window, 390 px phone emulation); never by hand, on a real phone, in Firefox or Safari, or with a screen reader.
+- **Alpine (musl): not supported natively.** On the Director's Alpine arm64 install with gcompat (2026-12-01), gonogo started, but `require('@lydell/node-pty').spawn('/bin/sh', ...)` ended in a segmentation fault, so every agent spawn took the pty host down ("the pty host connection closed"). The terminal library has no musl build upstream. `gonogo doctor` on musl now runs a spawn test in a child process and reports PASS or FAIL. The test was run with fakes and with a real spawn on glibc, not on musl. Use the Docker image there.
 - **Linux as a host, Windows and macOS on amd64:** the npm install itself runs on Linux and macOS (arm64) runners in CI (see Verified). Not run: a gonogo on a Linux host running real agents, macOS amd64, and Windows forced-colours mode.
 - **Docker image:** a real `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` and seed mode on a fresh install (this room signs in by hand), `apiKeyHelper` with a real key and its environment, a bind-mounted `/projects` and its ownership, the `safe.directory` entries.
 - **Real `claude`:** whether `permissions.deny` and `crossSessionInbound` take effect, whether the role text applies on a first start, startup dialogs other than trust and bypass, Esc twice clearing the input box (from Claude Code's docs).

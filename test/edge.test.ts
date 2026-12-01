@@ -7708,17 +7708,17 @@ describe('bin/gonogo.js', () => {
     expect(runBin(fakeInstall("throw 'a\\n\\nb\\tc';").bin).stderr).toBe('gonogo: a b c\n');
   });
 
-  it('on musl, a pty.node that does not load gets a second line: install gcompat (the real libc.js decides, with musl faked)', async () => {
+  it('on musl, a pty.node that does not load gets a second line: not supported natively, use the Docker image (the real libc.js decides, with musl faked)', async () => {
     const pty = "throw new Error('Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module');";
     const musl = fakeInstall(pty);
     // the built libc.js with only the musl test answered as on Alpine: the hint text is the real one
     const real = readFileSync(join(PROJECT_ROOT, 'src', 'server', 'libc.ts'), 'utf8');
-    const hint = /export const GCOMPAT_HINT = ('[^']*');/.exec(real)?.[1];
+    const hint = /export const MUSL_TEXT = ('[^']*');/.exec(real)?.[1];
     expect(hint).toBeDefined();
-    writeFileSync(join(musl.root, 'dist', 'server', 'libc.js'), `export const isMusl = () => true;\nexport const GCOMPAT_HINT = ${hint};\nexport const ptyLoadHint = (m, musl) => (musl && /pty\\.node|node-pty/.test(m) ? GCOMPAT_HINT : null);\n`);
+    writeFileSync(join(musl.root, 'dist', 'server', 'libc.js'), `export const isMusl = () => true;\nexport const MUSL_TEXT = ${hint};\nexport const ptyLoadHint = (m, musl) => (musl && /pty\\.node|node-pty/.test(m) ? MUSL_TEXT : null);\n`);
     const run = runBin(musl.bin);
     expect(run.status).toBe(1);
-    expect(run.stderr).toBe('gonogo: Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module\ngonogo: the terminal library is built for glibc, and this is musl. musl (Alpine) is not verified natively. gcompat (apk add gcompat) lets it start, but agents were never seen running. Docker is the supported way: https://gonogo.ulm0.com/guide/docker\n');
+    expect(run.stderr).toBe('gonogo: Failed to load native module: pty.node, checked: build/Release, prebuilds/linux-arm64: Error: Cannot find module\ngonogo: musl (Alpine): not supported natively. The terminal library crashes on spawn, even with gcompat. Use the Docker image: https://gonogo.ulm0.com/guide/docker\n');
     // glibc, or no libc.js at all (an older dist): the one line only
     const glibc = fakeInstall(pty);
     writeFileSync(join(glibc.root, 'dist', 'server', 'libc.js'), 'export const isMusl = () => false;\nexport const ptyLoadHint = () => null;\n');
