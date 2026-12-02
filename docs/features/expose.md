@@ -53,7 +53,7 @@ Next to `compose.yaml` each provider has a file: `compose.tailscale.yaml` (Serve
 
 ## When gonogo refuses to start, and when it waits
 
-**Waits (starts, answers 503 on the public side):** a public page name, or a reachable bind outside Docker, with no account or no second factor yet. gonogo logs it once, and the public name answers `503 not ready` until you open `http://127.0.0.1:<port>/` on the machine, make the account and turn on the second factor (Flight Rules, LOGIN); then it answers, with no restart.
+**Waits (starts, answers 503 on the public side):** a public page name with no account or no second factor yet; a reachable bind outside Docker with no account. gonogo logs it once, and the public name answers `503 not ready` until you open `http://127.0.0.1:<port>/` on the machine, make the account and turn on the second factor (Flight Rules, LOGIN); then it answers, with no restart.
 
 **Refuses:** a public page name without an `https` `--public-url`; a hooks-only host that is this machine; a `--public-url` that names no allowed host; a `--trusted-proxy` that is a range or a public address; an `--allow-host` entry that is not a bare host name. Private names (`zimaos`, `nas.local`, `192.168.x.x`) are never refused. Under a service manager a refusal does not crash-loop: the service stays up and does nothing, and `gonogo service status` prints the reason.
 

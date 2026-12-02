@@ -63,7 +63,8 @@ describe('the one Host normalizer (R10)', () => {
 });
 
 describe('the public URL and the start-up rules', () => {
-  const ok = { pages: [] as string[], hooks: [] as string[], bindHost: '127.0.0.1', port: 7777, inContainer: false, publicUrl: null, account: 'account' as const, mfa: true };
+  const ok = { pages: [] as string[], hooks: [] as string[], publicUrl: null };
+  const login = { bindHost: '127.0.0.1', inContainer: false, account: 'account' as const, mfa: true };
 
   it('is an origin: https or http, no path, query, fragment or password', () => {
     expect(parsePublicUrl('https://Gonogo.Example.com/')).toEqual({ origin: 'https://gonogo.example.com', host: 'gonogo.example.com' });
@@ -72,33 +73,30 @@ describe('the public URL and the start-up rules', () => {
   });
 
   it('a public page host needs an https public URL to start; the account and the second factor are what it waits for, not a reason to refuse (t191)', () => {
-    const pub = parsePublicUrl('https://gonogo.example.com');
-    const input = { ...ok, pages: ['gonogo.example.com'], publicUrl: pub as { origin: string; host: string } };
+    const pub = parsePublicUrl('https://gonogo.example.com') as { origin: string; host: string };
+    const input = { ...ok, pages: ['gonogo.example.com'], publicUrl: pub };
+    // the start rules do not read the login at all
     expect(exposureProblem(input)).toBeNull();
-    for (const account of ['fresh', 'none'] as const) {
-      expect(exposureProblem({ ...input, account })).toBeNull();
-      expect(publicNotReady({ ...input, account })).toBe('the login is not set up');
-    }
-    expect(exposureProblem({ ...input, mfa: false })).toBeNull();
-    expect(publicNotReady({ ...input, mfa: false })).toBe('the second factor (TOTP) is not on');
-    expect(publicNotReady(input)).toBeNull();
+    const waits = { pages: ['gonogo.example.com'], ...login };
+    for (const account of ['fresh', 'none'] as const) expect(publicNotReady({ ...waits, account }), account).toBe('the login is not set up');
+    expect(publicNotReady({ ...waits, mfa: false })).toBe('the second factor (TOTP) is not on');
+    expect(publicNotReady(waits)).toBeNull();
     // nothing public: nothing to wait for
-    expect(publicNotReady({ ...ok, pages: ['nas.local'], account: 'fresh', mfa: false })).toBeNull();
+    expect(publicNotReady({ ...waits, pages: ['nas.local'], account: 'fresh', mfa: false })).toBeNull();
     expect(exposureProblem({ ...input, publicUrl: null })).toMatch(/--public-url https:\/\/gonogo\.example\.com/);
     expect(exposureProblem({ ...input, publicUrl: parsePublicUrl('http://gonogo.example.com') as { origin: string; host: string } })).toMatch(/--public-url https/);
   });
 
   it('a private name may stay plain http with no public URL; a hooks-only host needs no login; the public URL must name an allowed host', () => {
-    expect(exposureProblem({ ...ok, pages: ['nas.local'], account: 'fresh' })).toBeNull();
-    expect(exposureProblem({ ...ok, hooks: ['hooks.example.com'], account: 'fresh' })).toBeNull();
+    expect(exposureProblem({ ...ok, pages: ['nas.local'] })).toBeNull();
+    expect(exposureProblem({ ...ok, hooks: ['hooks.example.com'] })).toBeNull();
     expect(exposureProblem({ ...ok, pages: ['nas.local'], publicUrl: parsePublicUrl('http://nas.local') as { origin: string; host: string } })).toBeNull();
     expect(exposureProblem({ ...ok, pages: ['nas.local'], publicUrl: parsePublicUrl('https://other.example.com') as { origin: string; host: string } })).toMatch(/not an allowed host/);
     expect(exposureProblem({ ...ok, hooks: ['localhost'] })).toMatch(/this machine/);
   });
 
-  it('a bind other machines can reach with no account is not a refusal either: the internet\'s requests wait (publicNotReady), in a container the wildcard is normal', () => {
-    const wide = { ...ok, bindHost: '0.0.0.0', account: 'fresh' as const };
-    expect(exposureProblem(wide)).toBeNull();
+  it('a bind other machines can reach with no account waits (publicNotReady), and the wildcard in a container says nothing', () => {
+    const wide = { pages: [] as string[], ...login, bindHost: '0.0.0.0', account: 'fresh' as const };
     expect(publicNotReady(wide)).toBe('the login is not set up');
     expect(publicNotReady({ ...wide, bindHost: '192.168.1.5', account: 'none' })).toBe('the login is not set up');
     expect(publicNotReady({ ...wide, account: 'account' })).toBeNull();
@@ -406,7 +404,7 @@ describe('the Director\'s own container still starts (RETRO 7)', () => {
     expect(settings.allowedHosts).toEqual(['zimaos', 'zimaos.local', '192.168.86.28', '192.168.86.67']);
     // every name is private: no account, no second factor and no public URL are asked for
     for (const name of settings.allowedHosts) expect(hostClass(name), name).toBe('private');
-    expect(exposureProblem({ pages: [...settings.allowedHosts], hooks: [], bindHost: settings.host, port: settings.port, inContainer: true, publicUrl: null, account: 'fresh', mfa: false })).toBeNull();
+    expect(exposureProblem({ pages: [...settings.allowedHosts], hooks: [], publicUrl: null })).toBeNull();
     // and the real start, on a free port (7777 may be taken here)
     sup = await startSupervisor({ home, host: settings.host, port: 0, allowedHosts: settings.allowedHosts, inContainer: true, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
     expect(sup.port).toBeGreaterThan(0);

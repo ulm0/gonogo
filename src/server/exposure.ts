@@ -27,18 +27,22 @@ export class StartRefused extends Error {}
 
 export const START_REFUSED_FILE = 'start-refused.json';
 
+/** What the start rules read: the names and the public URL. (What waits for the account is `NotReadyInput`.) */
 export interface ExposureInput {
   /** Page hosts and hooks hosts, normalized. */
   pages: readonly string[];
   hooks: readonly string[];
-  /** The address gonogo listens on (`--host`). */
-  bindHost: string;
-  /** The front port, for the address in the message (0: any, the port gonogo prints). */
-  port: number;
-  inContainer: boolean;
   publicUrl: { origin: string; host: string } | null;
+}
+
+/** What `publicNotReady` reads: the page names, the login's state, and (outside a container) the address gonogo listens on. */
+export interface NotReadyInput {
+  pages: readonly string[];
   account: AccountState;
   mfa: boolean;
+  /** The address gonogo listens on (`--host`). */
+  bindHost: string;
+  inContainer: boolean;
 }
 
 const LOOPBACK_BIND = ['127.0.0.1', '::1', 'localhost'];
@@ -47,14 +51,14 @@ const LOOPBACK_BIND = ['127.0.0.1', '::1', 'localhost'];
  * What a public page address still needs before gonogo answers on it, or null (nothing public, or all there). NOT a reason to refuse to start: on a first install the account and
  * the second factor can only be made in the running page, so the process runs and the public name is answered with a fixed "not ready" page until this is null (docs/expose-spec.md).
  */
-export function publicNotReady(input: Pick<ExposureInput, 'pages' | 'account' | 'mfa'> & { bindHost?: string; inContainer?: boolean }): string | null {
+export function publicNotReady(input: NotReadyInput): string | null {
   if (input.pages.some((name) => hostClass(name) === 'public')) {
     if (input.account !== 'account') return 'the login is not set up';
     if (!input.mfa) return 'the second factor (TOTP) is not on';
     return null;
   }
   // a bind other machines can reach (outside a container, where the wildcard is normal and the banner speaks) with no login: the internet's requests wait, the local network's setup works
-  if (input.inContainer !== true && input.bindHost !== undefined && !LOOPBACK_BIND.includes(input.bindHost) && input.account !== 'account') return 'the login is not set up';
+  if (!input.inContainer && !LOOPBACK_BIND.includes(input.bindHost) && input.account !== 'account') return 'the login is not set up';
   return null;
 }
 

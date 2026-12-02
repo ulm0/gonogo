@@ -2066,10 +2066,6 @@ export function containerHint(port: number, publicUrl: string | null, env: Env =
   return `gonogo: in a container, 127.0.0.1 is the container's own: open http://<this machine's address>:${published} from any device on your network (a name instead of an address needs GONOGO_ALLOWED_HOSTS).\n`;
 }
 
-/**
- * The settings were refused and a service manager started this process (GONOGO_SERVICE): it stays up and does nothing, so the manager does not start it again every few seconds. The reason
- * is in the log and in `<home>/start-refused.json`, which `gonogo service status` prints; a new `gonogo service install` (or a restart) replaces this process. Nothing is held: no lock, no port.
- */
 /** Writes why the settings were refused where `gonogo service status` looks (and says it in the log). */
 export function recordRefusal(home: string, reason: string, log: Logger): void {
   log.error(`gonogo does not start: ${reason}`);
@@ -2081,6 +2077,10 @@ export function recordRefusal(home: string, reason: string, log: Logger): void {
   }
 }
 
+/**
+ * The settings were refused and a service manager started this process (GONOGO_SERVICE): it stays up and does nothing, so the manager does not start it again every few seconds. The reason
+ * is in the log and in `<home>/start-refused.json`, which `gonogo service status` prints; a new `gonogo service install` (or a restart) replaces this process. Nothing is held: no lock, no port.
+ */
 function holdRefused(home: string, reason: string, log: Logger): Promise<void> {
   recordRefusal(home, reason, log);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => exit(0));
