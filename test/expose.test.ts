@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hostClass } from '../src/server/auth.js';
 import { checkExposure, EXPOSE_PROVIDERS, exposeCommand, exposePlan } from '../src/server/exposecli.js';
-import { exposureProblem, parsePublicUrl } from '../src/server/exposure.js';
+import { exposureProblem, parsePublicUrl, publicNotReady } from '../src/server/exposure.js';
 import { normalizeHost, splitAllowed } from '../src/server/hosts.js';
 import { startSupervisor } from '../src/server/supervisor.js';
 import type { Supervisor } from '../src/server/supervisor.js';
@@ -71,13 +71,19 @@ describe('the public URL and the start-up rules', () => {
     for (const bad of ['gonogo.example.com', 'ftp://x.example.com', 'https://x.example.com/path', 'https://x.example.com/?a=1', 'https://x.example.com/#t', 'https://u:p@x.example.com', '']) expect(typeof parsePublicUrl(bad), bad).toBe('string');
   });
 
-  it('a public page host needs the account, its second factor and an https public URL', () => {
+  it('a public page host needs an https public URL to start; the account and the second factor are what it waits for, not a reason to refuse (t191)', () => {
     const pub = parsePublicUrl('https://gonogo.example.com');
     const input = { ...ok, pages: ['gonogo.example.com'], publicUrl: pub as { origin: string; host: string } };
     expect(exposureProblem(input)).toBeNull();
-    expect(exposureProblem({ ...input, account: 'fresh' })).toMatch(/login is not set up/);
-    expect(exposureProblem({ ...input, account: 'none' })).toMatch(/login is not set up/);
-    expect(exposureProblem({ ...input, mfa: false })).toMatch(/second factor/);
+    for (const account of ['fresh', 'none'] as const) {
+      expect(exposureProblem({ ...input, account })).toBeNull();
+      expect(publicNotReady({ ...input, account })).toBe('the login is not set up');
+    }
+    expect(exposureProblem({ ...input, mfa: false })).toBeNull();
+    expect(publicNotReady({ ...input, mfa: false })).toBe('the second factor (TOTP) is not on');
+    expect(publicNotReady(input)).toBeNull();
+    // nothing public: nothing to wait for
+    expect(publicNotReady({ ...ok, pages: ['nas.local'], account: 'fresh', mfa: false })).toBeNull();
     expect(exposureProblem({ ...input, publicUrl: null })).toMatch(/--public-url https:\/\/gonogo\.example\.com/);
     expect(exposureProblem({ ...input, publicUrl: parsePublicUrl('http://gonogo.example.com') as { origin: string; host: string } })).toMatch(/--public-url https/);
   });
@@ -92,18 +98,15 @@ describe('the public URL and the start-up rules', () => {
 
   it('a refusal names what to drop, the real port and the way out (RETRO)', () => {
     const pub = parsePublicUrl('https://gonogo.example.com') as { origin: string; host: string };
-    const base = { ...ok, pages: ['gonogo.example.com'], publicUrl: pub, account: 'fresh' as const, port: 8123 };
+    const base = { ...ok, bindHost: '0.0.0.0', pages: ['gonogo.example.com'], publicUrl: pub, account: 'fresh' as const, port: 8123 };
     const text = exposureProblem(base) as string;
-    expect(text).toContain('start gonogo without --allow-host gonogo.example.com (and with --host 127.0.0.1)');
+    expect(text).toContain('start gonogo without --host 0.0.0.0 (and with --host 127.0.0.1)');
     expect(text).toContain('http://127.0.0.1:8123/');
     expect(text).not.toContain('7777');
     expect(text).toMatch(/make the account and turn on the second factor.*then add the option back/);
     expect(exposureProblem({ ...base, port: 0 })).toContain('<the port gonogo prints>');
-    // inside a container --host 127.0.0.1 would cut off the published port: the text keeps the image's 0.0.0.0
-    const docker = exposureProblem({ ...base, inContainer: true }) as string;
-    expect(docker).toContain("keep the image's --host 0.0.0.0, drop GONOGO_ALLOWED_HOSTS once, and open http://127.0.0.1:<the published port>/ on the host");
-    expect(docker).not.toContain('--host 127.0.0.1');
-    expect(docker).not.toContain('GONOGO_HOST');
+    // a container's wildcard bind is normal and says nothing (the published port is what exposes it: see the banner)
+    expect(exposureProblem({ ...base, inContainer: true })).toBeNull();
     expect(exposureProblem({ ...ok, bindHost: '0.0.0.0', account: 'fresh', port: 9000 })).toMatch(/start gonogo without --host 0\.0\.0\.0 \(and with --host 127\.0\.0\.1\).*http:\/\/127\.0\.0\.1:9000\//);
   });
 
@@ -117,7 +120,9 @@ describe('the public URL and the start-up rules', () => {
 
   it('the supervisor refuses to start on these and holds nothing after it: a second start works', async () => {
     const base = { home, host: '127.0.0.1', port: 0, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 };
-    await expect(startSupervisor({ ...base, allowedHosts: ['gonogo.example.com'], publicUrl: 'https://gonogo.example.com' })).rejects.toThrow(/public page address, but the login is not set up/);
+    // a public name with no account starts (it waits for the account: test/notready.test.ts); what cannot be fixed while it runs still refuses
+    await expect(startSupervisor({ ...base, allowedHosts: ['gonogo.example.com'] })).rejects.toThrow(/public page address: give its https address with --public-url/);
+    await expect(startSupervisor({ ...base, allowedHosts: ['hooks.local:hooks', 'localhost:hooks'] })).rejects.toThrow(/this machine/);
     await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: [] })).rejects.toThrow(/other machines can reach/);
     await expect(startSupervisor({ ...base, allowedHosts: ['a b'] })).rejects.toThrow(/not a host name/);
     await expect(startSupervisor({ ...base, allowedHosts: [], publicUrl: 'nonsense' })).rejects.toThrow(/not a URL/);

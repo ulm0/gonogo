@@ -16,7 +16,7 @@ import http from 'node:http';
 import { dirname, join } from 'node:path';
 import { chmodSync } from 'node:fs';
 import type { Logger } from '../shared/protocol.js';
-import { keyMayDo, openAuth } from './auth.js';
+import { hostClass, keyMayDo, openAuth } from './auth.js';
 import type { AuthStore, HashCosts } from './auth.js';
 import { createAuthHttp } from './authhttp.js';
 import { createDevices } from './devicelogin.js';
@@ -36,7 +36,7 @@ import type { Push } from './push.js';
 import { isPushPath, pushApi } from './pushhttp.js';
 import { addRoom, updateRoom, loadRooms, recordMainHome, roomText, MAIN_ROOM, removeRoom, removeSupervisorFile, RoomsError, roomHome, validRoomId, writeSupervisorFile } from './rooms.js';
 import type { RoomEntry } from './rooms.js';
-import { exposureProblem, parsePublicUrl } from './exposure.js';
+import { exposureProblem, parsePublicUrl, publicNotReady } from './exposure.js';
 import { isIpLiteralHost, splitAllowed, trustedProxyProblem } from './hosts.js';
 import { forbiddenHostText } from './forbiddenhost.js';
 import { dismiss as dismissFinding, findingsOf, readDismissed } from './exposurefindings.js';
@@ -101,7 +101,7 @@ export interface SupervisorOptions {
   publicUrl?: string;
   /** The request header that carries the client address when the peer is a trusted proxy: `x-forwarded-for` (default) or `cf-connecting-ip`. */
   clientIpHeader?: string;
-  /** Tests of the login pages boot on a public name with no account yet, which the start refuses by default (docs/expose-spec.md): they turn the refusal off. Never set outside a test. */
+  /** Tests of the login pages boot on a public name with no account yet, which is refused to start or not answered by default (docs/expose-spec.md): they turn both off. Never set outside a test. */
   exposureCheck?: boolean;
   /** Inside a container the wildcard bind is normal and says nothing about exposure. */
   inContainer?: boolean;
@@ -1061,11 +1061,26 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     }
   }
 
+  /**
+   * A public name before its login and second factor stand (docs/expose-spec.md): not answered at all. Per request, so the Director's own loopback page works and makes the account, and the
+   * public name starts to work the moment the second factor is on, with no restart. `public` is the class of the request (the more public of its Host and its address; a forwarded
+   * address only from a trusted proxy), never anything the sender says about itself. The local socket is this machine's own and is never gated.
+   */
+  const publicNotAnswered = (req: http.IncomingMessage): boolean => {
+    if (options.exposureCheck === false || localReqs.has(req) || publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled }) === null) return false;
+    return authHttp.whoOf(req).cls === 'public';
+  };
+  const NOT_READY_TEXT = (port: number): string => `not ready\n\nThis gonogo is not set up for its public address yet. On the computer it runs on, open http://127.0.0.1:${port}/ and finish the setup: make the account and turn on the second factor (Flight Rules, LOGIN). This page goes away by itself when that is done.`;
   const onRequest = (req: http.IncomingMessage, res: http.ServerResponse): void => {
     // a hooks-only host (`--allow-host name:hooks`) has no login, no list and no page: the proxy serves its webhooks, everything else is 404
     const asked = req.headers.host === undefined ? null : hostName(req.headers.host);
     if (asked !== null && hooksNames.has(asked) && !allowedNames.has(asked)) {
       if (!proxy.handle(req, res)) sendText(res, 404, 'not found');
+      return;
+    }
+    if (publicNotAnswered(req)) {
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '60', 'X-Content-Type-Options': 'nosniff' });
+      res.end(req.method === 'HEAD' ? undefined : NOT_READY_TEXT(frontPort()));
       return;
     }
     // the login pages and /api/auth are the supervisor's own
@@ -1143,7 +1158,17 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     sendText(res, 404, 'not found');
   };
   const onUpgrade = (req: http.IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
+    // a hooks-only host has no socket either way (the proxy refuses); a public name that is not ready gets the same fixed answer as a request
+    const asked = req.headers.host === undefined ? null : hostName(req.headers.host);
+    if (!(asked !== null && hooksNames.has(asked) && !allowedNames.has(asked)) && publicNotAnswered(req)) {
+      socket.end('HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nnot ready');
+      return;
+    }
     if (!proxy.upgrade(req, socket, head)) socket.destroy();
+  };
+  const frontPort = (): number => {
+    const at = server.address();
+    return typeof at === 'object' && at !== null ? at.port : options.port;
   };
   const server = http.createServer(onRequest);
   server.on('upgrade', onUpgrade);
@@ -1188,6 +1213,8 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     // a session that ended unseen (a reset, the tamper alarm, an outside edit of the file) takes its phones with it within a beat
     void push.prune((id) => auth.alive(id));
   }, POLL_MS);
+  const missing = options.exposureCheck === false ? null : publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled });
+  if (missing !== null) log.warn(`exposure: ${[...split.pages].filter((n) => hostClass(n) === 'public').join(', ')} is a public name, and ${missing}: it is not answered (503) until the account and the second factor are set up. Open http://127.0.0.1:${frontPort()}/ on this computer to finish; no restart is needed.`);
   // `gonogo rooms add` looks for this file to tell whether anything will act on a change
   writeSupervisorFile(options.home, options.host, (server.address() as { port: number }).port);
   poll.unref();
