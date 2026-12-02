@@ -5,7 +5,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { pushSubscribe, pushUnsubscribe, pushView } from './api.js';
-import { deviceId, deviceName, emptyPush, keyBytes, openTarget, pushStatus, subscriptionBody } from './push.js';
+import { deviceId, deviceName, emptyPush, keyBytes, openTarget, PUSH_TEXT, pushStatus, subscriptionBody } from './push.js';
 import type { PushStatus } from './push.js';
 import { BASE } from './base.js';
 import { showDownlink, showRoom } from './store.js';
@@ -16,7 +16,14 @@ const supported = (): boolean => typeof navigator !== 'undefined' && 'serviceWor
 const ios = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = (): boolean => window.matchMedia?.('(display-mode: standalone)').matches === true || (navigator as { standalone?: boolean }).standalone === true;
 
-let current: PushStatus = 'off';
+/** Where this device stands from what the browser alone says (no server, no subscription): on plain http that is already the answer. */
+const statusOf = (subscribed: boolean): PushStatus =>
+  pushStatus({ supported: supported(), secure: secure(), standalone: standalone(), ios: ios(), permission: typeof Notification === 'undefined' ? 'denied' : Notification.permission, subscribed });
+
+// not 'off' until the worker answers: startWorker never runs refreshPush where a worker is refused (plain http), so this is what stays
+let current: PushStatus | null = null;
+/** The status the block shows now: what the browser alone says until refreshPush has run (exported for the test). */
+export const pushNow = (): PushStatus => (current ??= typeof window === 'undefined' ? 'off' : statusOf(false));
 let view: PushView = emptyPush;
 let mine: string | null = null;
 const listeners = new Set<() => void>();
@@ -51,17 +58,18 @@ export async function refreshPush(): Promise<void> {
   } catch {
     // not signed in, or the server is not there: the status below says what the browser alone knows
   }
-  current = pushStatus({ supported: supported(), secure: secure(), standalone: standalone(), ios: ios(), permission: typeof Notification === 'undefined' ? 'denied' : Notification.permission, subscribed });
+  current = statusOf(subscribed);
   changed();
 }
 
 export function usePushStatus(): { status: PushStatus; view: PushView; mine: string | null } {
-  useSyncExternalStore(subscribe, () => current, () => 'off' as PushStatus);
-  return { status: current, view, mine };
+  const status = useSyncExternalStore(subscribe, pushNow, () => 'off' as PushStatus);
+  return { status, view, mine };
 }
 
 /** Turns push on for this device: called from a click, the only place the browser lets the permission be asked. */
 export async function enablePush(snippet: boolean): Promise<string | null> {
+  if (!secure()) return PUSH_TEXT.insecure;
   const reg = await registration();
   if (reg === null) return 'The service worker is not running here yet. Reload the page and try again.';
   try {
