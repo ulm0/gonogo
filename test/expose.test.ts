@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hostClass } from '../src/server/auth.js';
 import { checkExposure, EXPOSE_PROVIDERS, exposeCommand, exposePlan } from '../src/server/exposecli.js';
-import { exposureProblem, parsePublicUrl, publicNotReady } from '../src/server/exposure.js';
+import { exposureProblem, parsePublicUrl, publicNotReady, StartRefused } from '../src/server/exposure.js';
 import { normalizeHost, splitAllowed } from '../src/server/hosts.js';
 import { startSupervisor } from '../src/server/supervisor.js';
 import type { Supervisor } from '../src/server/supervisor.js';
@@ -96,34 +96,23 @@ describe('the public URL and the start-up rules', () => {
     expect(exposureProblem({ ...ok, hooks: ['localhost'] })).toMatch(/this machine/);
   });
 
-  it('a refusal names what to drop, the real port and the way out (RETRO)', () => {
-    const pub = parsePublicUrl('https://gonogo.example.com') as { origin: string; host: string };
-    const base = { ...ok, bindHost: '0.0.0.0', pages: ['gonogo.example.com'], publicUrl: pub, account: 'fresh' as const, port: 8123 };
-    const text = exposureProblem(base) as string;
-    expect(text).toContain('start gonogo without --host 0.0.0.0 (and with --host 127.0.0.1)');
-    expect(text).toContain('http://127.0.0.1:8123/');
-    expect(text).not.toContain('7777');
-    expect(text).toMatch(/make the account and turn on the second factor.*then add the option back/);
-    expect(exposureProblem({ ...base, port: 0 })).toContain('<the port gonogo prints>');
-    // a container's wildcard bind is normal and says nothing (the published port is what exposes it: see the banner)
-    expect(exposureProblem({ ...base, inContainer: true })).toBeNull();
-    expect(exposureProblem({ ...ok, bindHost: '0.0.0.0', account: 'fresh', port: 9000 })).toMatch(/start gonogo without --host 0\.0\.0\.0 \(and with --host 127\.0\.0\.1\).*http:\/\/127\.0\.0\.1:9000\//);
-  });
-
-  it('a bind other machines can reach, outside a container, needs the account; in a container the wildcard is normal', () => {
-    expect(exposureProblem({ ...ok, bindHost: '0.0.0.0', account: 'fresh' })).toMatch(/other machines can reach/);
-    expect(exposureProblem({ ...ok, bindHost: '192.168.1.5', account: 'none' })).toMatch(/login is not set up/);
-    expect(exposureProblem({ ...ok, bindHost: '0.0.0.0', account: 'account' })).toBeNull();
-    expect(exposureProblem({ ...ok, bindHost: '0.0.0.0', account: 'fresh', inContainer: true })).toBeNull();
-    expect(exposureProblem({ ...ok, bindHost: '127.0.0.1', account: 'fresh' })).toBeNull();
+  it('a bind other machines can reach with no account is not a refusal either: the internet\'s requests wait (publicNotReady), in a container the wildcard is normal', () => {
+    const wide = { ...ok, bindHost: '0.0.0.0', account: 'fresh' as const };
+    expect(exposureProblem(wide)).toBeNull();
+    expect(publicNotReady(wide)).toBe('the login is not set up');
+    expect(publicNotReady({ ...wide, bindHost: '192.168.1.5', account: 'none' })).toBe('the login is not set up');
+    expect(publicNotReady({ ...wide, account: 'account' })).toBeNull();
+    expect(publicNotReady({ ...wide, inContainer: true })).toBeNull();
+    expect(publicNotReady({ ...wide, bindHost: '127.0.0.1' })).toBeNull();
   });
 
   it('the supervisor refuses to start on these and holds nothing after it: a second start works', async () => {
     const base = { home, host: '127.0.0.1', port: 0, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 };
     // a public name with no account starts (it waits for the account: test/notready.test.ts); what cannot be fixed while it runs still refuses
     await expect(startSupervisor({ ...base, allowedHosts: ['gonogo.example.com'] })).rejects.toThrow(/public page address: give its https address with --public-url/);
+    // a refusal of the settings is its own kind: under a service manager it is held, not retried (src/server/cli.ts)
+    await expect(startSupervisor({ ...base, allowedHosts: ['gonogo.example.com'] })).rejects.toBeInstanceOf(StartRefused);
     await expect(startSupervisor({ ...base, allowedHosts: ['hooks.local:hooks', 'localhost:hooks'] })).rejects.toThrow(/this machine/);
-    await expect(startSupervisor({ ...base, host: '0.0.0.0', allowedHosts: [] })).rejects.toThrow(/other machines can reach/);
     await expect(startSupervisor({ ...base, allowedHosts: ['a b'] })).rejects.toThrow(/not a host name/);
     await expect(startSupervisor({ ...base, allowedHosts: [], publicUrl: 'nonsense' })).rejects.toThrow(/not a URL/);
     // the lock and the account file were released each time
@@ -421,10 +410,10 @@ describe('the Director\'s own container still starts (RETRO 7)', () => {
     // and the real start, on a free port (7777 may be taken here)
     sup = await startSupervisor({ home, host: settings.host, port: 0, allowedHosts: settings.allowedHosts, inContainer: true, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
     expect(sup.port).toBeGreaterThan(0);
-    // outside a container the same bind with no account is the refusal the CHANGELOG describes
+    // outside a container the same bind with no account used to be refused; now it starts and the internet's requests wait (test/notready.test.ts)
     await sup.stop();
-    sup = undefined;
-    await expect(startSupervisor({ home, host: settings.host, port: 0, allowedHosts: settings.allowedHosts, inContainer: false, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 })).rejects.toThrow(/other machines can reach/);
+    sup = await startSupervisor({ home, host: settings.host, port: 0, allowedHosts: settings.allowedHosts, inContainer: false, command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0 });
+    expect(sup.port).toBeGreaterThan(0);
   });
 
   it('every private name answers the page on the real front port in that config', async () => {

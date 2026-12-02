@@ -5,7 +5,7 @@
 **Who can open it:** anyone who has the address. **What ngrok sees:** it ends the TLS, so it can see every password, cookie, TOTP code and terminal byte that passes. Use it only when nothing above is possible.
 
 
-Give gonogo the address, the name and the header the proxy sets, and start it (the login with its second factor must already be set up, or gonogo refuses to start on this name):
+Give gonogo the address, the name and the header the proxy sets, and start it (until the login and its second factor are set up, the public name answers `503 not ready`; do that on `http://127.0.0.1:<port>/`):
 
 ```
 gonogo --allow-host gonogo.example.ngrok.app --public-url https://gonogo.example.ngrok.app --trusted-proxy 127.0.0.1 --client-ip-header x-forwarded-for
@@ -36,7 +36,7 @@ gonogo expose check
 docker compose -f compose.yaml -f compose.ngrok.yaml up -d
 ```
 
-- **Set the login up first** (open gonogo on this machine, make the account, turn on the second factor): gonogo refuses to start on a public name before. So start with `docker compose up -d` alone, do that, then add the overlay.
+- **Set the login up first** (open gonogo on this machine, make the account, turn on the second factor): the public name answers `503 not ready` before. You can start with the overlay at once and finish on `http://127.0.0.1:<port>/`, or start with `docker compose up -d` alone and add the overlay after.
 - **`.env`** (no secret is in the file; everything comes from here): `NGROK_AUTHTOKEN`, optional `NGROK_VERSION` (another tag of `ngrok/ngrok`; the file pins `3.39.13-alpine`), `GONOGO_PUBLIC_NAME` (your fixed ngrok domain).
 - **Your own LAN names:** `GONOGO_LAN_HOSTS=zimaos,192.168.1.5` (comma separated) is added to `GONOGO_ALLOWED_HOSTS`, so the names you open gonogo by on your own network keep working.
 - **Docker says "Pool overlaps with other one on this address space":** another network already uses `172.29.80.0/24`; set `GONOGO_EDGE_SUBNET` (for example `172.29.81.0/24`) and `GONOGO_EDGE_PROXY_IP` (an address in it) in `.env`.

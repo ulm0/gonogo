@@ -99,7 +99,7 @@ const DOORS: Array<[string, string, string]> = [
 
 describe('a public name before its account and second factor', () => {
   it('starts, and says once at start what is missing and where to finish', () => {
-    expect(warns.filter((w) => /exposure: gonogo\.example\.com is a public name, and the login is not set up/.test(w))).toHaveLength(1);
+    expect(warns.filter((w) => /exposure: the login is not set up, so the public name gonogo\.example\.com are not answered \(503\)/.test(w))).toHaveLength(1);
     expect(warns[0]).toContain(`http://127.0.0.1:${sup.port}/`);
   });
 
@@ -161,5 +161,25 @@ describe('a public name before its account and second factor', () => {
 
   it('a request that only claims to be local is still gated: Host 127.0.0.1 from the internet through the proxy', async () => {
     expect((await call('GET', '/api/state', { host: '127.0.0.1', 'x-forwarded-for': '198.51.100.7' })).status).toBe(503);
+  });
+});
+
+describe('a bind other machines can reach with no account (no public name)', () => {
+  beforeEach(async () => {
+    await sup.stop();
+    const log = { debug() {}, info() {}, error() {}, warn: (m: string) => void warns.push(m), child() { return log; } };
+    warns.length = 0;
+    sup = await startSupervisor({ home, host: '0.0.0.0', port: 0, allowedHosts: [], command: [process.execPath, FAKE], env: { PATH: process.env.PATH ?? '' }, authCosts: COSTS, tamperEveryMs: 0, log: log as never });
+    await sup.whenReady(15_000);
+  });
+  it('starts (it used to refuse), says so once, answers the local network, and not the internet (a forwarding header, or a public address)', async () => {
+    expect(warns.filter((w) => /requests from the internet to 0\.0\.0\.0 are not answered \(503\)/.test(w))).toHaveLength(1);
+    expect((await call('GET', '/setup')).status).toBe(200);
+    expect((await call('GET', '/api/state', { 'x-forwarded-for': '203.0.113.9' })).status).toBe(503);
+    expect((await call('GET', '/setup', { 'x-forwarded-for': '203.0.113.9' })).status).toBe(503);
+  });
+  it('with the account the internet is back to the usual 401', async () => {
+    await makeAccount();
+    expect((await call('GET', '/api/state', { 'x-forwarded-for': '203.0.113.9' })).status).toBe(401);
   });
 });

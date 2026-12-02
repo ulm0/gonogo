@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type { InstallKind } from '../shared/protocol.js';
 import { DEFAULT_HOME_DIRNAME, DEFAULT_PORT } from './constants.js';
+import { START_REFUSED_FILE } from './exposure.js';
 import { clearHandover, writeHandover } from './handover.js';
 
 export type Manager = 'systemd' | 'launchd' | 'openrc';
@@ -713,6 +714,18 @@ export function serviceControl(host: ServiceHost, action: 'start' | 'stop' | 're
 
 /* ---------------------------------------------------------------- status */
 
+/** Why the settings were refused at the last start, when they were (the file is removed by the next good start). Printed text: control characters out. */
+function startRefusal(home: string): { reason: string; at: string } | null {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(home, START_REFUSED_FILE), 'utf8'));
+    const { reason, at } = parsed as { reason?: unknown; at?: unknown };
+    if (typeof reason !== 'string' || typeof at !== 'string') return null;
+    return { reason: reason.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').slice(0, 1500), at: at.replace(/[^0-9TZ:.-]/g, '').slice(0, 30) };
+  } catch {
+    return null;
+  }
+}
+
 /** Exit code: 0 active, 3 installed but not active, 4 not installed, 1 no manager (the numbers systemctl uses). */
 export function serviceStatus(host: ServiceHost, options: ServiceOptions): Result {
   const picked = resolveManager(host, options);
@@ -742,6 +755,9 @@ export function serviceStatus(host: ServiceHost, options: ServiceOptions): Resul
     detail = r.stdout.trim().replace(/^\*\s*/, '').replace(/^status:\s*/, '') || (active ? 'started' : 'stopped');
   }
   lines.push(`active: ${active ? 'yes' : 'no'}${detail === '' ? '' : ` (${detail})`}`);
+  // the settings were refused at start: the service stays up and does nothing instead of being started again every few seconds (src/server/cli.ts holdRefused)
+  const refused = startRefusal(pinnedHome(target, host));
+  if (refused !== null) lines.push(`refused to start: ${refused.reason}`, `since: ${refused.at}`, 'the service is held, not restarting: fix the flags, then run gonogo service install again.');
   return { code: active ? 0 : 3, lines };
 }
 

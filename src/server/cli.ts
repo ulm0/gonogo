@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import net from 'node:net';
 import { stat } from 'node:fs/promises';
 import { homedir, hostname, networkInterfaces, userInfo } from 'node:os';
@@ -119,6 +119,7 @@ import { runKnowledgeCli } from './knowledgecli.js';
 import { doorTable } from './door.js';
 import { isIP } from 'node:net';
 import { splitAllowed, trustedProxyProblem } from './hosts.js';
+import { StartRefused, START_REFUSED_FILE } from './exposure.js';
 import { parsePublicUrl } from './exposure.js';
 import { MANAGERS, realHost, serviceControl, serviceInstall, serviceStatus, serviceUninstall, type Manager, type ServiceOptions } from './service.js';
 import { cachedLatest, createRollout, installKind, installNote, isNewer, updateCheckOff, updateCommand, updateText } from './rollout.js';
@@ -2065,6 +2066,27 @@ export function containerHint(port: number, publicUrl: string | null, env: Env =
   return `gonogo: in a container, 127.0.0.1 is the container's own: open http://<this machine's address>:${published} from any device on your network (a name instead of an address needs GONOGO_ALLOWED_HOSTS).\n`;
 }
 
+/**
+ * The settings were refused and a service manager started this process (GONOGO_SERVICE): it stays up and does nothing, so the manager does not start it again every few seconds. The reason
+ * is in the log and in `<home>/start-refused.json`, which `gonogo service status` prints; a new `gonogo service install` (or a restart) replaces this process. Nothing is held: no lock, no port.
+ */
+/** Writes why the settings were refused where `gonogo service status` looks (and says it in the log). */
+export function recordRefusal(home: string, reason: string, log: Logger): void {
+  log.error(`gonogo does not start: ${reason}`);
+  try {
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(join(home, START_REFUSED_FILE), `${JSON.stringify({ at: new Date().toISOString(), reason: reason.slice(0, 2000) })}\n`, { mode: 0o600 });
+  } catch (error) {
+    log.warn(`could not write ${START_REFUSED_FILE}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function holdRefused(home: string, reason: string, log: Logger): Promise<void> {
+  recordRefusal(home, reason, log);
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => exit(0));
+  return new Promise<void>(() => setInterval(() => undefined, 1 << 30));
+}
+
 /** `gonogo`: the supervisor. The front port, the room list and one `gonogo __room` process per room. */
 async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: Env): Promise<void> {
   const settings = resolveSettings(parsed.options);
@@ -2098,8 +2120,15 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
         await new Promise((done) => setTimeout(done, 500));
         continue;
       }
+      // a refusal because of the settings, under a service manager: retrying changes nothing and each retry costs the agents a restart, so it is said (log, `gonogo service status`) and held
+      if (e instanceof StartRefused && (env.GONOGO_SERVICE ?? '') !== '') return holdRefused(settings.home, message, log);
       throw e;
     }
+  }
+  try {
+    rmSync(join(settings.home, START_REFUSED_FILE), { force: true });
+  } catch {
+    // a read-only home would have failed earlier
   }
   const running = supervisor;
   let ending = false;

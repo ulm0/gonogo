@@ -36,7 +36,7 @@ import type { Push } from './push.js';
 import { isPushPath, pushApi } from './pushhttp.js';
 import { addRoom, updateRoom, loadRooms, recordMainHome, roomText, MAIN_ROOM, removeRoom, removeSupervisorFile, RoomsError, roomHome, validRoomId, writeSupervisorFile } from './rooms.js';
 import type { RoomEntry } from './rooms.js';
-import { exposureProblem, parsePublicUrl, publicNotReady } from './exposure.js';
+import { exposureProblem, parsePublicUrl, publicNotReady, StartRefused } from './exposure.js';
 import { isIpLiteralHost, splitAllowed, trustedProxyProblem } from './hosts.js';
 import { forbiddenHostText } from './forbiddenhost.js';
 import { dismiss as dismissFinding, findingsOf, readDismissed } from './exposurefindings.js';
@@ -196,12 +196,12 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   const log = options.log ?? nullLogger;
   // the names and the public URL are read before anything is held
   const split = splitAllowed(options.allowedHosts);
-  if (typeof split === 'string') throw new Error(split);
+  if (typeof split === 'string') throw new StartRefused(split);
   const publicUrl = options.publicUrl === undefined ? null : parsePublicUrl(options.publicUrl);
-  if (typeof publicUrl === 'string') throw new Error(publicUrl);
+  if (typeof publicUrl === 'string') throw new StartRefused(publicUrl);
   for (const address of options.trustedProxies ?? []) {
     const problem = trustedProxyProblem(address);
-    if (problem !== null) throw new Error(`--trusted-proxy ${problem}`);
+    if (problem !== null) throw new StartRefused(`--trusted-proxy ${problem}`);
   }
   // one supervisor per home; the lock is released by stop() (and by the process ending, for the stale-pid rule)
   const releaseLock = acquireSupervisorLock(options.home);
@@ -262,7 +262,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     const problem = exposureProblem({ pages: [...split.pages], hooks: [...split.hooks], bindHost: options.host, port: options.port, inContainer: options.inContainer === true, publicUrl, account: auth.state(), mfa: auth.mfa().enabled });
     if (problem !== null && options.exposureCheck !== false) {
       auth.close();
-      throw new Error(problem);
+      throw new StartRefused(problem);
     }
     madeSetupToken = auth.ensureSetupToken();
   } catch (error) {
@@ -1067,7 +1067,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
    * address only from a trusted proxy), never anything the sender says about itself. The local socket is this machine's own and is never gated.
    */
   const publicNotAnswered = (req: http.IncomingMessage): boolean => {
-    if (options.exposureCheck === false || localReqs.has(req) || publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled }) === null) return false;
+    if (options.exposureCheck === false || localReqs.has(req) || publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled, bindHost: options.host, inContainer: options.inContainer === true }) === null) return false;
     return authHttp.whoOf(req).cls === 'public';
   };
   const NOT_READY_TEXT = (port: number): string => `not ready\n\nThis gonogo is not set up for its public address yet. On the computer it runs on, open http://127.0.0.1:${port}/ and finish the setup: make the account and turn on the second factor (Flight Rules, LOGIN). This page goes away by itself when that is done.`;
@@ -1213,8 +1213,11 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     // a session that ended unseen (a reset, the tamper alarm, an outside edit of the file) takes its phones with it within a beat
     void push.prune((id) => auth.alive(id));
   }, POLL_MS);
-  const missing = options.exposureCheck === false ? null : publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled });
-  if (missing !== null) log.warn(`exposure: ${[...split.pages].filter((n) => hostClass(n) === 'public').join(', ')} is a public name, and ${missing}: it is not answered (503) until the account and the second factor are set up. Open http://127.0.0.1:${frontPort()}/ on this computer to finish; no restart is needed.`);
+  const missing = options.exposureCheck === false ? null : publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled, bindHost: options.host, inContainer: options.inContainer === true });
+  if (missing !== null) {
+    const names = [...split.pages].filter((n) => hostClass(n) === 'public');
+    log.warn(`exposure: ${missing}, so ${names.length > 0 ? `the public name ${names.join(', ')}` : `requests from the internet to ${options.host}`} are not answered (503) until the account${names.length > 0 ? ' and the second factor are' : ' is'} set up. Open http://127.0.0.1:${frontPort()}/ on this computer to finish; no restart is needed.`);
+  }
   // `gonogo rooms add` looks for this file to tell whether anything will act on a change
   writeSupervisorFile(options.home, options.host, (server.address() as { port: number }).port);
   poll.unref();
