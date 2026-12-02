@@ -1442,7 +1442,7 @@ remember `seq`. Binary frames (byte 0 = 1): read the uint32 at bytes 1 to 4, ign
 Agent not selected or none: `api.detach()`.
 
 **Input.** `term.onData(d => api.input(name, d))`, `term.onBinary(d => api.input(name, d, true))`, only while attached to a running agent; otherwise dropped. **`api.input` splits `d` into pieces of at most `WS_INPUT_CHUNK_CHARS` UTF-16 code units** (never between the two halves of a surrogate pair) and sends one `input` frame per piece, in order: one frame per `onData` string made a 300 KB paste exceed `WS_MAX_FRAME_BYTES` and
-the unguarded server died of the oversized frame; now such a paste arrives as ten frames. A custom key handler turns Shift+Enter into the bytes `ESC CR` (`'\x1b\r'`)
+the unguarded server died of the oversized frame; now such a paste arrives as ten frames. A custom key handler turns Shift+Enter into the bytes `ESC CR` (`'\x1b\r'`) (LF for pi and opencode, newlineFor)
 instead of the bare CR xterm.js would send (a bare CR submits the prompt; `ESC CR` inserts a newline, the sequence claude's own terminal setup uses), and Alt+Shift+T moves focus to the selected tab (xterm otherwise swallows Tab; this is the keyboard way out).
 Paste uses xterm's default (it wraps in `ESC[200~ ... ESC[201~` when the TUI enabled bracketed paste, which the snapshot and the live bytes keep correct).
 
