@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseArgs } from '../src/server/cli.js';
 import { HANDOVER_FILE, takeHandover } from '../src/server/handover.js';
+import { recordRefusal } from '../src/server/cli.js';
 import { detectManager, stableBrewPath, flagsArgv, flagsText, renderLaunchd, renderOpenrc, renderSystemd, resolveSpec, serviceControl, serviceInstall, serviceStatus, serviceUninstall, systemdWord, xmlText, type Ran, type ServiceHost } from '../src/server/service.js';
 
 type Call = [string, string[]];
@@ -439,6 +440,28 @@ describe('gonogo service install, uninstall, start, stop, restart, status: syste
     const up = fake({}, { ...SYSTEMD_UP, 'systemctl --user is-active gonogo.service': { code: 0, stdout: 'active\n' } });
     serviceInstall(up.host, {});
     expect(serviceStatus(up.host, {}).code).toBe(0);
+  });
+});
+
+describe('gonogo service: a start refused because of the settings (t191)', () => {
+  it('status prints why, and says the service is held; a good start removes the file', () => {
+    const { host } = fake({}, { ...SYSTEMD_UP, 'systemctl --user is-active gonogo.service': { code: 0, stdout: 'active\n' } });
+    serviceInstall(host, {});
+    const home = join(host.userHome, '.gonogo');
+    expect(serviceStatus(host, {}).lines.join('\n')).not.toContain('refused to start');
+    recordRefusal(home, 'gonogo.example.com is a public page address: give its https address with --public-url\u0007 https://gonogo.example.com', { debug() {}, info() {}, warn() {}, error() {}, child() { return this; } } as never);
+    const text = serviceStatus(host, {}).lines.join('\n');
+    expect(text).toContain('refused to start: gonogo.example.com is a public page address: give its https address with --public-url  https://gonogo.example.com');
+    expect(text).toMatch(/since: \d{4}-\d\d-\d\dT/);
+    expect(text).toContain('the service is held, not restarting: fix the flags, then run gonogo service install again.');
+    expect(statSync(join(home, 'start-refused.json')).mode & 0o777).toBe(0o600);
+  });
+  it('a file that is not ours says nothing', () => {
+    const { host } = fake({}, { ...SYSTEMD_UP, 'systemctl --user is-active gonogo.service': { code: 0, stdout: 'active\n' } });
+    serviceInstall(host, {});
+    mkdirSync(join(host.userHome, '.gonogo'), { recursive: true });
+    writeFileSync(join(host.userHome, '.gonogo', 'start-refused.json'), '{"reason": 1}');
+    expect(serviceStatus(host, {}).lines.join('\n')).not.toContain('refused to start');
   });
 });
 

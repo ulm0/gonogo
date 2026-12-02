@@ -27,7 +27,7 @@ Quick Tunnels (`trycloudflare.com`) are for testing only: the name changes every
 | `--client-ip-header x-forwarded-for\|cf-connecting-ip` | header read **only from a trusted proxy** |
 
 - **Host matching:** lower case, no port, no brackets, one trailing dot dropped, **exact** match. An unknown Host gets `403 forbidden host` everywhere (default deny). Hooks hosts check the parsed path: `/uplink/../api`, `//api`, `%2e%2e`, `/UPLINK` do not pass.
-- **A public page host needs the login with its second factor, and an https public URL**; gonogo refuses to start otherwise, with one message saying what to do. Public or private comes from the flags and the shape of the name (RFC 1918, tailnet 100.64/10, `.local`, `.lan`, a name with no dot are private), never from where it resolves. A private name may stay plain http with the login (the page says it is not encrypted). A bind other machines can reach (outside a container) also needs the login.
+- **A public page host needs the login with its second factor, and an https public URL.** Without an https public URL gonogo refuses to start, with one message saying what to do. Without the account or the second factor it starts and does not answer the public name: every request there gets `503 not ready` (page, API, login, webhooks, WebSocket) until you open `http://127.0.0.1:<port>/` on the machine and set them up; then the public name works with no restart. The log says what is missing once, at start. Public or private comes from the flags and the shape of the name (RFC 1918, tailnet 100.64/10, `.local`, `.lan`, a name with no dot are private), never from where it resolves. A private name may stay plain http with the login (the page says it is not encrypted). A bind other machines can reach (outside a container) also needs the login.
 - **`/hook` and `/mcp` are 404** on every Host the front port serves (agents use their room's loopback port). The Docker socket and `GONOGO_UPDATE_HOOK` are never reachable from the internet.
 - Flight Rules -> LOGIN shows which names gonogo answers on and whether the login stands behind them.
 
@@ -51,13 +51,13 @@ Exit 1 when a line fails. It cannot see an idle WebSocket close, a certificate a
 
 Next to `compose.yaml` each provider has a file: `compose.tailscale.yaml` (Serve or Funnel), `compose.cloudflared.yaml`, `compose.ngrok.yaml`, `compose.caddy.yaml`. Use `docker compose -f compose.yaml -f compose.<provider>.yaml up -d` (Docker Compose v2.23 or later). They add the sidecar and a private edge network, and set `GONOGO_ALLOWED_HOSTS` (`name:hooks` with `GONOGO_HOOKS_ONLY=1`), `GONOGO_PUBLIC_URL`, the trusted proxy (the sidecar's address on that network, not `127.0.0.1`) and the client address header, as `gonogo expose` prints them. Secrets and versions come from your `.env`. Each provider page has a **With Docker Compose** section.
 
-## When gonogo refuses to start
+## When gonogo refuses to start, and when it waits
 
-Refused: a reachable bind outside Docker with no account; a public page name without an account, second factor and https `--public-url`; an `--allow-host` entry that is not a bare host name. Private names (`zimaos`, `nas.local`, `192.168.x.x`) in a container are never refused.
+**Waits (starts, answers 503 on the public side):** a public page name with no account or no second factor yet; a reachable bind outside Docker with no account. gonogo logs it once, and the public name answers `503 not ready` until you open `http://127.0.0.1:<port>/` on the machine, make the account and turn on the second factor (Flight Rules, LOGIN); then it answers, with no restart.
 
-Fix: start gonogo **without** the named option and with `--host 127.0.0.1` (**in Docker never `--host 127.0.0.1`**: it cuts off the published port while the healthcheck still says healthy; keep the image's `0.0.0.0` and drop `GONOGO_ALLOWED_HOSTS` once). Open `http://127.0.0.1:<port>/` (in Docker the published port, on the host), make the account, turn on the second factor (Flight Rules, LOGIN), then add the option back.
+**Refuses:** a public page name without an `https` `--public-url`; a hooks-only host that is this machine; a `--public-url` that names no allowed host; a `--trusted-proxy` that is a range or a public address; an `--allow-host` entry that is not a bare host name. Private names (`zimaos`, `nas.local`, `192.168.x.x`) are never refused. Under a service manager a refusal does not crash-loop: the service stays up and does nothing, and `gonogo service status` prints the reason.
 
-A **Docker self-update from 0.4 with a public `GONOGO_ALLOWED_HOSTS` rolls back**: the new container refuses to start and never becomes healthy.
+A Docker self-update from 0.4 with a public `GONOGO_ALLOWED_HOSTS` and no https `--public-url` rolls back: the new container refuses to start and never becomes healthy.
 
 ## Limits
 

@@ -22,42 +22,54 @@ export function parsePublicUrl(text: string): { origin: string; host: string } |
   return { origin: url.origin, host };
 }
 
+/** A start refused because of the settings (a flag, a name, a URL), not because of the machine (a lock, a port): under a service manager it is held, not retried (src/server/cli.ts, `gonogo service status`). */
+export class StartRefused extends Error {}
+
+export const START_REFUSED_FILE = 'start-refused.json';
+
+/** What the start rules read: the names and the public URL. (What waits for the account is `NotReadyInput`.) */
 export interface ExposureInput {
   /** Page hosts and hooks hosts, normalized. */
   pages: readonly string[];
   hooks: readonly string[];
-  /** The address gonogo listens on (`--host`). */
-  bindHost: string;
-  /** The front port, for the address in the message (0: any, the port gonogo prints). */
-  port: number;
-  inContainer: boolean;
   publicUrl: { origin: string; host: string } | null;
+}
+
+/** What `publicNotReady` reads: the page names, the login's state, and (outside a container) the address gonogo listens on. */
+export interface NotReadyInput {
+  pages: readonly string[];
   account: AccountState;
   mfa: boolean;
+  /** The address gonogo listens on (`--host`). */
+  bindHost: string;
+  inContainer: boolean;
 }
 
 const LOOPBACK_BIND = ['127.0.0.1', '::1', 'localhost'];
 
-/** The way out of a refusal: start on this machine alone, make the account and the second factor, then put the option back. */
-function wayOut(input: ExposureInput, drop: string): string {
-  // inside a container --host 127.0.0.1 would make gonogo unreachable through the published port (the healthcheck, inside, would still say healthy)
-  if (input.inContainer) {
-    return `To fix it: start gonogo without ${drop}: keep the image's --host 0.0.0.0, drop GONOGO_ALLOWED_HOSTS once, and open http://127.0.0.1:<the published port>/ on the host (the port you gave -p, the same as in the compose file). Make the account, turn on the second factor (Flight Rules, LOGIN), then add the option back.`;
+/**
+ * What a public page address still needs before gonogo answers on it, or null (nothing public, or all there). NOT a reason to refuse to start: on a first install the account and
+ * the second factor can only be made in the running page, so the process runs and the public name is answered with a fixed "not ready" page until this is null (docs/expose-spec.md).
+ */
+export function publicNotReady(input: NotReadyInput): string | null {
+  if (input.pages.some((name) => hostClass(name) === 'public')) {
+    if (input.account !== 'account') return 'the login is not set up';
+    if (!input.mfa) return 'the second factor (TOTP) is not on';
+    return null;
   }
-  const open = `http://127.0.0.1:${input.port === 0 ? '<the port gonogo prints>' : input.port}/`;
-  return `To fix it: start gonogo without ${drop} (and with --host 127.0.0.1), open ${open}, make the account and turn on the second factor (Flight Rules, LOGIN), then add the option back.`;
+  // a bind other machines can reach (outside a container, where the wildcard is normal and the banner speaks) with no login: the internet's requests wait, the local network's setup works
+  if (!input.inContainer && !LOOPBACK_BIND.includes(input.bindHost) && input.account !== 'account') return 'the login is not set up';
+  return null;
 }
 
-/** The first reason gonogo must not start with these settings, or null. */
+/** The first reason gonogo must not start with these settings (one that cannot be fixed while it runs), or null. */
 export function exposureProblem(input: ExposureInput): string | null {
   const publicPages = input.pages.filter((name) => hostClass(name) === 'public');
   for (const name of [...input.pages, ...input.hooks]) {
     if (hostClass(name) === 'loopback' && input.hooks.includes(name)) return `${name} is this machine: a hooks-only host must be a name other machines use`;
   }
   if (publicPages.length > 0) {
-    const drop = `--allow-host ${publicPages[0]}`;
-    if (input.account !== 'account') return `${publicPages[0]} is a public page address, but the login is not set up. ${wayOut(input, drop)}`;
-    if (!input.mfa) return `${publicPages[0]} is a public page address, and a public login needs the second factor (TOTP), which is not on. ${wayOut(input, drop)}`;
+    // the account and the second factor are NOT a reason to refuse to start: on a first install they can only be made in the running page. Until they stand, the public name is not answered (publicNotReady).
     if (input.publicUrl === null || !input.publicUrl.origin.startsWith('https://')) return `${publicPages[0]} is a public page address: give its https address with --public-url https://${publicPages[0]} (gonogo does not guess from headers whether TLS happened).`;
   }
   if (input.publicUrl !== null) {
@@ -65,10 +77,6 @@ export function exposureProblem(input: ExposureInput): string | null {
     if (hostClass(input.publicUrl.host) !== 'loopback' && !input.pages.includes(input.publicUrl.host) && !input.hooks.includes(input.publicUrl.host)) {
       return `--public-url names ${input.publicUrl.host}, which is not an allowed host: add --allow-host ${input.publicUrl.host} (or ${input.publicUrl.host}:hooks for a host that serves only the webhooks)`;
     }
-  }
-  // a bind that other machines can reach, outside a container (where the wildcard bind is normal), needs the login
-  if (!input.inContainer && !LOOPBACK_BIND.includes(input.bindHost) && input.account !== 'account') {
-    return `gonogo would listen on ${input.bindHost}, which other machines can reach, and the login is not set up. ${wayOut({ ...input, inContainer: false }, `--host ${input.bindHost}`)}`;
   }
   return null;
 }

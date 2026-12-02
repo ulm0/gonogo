@@ -5,7 +5,7 @@
 **Who can open it:** anyone who has the address; your login and second factor are the only wall. **What Tailscale sees:** its relay servers do not decrypt the traffic; the TLS ends on this machine. Prefer [Serve](./tailscale.md) unless you need the open internet.
 
 
-Give gonogo the address, the name and the header the proxy sets, and start it (the login with its second factor must already be set up, or gonogo refuses to start on this name):
+Give gonogo the address, the name and the header the proxy sets, and start it (until the login and its second factor are set up, the public name answers `503 not ready`; do that on `http://127.0.0.1:<port>/`):
 
 ```
 gonogo --allow-host gonogo.tailnet-name.ts.net --public-url https://gonogo.tailnet-name.ts.net --trusted-proxy 127.0.0.1 --client-ip-header x-forwarded-for
