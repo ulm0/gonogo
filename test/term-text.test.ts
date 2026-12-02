@@ -1,6 +1,6 @@
 /** The console's terminal: the agent's copy request (OSC 52), links over wrapped rows, and a login URL on screen (terminalText.ts). */
 import { describe, expect, it } from 'vitest';
-import { linksIn, lineAround, loginOnScreen, OSC52_MAX_CHARS, osc52Text } from '../src/client/terminalText.js';
+import { linksIn, lineAround, loginOnScreen, newlineFor, OSC52_MAX_CHARS, osc52Text } from '../src/client/terminalText.js';
 import type { Row } from '../src/client/terminalText.js';
 
 const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64');
@@ -70,5 +70,15 @@ describe('a login on screen', () => {
   it('is seen from the tail of the URL when its start has gone above the screen', () => {
     expect(loginOnScreen(rows(40, ['Foauth%2Fcode%2Fcallback&scope=org%3Acrea', 'te_api_key&code_challenge=x&state=y']), 40)).toBe(true);
     expect(loginOnScreen(rows(40, ['an oauth token was mentioned here']), 40)).toBe(false);
+  });
+});
+
+describe('Shift+Enter, a new line in the engine input box', () => {
+  it('is ESC CR for Claude Code, LF (Ctrl+J) for pi, whose ESC CR queues a follow-up, and for opencode', () => {
+    expect(newlineFor('claude')).toBe('\x1b\r');
+    expect(newlineFor(undefined)).toBe('\x1b\r');
+    expect(newlineFor('pi')).toBe('\n');
+    expect(newlineFor('opencode')).toBe('\n');
+    expect(newlineFor('gemini')).toBe('\x1b\r');
   });
 });

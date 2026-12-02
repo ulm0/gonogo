@@ -8,7 +8,7 @@ import { RECONNECT_SERVER_GONE_AFTER, RESIZE_DEBOUNCE_MS } from '../shared/proto
 import * as api from './api.js';
 import { currentEntry, xtermTheme } from './look.js';
 import { store, useStore } from './store.js';
-import { findLine, lastAnswer, lineAround, linksIn, loginOnScreen, osc52Text } from './terminalText.js';
+import { findLine, lastAnswer, newlineFor, lineAround, linksIn, loginOnScreen, osc52Text } from './terminalText.js';
 import type { Row } from './terminalText.js';
 import { copyText } from './uplink.js';
 import type { ClientState } from './store.js';
@@ -316,10 +316,10 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
       return false;
     }
     if (event.key === 'Enter' && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
-      // xterm would send a bare CR, which submits the prompt; ESC CR inserts a newline in claude's box.
+      // xterm would send a bare CR, which submits the prompt: each engine gets its own new-line key (newlineFor)
       if (event.type === 'keydown') {
         event.preventDefault();
-        sendInput('\x1b\r', false);
+        sendInput(newlineFor(target.agent?.provider), false);
       }
       return false;
     }

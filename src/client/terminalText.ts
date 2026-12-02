@@ -1,4 +1,13 @@
 /** Text out of a terminal's lines: for the toolbar of the console (Copy, Find), and what the terminal reads in the output besides the screen (a copy request, links, a login URL). Pure, so it is tested without a terminal. */
+import type { Provider } from '../shared/protocol.js';
+
+/**
+ * What Shift+Enter sends to an engine for a new line in its input box (xterm alone would send a bare CR, which submits). Claude Code
+ * takes ESC CR. pi takes Ctrl+J (LF): ESC CR is its alt+enter, which queues the message as a follow-up (pi 1.6 docs/keybindings.md,
+ * tui.input.newLine). opencode 2.4 takes both (input_newline: shift/ctrl/alt+return, ctrl+j) and gets LF.
+ * shortcut: the other engines keep ESC CR, unchecked; give one LF when its newline key is known.
+ */
+export const newlineFor = (provider: Provider | undefined): string => (provider === 'pi' || provider === 'opencode' ? '\n' : '\x1b\r');
 
 /** What follows the last line that starts with the prompt mark, as Claude Code draws it (`>` or `❯` and a space), trimmed. Without such a line, everything. */
 // shortcut: another engine's prompt is not known; when more engines are supported, give each its own mark.
