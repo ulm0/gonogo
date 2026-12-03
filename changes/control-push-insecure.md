@@ -1,1 +1,0 @@
-- On a plain-http address, Push to this device says it needs https or localhost (as Notifications does) instead of offering a key that could only answer "reload the page"; the installed app on an iPhone over http showed "off" before.
