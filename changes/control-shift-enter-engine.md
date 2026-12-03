@@ -1,1 +1,0 @@
-- Shift+Enter in a console's terminal is a new line for pi and opencode too: they get Ctrl+J, where the ESC CR that Claude Code takes made pi send the message as a follow-up.
