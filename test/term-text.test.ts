@@ -1,6 +1,6 @@
 /** The console's terminal: the agent's copy request (OSC 52), links over wrapped rows, and a login URL on screen (terminalText.ts). */
 import { describe, expect, it } from 'vitest';
-import { linksIn, lineAround, loginOnScreen, newlineFor, OSC52_MAX_CHARS, osc52Text } from '../src/client/terminalText.js';
+import { linksIn, lineAround, loginOnScreen, newlineFor, optionKey, OSC52_MAX_CHARS, osc52Text } from '../src/client/terminalText.js';
 import type { Row } from '../src/client/terminalText.js';
 
 const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64');
@@ -80,5 +80,34 @@ describe('Shift+Enter, a new line in the engine input box', () => {
     expect(newlineFor('pi')).toBe('\n');
     expect(newlineFor('opencode')).toBe('\n');
     expect(newlineFor('gemini')).toBe('\x1b\r');
+  });
+});
+
+describe('Option on a Mac', () => {
+  const opt = (key: string, code: string, extra: { ctrlKey?: boolean; metaKey?: boolean } = {}): Parameters<typeof optionKey>[0] => ({ key, code, altKey: true, ctrlKey: false, metaKey: false, ...extra });
+
+  it('stays Meta on a US layout: Option+p is π, Option+e is a dead key on a letter, Option+Space is a no-break space', () => {
+    expect(optionKey(opt('π', 'KeyP'), true)).toBeNull();
+    expect(optionKey(opt('Dead', 'KeyE'), true)).toBeNull();
+    expect(optionKey(opt(' ', 'Space'), true)).toBeNull();
+  });
+
+  it('sends what a Spanish layout types with Option, and leaves its ~ accent to the browser to compose', () => {
+    expect(optionKey(opt('@', 'Digit2'), true)).toEqual({ send: '@' });
+    expect(optionKey(opt('#', 'Digit3'), true)).toEqual({ send: '#' });
+    expect(optionKey(opt('[', 'Quote'), true)).toEqual({ send: '[' });
+    expect(optionKey(opt('\\', 'Backquote'), true)).toEqual({ send: '\\' });
+    expect(optionKey(opt('|', 'Digit1'), true)).toEqual({ send: '|' });
+    expect(optionKey(opt('~', 'Digit4'), true)).toEqual({ send: '~' });
+    expect(optionKey(opt('Dead', 'Semicolon'), true)).toEqual({ compose: true });
+  });
+
+  it('leaves everything else to xterm: no Option, Option with Ctrl or Cmd, a letter or a digit, not a Mac', () => {
+    expect(optionKey({ key: '@', code: 'Digit2', altKey: false, ctrlKey: false, metaKey: false }, true)).toBeNull();
+    expect(optionKey(opt('@', 'Digit2', { ctrlKey: true }), true)).toBeNull();
+    expect(optionKey(opt('@', 'Digit2', { metaKey: true }), true)).toBeNull();
+    expect(optionKey(opt('a', 'KeyA'), true)).toBeNull();
+    expect(optionKey(opt('2', 'Digit2'), true)).toBeNull();
+    expect(optionKey(opt('@', 'Digit2'), false)).toBeNull();
   });
 });

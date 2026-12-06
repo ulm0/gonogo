@@ -8,7 +8,7 @@ import { RECONNECT_SERVER_GONE_AFTER, RESIZE_DEBOUNCE_MS } from '../shared/proto
 import * as api from './api.js';
 import { currentEntry, xtermTheme } from './look.js';
 import { store, useStore } from './store.js';
-import { findLine, lastAnswer, newlineFor, lineAround, linksIn, loginOnScreen, osc52Text } from './terminalText.js';
+import { findLine, lastAnswer, newlineFor, optionKey, lineAround, linksIn, loginOnScreen, osc52Text } from './terminalText.js';
 import type { Row } from './terminalText.js';
 import { copyText } from './uplink.js';
 import type { ClientState } from './store.js';
@@ -21,6 +21,8 @@ const MEASURE_RETRIES = 10;
 const MEASURE_RETRY_MS = 50;
 /** Far beyond the server's MAX_COLS and MAX_ROWS: only a broken frame is refused. */
 const MAX_SANE_DIMENSION = 1000;
+/** xterm's own test for macOS (macOptionIsMeta applies only there). */
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 /** An agent may put text on the clipboard (OSC 52) only this long after a key the Director pressed in its terminal (Claude's "c to copy"), never on its own. */
 const COPY_AFTER_KEY_MS = 5000;
 /** How long the line that says what was copied stays. */
@@ -308,6 +310,16 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
   term.attachCustomKeyEventHandler((event) => {
     if (event.type === 'keydown') lastKeyAt = Date.now();
     if (event.isComposing) return true;
+    // a character the Mac layout types with Option (@, ~, [ on Spanish) is sent as typed, not as Meta (optionKey)
+    const option = optionKey(event, MAC);
+    if (option !== null) {
+      if ('send' in option && event.type === 'keydown') {
+        event.preventDefault();
+        sendInput(option.send, false);
+      }
+      // a dead key: xterm keeps its hands off and the browser composes it into the textarea, which xterm reads
+      return false;
+    }
     if (event.altKey && event.shiftKey && event.code === 'KeyT') {
       if (event.type === 'keydown') {
         event.preventDefault();
