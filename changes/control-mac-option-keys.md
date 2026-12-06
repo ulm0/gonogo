@@ -1,0 +1,1 @@
+- On a Mac with a Spanish or Latin American layout, the characters it types with Option (@ # ~ [ ] { } \ |) reach the terminal as typed instead of as Meta+key, and the ~ dead key composes; on a US layout Option stays Meta for the agent's Alt shortcuts.

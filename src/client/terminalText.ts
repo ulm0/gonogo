@@ -129,3 +129,16 @@ export const loginOnScreen = (rows: readonly Row[], cols: number): boolean => {
   }
   return false;
 };
+
+/**
+ * Option on a Mac (xterm runs with macOptionIsMeta, so Option+key reaches the agent as ESC+key, Claude Code's Alt shortcuts).
+ * On a layout that types characters with Option (Spanish and Latin American: @ # ~ [ ] { } \ |), Meta ate them. What a keydown is:
+ * - `{ send }`: the layout made a printable ASCII character that is not a letter or digit (Option+2 is @ on Spanish): send it as typed;
+ * - `{ compose: true }`: a dead key not on a letter key (Option+ñ is the ~ accent on Spanish): leave it to the browser's composition;
+ * - null: Meta, as before (on US, Option+p is π and Option+e a dead key on a letter: both stay ESC+letter).
+ */
+export function optionKey(e: { key: string; code: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean }, mac: boolean): { send: string } | { compose: true } | null {
+  if (!mac || !e.altKey || e.ctrlKey || e.metaKey) return null;
+  if (e.key === 'Dead') return e.code.startsWith('Key') ? null : { compose: true };
+  return /^[!-/:-@[-`{-~]$/.test(e.key) ? { send: e.key } : null;
+}
