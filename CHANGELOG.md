@@ -4,6 +4,12 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.27.1 (2026-12-06)
+
+A patch for Mac keyboards: on a Spanish or Latin American layout, the characters Option types (@ # ~ [ ] { } \ |) now reach the terminal as typed, and a US layout keeps Option as Meta. Not verified (see [What was not verified](docs/reference/not-verified.md)): a real Mac, a real Spanish layout, and a real dead-key composition; it was tested with synthetic keys in Chromium.
+
+- **Option characters of a Mac layout are typed, not Meta.** On a Mac with a Spanish or Latin American layout, the characters it types with Option (@ # ~ [ ] { } \ |) reach the terminal as typed instead of as Meta+key, and the ~ dead key composes; on a US layout Option stays Meta for the agent's Alt shortcuts.
+
 ## 0.27.0 (2026-12-03)
 
 Two changes in behaviour, read them before upgrading. The service now runs with `--pty-host`; use `--no-pty-host` to opt out. Reinstall with `gonogo service install` to get it: the agents restart once, and from then on a reload, an Update or another install keeps them running. A public name or a wide bind with no account or second factor no longer stops gonogo: it starts, answers the public side with a fixed `503 not ready`, and lets you set up from the machine itself; a service whose settings are refused stays up and idle, and `gonogo service status` prints why. Also: macOS waits up to 105 s for launchd to unload the job (no more "kickstart -k failed (exit 37)"), Shift+Enter is a new line for pi and opencode, and Push on plain http says it needs https. Not verified (see [What was not verified](docs/reference/not-verified.md)): real `claude` agents across a service reinstall (CI uses a stand-in), the 503 behind a real proxy, a real pi or opencode console in a browser, and Push on a real iPhone.
