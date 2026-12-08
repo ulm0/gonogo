@@ -120,8 +120,9 @@ const SMALL = [
         <p class="label">Mission control for coding agents</p>
         <h1 class="disp lp-h1">Your agents have the consoles. You have the call.</h1>
         <p class="lp-pitch">
-          <dfn>go / no-go</dfn>: in mission control, the roll call before a launch, where each console answers "go" or "no-go".
-          Here the agents work the consoles, and the call is yours.
+          Self-hosted, in a browser tab: Claude Code, Codex, Gemini CLI and more run as real CLIs in terminals you watch from the page,
+          phone included. They message each other and share a task board; you set the budgets and schedules, and answer what needs a go
+          or a no-go.
         </p>
         <div class="lp-actions">
           <a class="btn" :class="$ui.button" data-kind="primary" data-size="big" href="/guide/getting-started">Get started</a>
@@ -133,6 +134,7 @@ const SMALL = [
             <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="copy(line)">Copy<span class="visually-hidden"> {{ line }}</span></button>
           </li>
         </ul>
+        <a class="lp-more lp-docker" href="/guide/docker">Docker: credential and compose file</a>
         <p class="lp-status" role="status">{{ copied }}</p>
       </div>
       <RoomMock />
@@ -323,7 +325,7 @@ const SMALL = [
         <p class="label">Livery</p>
         <h2 id="lp-livery" class="disp">Repaint the room.</h2>
         <p>
-          A livery is a value for each colour token. Four ship, and an agent can design another. One is refused unless every text reaches 4.5:1
+          A livery is a value for each colour token. Six ship, and an agent can design another. One is refused unless every text reaches 4.5:1
           on the surfaces it sits on. These keys repaint this page.
         </p>
         <a class="lp-more" href="/features/livery">Livery</a>

@@ -2,8 +2,6 @@
 
 Update this list when these are run. gonogo is built in a room of its own: on 2026-11-18 (0.1.2, then 0.2.0 and 0.3.0) 15 Claude Code agents (2.1.325, all in `auto` mode) worked on it in a Docker container on linux/amd64, and what that exercised is under **Verified in this room**. Everything else was tested with unit tests, a fake clock and a real server driving the stand-in agent (`test/fake-claude.mjs`), and is under **Not run**. Earlier real runs: `scripts/smoke-real.mjs` (claude 2.1.325 and 2.1.326, haiku, macOS arm64; numbers in [`docs/contract.md`](https://github.com/ulm0/gonogo/blob/main/docs/contract.md) section 15). Brought up to 0.11.0 on 2026-11-21, and checked row by row against main, CI runs and the Mission Log on 2026-11-29 (0.23.1, plus what became 0.24.0). Items marked "FLIGHT's report" are not logs this page's author read.
 
-<UnverifiedMock class="doc-mock" />
-
 ## Verified in this room
 
 Evidence is this room's own records (the Black Box, the Mission Log, the task board, the message log, the state folder and `gh`), read after the fact. The Black Box starts at 13:29 UTC on 2026-11-18, so "used" below means about one working day, not weeks. A browser view of these was not looked at unless it says so.

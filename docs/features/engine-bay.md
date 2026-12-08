@@ -6,20 +6,20 @@ The hire form's Engine select picks the CLI an agent runs. CLIs on gonogo's `PAT
 
 | Engine | Program | State from | Mail and votes | Role | Permission modes | Tested |
 |---|---|---|---|---|---|---|
-| Claude Code | `claude` | hooks, title, screen | yes | system prompt | yes | [tested] real runs; the whole room runs on Claude Code (2.1.325) |
-| Gemini CLI (legacy) | `gemini` | hooks | yes | first prompt | `default`, `auto_edit`, `yolo` | [not run] `gemini --help` and source (0.59.0); not run with a model |
-| Antigravity CLI | `agy` | output | no | first prompt | `accept-edits`, `auto`, `--dangerously-skip-permissions` | [not run] `agy --help` (1.5.11); not run signed in |
-| Codex | `codex` | output | yes | first prompt | default, `--full-auto`, `--dangerously-bypass-approvals-and-sandbox` | [not run] vendor docs only |
-| opencode | `opencode` | hooks (gonogo's plugin) | yes | instructions file | yes (gonogo's tool gate) | [partly] opencode 2.4.1, real room, 2026-11-24 (gonogo 0.19.0): see below |
-| Kimi CLI | `kimi` | output | yes | no | no | [not run] vendor docs only |
-| Copilot CLI | `copilot` | output | yes | no | no | [not run] vendor docs only |
-| pi | `pi` | hooks (gonogo's extension) | yes | system prompt | yes (gonogo's tool gate) | [partly] pi 1.6.0, real room, 2026-11-24 (gonogo 0.19.0): see below |
-| Qwen Code, Grok CLI, Crush, Cursor Agent | `qwen`, `grok`, `crush`, `cursor-agent` | output | no | no | no | [not run] vendor docs only |
+| Claude Code | `claude` | hooks, title, screen | yes | system prompt | yes | <Badge type="tip" text="tested" /> real runs; the whole room runs on Claude Code (2.1.325) |
+| Gemini CLI (legacy) | `gemini` | hooks | yes | first prompt | `default`, `auto_edit`, `yolo` | <Badge type="info" text="not run" /> `gemini --help` and source (0.59.0); not run with a model |
+| Antigravity CLI | `agy` | output | no | first prompt | `accept-edits`, `auto`, `--dangerously-skip-permissions` | <Badge type="info" text="not run" /> `agy --help` (1.5.11); not run signed in |
+| Codex | `codex` | output | yes | first prompt | default, `--full-auto`, `--dangerously-bypass-approvals-and-sandbox` | <Badge type="info" text="not run" /> vendor docs only |
+| opencode | `opencode` | hooks (gonogo's plugin) | yes | instructions file | yes (gonogo's tool gate) | <Badge type="info" text="partly" /> opencode 2.4.1, real room, 2026-11-24 (gonogo 0.19.0): see below |
+| Kimi CLI | `kimi` | output | yes | no | no | <Badge type="info" text="not run" /> vendor docs only |
+| Copilot CLI | `copilot` | output | yes | no | no | <Badge type="info" text="not run" /> vendor docs only |
+| pi | `pi` | hooks (gonogo's extension) | yes | system prompt | yes (gonogo's tool gate) | <Badge type="info" text="partly" /> pi 1.6.0, real room, 2026-11-24 (gonogo 0.19.0): see below |
+| Qwen Code, Grok CLI, Crush, Cursor Agent | `qwen`, `grok`, `crush`, `cursor-agent` | output | no | no | no | <Badge type="info" text="not run" /> vendor docs only |
 
-**Tested:** [tested] in a real room and works; [partly] (what is said); [not run] with a model (its `--help` or the vendor docs only). Nothing is marked [tested] without a run in the room that builds gonogo.
+**Tested:** <Badge type="tip" text="tested" /> in a real room and works; <Badge type="info" text="partly" /> (what is said); <Badge type="info" text="not run" /> with a model (its `--help` or the vendor docs only). Nothing is marked <Badge type="tip" text="tested" /> without a run in the room that builds gonogo.
 
-- [partly] **pi 1.6.0 and opencode 2.4.1** ran as agents on 2026-11-24 (gonogo 0.19.0; pi on `claude-opus-5-5`, opencode on `big-pickle`). **Worked:** the gonogo tools, mail (read within the turn), editing the memory file, a T-minus vote counted, an engine switch that kept the context (Claude Code to pi; opencode to pi and back), opencode's own subagent (`task` tool) returning output, text from the Brief box reaching pi, and a model change made inside opencode's own UI to `anthropic/claude-opus-5-5` (not a hire with a model: see the bug below, fixed in 0.20.0). **Not seen:** mail handed over at the end of a turn (the pointer), the GO / NO-GO permission gate (the room allows Bash), Clean Room, pi's plan quota, Remote Control. **Bug fixed in 0.20.0:** opencode 2.4.1 has no `--model` flag, so on 0.19.0 an opencode agent hired *with a model* exited at start; 0.20.0 writes the model into the agent's opencode config instead (run for real with `opencode/beam-free` and effort `high`; an `anthropic/...` model needs a key or a Clean Room with egress, see [What was not verified](../reference/not-verified.md)).
-- Cost by engine, provider and model: [tested] for opencode (a real run), [tests only] for pi and Claude Code.
+- <Badge type="info" text="partly" /> **pi 1.6.0 and opencode 2.4.1** ran as agents on 2026-11-24 (gonogo 0.19.0; pi on `claude-opus-5-5`, opencode on `big-pickle`). **Worked:** the gonogo tools, mail (read within the turn), editing the memory file, a T-minus vote counted, an engine switch that kept the context (Claude Code to pi; opencode to pi and back), opencode's own subagent (`task` tool) returning output, text from the Brief box reaching pi, and a model change made inside opencode's own UI to `anthropic/claude-opus-5-5` (not a hire with a model: see the bug below, fixed in 0.20.0). **Not seen:** mail handed over at the end of a turn (the pointer), the GO / NO-GO permission gate (the room allows Bash), Clean Room, pi's plan quota, Remote Control. **Bug fixed in 0.20.0:** opencode 2.4.1 has no `--model` flag, so on 0.19.0 an opencode agent hired *with a model* exited at start; 0.20.0 writes the model into the agent's opencode config instead (run for real with `opencode/beam-free` and effort `high`; an `anthropic/...` model needs a key or a Clean Room with egress, see [What was not verified](../reference/not-verified.md)).
+- Cost by engine, provider and model: <Badge type="tip" text="tested" /> for opencode (a real run), <Badge type="info" text="tests only" /> for pi and Claude Code.
 
 <AgyMock class="doc-mock" />
 
@@ -31,27 +31,27 @@ The hire form's Engine select picks the CLI an agent runs. CLIs on gonogo's `PAT
 
 ## pi and opencode: everything Claude Code has
 
-pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) work like Claude Code. **Marks in the table:** [tested] in a real room (2026-11-24, gonogo 0.19.0), [tests only] (tests or the stand-in agent), [not run]. Each starts with a piece of gonogo of its own, written into `agents/<name>/` at every start (never into your project, `~/.pi` or `~/.config/opencode`): pi an **extension** (`--extension gonogo-pi.ts`, settings in `gonogo-pi.json`), opencode a **plugin** (a folder `gonogo-opencode/`) named in the config gonogo passes with `OPENCODE_CONFIG` (`opencode.json`, `gonogo-opencode.json`); it runs `opencode --standalone`, with its database and sessions in `agents/<name>/opencode-data`.
+pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) work like Claude Code. **Marks in the table:** <Badge type="tip" text="tested" /> in a real room (2026-11-24, gonogo 0.19.0), <Badge type="info" text="tests only" /> (tests or the stand-in agent), <Badge type="info" text="not run" />. Each starts with a piece of gonogo of its own, written into `agents/<name>/` at every start (never into your project, `~/.pi` or `~/.config/opencode`): pi an **extension** (`--extension gonogo-pi.ts`, settings in `gonogo-pi.json`), opencode a **plugin** (a folder `gonogo-opencode/`) named in the config gonogo passes with `OPENCODE_CONFIG` (`opencode.json`, `gonogo-opencode.json`); it runs `opencode --standalone`, with its database and sessions in `agents/<name>/opencode-data`.
 
 | Feature | Claude Code | pi | opencode |
 |---|---|---|---|
-| Mail, votes, Telegram, the gonogo tools | MCP | MCP (registered by the extension) [tested] tools, mail, vote; [not run] Telegram | MCP (in its config) [tested] tools, mail, vote; [not run] Telegram |
-| State, Max Q, Redline, Hold, telemetry | hooks | the extension posts the same hooks [tests only] | the plugin posts the same hooks [tests only] |
-| Mail at the end of a turn | Stop block | a Stop block continues the run [not run] pointer not seen | a Stop block is sent as the next prompt [not run] pointer not seen |
-| Permission modes and tool rules | its settings | gonogo's tool gate in the extension; pi's own confirmation for "ask" [tests only] | gonogo's tool gate answers opencode's own questions ("ask" stays for you) [tests only] |
-| GO / NO-GO from the page and the phone | Enter / Escape | Enter / Escape [tests only] ([not run] in a real room) | Enter (allow once) / Escape (reject) [tests only] ([not run] in a real room) |
-| Payload MCP servers, global servers | mcp.json | registered by the extension [tests only] | its config [tests only] |
-| Skills | `--plugin-dir` | `--skill` [tests only] | `skills.paths` [tests only] |
-| Session resumed at a restart | `--resume` | `--session-id` (in `agents/<name>/pi-sessions`) [tests only] | `--session` (the id its plugin reported) [tests only] |
-| Effort | `--effort` | `--thinking` [not run] | the variant of its agents [tests only] |
-| Model by engine and by position | yes | yes [tests only] | yes: the model goes into the agent's opencode config as `provider/model`, effort as its variant (0.20.0; on 0.19.0 a hire with a model exited, as 2.4.1 has no `--model`) [tested with `opencode/beam-free`]; [tested] changing the model inside opencode's own UI to `anthropic/claude-opus-5-5`; by position [tests only] |
-| Subagents shown, counted, limited or off | yes | pi has no subagents | its `task` tool [tested] returns output; [tests only] shown, counted, limited, off |
-| Propellant, budgets, cost | from its transcripts | each reply's usage, sent with the hooks [tests only] | each reply's usage, sent with the hooks [tested] cost by provider and model |
-| Plan quota | status line | Anthropic's subscription headers (not checked against a subscription) [not run] | not available (the plugin does not see responses) |
-| Clean Room, egress | yes | yes (`models.json` in the container's home points at the proxy) [not run] | yes (its Anthropic provider points at the proxy) [not run] |
-| Not signed in | read from its screen | the extension sees no usable model and asks you [not run] | free models need no login [not run] |
-| Engine switch handoff | read and written | read and written [tested] Claude Code to pi | read (`opencode export`) and written [tested] opencode to pi and back |
-| Remote Control | yes [not run] not run | no: a Claude app feature | no: a Claude app feature |
+| Mail, votes, Telegram, the gonogo tools | MCP | MCP (registered by the extension) <Badge type="tip" text="tested" /> tools, mail, vote; <Badge type="info" text="not run" /> Telegram | MCP (in its config) <Badge type="tip" text="tested" /> tools, mail, vote; <Badge type="info" text="not run" /> Telegram |
+| State, Max Q, Redline, Hold, telemetry | hooks | the extension posts the same hooks <Badge type="info" text="tests only" /> | the plugin posts the same hooks <Badge type="info" text="tests only" /> |
+| Mail at the end of a turn | Stop block | a Stop block continues the run <Badge type="info" text="not run" /> pointer not seen | a Stop block is sent as the next prompt <Badge type="info" text="not run" /> pointer not seen |
+| Permission modes and tool rules | its settings | gonogo's tool gate in the extension; pi's own confirmation for "ask" <Badge type="info" text="tests only" /> | gonogo's tool gate answers opencode's own questions ("ask" stays for you) <Badge type="info" text="tests only" /> |
+| GO / NO-GO from the page and the phone | Enter / Escape | Enter / Escape <Badge type="info" text="tests only" /> (<Badge type="info" text="not run" /> in a real room) | Enter (allow once) / Escape (reject) <Badge type="info" text="tests only" /> (<Badge type="info" text="not run" /> in a real room) |
+| Payload MCP servers, global servers | mcp.json | registered by the extension <Badge type="info" text="tests only" /> | its config <Badge type="info" text="tests only" /> |
+| Skills | `--plugin-dir` | `--skill` <Badge type="info" text="tests only" /> | `skills.paths` <Badge type="info" text="tests only" /> |
+| Session resumed at a restart | `--resume` | `--session-id` (in `agents/<name>/pi-sessions`) <Badge type="info" text="tests only" /> | `--session` (the id its plugin reported) <Badge type="info" text="tests only" /> |
+| Effort | `--effort` | `--thinking` <Badge type="info" text="not run" /> | the variant of its agents <Badge type="info" text="tests only" /> |
+| Model by engine and by position | yes | yes <Badge type="info" text="tests only" /> | yes: the model goes into the agent's opencode config as `provider/model`, effort as its variant (0.20.0; on 0.19.0 a hire with a model exited, as 2.4.1 has no `--model`) <Badge type="tip" text="tested" /> with `opencode/beam-free`; <Badge type="tip" text="tested" /> changing the model inside opencode's own UI to `anthropic/claude-opus-5-5`; by position <Badge type="info" text="tests only" /> |
+| Subagents shown, counted, limited or off | yes | pi has no subagents | its `task` tool <Badge type="tip" text="tested" /> returns output; <Badge type="info" text="tests only" /> shown, counted, limited, off |
+| Propellant, budgets, cost | from its transcripts | each reply's usage, sent with the hooks <Badge type="info" text="tests only" /> | each reply's usage, sent with the hooks <Badge type="tip" text="tested" /> cost by provider and model |
+| Plan quota | status line | Anthropic's subscription headers (not checked against a subscription) <Badge type="info" text="not run" /> | not available (the plugin does not see responses) |
+| Clean Room, egress | yes | yes (`models.json` in the container's home points at the proxy) <Badge type="info" text="not run" /> | yes (its Anthropic provider points at the proxy) <Badge type="info" text="not run" /> |
+| Not signed in | read from its screen | the extension sees no usable model and asks you <Badge type="info" text="not run" /> | free models need no login <Badge type="info" text="not run" /> |
+| Engine switch handoff | read and written | read and written <Badge type="tip" text="tested" /> Claude Code to pi | read (`opencode export`) and written <Badge type="tip" text="tested" /> opencode to pi and back |
+| Remote Control | yes <Badge type="info" text="not run" /> not run | no: a Claude app feature | no: a Claude app feature |
 
 - **The tool gate** (`src/server/toolgate.ts`) is Claude Code's rule: deny, then ask, then allow, then the mode (`default` asks for commands, edits, the web and other MCP tools; `acceptEdits` and `auto` accept edits inside the working folder; bypass runs everything a deny does not stop). Rules use Claude Code's syntax (`Bash(git:*)`, `Read(./.env)`, `WebFetch(domain:x)`, `mcp__server__tool`). gonogo's own tools are allowed, except those of a feature that is off.
 - **opencode** asks about every tool (`"permission": { "*": "ask" }`) so that the gate answers each call whatever your own opencode config allows; a project's `opencode.json` can still change that.

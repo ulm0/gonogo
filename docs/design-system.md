@@ -49,7 +49,7 @@ In the app `data-livery` is on `<html>`; on any element it applies to everything
 
 ## Liveries
 
-Four ship (see [Livery](./features/livery.md)). A livery changes colour only. Each swatch is `var(--token)` in a `data-livery` box,
+Six ship (see [Livery](./features/livery.md)). A livery changes colour only. Each swatch is `var(--token)` in a `data-livery` box,
 with its `livery.ts` value.
 
 <div class="ds-liveries">

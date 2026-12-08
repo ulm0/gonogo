@@ -112,6 +112,11 @@
   --vp-custom-block-caution-text: var(--text);
   --vp-custom-block-caution-bg: var(--nogo-tint);
   --vp-custom-block-caution-code-bg: var(--well);
+  /* A link or a code in a warning or danger block is ink, as in the other blocks (the theme's own reds and ambers otherwise). */
+  --vp-c-warning-1: var(--text);
+  --vp-c-warning-2: var(--text-2);
+  --vp-c-danger-1: var(--text);
+  --vp-c-danger-2: var(--text-2);
 
   --vp-badge-info-border: var(--edge);
   --vp-badge-info-text: var(--muted);
@@ -360,31 +365,42 @@
   content: counter(module, upper-alpha) ' · ';
 }
 
-.VPSidebarItem.level-1 .text {
+.VPSidebarItem:is(.level-1, .level-2) .text {
   color: var(--text-2);
 }
 
-.VPSidebarItem.level-1 > .item > .link:hover .text {
+.VPSidebarItem:is(.level-1, .level-2) > .item > .link:hover .text {
   color: var(--text);
 }
 
+/* A group inside a module (Expose it safely, the jobs of Features): its name in ink, its pages under it with no rule beside them. */
+.VPSidebarItem.level-1.collapsible > .item > .text {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.VPSidebar .group .VPSidebarItem.level-1 > .items {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
 /* The page you are on: ink and a lit LED, as a staffed console. */
-.VPSidebarItem.level-1.is-active > .item .text {
+.VPSidebarItem:is(.level-1, .level-2).is-active > .item .text {
   color: var(--text);
   font-weight: 600;
 }
 
-.VPSidebarItem.level-1 > .item > .indicator {
+.VPSidebarItem:is(.level-1, .level-2) > .item > .indicator {
   display: none;
 }
 
-.VPSidebarItem.level-1 > .item > .link {
+.VPSidebarItem:is(.level-1, .level-2) > .item > .link {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.VPSidebarItem.level-1 > .item > .link::before {
+.VPSidebarItem:is(.level-1, .level-2) > .item > .link::before {
   content: '';
   flex: none;
   width: 8px;
@@ -393,14 +409,15 @@
   background: transparent;
 }
 
-.VPSidebarItem.level-1.is-active > .item > .link::before {
+.VPSidebarItem:is(.level-1, .level-2).is-active > .item > .link::before {
   background: var(--go);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--go) 22%, transparent);
 }
 
-/* In the drawer of a phone every row is a 44 px target. */
+/* In the drawer of a phone every row, and a group's fold, is a 44 px target. */
 @media (max-width: 959px) {
-  .VPSidebarItem.level-1 > .item > .link {
+  .VPSidebarItem:is(.level-1, .level-2) > .item > .link,
+  .VPSidebarItem.level-1.collapsible > .item {
     min-height: 44px;
   }
 }
@@ -431,7 +448,7 @@
 .vp-doc h2 {
   counter-increment: wall;
   border-top-color: var(--edge);
-  font-size: 17px;
+  font-size: 20px;
   line-height: 1.4;
 }
 
@@ -442,7 +459,13 @@
 }
 
 .vp-doc h3 {
-  font-size: 13.5px;
+  font-size: 16px;
+}
+
+/* An error string or a flag in a heading keeps its own case. */
+.vp-doc :is(h2, h3) code {
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .vp-doc h3::before {
@@ -466,13 +489,13 @@
 }
 
 /* A page that is a sequence (pageClass: countdown) counts down its steps: each h2 wears its T-minus on a small LCD, and the steps
-   (<div class="t-step">) hang on one rail, a light at each. shortcut: the count starts at 4 for three steps; a page with another
-   number of steps needs its own reset. */
+   (<div class="t-step">) hang on one rail, a light at each; an h2 after the last step is T+0, what you see once it runs.
+   shortcut: the count starts at 4 for four steps (T-3 to T-0); a page with another number of steps needs its own reset. */
 .countdown .vp-doc {
   counter-reset: wall t-minus 4;
 }
 
-.countdown .vp-doc h2 {
+.countdown .vp-doc .t-step h2 {
   counter-increment: wall t-minus -1;
 }
 
@@ -490,6 +513,11 @@
   line-height: 1;
   letter-spacing: 0.04em;
   vertical-align: 0.1em;
+}
+
+.countdown .vp-doc h2:not(.t-step h2)::before {
+  content: 'T+0';
+  content: 'T+0' / '';
 }
 
 .t-step {
@@ -529,13 +557,25 @@
   color: var(--text-2);
 }
 
-/* Tables: a module with a panel's print for its heads. */
+/* Tables: a module with a panel's print for its heads. A table wider than the column scrolls, and a shade on the side it goes on
+   says so: the panel-coloured covers move with the rows, the shades stay at the edges (background-attachment local and scroll). */
 .vp-doc table {
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--edge);
   border-radius: var(--radius-module);
-  background: var(--panel);
+  background:
+    linear-gradient(to right, var(--panel) 40%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--panel) 40%, transparent) right / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--text) 30%, transparent), transparent) left / 18px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 30%, transparent), transparent) right / 18px 100% no-repeat scroll,
+    var(--panel);
+}
+
+/* A flag or a name in a cell, and a column's head, stay on one line; a long code (config.mts marks it) wraps. */
+.vp-doc thead th,
+.vp-doc td code:not(.code-long) {
+  white-space: nowrap;
 }
 
 .vp-doc tr {
@@ -743,6 +783,12 @@
   font-family: var(--font-ui);
   font-size: 13px;
   line-height: 1.4;
+}
+
+/* The doc's code colours are set on :root, so in a box of another livery they are the page's: set them again on the box. */
+.ds-frame {
+  --vp-code-color: var(--text);
+  --vp-code-bg: var(--well);
 }
 
 /* The doc's own heading, paragraph and code styles stay out of a preview. */
