@@ -18,8 +18,9 @@ import { incoming, outgoing } from './links.js';
 import { useLinks } from './linksData.js';
 import { cardId, labelOf } from './plan.js';
 import { useAgentList } from './RoomView.js';
-import { selectMission, showPlan, showRoom, useStore } from './store.js';
+import { selectMission, showPlan, useStore } from './store.js';
 import { useRun } from './WallView.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './missions.css';
 import { Input } from '@/ui/input.js';
@@ -479,9 +480,7 @@ export function Missions(): ReactElement {
             All missions
           </Button>
         )}
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       {creating && <MissionForm original={null} draft={draft} onDone={done} />}
       {current !== null && !creating && <Detail key={current.id} mission={current} />}

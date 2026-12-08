@@ -15,15 +15,16 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { ActivityItem, AgentView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { enterSends } from './Brief.js';
-import { whenText } from './inbox.js';
+import { COMMS_NAMES, whenText } from './inbox.js';
 import { chipOf, legendOf, noteOf, replyRequest, routeText } from './loop.js';
-import { showRoom, useStore } from './store.js';
+import { useStore } from './store.js';
 import { linkLine } from './links.js';
 import type { LinkItem } from './links.js';
 import { useLinks } from './linksData.js';
 import { groupThreads, repliers, replyTarget } from './threads.js';
 import type { Thread as ThreadData } from './threads.js';
 import { briefSentText } from './wording.js';
+import { BackToRoom } from './BackToRoom.js';
 import { Button } from '@/ui/button.js';
 import { Kbd } from '@/ui/kbd.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip.js';
@@ -202,14 +203,12 @@ export function PartyLine(): ReactElement {
     <section className="flex flex-[1_0_auto] flex-col gap-3 px-4 pt-4 pb-5 sm:px-6" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title focus-visible:outline-none">
-          PARTY LINE
+          {COMMS_NAMES.threads}
         </h1>
         <Badge data-tone="quiet">
           {threads.length} {threads.length === 1 ? 'thread' : 'threads'}
         </Badge>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       <div className="module overflow-hidden">
         {rows.length === 0 ? (

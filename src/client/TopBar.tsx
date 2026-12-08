@@ -263,7 +263,7 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
       <Button type="button" className="min-w-[200px] justify-start max-[700px]:min-w-0" data-kind="quiet" aria-label="Jump to… a console, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
         <HugeiconsIcon icon={Search01Icon} className="size-3.5" aria-hidden="true" />
         <span className="flex-1 text-left">{phone ? 'Jump' : 'Jump to…'}</span>
-        <kbd className="[font:inherit] text-[11px] opacity-70 max-[700px]:hidden">⌘K</kbd>
+        <kbd className="[font:inherit] text-[11px] text-muted-foreground max-[700px]:hidden">⌘K</kbd>
       </Button>
       {!phone && <MoreMenu />}
     </header>
@@ -275,8 +275,9 @@ export function PhoneBar(): ReactElement {
   const view = useStore((s) => s.view);
   const unread = useStore((s) => s.downlink.unread);
   const { n: needs } = useNeeds();
+  // child selectors: the bar's own keys only; a menu's panel is not portalled, and its items keep their own padding and badges
   return (
-    <nav className="phone-bar sticky bottom-0 mt-auto flex gap-[3px] bg-background px-1.5 pt-2 pb-3 [&>*]:flex-1 [&_[data-slot=button]]:relative [&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:min-w-11 [&_[data-slot=button]]:flex-[1_1_0] [&_[data-slot=button]]:gap-1 [&_[data-slot=button]]:rounded-[9px] [&_[data-slot=button]]:px-px [&_[data-slot=button]]:text-[11px] [&_[data-slot=button]]:tracking-normal [&_.lay-anchor_[data-slot=button]]:w-full [&_[data-slot=badge]]:absolute [&_[data-slot=badge]]:m-0 [&_[data-slot=badge]]:px-1.5 [&_[data-slot=badge]]:py-px [&_[data-slot=button]_[data-slot=badge]]:top-[-8px] [&_[data-slot=button]_[data-slot=badge]]:right-1.5" aria-label="Sections">
+    <nav className="phone-bar sticky bottom-0 mt-auto flex gap-[3px] bg-background px-1.5 pt-2 pb-3 [&>*]:flex-1 [&>[data-slot=button]]:relative [&>[data-slot=button]]:min-h-12 [&>[data-slot=button]]:min-w-11 [&>[data-slot=button]]:flex-[1_1_0] [&>[data-slot=button]]:gap-1 [&>[data-slot=button]]:rounded-[9px] [&>[data-slot=button]]:px-px [&>[data-slot=button]]:text-[11px] [&>[data-slot=button]]:tracking-normal [&>.lay-anchor>[data-slot=button]]:relative [&>.lay-anchor>[data-slot=button]]:min-h-12 [&>.lay-anchor>[data-slot=button]]:min-w-11 [&>.lay-anchor>[data-slot=button]]:flex-[1_1_0] [&>.lay-anchor>[data-slot=button]]:gap-1 [&>.lay-anchor>[data-slot=button]]:rounded-[9px] [&>.lay-anchor>[data-slot=button]]:px-px [&>.lay-anchor>[data-slot=button]]:text-[11px] [&>.lay-anchor>[data-slot=button]]:tracking-normal [&>.lay-anchor>[data-slot=button]]:w-full [&>[data-slot=button]>[data-slot=badge]]:absolute [&>[data-slot=button]>[data-slot=badge]]:m-0 [&>[data-slot=button]>[data-slot=badge]]:px-1.5 [&>[data-slot=button]>[data-slot=badge]]:py-px [&>[data-slot=button]>[data-slot=badge]]:top-[-8px] [&>[data-slot=button]>[data-slot=badge]]:right-1.5" aria-label="Sections">
       <Button type="button" data-kind={view === 'room' ? 'primary' : undefined} aria-current={view === 'room' ? 'page' : undefined} onClick={showRoom}>
         Room
       </Button>

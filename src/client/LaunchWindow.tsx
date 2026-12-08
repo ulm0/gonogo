@@ -10,9 +10,10 @@ import * as api from './api.js';
 import { emptyValues, FIELDS, lastText, nextText, previewOf, recipients, requestOf, toText, validate, valuesOf, zoneNote } from './launch.js';
 import type { Field, Problems, Values } from './launch.js';
 import { useAgentList } from './RoomView.js';
-import { setLaunchTab, showHistory, showRoom, useNow, useStore } from './store.js';
+import { setLaunchTab, showHistory, useNow, useStore } from './store.js';
 import { TriggerHistory } from './TriggerHistory.js';
 import { useRun } from './WallView.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './launch.css';
 import { Input } from '@/ui/input.js';
@@ -369,9 +370,7 @@ export function LaunchWindow(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title win-title">
           LAUNCH WINDOW
         </h1>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       <div className="trg-tabs" role="group" aria-label="Launch Window views">
         <Button type="button" data-kind={tab === 'triggers' ? 'primary' : 'quiet'} aria-pressed={tab === 'triggers'} onClick={() => setLaunchTab('triggers')}>

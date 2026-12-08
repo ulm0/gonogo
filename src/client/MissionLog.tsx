@@ -15,9 +15,10 @@ import { legendOf } from './loop.js';
 import { countText, searchPlan, emptyValues, FIELDS, newsText, requestOf, rowId, validate, valuesOf } from './log.js';
 import type { Field, Problems, Values } from './log.js';
 import { Chart, Links } from './StarChart.js';
-import { showRoom, useFeature, useStore } from './store.js';
+import { useFeature, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { ShareMarks } from './ShareMarks.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './log.css';
 import { Input } from '@/ui/input.js';
@@ -457,9 +458,7 @@ export function MissionLog(): ReactElement {
         <Button type="button" data-kind="primary" onClick={() => setMode('new')}>
           New entry
         </Button>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       <div className="log-cols" data-lens={lens}>
         <div className="log-list">

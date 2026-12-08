@@ -296,6 +296,8 @@ function Staff({ form }: { form: Target }): ReactElement {
   const nameLocked = original !== null && original.state !== 'stopped';
   const problems = validate(values, agents, original, nameLocked);
   const valid = Object.keys(problems).length === 0;
+  // the form does not name what to fix before the Director has touched it: an empty form is a form to fill, not a mistake
+  const started = values !== opened || Object.keys(touched).length > 0;
   const confirming = needsBypassConfirm(values, original);
 
   // The fieldset is disabled while the request runs, which drops the focus to the page: a refused request puts it back on the field it names, else on the alert.
@@ -1225,9 +1227,9 @@ function Staff({ form }: { form: Target }): ReactElement {
               data-size="big"
               data-kind="primary"
               data-tone={confirming && valid ? 'nogo' : undefined}
-              aria-disabled={!valid || busy}
+              aria-disabled={(!valid && started) || busy}
             >
-              {busy ? 'STAFFING…' : submitLabel(problems, call, confirming)}
+              {busy ? 'STAFFING…' : submitLabel(started ? problems : {}, call, confirming)}
             </Button>
           </div>
         </form>

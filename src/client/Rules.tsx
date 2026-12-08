@@ -35,7 +35,7 @@ import type { PhoneMode, RelayView } from '../shared/protocol.js';
 import { useAgentList, usePhone, useSeats } from './RoomView.js';
 import { commissioningSteps, loadMarks, saveMarks, showCommissioning } from './shell.js';
 import type { Mark, Step } from './shell.js';
-import { openConsole, openEdit, showLivery, showLoop, showRoom, showRules, useFeature, useStore } from './store.js';
+import { openConsole, openEdit, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
 import { legendOf } from './wall.js';
 import { MaxQ, Propellant } from './WallView.js';
 import { Row, useValue } from './Row.js';
@@ -49,11 +49,10 @@ import { rowText as folderRowText } from './projectFolderModel.js';
 import { DOCKING_ROW, takeRulesTarget } from './rulesTarget.js';
 import { RuntimeSettingsBlock } from './RuntimeSettings.js';
 import { summary as runtimeSummary } from './runtimeSettingsModel.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './rules.css';
 import { NativeSelect } from '@/ui/native-select.js';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import { Button } from '@/ui/button.js';
 
 /** The checklist's marks, shared by every place that shows or resets it in this tab. */
@@ -291,9 +290,7 @@ export function FlightRules(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rules-title">
           FLIGHT RULES
         </h1>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} className="size-3.5" aria-hidden="true" /> Back to the room
-        </Button>
+        <BackToRoom />
       </header>
       <nav className="lay-group-nav" aria-label="Groups of settings">
         {GROUPS.map(([id, title]) => (
@@ -394,8 +391,8 @@ function Notifications(): ReactElement {
 
 const STEP_TEXT: Record<Step['id'], { title: string; detail: string }> = {
   flight: { title: 'Staff FLIGHT', detail: 'FLIGHT is created at the first start. It is staffed once it is up and ready: answer a startup question, or sign in, in its terminal if it asks.' },
-  brief: { title: 'Brief FLIGHT', detail: 'Type what you want done in the box under the room. The answer shows in FLIGHT\u2019s console.' },
-  propellant: { title: 'Set a Propellant limit', detail: 'A token budget for the room. Over it, Redline stops the agents.' },
+  brief: { title: 'Brief FLIGHT', detail: 'Type what you want done in the Brief box at the top of the room (\u2318B or Ctrl+B goes there). The answer shows in FLIGHT\u2019s console.' },
+  propellant: { title: 'Set a Propellant limit', detail: 'A token budget for the room. Over it, Redline (the circuit breaker) stops the agents.' },
   livery: { title: 'Pick a livery', detail: 'The look every device shows.' },
   note: { title: 'Read the security note', detail: '' },
 };
@@ -418,16 +415,17 @@ export function Commissioning(): ReactElement | null {
   const open = asked ?? !(phone && steps[0]?.done === true);
   const action: Record<Step['id'], ReactElement | null> = {
     flight: boss === undefined ? null : (
-      <Button type="button" onClick={() => openConsole(boss.name)}>
+      <Button type="button" data-kind="plain" onClick={() => openConsole(boss.name)}>
         Open FLIGHT
       </Button>
     ),
     brief: (
       <Button
         type="button"
+        data-kind="plain"
         onClick={() => {
-          // the box is in the room on a desk and at the foot of the loop on a phone (its field has the class `brief-input`)
-          (phone ? showLoop : showRoom)();
+          // the box is at the top of the room, on a desk and on a phone (its field has the class `brief-input`)
+          showRoom();
           requestAnimationFrame(() => document.querySelector<HTMLElement>('.brief-input')?.focus());
         }}
       >
@@ -435,13 +433,14 @@ export function Commissioning(): ReactElement | null {
       </Button>
     ),
     propellant: (
-      <Button type="button" aria-label="Flight Rules, to set the Propellant limit" onClick={showRules}>
+      <Button type="button" data-kind="plain" aria-label="Flight Rules, to set the Propellant limit" onClick={showRules}>
         Flight Rules
       </Button>
     ),
     livery: (
       <Button
         type="button"
+        data-kind="plain"
         onClick={() => {
           addMark('livery');
           showLivery();
@@ -459,17 +458,17 @@ export function Commissioning(): ReactElement | null {
           COMMISSIONING
         </h2>
         <span className="hint">{`${steps.filter((s) => s.done).length} of ${steps.length} done`}</span>
-        <Button asChild><a data-kind="quiet" href={GLOSSARY_URL} target="_blank" rel="noreferrer noopener">
+        <Button asChild><a data-kind="plain" href={GLOSSARY_URL} target="_blank" rel="noreferrer noopener">
           What do these words mean?
         </a></Button>
         {phone && (
-          <Button type="button" data-kind="quiet" aria-expanded={open} onClick={() => setAsked(!open)}>
+          <Button type="button" data-kind="plain" aria-expanded={open} onClick={() => setAsked(!open)}>
             {open ? 'Hide the steps' : 'Show the steps'}
           </Button>
         )}
         <Button
           type="button"
-          data-kind="quiet"
+          data-kind="plain"
           onClick={() => {
             addMark('away');
             // the checklist and this key are gone: the keyboard goes to the first console of the room, not to the body of the page
@@ -490,7 +489,7 @@ export function Commissioning(): ReactElement | null {
               </h3>
               {step.id === 'note' ? (
                 <details className="commission-note" onToggle={(e) => e.currentTarget.open && addMark('note')}>
-                  <Button asChild><summary data-kind="quiet">
+                  <Button asChild><summary data-kind="plain">
                     Show the note
                   </summary></Button>
                   <p>The address with #token= is the password of this room, and the server runs shells as you. Keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
@@ -505,7 +504,7 @@ export function Commissioning(): ReactElement | null {
         ))}
       </ol>
       <p className="commission-extra" hidden={!open}>
-        <Button asChild><a data-kind="quiet" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+        <Button asChild><a data-kind="plain" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
           Read the docs
         </a></Button>
       </p>

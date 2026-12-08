@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GLOSSARY_URL } from '../src/client/wording.js';
+import { goesToLogin } from '../src/client/base.js';
 
 const read = (file: string): string => readFileSync(file, 'utf8');
 
@@ -37,6 +38,20 @@ describe('the address of the first setup, after the setup', () => {
   });
 });
 
+describe('a tab that is not signed in', () => {
+  it('goes to the login by itself, but not again within a minute (a login that sends it back is not a loop), and is not a red NO-GO', () => {
+    expect(goesToLogin(null, 1_000_000)).toBe(true);
+    expect(goesToLogin('999000', 1_000_000)).toBe(false);
+    expect(goesToLogin('900000', 1_000_000)).toBe(true);
+    expect(goesToLogin('junk', 1_000_000)).toBe(true);
+    const app = read('src/client/App.tsx');
+    const unauthorized = app.slice(app.indexOf('function Unauthorized'), app.indexOf('function Standby'));
+    expect(unauthorized).toContain('location.replace(LOGIN_PATH)');
+    expect(unauthorized).not.toContain('NO-GO');
+    expect(unauthorized).not.toContain('data-tone="nogo"');
+  });
+});
+
 describe('the glossary', () => {
   it('is linked from the Commissioning card, to the docs page of the words', () => {
     expect(GLOSSARY_URL).toBe('https://gonogo.ulm0.com/guide/glossary');
@@ -60,7 +75,7 @@ describe('the Commissioning card, as a newcomer meets it', () => {
   });
 
   it('has the security note and the docs as keys, not as bare text', () => {
-    expect(rules).toMatch(/<Button asChild><summary data-kind="quiet">\s*Show the note\s*<\/summary>/);
-    expect(rules).toMatch(/<Button asChild><a data-kind="quiet" href=\{DOCS_URL\}[^>]*>\s*Read the docs\s*<\/a>/);
+    expect(rules).toMatch(/<Button asChild><summary data-kind="plain">\s*Show the note\s*<\/summary>/);
+    expect(rules).toMatch(/<Button asChild><a data-kind="plain" href=\{DOCS_URL\}[^>]*>\s*Read the docs\s*<\/a>/);
   });
 });

@@ -21,6 +21,25 @@ export const bannerTone = (list: readonly ExposureFindingView[]): 'nogo' | 'ambe
 
 export const bannerTitle = (count: number): string => (count === 1 ? 'One thing to look at in this setup' : `${count} things to look at in this setup`);
 
+/** The findings this browser has shown in full once (a list of ids): a note seen before is folded to one line, not shown on every view. */
+export const EXPOSURE_SEEN_KEY = 'gonogo.exposure-seen';
+const SEEN_MAX = 50;
+
+export function readSeen(text: string | null): Set<string> {
+  try {
+    const value: unknown = text === null ? [] : JSON.parse(text);
+    return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** The ids to keep: the ones seen before and the ones shown now, the newest last, at most SEEN_MAX. */
+export const seenText = (seen: ReadonlySet<string>, shown: readonly ExposureFindingView[]): string => JSON.stringify([...new Set([...seen, ...shown.map((f) => f.id)])].slice(-SEEN_MAX));
+
+/** One line instead of the banner: only notes are left, and this browser has shown each of them in full before. */
+export const folded = (list: readonly ExposureFindingView[], seen: ReadonlySet<string>): boolean => list.length > 0 && list.every((f) => f.severity === 'info' && seen.has(f.id));
+
 /** Any write of this page may change what is open in the setup: the banner reads its list again. */
 export const EXPOSURE_REFRESH = 'gonogo:exposure-refresh';
 

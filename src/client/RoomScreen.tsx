@@ -1,4 +1,4 @@
-/** The room view: the status strip, then the consoles and the selected console's terminal; or, expanded, the terminal with a rail of names. */
+/** The room view: the status strip, then the Brief box, the consoles and the selected console's terminal; or, expanded, the terminal with a rail of names. */
 import type { ReactElement } from 'react';
 import { Commissioning } from './Rules.js';
 import { TerminalBar } from './TerminalBar.js';
@@ -41,6 +41,7 @@ export function RoomScreen({ phone }: { phone: boolean }): ReactElement {
       <main className="room room-phone lay-room" data-phone="true">
         <StatusStrip phone />
         <NeedsYou room />
+        <YourConsole />
         <Commissioning />
         <Consoles phone />
         <PhoneTerminal />
@@ -55,9 +56,10 @@ export function RoomScreen({ phone }: { phone: boolean }): ReactElement {
           <ConsoleRail />
         ) : (
           <div className="room-main">
+            {/* the room's first verb first: briefing FLIGHT is above the fold, over the checklist and the consoles */}
+            <YourConsole />
             <Commissioning />
             <Consoles phone={false} />
-            <YourConsole />
             <NeedsYou room />
           </div>
         )}

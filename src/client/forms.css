@@ -92,7 +92,7 @@
   margin-left: auto;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
 }
 
 /* ---- the position matrix ---- */
@@ -126,7 +126,7 @@
   border-radius: 5px;
   background: var(--well);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.45;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -139,7 +139,7 @@
 }
 
 .staff-pos-tag {
-  font-size: 9.5px;
+  font-size: 10.5px;
 }
 
 .staff-wide-row {
@@ -619,7 +619,7 @@
     min-height: 0;
     padding: 2px 5px;
     overflow: hidden;
-    font-size: 9.5px;
+    font-size: 10.5px;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -646,12 +646,12 @@
   }
 
   .staff .tile.staff-wide .tile-legend {
-    font-size: 10px;
+    font-size: 10.5px;
   }
 
   .staff .tile.staff-wide .tile-sub {
     overflow: hidden;
-    font-size: 9.5px;
+    font-size: 10.5px;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -700,7 +700,7 @@
   }
 
   .staff-mode .tile-legend {
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: 0.04em;
   }
 

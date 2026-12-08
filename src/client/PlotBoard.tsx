@@ -11,7 +11,8 @@ import type { BoardView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { boardMode, conflictText, countText, tidy, writtenText } from './board.js';
 import { useRefresh } from './refresh.js';
-import { showRoom, useStore } from './store.js';
+import { useStore } from './store.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './records.css';
 import { Textarea } from '@/ui/textarea.js';
@@ -83,9 +84,7 @@ export function PlotBoard(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
           PLOT BOARD
         </h1>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       <p className="rec-lead">The one current plan of the room. Every agent can read it; only FLIGHT, the boss, and you can write it. It is not the Flight Plan (tasks) or the Mission Log (what agents learned).</p>
       <form

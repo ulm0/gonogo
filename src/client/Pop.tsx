@@ -11,7 +11,9 @@ interface Props {
   name?: string;
   /** The name of the panel it opens, when that is not the key's name. */
   dialog?: string;
-  kind?: 'quiet' | 'primary';
+  kind?: 'quiet' | 'primary' | 'plain' | 'readout';
+  /** Words for a pointer's hover (and the key's description): the plain meaning of a codename. */
+  title?: string;
   /** The panel opens above the key (the bottom bar of a phone). */
   up?: boolean;
   /** The panel's edge: its left edge at the key's left edge, or its right edge at the key's right. */
@@ -20,13 +22,13 @@ interface Props {
   children: (close: () => void) => ReactNode;
 }
 
-export function Pop({ label, name, dialog, kind = 'quiet', up = false, align = 'start', className = '', children }: Props): ReactElement {
+export function Pop({ label, name, dialog, kind = 'quiet', title, up = false, align = 'start', className = '', children }: Props): ReactElement {
   const [open, setOpen] = useState(false);
   return (
     <span className={`lay-anchor ${className}`.trim()}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button data-kind={kind} aria-label={name}>
+          <Button data-kind={kind} aria-label={name} title={title}>
             {label}
           </Button>
         </PopoverTrigger>

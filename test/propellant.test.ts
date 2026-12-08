@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseMoney, parseTokens, tokenText } from '../src/shared/fuel.js';
 import { createPropellant, lineUsage, parseLimits, parsePropellantRequest, reportedUsage } from '../src/server/propellant.js';
 import type { Propellant } from '../src/server/propellant.js';
-import { budgetLevel, fuelLevel, withBudget, withLimit } from '../src/client/wall.js';
+import { budgetLevel, fuelLevel, fuelValue, withBudget, withLimit } from '../src/client/wall.js';
 import type { Logger } from '../src/shared/protocol.js';
 
 const quiet: Logger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, child: () => quiet } as unknown as Logger;
@@ -206,6 +206,11 @@ describe('token amounts', () => {
     expect(fuelLevel({ ...gauge, used: { ...gauge.used, '5h': 10 } }, '5h')).toBe('ok');
     expect(withLimit({ '5h': 1 }, 'day', 5)).toEqual({ '5h': 1, day: 5 });
     expect(withLimit({ '5h': 1, day: 5 }, 'day', null)).toEqual({ '5h': 1 });
+  });
+
+  it('gives the status strip a value: the fullest window with a limit, else today\'s tokens', () => {
+    expect(fuelValue({ used: { '5h': 80, day: 50, week: 10, month: 10 }, limits: { '5h': 100, day: 200 } })).toBe('80%');
+    expect(fuelValue({ used: { '5h': 0, day: 12_000, week: 0, month: 0 }, limits: {} })).toBe(`${tokenText(12_000)} today`);
   });
 });
 

@@ -64,5 +64,20 @@ export function plainActivityNote(note: string): string {
   return note;
 }
 
+/**
+ * The plain words of a codename, for the title of the key or chip that shows it (a pointer's hover, and the description a screen reader
+ * reads after the name). The glossary below has the long form.
+ */
+export const GLOSS = {
+  maxq: 'Max Q: the most Claude agents that may work at the same time',
+  poll: 'T-minus poll: the agents vote go or no-go before you go ahead',
+  propellant: 'Propellant: the token budget of the room and its agents',
+  redline: 'Redline: the circuit breaker that stops an agent (a loop, an error storm, a Propellant limit)',
+  relief: 'Relief: FLIGHT asks to hire an agent; your GO hires it',
+  reflect: 'Reflect: asks the agent to condense its memory file',
+  massBudget: 'Mass budget: the size of this agent’s memory file',
+  staticFire: 'Static fire: the tester agents try to break what you name, before it ships',
+} as const;
+
 /** The glossary of the words the first screens use (room, console, FLIGHT, brief, Downlink); a page of the docs. */
 export const GLOSSARY_URL = `${DOCS_URL}guide/glossary`;
