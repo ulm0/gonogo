@@ -26,7 +26,7 @@ What the page's [notifications](./notifications.md) show, computed on the server
 
 A burst from one sender is one notification. **Text is generic by default** ("1 new message", "An agent needs you"), since the lock screen and your phone vendor's push service carry it. A device can opt to show **sender and the first 80 characters** (cleaned like page notifications).
 
-**A push never asks for a password or links elsewhere; one that does is not from gonogo.** **You cannot approve from the notification** (no buttons). A tap opens the app at the ask (Comms INBOX for a message, the room otherwise); a dangerous approval still goes through the login's step-up.
+**A push never asks for a password or links elsewhere; one that does is not from gonogo.** **You cannot approve from the notification** (no buttons). A tap opens the app at the ask (Comms on DOWNLINK · INBOX for a message, the room otherwise); a dangerous approval still goes through the login's step-up.
 
 ## Limits
 

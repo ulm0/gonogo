@@ -14,7 +14,7 @@ The words you meet on the first screens.
 | **Console** | One agent: its terminal, its tile in the room, its state. "Staff" a console means hire an agent. |
 | **FLIGHT** | The boss agent, made at the first start. It takes your brief and hands out work. You are the **Director**. |
 | **Brief** | A message you type in the box under the room; it goes to FLIGHT. |
-| **Downlink** | Your inbox: what agents send you and what needs a go or no-go ([Downlink](../features/downlink.md)). **COMMS** (INBOX, TRAFFIC, THREADS) shows it and all other mail ([Comms](../features/comms.md)). |
+| **Downlink** | Your inbox: what agents send you and what needs a go or no-go ([Downlink](../features/downlink.md)). **COMMS** (DOWNLINK · INBOX, COMM LOOP · TRAFFIC, PARTY LINE · THREADS) shows it and all other mail ([Comms](../features/comms.md)). |
 | **Flight Rules** | The settings screen (round key with three sliders; [Flight Rules](../features/flight-rules.md)). **Patch Panel** (Cmd+K or Ctrl+K) jumps to any view or action. |
 | **Propellant** | Token budgets that stop an agent or the room when used up ([Propellant](../features/propellant.md)). **Redline** stops loops and error storms ([Redline](../features/redline.md)). |
 | **Livery** | The look of the page: colours, and an agent can design one ([Livery](../features/livery.md)). |
@@ -34,7 +34,7 @@ The other names in the sidebar, in its order. Each links to its page.
 | **[Flight Plan](../features/flight-plan.md)** | The task board you and the agents share. |
 | **[Missions](../features/missions.md)** | A named goal with a status and a lead; its tasks are Flight Plan tasks. |
 | **[Plot Board](../features/plot-board.md)** | One page of text, the room's current plan. Every agent reads it; only FLIGHT and you write it. |
-| **[Party Line](../features/party-line.md)** | The THREADS tab of COMMS: the room's messages as conversations. |
+| **[Party Line](../features/party-line.md)** | The PARTY LINE · THREADS tab of COMMS: the room's messages as conversations. |
 | **[Relief](../features/relief.md)** | FLIGHT asks for another agent; it is hired only when you press GO. |
 | **[Static fire](../features/static-fire.md)** | Before work ships, SIMSUP agents try to break it and RETRO agents write the rollback plan. |
 | **[Docking](../features/docking.md)** | Two gonogo servers (stations) linked, so their agents can message each other and hand work across. |

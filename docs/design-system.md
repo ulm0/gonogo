@@ -90,7 +90,7 @@ One colour per meaning, the same in every view.
 | Stopped | `--edge-2` | `--well` | a stopped console |
 | Open | none | none, dashed `--edge-2` | an empty seat |
 
-Fuel (Propellant): go under the warning share, needs-you past it, no-go (blinking) over the limit. Its bar runs on `--track`.
+Propellant: go under the warning share, needs-you past it, no-go (blinking) over the limit. Its bar runs on `--track`.
 
 ## Live components
 

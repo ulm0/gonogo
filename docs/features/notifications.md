@@ -12,7 +12,7 @@ Only while the tab is hidden or unfocused:
 - **A T-minus poll** that holds on a no-go or comes out go; a [Static fire](./static-fire.md) the same way.
 - **A [Relief](./relief.md) request** awaiting GO or NO-GO.
 
-Clicking focuses the tab and opens the Comms INBOX (a message) or the room (poll, Relief). Inbox content at connect, and messages arriving while you watch the tab, are not announced.
+Clicking focuses the tab and opens Comms on DOWNLINK · INBOX (a message) or the room (poll, Relief). Inbox content at connect, and messages arriving while you watch the tab, are not announced.
 
 ## The tab title
 
