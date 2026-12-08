@@ -1,5 +1,6 @@
 import type { ActivityItem, AgentView, Budget, CostGauge, FuelGauge, FuelLimits, FuelWindow, GovernorView, Mission as MissionRecord, PollView } from '../shared/protocol.js';
-import { HISTORY_WINDOW_MS, MAX_AGENTS, providerInfo, STATIC_FIRE_POSITIONS } from '../shared/protocol.js';
+import { FUEL_WINDOWS, HISTORY_WINDOW_MS, MAX_AGENTS, providerInfo, STATIC_FIRE_POSITIONS } from '../shared/protocol.js';
+import { tokenText } from '../shared/fuel.js';
 
 // Pure logic of the wall (mission, sequence, T-minus, Max Q), kept out of Wall.tsx so that it can be tested without a DOM.
 
@@ -240,6 +241,12 @@ export function budgetLevel(cost: CostGauge, window: FuelWindow): FuelLevel {
   if (budget === undefined) return 'none';
   const used = cost.usd[window];
   return used >= budget ? 'over' : used >= budget * WARN_AT ? 'warn' : 'ok';
+}
+
+/** The value of the room's Propellant in a few letters, for its key on the status strip: the fullest window that has a limit, else today's use. */
+export function fuelValue(gauge: FuelGauge): string {
+  const shares = FUEL_WINDOWS.flatMap((w) => (gauge.limits[w] === undefined || gauge.limits[w] <= 0 ? [] : [gauge.used[w] / gauge.limits[w]]));
+  return shares.length === 0 ? `${tokenText(gauge.used.day)} today` : `${Math.floor(Math.max(...shares) * 100)}%`;
 }
 
 /** The budget with this window set to `usd`, or removed for null. */

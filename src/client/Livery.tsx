@@ -12,8 +12,9 @@ import { recipients } from './launch.js';
 import { askedText, briefProblem, SWATCH_TOKENS, sourceText } from './look.js';
 import { legendOf } from './loop.js';
 import { useAgentList } from './RoomView.js';
-import { showRoom, useStore } from './store.js';
+import { useStore } from './store.js';
 import { useRun } from './WallView.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './livery.css';
 import { Textarea } from '@/ui/textarea.js';
@@ -62,21 +63,22 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
         )}
       </div>
       <div className="liv-actions">
-        <Button
-          type="button"
-          data-kind={current ? undefined : 'primary'}
-          aria-label={`Apply ${entry.name}`}
-          aria-disabled={busy || current || undefined}
-          onClick={() => {
-            if (current) return;
-            run(async () => {
-              await api.selectLivery(entry.slug);
-              onNotice(`${entry.name} applied.`);
-            });
-          }}
-        >
-          Apply
-        </Button>
+        {/* the one in use says so with its chip and has no Apply; the others are ordinary keys, none of them primary */}
+        {!current && (
+          <Button
+            type="button"
+            aria-label={`Apply ${entry.name}`}
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              run(async () => {
+                await api.selectLivery(entry.slug);
+                onNotice(`${entry.name} applied.`);
+              });
+            }}
+          >
+            Apply
+          </Button>
+        )}
         {!entry.builtin &&
           (confirming ? (
             <div className="liv-confirm flood" data-tone="nogo" role="group" aria-label={`Delete ${entry.name}?`}>
@@ -206,9 +208,7 @@ export function Livery(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title liv-title">
           LIVERY
         </h1>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       <p className="hint">The look of gonogo. It is kept on the server, so every device that opens this room shows the one you apply.</p>
       <ul className="liv-list" aria-label="Liveries">

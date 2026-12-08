@@ -1912,7 +1912,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       browserToken: home.browserToken,
       home: home.dir,
       alert: (text) => tell('redline', text.slice(0, 300)),
-      notice: (text) => downlink.post('redline', text.slice(0, 300)),
+      notice: (text) => downlink.post('notice', text.slice(0, 300)),
       stop,
       release,
     };

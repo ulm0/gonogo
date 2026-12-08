@@ -48,8 +48,9 @@ import { LayoutPop } from './LayoutPop.js';
 import { useRoomPrefs } from './roomPrefs.js';
 import { TerminalBar } from './TerminalBar.js';
 import { legendOf, sinceText } from './wall.js';
-import { stoppedCardDetail } from './wording.js';
+import { GLOSS, stoppedCardDetail } from './wording.js';
 import { AgentTelemetry } from './TelemetryPanel.js';
+import { BackToRoom } from './BackToRoom.js';
 import { Checkbox } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
 import { Badge } from '@/ui/badge.js';
@@ -118,7 +119,7 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
       >
         <span className="tile-head">
           <Led kind="open" />
-          <span className="tile-legend">{open ? cell.position.callSign : 'SPARE'}</span>
+          <span className="tile-legend" title={open ? cell.position.title : undefined}>{open ? cell.position.callSign : 'SPARE'}</span>
           <span className="tile-num" aria-hidden="true">
             {cellNumber(cell.n)}
           </span>
@@ -148,7 +149,7 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
     >
       <span className="tile-head">
         <Led kind={tileKind(agent)} />
-        <span className="tile-legend">{cell.seated && position !== null ? position.callSign : agent.name.toUpperCase()}</span>
+        <span className="tile-legend" title={cell.seated && position !== null ? position.title : undefined}>{cell.seated && position !== null ? position.callSign : agent.name.toUpperCase()}</span>
         <span className="tile-num" aria-hidden="true">
           {cellNumber(cell.n)}
         </span>
@@ -325,7 +326,7 @@ export function YourConsole(): ReactElement {
   const list = useAgentList();
   const boss = list.find((a) => a.boss) ?? null;
   return (
-    <section className="your-console" aria-label="Your console">
+    <section className="your-console" id="brief" aria-label="Your console">
       <Brief boss={boss} />
     </section>
   );
@@ -333,47 +334,75 @@ export function YourConsole(): ReactElement {
 
 /* ---- the selected console ---- */
 
-/** The row of actions of a console. START is a button of the foot of a stopped console, not of this row. */
-function Actions({ agent, onRemove, removeRef, locked, run }: { agent: AgentView; onRemove(): void; removeRef: RefObject<HTMLButtonElement | null>; locked: boolean; run(action: () => Promise<unknown>): void }): ReactElement {
+/**
+ * The row of actions of a console: what only opens something first, flat; then, apart, what changes the console, as keys, the two that end
+ * its work last and in red (Stop and Remove ask first). START is a button of the foot of a stopped console, not of this row.
+ */
+function Actions({ agent, onRemove, removeRef, onStop, stopRef, locked, run }: { agent: AgentView; onRemove(): void; removeRef: RefObject<HTMLButtonElement | null>; onStop(): void; stopRef: RefObject<HTMLButtonElement | null>; locked: boolean; run(action: () => Promise<unknown>): void }): ReactElement {
   const mode = consoleMode(agent);
   const hangarOn = useFeature('hangar');
   const recorderOn = useFeature('recorder');
   return (
     <div className="panel-actions">
-      {holdable(agent) && (
-        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.hold(agent.name))}>
-          Hold
-        </Button>
-      )}
-      {mode !== 'stopped' && (
-        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
-          Restart
-        </Button>
-      )}
-      {mode !== 'stopped' && mode !== 'starting' && (
-        <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
-          Stop
-        </Button>
-      )}
-      <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && openEdit(agent.name)}>
+      <Button type="button" data-kind="plain" aria-disabled={locked || undefined} onClick={() => !locked && openEdit(agent.name)}>
         Edit
       </Button>
       {hangarOn && (
-        <Button type="button" data-kind="quiet" onClick={() => openHangar(agent.name)}>
+        <Button type="button" data-kind="plain" onClick={() => openHangar(agent.name)}>
           Open files
         </Button>
       )}
       {recorderOn && (
-        <Button type="button" data-kind="quiet" onClick={() => openRecorder(agent.name)}>
+        <Button type="button" data-kind="plain" onClick={() => openRecorder(agent.name)}>
           Open git
         </Button>
       )}
-      {!agent.boss && (
-        <Button type="button" data-kind="danger" ref={removeRef} aria-disabled={locked || undefined} onClick={() => !locked && onRemove()}>
-          Remove
-        </Button>
-      )}
+      <span className="panel-actions-run">
+        {holdable(agent) && (
+          <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.hold(agent.name))}>
+            Hold
+          </Button>
+        )}
+        {mode !== 'stopped' && (
+          <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
+            Restart
+          </Button>
+        )}
+        {mode !== 'stopped' && mode !== 'starting' && (
+          <Button type="button" data-kind="danger" ref={stopRef} aria-disabled={locked || undefined} onClick={() => !locked && onStop()}>
+            Stop
+          </Button>
+        )}
+        {!agent.boss && (
+          <Button type="button" data-kind="danger" ref={removeRef} aria-disabled={locked || undefined} onClick={() => !locked && onRemove()}>
+            Remove
+          </Button>
+        )}
+      </span>
     </div>
+  );
+}
+
+/** Stop asks first, in place: the console ends its session, and mail to it comes back until it starts again. */
+function StopConfirm({ agent, legend, onKeep, onStop, busy }: { agent: AgentView; legend: string; onKeep(): void; onStop(): void; busy: boolean }): ReactElement {
+  return (
+    <section className="flood remove" data-tone="nogo" role="alertdialog" aria-label={`Stop ${legend}`} aria-describedby={`stop-${agent.name}`}>
+      <h3 className="disp">STOP {legend}?</h3>
+      <p id={`stop-${agent.name}`}>
+        {agent.provider === 'custom'
+          ? 'The command ends. Start runs it again.'
+          : `Its session ends now. Mail to a stopped console comes back to you undelivered; Start ${resumesSession(agent.provider) ? 'picks up its last session' : 'opens a new session'}.`}
+      </p>
+      <div className="remove-buttons">
+        {/* autoFocus: the safe answer has the keyboard. */}
+        <Button type="button" data-size="big" autoFocus onClick={onKeep}>
+          KEEP {legend} RUNNING
+        </Button>
+        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={onStop}>
+          STOP
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -528,15 +557,16 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
   const now = useNow();
   const activity = useStore((s) => s.activity);
   const { busy, error, run } = useRun();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<'remove' | 'stop' | null>(null);
   const removeRef = useRef<HTMLButtonElement | null>(null);
+  const stopRef = useRef<HTMLButtonElement | null>(null);
   const mode = consoleMode(agent);
   const flooded = mode === 'ask' || mode === 'needs';
   const locked = busy || agent.transition !== null;
   const details = panelDetails(agent);
   const keep = (): void => {
-    setConfirming(false);
-    removeRef.current?.focus();
+    (confirming === 'stop' ? stopRef : removeRef).current?.focus();
+    setConfirming(null);
   };
   return (
     <aside className="panel module" aria-label="Selected console" data-mode={mode}>
@@ -552,7 +582,7 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
           <span className="panel-sub">{consoleSubtitle(agent, position)}</span>
           <DetailChips agent={agent} />
         </div>
-        <Actions agent={agent} onRemove={() => setConfirming(true)} removeRef={removeRef} locked={locked} run={run} />
+        <Actions agent={agent} onRemove={() => setConfirming('remove')} removeRef={removeRef} onStop={() => setConfirming('stop')} stopRef={stopRef} locked={locked} run={run} />
       </header>
       {error !== null && (
         <p className="error panel-error" role="alert">
@@ -564,7 +594,7 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
       <WorktreeLine agent={agent} />
       <SubagentsLine agent={agent} />
       {massOn && <MassBudget agent={agent} />}
-      {confirming && (
+      {confirming === 'remove' && (
         <Remove
           agent={agent}
           legend={legend}
@@ -572,7 +602,19 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
           onKeep={keep}
           onRemove={(deleteWorktree) => {
             run(() => api.remove(agent.name, deleteWorktree));
-            setConfirming(false);
+            setConfirming(null);
+          }}
+        />
+      )}
+      {confirming === 'stop' && (
+        <StopConfirm
+          agent={agent}
+          legend={legend}
+          busy={busy}
+          onKeep={keep}
+          onStop={() => {
+            run(() => api.stopAgent(agent.name));
+            setConfirming(null);
           }}
         />
       )}
@@ -581,7 +623,7 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
       <Foot agent={agent} run={run} locked={locked} />
       {reportsSpend(agent.provider) && (
         <details className="panel-fuel">
-          <summary className="label">PROPELLANT</summary>
+          <summary className="label" title={GLOSS.propellant}>PROPELLANT</summary>
           <AgentFuel name={agent.name} />
         </details>
       )}
@@ -625,9 +667,7 @@ function PhoneGo({ agent, legend, n, onTerminal }: { agent: AgentView; legend: s
   return (
     <div className="phone-go">
       <header className="phone-go-head">
-        <Button type="button" className="phone-back" data-kind="quiet" onClick={closeConsole}>
-          ‹ Room
-        </Button>
+        <BackToRoom className="phone-back" onClick={closeConsole} />
         <span className="label">{`WAITING ${sinceText(now - agent.stateSince)}`}</span>
       </header>
       <section className="phone-go-card module" aria-label={`${legend} asks for a go`}>
@@ -677,9 +717,10 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
   const { busy, error, run } = useRun();
   const [terminalFor, setTerminalFor] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<'remove' | 'stop' | null>(null);
   const [text, setText] = useState('');
   const removeRef = useRef<HTMLButtonElement | null>(null);
+  const stopRef = useRef<HTMLButtonElement | null>(null);
   const promptKey = `${agent.name}:${agent.stateSince}`;
   const live = agent.state !== 'stopped';
   const locked = busy || agent.transition !== null;
@@ -695,9 +736,7 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
   return (
     <div className="phone-console" data-mode={consoleMode(agent)}>
       <header className="phone-head">
-        <Button type="button" className="phone-back" data-kind="quiet" onClick={closeConsole}>
-          ‹ Room
-        </Button>
+        <BackToRoom className="phone-back" onClick={closeConsole} />
         <Led kind={tileKind(agent)} />
         <h1 className="phone-legend">{legend}</h1>
         <Badge data-tone={chipTone(agent.state, false)}>
@@ -714,25 +753,40 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
           {more ? 'Less' : 'More'}
         </Button>
       </div>
-      {more && <Actions agent={agent} onRemove={() => setConfirming(true)} removeRef={removeRef} locked={locked} run={run} />}
+      {more && <Actions agent={agent} onRemove={() => setConfirming('remove')} removeRef={removeRef} onStop={() => setConfirming('stop')} stopRef={stopRef} locked={locked} run={run} />}
       {more && massOn && <MassBudget agent={agent} />}
       {error !== null && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {confirming && (
+      {confirming === 'remove' && (
         <Remove
           agent={agent}
           legend={legend}
           busy={busy}
           onKeep={() => {
-            setConfirming(false);
+            setConfirming(null);
             removeRef.current?.focus();
           }}
           onRemove={(deleteWorktree) => {
             run(() => api.remove(agent.name, deleteWorktree).then(closeConsole));
-            setConfirming(false);
+            setConfirming(null);
+          }}
+        />
+      )}
+      {confirming === 'stop' && (
+        <StopConfirm
+          agent={agent}
+          legend={legend}
+          busy={busy}
+          onKeep={() => {
+            setConfirming(null);
+            stopRef.current?.focus();
+          }}
+          onStop={() => {
+            run(() => api.stopAgent(agent.name));
+            setConfirming(null);
           }}
         />
       )}
@@ -791,7 +845,7 @@ function OpenSeats({ cells, phone }: { cells: Cell[]; phone: boolean }): ReactEl
     <div className="lay-open-seats" role="group" aria-label="Open seats">
       <span className="hint">{cells.length} open {cells.length === 1 ? 'seat' : 'seats'}</span>
       {shown.map((cell) => (cell.type === 'open' ? (
-        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Staff a console: ${cell.position.callSign}, ${cell.position.title}`} onClick={() => openHire(cell.position.id)}>
+        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Staff a console: ${cell.position.callSign}, ${cell.position.title}`} title={cell.position.title} onClick={() => openHire(cell.position.id)}>
           {cell.position.callSign}
         </Button>
       ) : null))}

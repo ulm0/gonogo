@@ -210,7 +210,7 @@
 
 .tile-state {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-2);
@@ -258,8 +258,8 @@
 
 .tile[aria-pressed='true'],
 .tile[data-selected='true'] {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
+  /* chosen: a ring in the working colour against the edge, not the focus outline (that one stands 2px off, in --text) */
+  box-shadow: 0 0 0 2px var(--work);
 }
 
 /* ---- the console tile: the room's .tile with a head (LED, call sign, cell number), a small LCD with two lines and a foot ---- */
@@ -278,7 +278,7 @@
   margin-left: auto;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
 }
 
 .tile-lcd {
@@ -291,7 +291,7 @@
   background: var(--well);
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.45;
 }
 
@@ -450,5 +450,11 @@
 @media (forced-colors: active) {
   .icon {
     background-color: CanvasText;
+  }
+
+  /* a shadow is not drawn in forced colours: the chosen tile takes a border of the system's highlight */
+  .tile[aria-pressed='true'],
+  .tile[data-selected='true'] {
+    border-color: Highlight;
   }
 }

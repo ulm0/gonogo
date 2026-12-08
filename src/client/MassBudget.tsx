@@ -9,6 +9,7 @@ import type { AgentView, MemoryView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { askedText, canAsk, hasBudget, overText, resultText, sizeLine } from './mass.js';
 import { useNow } from './store.js';
+import { GLOSS } from './wording.js';
 import { useRun } from './WallView.js';
 import './mass.css';
 import { Button } from '@/ui/button.js';
@@ -44,13 +45,14 @@ export function MassBudget({ agent }: { agent: AgentView }): ReactElement | null
   return (
     <section className="mass" aria-label="Memory file of this console">
       <div className="mass-row">
-        <h3 className="label">MASS BUDGET</h3>
+        <h3 className="label" title={GLOSS.massBudget}>MASS BUDGET · MEMORY</h3>
         <p className="mass-size">
           <code>memory.md</code> {view === null ? (problem === null ? 'reading…' : 'unknown') : sizeLine(view)}
         </p>
         <Button
           type="button"
           data-kind="quiet"
+          title={GLOSS.reflect}
           aria-disabled={busy || !asking || view === null || !view.exists || undefined}
           onClick={() => {
             if (busy || !asking || view === null || !view.exists) return;

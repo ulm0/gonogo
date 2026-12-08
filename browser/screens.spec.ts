@@ -256,7 +256,7 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   }, true);
   await view(page, group, 'docking 2: a verified go in the traffic', async () => {
     await open(page, 'Comms');
-    await page.getByRole('tab', { name: /^TRAFFIC/ }).click({ timeout: 3000 });
+    await page.getByRole('tab', { name: /TRAFFIC/ }).click({ timeout: 3000 });
     await page.getByText('verified go', { exact: true }).first().waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: a verified go, opened', () => page.getByRole('button', { name: /Merge #12/ }).first().click({ timeout: 3000 }), true);

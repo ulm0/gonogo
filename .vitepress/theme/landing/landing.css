@@ -98,13 +98,6 @@
   }
 }
 
-/* What the name means, in the pitch. */
-.lp .lp-pitch dfn {
-  font-style: normal;
-  font-family: var(--font-mono);
-  color: var(--text);
-}
-
 .lp-h1 {
   margin: 8px 0 16px;
   font-size: clamp(36px, 6vw, 60px);
@@ -145,6 +138,11 @@
 .lp-install .btn {
   min-height: 36px;
   padding: 0 12px;
+}
+
+/* After the install lines: where the Docker line goes next (a credential and the compose file). */
+.lp-docker {
+  margin-top: 12px;
 }
 
 .lp-status {

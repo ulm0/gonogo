@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
 import { dismissExposure, exposureFindings } from '../src/client/api.js';
-import { BANNER_ROWS, bannerFindings, bannerTitle, bannerTone } from '../src/client/exposureModel.js';
+import { BANNER_ROWS, bannerFindings, bannerTitle, bannerTone, folded, readSeen, seenText } from '../src/client/exposureModel.js';
 import { ExposureBanner } from '../src/client/ExposureBanner.js';
 import type { ExposureFindingView } from '../src/shared/protocol.js';
 
@@ -22,6 +22,19 @@ describe('what the banner lists', () => {
     expect(bannerTone([f('a'), f('b', 'info')])).toBe('amber');
     expect(bannerTitle(1)).toContain('One thing');
     expect(bannerTitle(4)).toContain('4 things');
+  });
+  it('folds to one line only notes this browser has shown in full before, and keeps the ids it has seen', () => {
+    const seen = readSeen(JSON.stringify(['update-checks-off', 7]));
+    expect([...seen]).toEqual(['update-checks-off']);
+    expect(readSeen('not json').size).toBe(0);
+    expect(readSeen(null).size).toBe(0);
+    expect(folded([f('update-checks-off', 'info')], seen)).toBe(true);
+    // a note not seen yet, or anything above a note, shows the whole banner
+    expect(folded([f('update-checks-off', 'info'), f('other', 'info')], seen)).toBe(false);
+    expect(folded([f('update-checks-off', 'medium')], seen)).toBe(false);
+    expect(folded([], seen)).toBe(false);
+    expect(JSON.parse(seenText(seen, [f('a', 'info'), f('update-checks-off', 'info')]))).toEqual(['update-checks-off', 'a']);
+    expect(JSON.parse(seenText(new Set(Array.from({ length: 60 }, (_, i) => `x${i}`)), [f('new', 'info')]))).toHaveLength(50);
   });
   it('draws nothing before the list is read (and so nothing without one)', () => {
     expect(renderToString(createElement(ExposureBanner))).toBe('');

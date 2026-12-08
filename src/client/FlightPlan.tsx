@@ -18,8 +18,9 @@ import { useLinks } from './linksData.js';
 import { assigneeText, assignees, cardId, columnsOf, COLUMNS, emptyValues, FIELDS, labelOf, ledKindOf, requestOf, validate } from './plan.js';
 import type { Field, Problems, Values } from './plan.js';
 import { useAgentList } from './RoomView.js';
-import { selectMission, showMissions, showRoom, useStore } from './store.js';
+import { selectMission, showMissions, useStore } from './store.js';
 import { useRun } from './WallView.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './plan.css';
 import './docking.css';
@@ -381,9 +382,7 @@ export function FlightPlan(): ReactElement {
         <Button type="button" data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setCreating(true)}>
           New task
         </Button>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       {full && <p className="hint">The board holds {TASKS_OPEN_MAX} open tasks. Finish or remove one to add another.</p>}
       {creating && <TaskForm onDone={done} />}

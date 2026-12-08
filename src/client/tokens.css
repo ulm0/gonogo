@@ -47,6 +47,14 @@
   --radius: 10px;
   --radius-key: 8px;
   --radius-module: 12px;
+  /* The edge of a field (input, select, text area): 3:1 or better on the body, a module and a key (WCAG 1.4.11). Made from --muted, so a
+     custom livery has one too; test/livery.test.ts checks the ones that ship. The two high-contrast liveries keep their own --edge. */
+  --field-edge: color-mix(in srgb, var(--muted) 80%, var(--key));
+}
+
+[data-livery='high-contrast'],
+[data-livery='high-contrast-dark'] {
+  --field-edge: var(--edge);
 }
 
 /* Native controls and scrollbars follow the body of a livery; base.css sets light on the app's :root for the default. */

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Pop } from './Pop.js';
+import { BackToRoom } from './BackToRoom.js';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog.js';
 import { setRoomPrefs, useRoomPrefs } from './roomPrefs.js';
 import { panes } from './TerminalPane.js';
@@ -44,12 +45,17 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
     }
     void copyText(text).then((ok) => setSaid(ok ? `Copied ${text.split('\n').length} lines.` : 'The browser refused the copy: use Select.'));
   };
+  const toggle = (): void => {
+    setRoomPrefs((s) => ({ ...s, expanded: !s.expanded }));
+    // the terminal changes size: fit it after the layout has moved, not before
+    setTimeout(() => tools()?.refit(), 200);
+  };
   const find = (backwards: boolean): void => setSaid(tools()?.find(query, backwards) === true ? '' : 'Not found.');
   return (
     <div className="lay-termbar" role="toolbar" aria-label="Terminal" ref={box}>
       <span className="lay-termbar-title">Terminal</span>
       <span className="grow" />
-      <Pop label={<>Copy <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Copy" align="end">
+      <Pop label={<>Copy <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Copy" kind="plain" align="end">
         {(close) => (
           <div className="flex flex-col gap-1" role="group" aria-label="Copy">
             {COPIES.map((c) => (
@@ -70,28 +76,23 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
         )}
       </Pop>
       {!phone && (
-        <Button type="button" data-kind="quiet" aria-pressed={finding} onClick={() => setFinding(!finding)}>
+        <Button type="button" data-kind="plain" aria-pressed={finding} onClick={() => setFinding(!finding)}>
           Find
         </Button>
       )}
       {phone && (
-        <Button type="button" data-kind="quiet" onClick={() => setSelectText(tools()?.text('tail') ?? '')}>
+        <Button type="button" data-kind="plain" onClick={() => setSelectText(tools()?.text('tail') ?? '')}>
           Select
         </Button>
       )}
-      <Button
-        type="button"
-        data-kind="quiet"
-        aria-pressed={expanded}
-        onClick={() => {
-          setRoomPrefs((s) => ({ ...s, expanded: !s.expanded }));
-          // the terminal changes size: fit it after the layout has moved, not before
-          setTimeout(() => tools()?.refit(), 200);
-        }}
-      >
-        {expanded ? (phone ? 'Back' : 'Back to the room') : 'Expand'}
-      </Button>
-      <Pop label={<HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More terminal keys" align="end">
+      {expanded ? (
+        <BackToRoom className="" onClick={() => toggle()} />
+      ) : (
+        <Button type="button" data-kind="plain" onClick={() => toggle()}>
+          Expand
+        </Button>
+      )}
+      <Pop label={<HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More terminal keys" kind="plain" align="end">
         {(close) => (
           <div className="flex flex-col gap-1" role="group" aria-label="More terminal keys">
             <span className="lay-modes">

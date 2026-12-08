@@ -1,4 +1,5 @@
 import type { DownlinkEventKind, DownlinkItem } from '../shared/protocol.js';
+import { GLOSS } from './wording.js';
 
 // What the Downlink shows and what its keys do, kept out of Downlink.tsx so that it can be tested without a DOM.
 
@@ -34,17 +35,19 @@ export function filterCounts(items: readonly DownlinkItem[]): Record<FilterId, n
   return counts;
 }
 
-/** The chip of an event: the part of the room it comes from, and how loud it is. */
-export const EVENT_CHIPS: Readonly<Record<DownlinkEventKind, { text: string; tone: 'amber' | 'nogo' | 'quiet' }>> = {
-  redline: { text: 'REDLINE', tone: 'nogo' },
-  tminus: { text: 'T-MINUS', tone: 'amber' },
+/** The chip of an event: the part of the room it comes from, how loud it is, and for a codename its plain words (the chip's title). */
+export const EVENT_CHIPS: Readonly<Record<DownlinkEventKind, { text: string; tone: 'amber' | 'nogo' | 'quiet'; gloss?: string }>> = {
+  redline: { text: 'REDLINE', tone: 'nogo', gloss: GLOSS.redline },
+  // a login, a device that asks to log in, what was done to the rooms: the Director should see it, nobody is alarmed
+  notice: { text: 'NOTICE', tone: 'quiet' },
+  tminus: { text: 'T-MINUS', tone: 'amber', gloss: GLOSS.poll },
   'launch-window': { text: 'LAUNCH WINDOW', tone: 'amber' },
   uplink: { text: 'UPLINK', tone: 'amber' },
   'flight-plan': { text: 'FLIGHT PLAN', tone: 'quiet' },
   livery: { text: 'LIVERY', tone: 'quiet' },
   startup: { text: 'STARTUP', tone: 'quiet' },
   update: { text: 'UPDATE', tone: 'quiet' },
-  relief: { text: 'RELIEF', tone: 'amber' },
+  relief: { text: 'RELIEF', tone: 'amber', gloss: GLOSS.relief },
   permission: { text: 'PERMISSION', tone: 'amber' },
   mission: { text: 'MISSION', tone: 'quiet' },
   review: { text: 'REVIEW', tone: 'quiet' },
@@ -52,6 +55,9 @@ export const EVENT_CHIPS: Readonly<Record<DownlinkEventKind, { text: string; ton
 };
 
 export const unreadText = (n: number): string => `${n} unread`;
+
+/** The name of each view of Comms, the same on its tab and on its heading: the codename, then the plain word. */
+export const COMMS_NAMES = { inbox: 'DOWNLINK · INBOX', traffic: 'COMM LOOP · TRAFFIC', threads: 'PARTY LINE · THREADS' } as const;
 
 /** The name of the Comms key: what needs the Director first, then what is unread. */
 export const commsName = (unread: number, needs = 0): string => [needs > 0 ? `${needs} ${needs === 1 ? 'needs' : 'need'} you` : '', unread > 0 ? unreadText(unread) : ''].filter((p) => p !== '').reduce((name, part) => `${name}, ${part}`, 'Comms');

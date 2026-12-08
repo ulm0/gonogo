@@ -7,7 +7,8 @@ import type { ReactElement } from 'react';
 import { dockChipName, dockChipText } from './dockChip.js';
 import { Pop } from './Pop.js';
 import { DOCKING_ROW, openRules } from './rulesTarget.js';
-import { clockText, currentMission, pollWord } from './wall.js';
+import { clockText, currentMission, fuelValue, pollWord } from './wall.js';
+import { GLOSS } from './wording.js';
 import { PANELS, useRoomPrefs } from './roomPrefs.js';
 import type { PanelId } from './roomPrefs.js';
 import { showRules, useFeature, useNow, useStore } from './store.js';
@@ -24,6 +25,7 @@ function useValues(): Record<PanelId, string> {
   const order = useStore((s) => s.order);
   const poll = useStore((s) => s.poll);
   const governor = useStore((s) => s.governor);
+  const fuel = useStore((s) => s.propellant.room);
   const now = useNow();
   const boss = order.find((name) => Object.hasOwn(agents, name) && agents[name].boss) ?? null;
   const mission = useMemo(() => currentMission(missions, activity, boss), [missions, activity, boss]);
@@ -32,8 +34,23 @@ function useValues(): Record<PanelId, string> {
     sequence: `Activity: ${governor.working} working`,
     tminus: `Poll: ${pollWord(poll).word}`,
     maxq: `Max Q: ${governor.limit === null ? 'off' : `${governor.working}/${governor.limit}`}`,
-    propellant: 'Fuel',
+    propellant: `Propellant: ${fuelValue(fuel)}`,
   };
+}
+
+/** The plain meaning of each codename on the strip, on hover and as the key's description. */
+const TITLES: Partial<Record<PanelId, string>> = { tminus: GLOSS.poll, maxq: GLOSS.maxq, propellant: GLOSS.propellant };
+
+/** A readout: the name of the panel quiet, its value in ink ("POLL: STANDBY"); a value with no name ("No mission") is all value. */
+function Readout({ text }: { text: string }): ReactElement {
+  const at = text.indexOf(': ');
+  if (at < 0) return <span className="text-foreground">{text}</span>;
+  return (
+    <>
+      <span className="text-muted-foreground">{text.slice(0, at + 1)}</span>
+      <span className="font-semibold text-foreground">{text.slice(at + 2)}</span>
+    </>
+  );
 }
 
 export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null {
@@ -57,7 +74,7 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
           {chips.map((p) => {
             const Block = BLOCK[p.id];
             return (
-              <Pop key={p.id} label={values[p.id]} name={values[p.id]} dialog={p.label} className="[&_.lay-pop]:w-[min(620px,calc(100vw-32px))] max-[700px]:[&_.lay-pop]:w-auto">
+              <Pop key={p.id} label={<Readout text={values[p.id]} />} name={values[p.id]} kind="readout" title={TITLES[p.id]} dialog={p.label} className="[&_.lay-pop]:w-[min(620px,calc(100vw-32px))] max-[700px]:[&_.lay-pop]:w-auto">
                 {() => (
                   <div className="lay-block flex flex-col gap-2 [&_.wall-block]:w-full">
                     <Block />

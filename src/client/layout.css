@@ -62,7 +62,7 @@
 .lay-row > summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 12px; cursor: pointer; list-style: none; }
 .lay-row > summary::-webkit-details-marker { display: none; }
 .lay-row-name { font-weight: 600; flex: 1 1 200px; }
-.lay-row-now { flex: 1 1 200px; opacity: 0.8; }
+.lay-row-now { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; opacity: 0.8; }
 .lay-row-edit { pointer-events: none; white-space: nowrap; flex: none; }
 .lay-row-body { padding: 8px 12px 12px; }
 .lay-row-body .module { border: 0; box-shadow: none; padding: 0; background: none; }

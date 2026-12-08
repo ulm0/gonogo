@@ -49,7 +49,7 @@ In the app `data-livery` is on `<html>`; on any element it applies to everything
 
 ## Liveries
 
-Four ship (see [Livery](./features/livery.md)). A livery changes colour only. Each swatch is `var(--token)` in a `data-livery` box,
+Six ship (see [Livery](./features/livery.md)). A livery changes colour only. Each swatch is `var(--token)` in a `data-livery` box,
 with its `livery.ts` value.
 
 <div class="ds-liveries">
@@ -90,7 +90,7 @@ One colour per meaning, the same in every view.
 | Stopped | `--edge-2` | `--well` | a stopped console |
 | Open | none | none, dashed `--edge-2` | an empty seat |
 
-Fuel (Propellant): go under the warning share, needs-you past it, no-go (blinking) over the limit. Its bar runs on `--track`.
+Propellant: go under the warning share, needs-you past it, no-go (blinking) over the limit. Its bar runs on `--track`.
 
 ## Live components
 

@@ -7,8 +7,6 @@ pageClass: countdown
 
 Run coding agents (Claude Code, Codex, Gemini CLI and more) as real CLIs in terminals you watch from a browser tab; they message each other and share a task board. New words: [Glossary](./glossary.md).
 
-<RoomMock class="doc-mock" />
-
 <div class="t-step">
 
 ## Before you start
@@ -51,7 +49,11 @@ docker compose up -d
 sleep 5; docker compose logs gonogo
 ```
 
-The address and the setup line are among the last lines of the log (they come a second after the container starts). **The compose file mounts the host's Docker socket: root on the host for every agent in the container** ([Docker](./docker.md#clean-room-in-the-container); a plain `docker run` without the socket is on that page too).
+The address and the setup line are among the last lines of the log (they come a second after the container starts).
+
+::: danger Root on the host
+**The compose file mounts the host's Docker socket: root on the host for every agent in the container** ([Docker](./docker.md#clean-room-in-the-container); a plain `docker run` without the socket is on that page too).
+:::
 
 ::: details No credential in Docker
 FLIGHT says it needs you: "Claude Code isn't signed in", its console says `Not logged in · Run /login`, and a brief waits until it is. Export the token and run `docker compose up -d` again (the account is kept). On a server without a browser use the token: `/login` in FLIGHT's console needs one. A wrong token looks different: `Remote managed settings failed to load (authentication rejected (401))`, and the brief is still "delivered". When `/login` shows a sign-in URL in the console, click or tap it to open it, or press `c` to copy it (the console says what it copied); in a small console the URL wraps over many rows, and EXPAND shows it whole.
@@ -68,7 +70,11 @@ gonogo ready: http://127.0.0.1:7777/#token=<64 hex characters>
 gonogo setup: open http://127.0.0.1:7777/setup and give this setup token (one use, one hour; it is also in ~/.gonogo/setup-token): <token>
 ```
 
-Open `/setup`, give the setup token, a name and a password of 12+ characters: you are signed in ([Login](../features/login.md)). Once the account exists the `#token=` address stops working for good. **The address and the setup token are passwords: the server runs shells.**
+Open `/setup`, give the setup token, a name and a password of 12+ characters: you are signed in ([Login](../features/login.md)). Once the account exists the `#token=` address stops working for good.
+
+::: warning Treat them as passwords
+**The address and the setup token are passwords: the server runs shells.**
+:::
 
 ::: details Browser on another machine (NAS, VPS)
 gonogo listens on `127.0.0.1` only. On your own machine run `ssh -L 7777:127.0.0.1:7777 you@host`, then open the address there. Tailscale or a proxy: [Exposing gonogo safely](../https.md). Setup is answered on this machine and your local network only. Scripts and `gonogo tui` use the local socket, or a key (`gonogo auth key add <name> --remote`).
@@ -89,3 +95,9 @@ Name at most 32 characters; role at most 4000; `~` is not expanded in the direct
 `gonogo doctor` lists the agent CLIs found.
 
 </div>
+
+## What you will see
+
+The room: FLIGHT and the consoles you staffed, each with its state, the mission clock, the T-minus poll and the token budget ([The room](./the-room.md)).
+
+<RoomMock class="doc-mock" />

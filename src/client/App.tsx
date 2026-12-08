@@ -27,7 +27,7 @@ import { PhoneConsoleScreen, useAgentList, usePhone, useSeats } from './RoomView
 import { createAnnouncer } from './room.js';
 import { useFeature, useStore } from './store.js';
 import { agentCounts, stripHidden, UPDATE_TRUST_TEXT, updateDialogText, verifyPanel } from './selfupdate.js';
-import { MAIN_PATH } from './base.js';
+import { goesToLogin, LOGIN_PATH, LOGIN_TRIED_KEY, MAIN_PATH } from './base.js';
 import { copyText } from './uplink.js';
 import { SERVER_GONE_TEXT } from './wording.js';
 import { inMain, ROLLOUT_SHOW, setRolloutDismissed, useNewer, useRolloutDismissed } from './newer.js';
@@ -42,20 +42,34 @@ import { Button } from '@/ui/button.js';
 function Unauthorized(): ReactElement {
   // the address gonogo prints has the key of the first setup in it: once a login exists that key is refused, and the tab says so instead of a bare refusal
   const oldLink = api.hadSetupLink();
+  // not signed in is a step to take, not a failure: the tab goes to the login (it lands in the room again after it), and says so meanwhile
+  useEffect(() => {
+    if (oldLink) return;
+    try {
+      if (!goesToLogin(sessionStorage.getItem(LOGIN_TRIED_KEY), Date.now())) return;
+      sessionStorage.setItem(LOGIN_TRIED_KEY, String(Date.now()));
+    } catch {
+      // no session storage: the key below is the way
+      return;
+    }
+    location.replace(LOGIN_PATH);
+  }, [oldLink]);
   return (
-    <main className="system" data-system="nogo">
-      <section className="system-slab module flood" data-tone="nogo" aria-label="Not signed in">
+    <main className="system">
+      <section className="system-slab module" aria-label="Not signed in">
         <p className="label system-label">
-          <span className="led" data-on="true" aria-hidden="true" />
-          NOT SIGNED IN
+          <span className="led" aria-hidden="true" />
+          LOGIN
         </p>
-        <h1 className="disp system-word">NO-GO</h1>
+        <h1 className="disp system-word" data-ghost="true">
+          SIGNED OUT
+        </h1>
         <p className="system-lead">{oldLink ? 'This link was for the first setup.' : 'This tab is not signed in.'}</p>
         <p className="system-text">
           {oldLink ? 'A login exists now: sign in with your name and password. The address with # in it opens gonogo only until the login is set up.' : 'Log in with your account. Before an account is set up, open the address gonogo printed when it started: the part after # is the key.'}
         </p>
         <p className="system-actions">
-          <Button asChild><a data-kind="primary" href="/login">
+          <Button asChild><a data-kind="primary" href={LOGIN_PATH}>
             {oldLink ? 'SIGN IN' : 'LOG IN'}
           </a></Button>
         </p>
@@ -410,6 +424,9 @@ function Screen({ phone }: { phone: boolean }): ReactElement {
   return <RoomDesktop />;
 }
 
+/** The room's Brief box (YourConsole), when it is on the page and can be typed in. */
+const roomBrief = (): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>('.your-console .brief-input:not(:disabled)');
+
 function Office(): ReactElement {
   const phone = usePhone();
   const form = useStore((s) => s.form);
@@ -425,7 +442,11 @@ function Office(): ReactElement {
       // also stops the browser's own Ctrl+B (Firefox: the bookmarks sidebar)
       e.preventDefault();
       // every house Dialog marks its content so; a Popover is role=dialog too, so that role is not asked
-      if (document.querySelector('[data-slot="dialog-content"]') === null) setModal(want);
+      if (document.querySelector('[data-slot="dialog-content"]') !== null) return;
+      // in the room the Brief box is on the page: the key goes to it instead of opening the same box in a dialog
+      const box = want === 'brief' ? roomBrief() : null;
+      if (box !== null) box.focus();
+      else setModal(want);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -449,6 +470,18 @@ function Office(): ReactElement {
   }
   return (
     <>
+      {view === 'room' && form === null && (
+        <a
+          className="skip-link"
+          href="#brief"
+          onClick={(event) => {
+            event.preventDefault();
+            roomBrief()?.focus();
+          }}
+        >
+          Skip to the Brief box
+        </a>
+      )}
       <TopBar phone={phone} onPanel={() => setModal('panel')} />
       <SetupStrip />
       <ExposureBanner />

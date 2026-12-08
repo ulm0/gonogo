@@ -15,6 +15,11 @@ export const ROOMS_PATH = '/';
 /** The main room: it checks for a newer gonogo and is where Update lives. */
 export const MAIN_PATH = '/r/main/';
 
+/** A tab that is not signed in goes to the login by itself, once a minute at most: a login that sends it straight back is not a loop. */
+export const LOGIN_PATH = '/login';
+export const LOGIN_TRIED_KEY = 'gonogo.login-tried';
+export const goesToLogin = (lastTried: string | null, now: number): boolean => !(Number(lastTried) > now - 60_000);
+
 export const withBase = (path: string): string => BASE + path;
 
 /** The address other machines use to reach this room: its origin and its prefix (webhooks and docking calls go there). */

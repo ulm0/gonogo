@@ -24,8 +24,6 @@
 .loop-title {
   flex: 1 1 280px;
   font-size: 28px;
-}[data-slot=button].loop-room {
-  font-size: 11px;
 }
 
 /* ---- the rows ---- */
@@ -132,7 +130,6 @@
 
   [data-slot=button].loop-room {
     padding: 0 12px;
-    font-size: 10.5px;
   }
 
   .loop-scroll {

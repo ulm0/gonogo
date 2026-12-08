@@ -12,7 +12,8 @@ import * as api from './api.js';
 import type { ApiFailure } from './api.js';
 import { drafts, gutterText, indentEdit, indentUnit, joinEol, joinPath, lineCount, newPathProblem, parentOf, sizeText, splitEol } from './editor.js';
 import type { Edit, Eol } from './editor.js';
-import { selectConsole, showHangar, showRecorder, showRoom, useFeature, useStore } from './store.js';
+import { selectConsole, showHangar, showRecorder, useFeature, useStore } from './store.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './hangar.css';
 import { NativeSelect } from '@/ui/native-select.js';
@@ -55,9 +56,7 @@ export function WorkspaceHead({ title, current, id, heading }: { title: string; 
         </Button>
         )}
       </nav>
-      <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-        Room
-      </Button>
+      <BackToRoom />
     </header>
   );
 }

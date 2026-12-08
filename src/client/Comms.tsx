@@ -8,7 +8,7 @@ import type { KeyboardEvent, ReactElement } from 'react';
 import { Loop } from './Activity.js';
 import { Downlink } from './Downlink.js';
 import { NeedsYou } from './NeedsYou.js';
-import { unreadText } from './inbox.js';
+import { COMMS_NAMES, unreadText } from './inbox.js';
 import { useAgentList } from './RoomView.js';
 import { chooseCommsTab, COMMS_TABS, openConsole, setCommsAgent, showRoom, useStore } from './store.js';
 import type { CommsTab } from './store.js';
@@ -19,9 +19,9 @@ import { Badge } from '@/ui/badge.js';
 const PartyLine = lazy(() => import('./PartyLine.js').then((m) => ({ default: m.PartyLine })));
 
 export const COMMS_TAB_TEXT: Record<CommsTab, { label: string; hint: string }> = {
-  inbox: { label: 'INBOX', hint: 'Messages to you and what the server noticed.' },
-  traffic: { label: 'TRAFFIC', hint: 'Everything the agents send each other and you.' },
-  threads: { label: 'THREADS', hint: 'The same messages as conversations.' },
+  inbox: { label: COMMS_NAMES.inbox, hint: 'Messages to you and what the server noticed.' },
+  traffic: { label: COMMS_NAMES.traffic, hint: 'Everything the agents send each other and you.' },
+  threads: { label: COMMS_NAMES.threads, hint: 'The same messages as conversations.' },
 };
 
 export function Comms(): ReactElement {
@@ -55,7 +55,7 @@ export function Comms(): ReactElement {
               role="tab"
               className="tab"
               data-kind={tab === t ? 'primary' : 'quiet'}
-              aria-label={t === 'inbox' && unread > 0 ? `INBOX, ${unreadText(unread)}` : undefined}
+              aria-label={t === 'inbox' && unread > 0 ? `${COMMS_NAMES.inbox}, ${unreadText(unread)}` : undefined}
               aria-selected={tab === t}
               aria-controls={`${id}-panel`}
               tabIndex={tab === t ? 0 : -1}

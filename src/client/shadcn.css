@@ -15,6 +15,7 @@
 @source './PartyLine.tsx';
 @source './TopBar.tsx';
 @source './Pop.tsx';
+@source './BackToRoom.tsx';
 @source './StepUpDialog.tsx';
 @source './PatchPanel.tsx';
 @source './BriefDialog.tsx';

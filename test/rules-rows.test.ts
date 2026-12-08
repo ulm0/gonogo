@@ -31,7 +31,10 @@ describe('Flight Rules says nothing twice', () => {
   const css = readFileSync('src/client/layout.css', 'utf8');
 
   it('the key back to the room is not named like a group (the index and the group headings are one pair, see rules-nav.test.ts)', () => {
-    expect(source).toMatch(/<Button [^>]*className="loop-room"[^>]*>\s*<HugeiconsIcon icon=\{ArrowLeft01Icon\}[^>]*\/> Back to the room/);
+    // the shared key of every screen: "Room" with an arrow, read as "Back to the room"
+    expect(source).toContain('<BackToRoom />');
+    const key = readFileSync('src/client/BackToRoom.tsx', 'utf8');
+    expect(key).toMatch(/aria-label="Back to the room"[\s\S]*<HugeiconsIcon icon=\{ArrowLeft01Icon\}[^>]*\/>\s*Room\s*<\/Button>/);
   });
 
   it('draws a block\'s own title and value line only for a screen reader when the block is in a row', () => {

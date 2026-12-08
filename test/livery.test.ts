@@ -129,6 +129,18 @@ describe('the token list and the rule', () => {
     }
   });
 
+  it('gives the edge of a field 3:1 or better on the body, a module and a key in every livery that ships (tokens.css --field-edge)', () => {
+    const tokens = css('tokens.css');
+    expect(tokens).toContain('--field-edge: color-mix(in srgb, var(--muted) 80%, var(--key));');
+    // color-mix in srgb: each 0..255 channel of the gamma-encoded colours, 80 % of --muted and 20 % of --key
+    const mix = (a: string, b: string): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(toHex(a)!.slice(i, i + 2), 16) * 0.8 + parseInt(toHex(b)!.slice(i, i + 2), 16) * 0.2).toString(16).padStart(2, '0')).join('')}`;
+    for (const l of BUILTIN_LIVERIES) {
+      const t = l.tokens;
+      const edge = l.slug.startsWith('high-contrast') ? t['--edge'] : mix(t['--muted'], t['--key']);
+      for (const surface of ['--body', '--panel', '--key'] as const) expect(contrast(edge, t[surface])!, `${l.slug}: field edge on ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('makes six looks that differ: no two share a body, and the three dark ones are the night, low ink and high contrast dark', () => {
     expect(new Set(BUILTIN_LIVERIES.map((l) => l.tokens['--body'])).size).toBe(6);
     expect(BUILTIN_LIVERIES.map((l) => schemeOf(l.tokens))).toEqual(['light', 'dark', 'light', 'dark', 'light', 'dark']);

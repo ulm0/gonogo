@@ -9,7 +9,7 @@ import type { AuditView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { copyText, countText, gitText, KIND_CHIPS, stampText } from './audit.js';
 import { useRefresh } from './refresh.js';
-import { showRoom } from './store.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './records.css';
 import { Button } from '@/ui/button.js';
@@ -44,9 +44,7 @@ export function BlackBox(): ReactElement {
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
           BLACK BOX
         </h1>
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={showRoom}>
-          Room
-        </Button>
+        <BackToRoom />
       </header>
       <p className="rec-lead">What happened in the room: hires, stops, polls, Redline trips, plan changes, uplink deliveries and configuration changes. Names and ids only, never a message or a secret. Only the server writes it.</p>
       {error !== null && (

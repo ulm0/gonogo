@@ -85,6 +85,7 @@ export function Brief({ boss, onLeave, draft }: { boss: AgentView | null; onLeav
         placeholder={phone ? 'Brief FLIGHT' : 'What do you want done?'}
         disabled={boss === null || stopped}
         aria-describedby={`${id}-note ${id}-long`}
+        aria-keyshortcuts="Meta+B Control+B"
         aria-invalid={kind === 'too_long' || undefined}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}

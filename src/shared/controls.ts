@@ -6,7 +6,7 @@
  */
 
 /** What a text field, a select and a field's text area share. */
-const FIELD = 'w-full min-w-0 rounded-sm border border-input bg-secondary px-3.5 font-sans text-[14px] text-foreground placeholder:text-muted-foreground placeholder:opacity-100 aria-invalid:border-2 aria-invalid:border-[var(--nogo)] data-fit:w-auto';
+const FIELD = 'w-full min-w-0 rounded-sm border border-[var(--field-edge)] bg-secondary px-3.5 font-sans text-[14px] text-foreground placeholder:text-muted-foreground placeholder:opacity-100 aria-invalid:border-2 aria-invalid:border-[var(--nogo)] data-fit:w-auto';
 
 /** A check box, a radio and a switch: a native input drawn by its ::after. */
 const BOX = 'relative m-0 flex-none cursor-pointer appearance-none border-2 border-muted-foreground bg-secondary after:absolute after:opacity-0 checked:border-[var(--go-ink)] checked:bg-[var(--go-ink)] checked:after:opacity-100 disabled:cursor-default disabled:opacity-60 forced-colors:checked:border-[Highlight] forced-colors:checked:bg-[Highlight] forced-colors:checked:forced-color-adjust-none';
@@ -21,25 +21,29 @@ export const SWITCH_CLASS = `${BOX} h-[26px] w-11 rounded-[13px] bg-muted after:
 
 /**
  * A key (the Instrument's button): mono capitals on --key, a 3 px bottom edge that a press flattens. The caller says what kind it is with the
- * data attributes it had as a .btn: data-kind (primary, quiet, danger), data-size="big" and data-shape="round".
+ * data attributes it had as a .btn: data-kind (primary, quiet, danger, plain, readout), data-size="big" and data-shape="round".
+ * The raised key is for what acts (a primary, GO and NO-GO, what changes state); `plain` is flat, in the words of the page and in sentence
+ * case, for what only opens or copies (Open files, Copy, Mark read); `readout` is a flat window on a value that opens its panel (the status strip).
  */
 export const BUTTON_CLASS = [
   'inline-flex min-h-11 cursor-pointer appearance-none items-center justify-center gap-2 rounded-sm border border-b-[3px] border-border bg-secondary px-4 font-mono text-[11.5px] leading-[normal] tracking-[0.06em] text-foreground uppercase no-underline',
-  'active:not-disabled:not-aria-disabled:translate-y-[2px] active:not-disabled:not-aria-disabled:border-b',
+  'active:not-disabled:not-aria-disabled:not-data-[kind=plain]:not-data-[kind=readout]:translate-y-[2px] active:not-disabled:not-aria-disabled:border-b',
   // a kind colours a key only while it can be used: a disabled key looks the same whatever its kind (the rules below)
   'data-[kind=primary]:not-disabled:not-aria-disabled:border-foreground data-[kind=primary]:not-disabled:not-aria-disabled:bg-foreground data-[kind=primary]:not-disabled:not-aria-disabled:text-card',
   'data-[kind=quiet]:not-disabled:not-aria-disabled:text-[var(--text-2)]',
   'data-[kind=danger]:not-disabled:not-aria-disabled:text-destructive-foreground',
+  'data-[kind=plain]:border-b data-[kind=plain]:bg-transparent data-[kind=plain]:px-3.5 data-[kind=plain]:font-sans data-[kind=plain]:text-[13px] data-[kind=plain]:font-medium data-[kind=plain]:tracking-normal data-[kind=plain]:normal-case data-[kind=plain]:not-disabled:not-aria-disabled:text-[var(--text-2)] data-[kind=plain]:not-disabled:not-aria-disabled:hover:bg-secondary',
+  'data-[kind=readout]:border-b data-[kind=readout]:bg-card data-[kind=readout]:px-3 data-[kind=readout]:not-disabled:not-aria-disabled:hover:bg-secondary',
   'data-[size=big]:min-h-14 data-[size=big]:rounded-lg data-[size=big]:not-active:not-disabled:not-aria-disabled:border-b-4 data-[size=big]:text-[13px] data-[size=big]:font-semibold',
   'data-[shape=round]:w-11 data-[shape=round]:rounded-full data-[shape=round]:p-0 data-[shape=round]:text-[16px]',
-  // disabled (cannot be used) and aria-disabled (busy: it keeps the keyboard focus) look the same: dashed and flat
-  'disabled:border-dashed disabled:border-b disabled:border-[var(--edge-2)] disabled:bg-transparent disabled:text-muted-foreground disabled:cursor-not-allowed',
-  'aria-disabled:border-dashed aria-disabled:border-b aria-disabled:border-[var(--edge-2)] aria-disabled:bg-transparent aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed',
+  // disabled (cannot be used) and aria-disabled (busy: it keeps the keyboard focus) look the same: solid, flat and dimmed (a dashed line is an open seat)
+  'disabled:border-b disabled:border-border disabled:bg-transparent disabled:text-muted-foreground disabled:cursor-not-allowed',
+  'aria-disabled:border-b aria-disabled:border-border aria-disabled:bg-transparent aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed',
 ].join(' ');
 
 /** A chip: a status in a few letters, mono capitals in a pill. The caller gives its tone as data-tone (lit, amber, go, nogo, quiet, ink). */
 export const CHIP_CLASS = [
-  'inline-block rounded-full border border-transparent px-2 py-[3px] font-mono text-[10px] font-medium tracking-[0.06em] whitespace-nowrap uppercase',
+  'inline-block rounded-full border border-transparent px-2 py-[3px] font-mono text-[10.5px] font-medium tracking-[0.06em] whitespace-nowrap uppercase',
   'data-[tone=lit]:border-[var(--work)] data-[tone=lit]:text-[var(--work)]',
   'data-[tone=amber]:bg-accent data-[tone=amber]:text-accent-foreground',
   'data-[tone=go]:bg-[var(--go-tint)] data-[tone=go]:text-[var(--go-ink)]',

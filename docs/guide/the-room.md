@@ -19,7 +19,7 @@ Lights: indigo working, green idle, grey stopped, dashed open seat; saffron need
 | Room | Matrix: the 16 positions keep their cells, others take spare ones. Click an open cell to staff it |
 | Your console | A saffron block per agent that needs you and per hire request ([Relief](../features/relief.md)); GO and NO-GO press Enter or Escape in that terminal; the box to brief FLIGHT |
 | Selected console | State, Start/Restart, Stop, Edit, Remove, REFLECT ([Mass Budget](../features/mass-budget.md)), [files](../features/hangar.md), [git](../features/recorder.md), live terminal you can type into, last messages |
-| COMMS | INBOX, TRAFFIC, THREADS ([Comms](../features/comms.md)) |
+| COMMS | DOWNLINK · INBOX, COMM LOOP · TRAFFIC, PARTY LINE · THREADS ([Comms](../features/comms.md)) |
 | Phone (under 700 px) | One column, bottom bar ROOM, COMMS, BRIEF, LAUNCH, PLAN, LOG, PATCH; a console opens full screen with keys; prompts have big GO and NO-GO |
 
 Views have their own pages: [Launch Window](../features/launch-window.md), [Flight Plan](../features/flight-plan.md), [Downlink](../features/downlink.md), [Mission Log](../features/mission-log.md), [Livery](../features/livery.md), [Patch Panel](../features/patch-panel.md) (Cmd+K or Ctrl+K), [Flight Rules](../features/flight-rules.md); from the Patch Panel also [Party Line](../features/party-line.md), [Plot Board](../features/plot-board.md), [Black Box](../features/black-box.md).

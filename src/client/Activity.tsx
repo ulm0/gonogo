@@ -8,6 +8,8 @@ import { approvalText, chipOf, FILTERS, filterCounts, filterItems, legendOf, not
 import type { FilterId } from './loop.js';
 import { useStore } from './store.js';
 import { briefSentText } from './wording.js';
+import { COMMS_NAMES } from './inbox.js';
+import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
@@ -131,7 +133,7 @@ function Row({
     <li className="[&+&]:border-t [&+&]:border-border max-[699px]:data-[to-you]:-mx-3 max-[699px]:data-[to-you]:bg-secondary max-[699px]:data-[to-you]:px-3 max-[699px]:data-[to-you]:shadow-[inset_3px_0_0_var(--work)]" data-to-you={toYou ? '' : undefined} data-status={item.status}>
       <button type="button" className="loop-row-btn grid w-full cursor-pointer appearance-none grid-cols-[56px_210px_minmax(0,1fr)_150px] [grid-template-areas:'time_route_text_chip'] items-start gap-[18px] rounded-none border-0 bg-transparent px-0 py-3 [font:inherit] text-left text-inherit hover:bg-[color-mix(in_srgb,var(--well)_60%,transparent)] max-[699px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[699px]:[grid-template-areas:'route_chip_time'_'text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2 max-[699px]:gap-y-1 max-[699px]:py-[11px]" aria-expanded={open} onClick={onToggle}>
         <span className="[grid-area:time] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{clockOf(item.at)}</span>
-        <span className="[grid-area:route] font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em] max-[699px]:text-[10px]">{routeText(item, agents)}</span>
+        <span className="[grid-area:route] font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em] max-[699px]:text-[10.5px]">{routeText(item, agents)}</span>
         <span className="[grid-area:text] flex min-w-0 flex-col gap-[3px]">
           <span className="text-[14px] font-semibold [overflow-wrap:anywhere] max-[699px]:leading-[1.3]">{subjectOf(item)}</span>
           {note !== '' && <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:text-[11.5px] max-[699px]:leading-[1.4]">{note}</span>}
@@ -194,14 +196,14 @@ export function Loop({
     <section className="loop" aria-labelledby="loop-title">
       <header className="loop-head">
         <h1 id="loop-title" className="disp loop-title">
-          COMM LOOP
+          {COMMS_NAMES.traffic}
         </h1>
         <div className="flex flex-wrap gap-1.5 max-[699px]:order-3 max-[699px]:basis-full max-[699px]:gap-[5px]" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
             <Button
               key={id}
               type="button"
-              className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10px]"
+              className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10.5px]"
               data-kind={filter === id ? 'primary' : 'quiet'}
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
@@ -224,9 +226,7 @@ export function Loop({
             </NativeSelect>
           </label>
         )}
-        <Button type="button" className="loop-room" data-kind="quiet" onClick={onClose}>
-          Room
-        </Button>
+        <BackToRoom onClick={onClose} />
       </header>
       <div className="loop-scroll module">
         {rows.length === 0 ? (
@@ -286,7 +286,7 @@ export function ConsoleTraffic({
             return (
               <li key={item.id} className="grid grid-cols-[40px_150px_minmax(0,1fr)_auto] [grid-template-areas:'time_route_text_chip'] items-center gap-2.5 py-[7px] text-[12px] [&+&]:border-t [&+&]:border-border max-[699px]:grid-cols-[40px_minmax(0,1fr)_auto] max-[699px]:[grid-template-areas:'time_route_chip'_'time_text_text'] max-[699px]:gap-x-2.5 max-[699px]:gap-y-0.5">
                 <span className="[grid-area:time] pt-0 font-mono text-[11px] text-muted-foreground">{clockOf(item.at)}</span>
-                <span className="[grid-area:route] font-mono text-[9.5px] leading-[1.5] font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
+                <span className="[grid-area:route] font-mono text-[10.5px] leading-[1.5] font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
                 <span className="[grid-area:text] flex min-w-0 items-center gap-1.5">
                   <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{subjectOf(item)}</span>
                   {item.approval !== undefined && <VerifiedGo approval={item.approval} className="flex-none" />}
