@@ -17,8 +17,7 @@
  * shortcut: the whole index is read from disk for each operation (a few KB per repository); cache it with the file's mtime if a store
  * ever holds thousands of repositories.
  */
-import { randomBytes } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Claim, KnowledgeRepo, Logger } from '../shared/protocol.js';
 import { DIR_MODE, FILE_MODE } from './constants.js';
@@ -26,6 +25,7 @@ import { CLAIMS_MAX, cleanStatement, noLegs, parseClaimsFile, renderClaimsFile }
 import type { ParseLegs, Row } from './claimsfile.js';
 import { HubError } from './hub.js';
 import type { RepoIdentity } from './repoid.js';
+import { replaceFile } from './safewrite.js';
 
 const INDEX_NAME = 'index.json';
 const LOCK_NAME = '.lock';
@@ -160,16 +160,6 @@ export function createKnowledgeStore(options: StoreOptions): KnowledgeStore {
   };
 
   /** Written whole to a temporary file and renamed: a reader sees the old text or the new. */
-  async function writeAtomic(path: string, text: string): Promise<void> {
-    const tmp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    try {
-      await writeFile(tmp, text, { mode: FILE_MODE, flag: 'wx' });
-      await rename(tmp, path);
-    } catch (error) {
-      await rm(tmp, { force: true }).catch(() => undefined);
-      throw error;
-    }
-  }
 
   const alive = (pid: number): boolean => {
     try {
@@ -230,7 +220,7 @@ export function createKnowledgeStore(options: StoreOptions): KnowledgeStore {
       throw error;
     }
   }
-  const writeIndex = (index: Index): Promise<void> => writeAtomic(indexPath, JSON.stringify(index, null, 2));
+  const writeIndex = (index: Index): Promise<void> => replaceFile(indexPath, JSON.stringify(index, null, 2), FILE_MODE);
 
   /** Follows aliases (at most a few steps: a loop ends where it began). */
   const canonical = (index: Index, repoId: string): string => {
@@ -287,7 +277,7 @@ export function createKnowledgeStore(options: StoreOptions): KnowledgeStore {
 
   async function saveRows(repoId: string, index: Index, rows: Row[]): Promise<void> {
     await mkdir(repoDir(repoId), { recursive: true, mode: DIR_MODE });
-    await writeAtomic(join(repoDir(repoId), 'claims.md'), renderClaimsFile(rows));
+    await replaceFile(join(repoDir(repoId), 'claims.md'), renderClaimsFile(rows), FILE_MODE);
     const repo = index.repos[repoId];
     if (repo) delete repo.damaged;
   }
@@ -528,7 +518,7 @@ export function createKnowledgeStore(options: StoreOptions): KnowledgeStore {
           if (there && !opts.replace) result.ritual = 'kept';
           else {
             await mkdir(repoDir(id), { recursive: true, mode: DIR_MODE });
-            await writeAtomic(path, opts.ritual);
+            await replaceFile(path, opts.ritual, FILE_MODE);
             result.ritual = 'written';
           }
         }

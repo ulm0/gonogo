@@ -117,11 +117,15 @@ function dayMatches(rule: CronRule, d: Date): boolean {
   return rule.daysStar || rule.weekdaysStar ? day && weekday : day || weekday;
 }
 
+/** Whether the clock showed this wall time once already: the Date constructor takes the earlier one of the two. */
+function secondTime(d: Date): boolean {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()).getTime() < d.getTime();
+}
+
 /** The first minute after `after` (ms epoch) the rule fires, in local time, or null when none comes within nine years. */
 export function nextFire(rule: CronRule, after: number): number | null {
-  const d = new Date(after);
-  d.setSeconds(0, 0);
-  d.setMinutes(d.getMinutes() + 1);
+  // minutes are counted in epoch time: a local-time setter jumps over (or back to) the hour a clock change repeats
+  const d = new Date(after - (after % 60_000) + 60_000);
   const limit = after + HORIZON_MS;
   // Each step moves to the start of the next month, day, hour or minute, so a rule is found in a few hundred steps.
   for (let steps = 0; steps < MAX_STEPS && d.getTime() <= limit; steps += 1) {
@@ -133,8 +137,9 @@ export function nextFire(rule: CronRule, after: number): number | null {
       d.setHours(0, 0, 0, 0);
     } else if (!rule.hours.has(d.getHours())) {
       d.setHours(d.getHours() + 1, 0, 0, 0);
-    } else if (!rule.minutes.has(d.getMinutes())) {
-      d.setMinutes(d.getMinutes() + 1, 0, 0);
+    } else if (!rule.minutes.has(d.getMinutes()) || (rule.hours.size < 24 && secondTime(d))) {
+      // a rule with set hours runs once at a time the clock shows twice; an every-hour rule runs both times
+      d.setTime(d.getTime() + 60_000);
     } else {
       return d.getTime();
     }

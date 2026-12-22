@@ -1,4 +1,4 @@
-import { appendFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -143,7 +143,10 @@ describe('Propellant', () => {
     await p.setLimits({ room: { month: 5_000_000 }, agents: { ben: { day: 10 } } });
     await p.close();
     clock = NOW + 32 * 24 * HOUR;
+    const before = (await stat(join(home, 'fuel.jsonl'))).ino;
     const later = await make();
+    // replaced by a rename, never cut in place: a crash leaves the old ledger or the new one
+    expect((await stat(join(home, 'fuel.jsonl'))).ino).not.toBe(before);
     const { cost, ...fuel } = later.view();
     expect(cost.days).toHaveLength(14);
     expect(fuel).toEqual({

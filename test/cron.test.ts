@@ -102,6 +102,16 @@ describe('nextFire', () => {
     expect(twice[1]! - twice[0]!).toBe(25 * 3_600_000);
   });
 
+  // 2026-11-01: 01:00 to 02:00 EDT (05:00Z) comes again as EST (06:00Z)
+  it('keeps an every-hour rule going through the hour that comes twice, and never answers a time in the past', () => {
+    const quarters = nextFires(rule('*/15 * * * *'), Date.parse('2026-11-01T04:45:00Z'), 10);
+    expect(quarters.map((t, i) => t - (quarters[i - 1] ?? Date.parse('2026-11-01T04:45:00Z')))).toEqual(Array(10).fill(15 * 60_000));
+    const inside = Date.parse('2026-11-01T06:10:00Z'); // the second 01:10
+    expect(nextFire(rule('* * * * *'), inside)).toBe(inside + 60_000);
+    expect(nextFire(rule('*/15 * * * *'), inside)).toBe(inside + 5 * 60_000);
+    expect(text(nextFire(rule('30 1 * * *'), inside)!)).toBe('2026-11-02 01:30 Mon');
+  });
+
   it('every minute is every minute', () => {
     expect(fires('* * * * *', at(2026, 11, 17, 23, 58), 3)).toEqual(['2026-11-17 23:59 Tue', '2026-11-18 00:00 Wed', '2026-11-18 00:01 Wed']);
   });

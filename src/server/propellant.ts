@@ -11,9 +11,8 @@
  * Subagent (Task tool) transcripts are other files (`<session>/subagents/agent-<id>.jsonl`) and ARE counted, under the parent's name (subagentFiles below).
  * shortcut: the ledger and the limits are keyed by agent name, so a rename starts from zero; key by record id if renames get common.
  */
-import { appendFile, open, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { appendFile, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { randomBytes } from 'node:crypto';
 import { AGENT_NAME_PATTERN, FUEL_WINDOWS, reportsSpend } from '../shared/protocol.js';
 import type {
   PlanQuota,
@@ -37,6 +36,7 @@ import type {
   PropellantView,
 } from '../shared/protocol.js';
 import type { Reported } from './reported.js';
+import { replaceFile } from './safewrite.js';
 import { moneyText, costOf, costSplit, isFree, mergePrices, resolvePrice, PRICES_AS_OF } from '../shared/prices.js';
 import type { ModelPrice, TokenSplit } from '../shared/prices.js';
 import { tokenText } from '../shared/fuel.js';
@@ -353,11 +353,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
   const saveLimits = (): Promise<void> => {
     // a file from before it had a version has none and reads as version 1 (src/server/migrate.ts)
     const json = JSON.stringify({ version: 1, ...saved, budget: saved.budget }, null, 2);
-    return later(async () => {
-      const tmp = join(dir, `.${LIMITS_FILE}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
-      await writeFile(tmp, json, { mode: FILE_MODE, flag: 'wx' });
-      await rename(tmp, limitsPath);
-    });
+    return later(() => replaceFile(limitsPath, json, FILE_MODE));
   };
 
   const prune = (): boolean => {
@@ -919,7 +915,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       }
       if (prune()) {
         const kept = entries.map((e) => JSON.stringify(e)).join('\n');
-        await later(() => writeFile(ledgerPath, kept === '' ? '' : kept + '\n', { mode: FILE_MODE }));
+        await later(() => replaceFile(ledgerPath, kept === '' ? '' : kept + '\n', FILE_MODE));
       }
       // what is already past 80 % at start was told before: remember it, do not tell again
       warn(true);

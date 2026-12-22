@@ -1,0 +1,2 @@
+- **Launch Window through the autumn clock change.** A rule that runs every hour, such as `*/15 * * * *`, no longer goes quiet for the hour the clock shows twice.
+- **Token spend survives a crash at start.** The fuel ledger and the tool-call list are now rewritten through a temporary file, so a crash or a full disk cannot leave them cut.

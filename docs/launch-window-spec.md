@@ -70,8 +70,9 @@ the Brief box. Nothing else is new: the agent that gets it works as it always do
 
 ## Known limits
 
-- shortcut: a time that does not exist (the hour a clock skips in spring) does not fire that day, and one that happens
-  twice (autumn) fires once; Vixie cron runs the first late. Add that if it ever matters.
+- shortcut: a time that does not exist (the hour a clock skips in spring) does not fire that day; Vixie cron runs it
+  late. Add that if it ever matters. A time that happens twice (autumn) fires once, unless the hour field covers every
+  hour: such a rule (`*/15 * * * *`) runs both times.
 - shortcut: a schedule that was off for a while and is on again reports "missed" at the next start if its rule would
   have fired meanwhile; track when it was turned off if the log line confuses.
 - The wall's MISSION shows the subject of the latest message to FLIGHT, so a scheduled message to the boss becomes the
