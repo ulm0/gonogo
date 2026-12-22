@@ -77,7 +77,7 @@
     "@fontsource/geist": "5.3.1",
     "@fontsource/geist-mono": "5.3.1",
     "@hugeicons/core-free-icons": "4.4.0",
-    "@hugeicons/react": "1.1.10",
+    "@hugeicons/react": "1.1.11",
     "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.4",
