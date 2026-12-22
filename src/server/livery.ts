@@ -13,8 +13,7 @@
  * shortcut: a submit under the name of a custom livery replaces it, whoever made it (never the one in use); keep a version per
  * author if that ever matters.
  */
-import { randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AGENT_NAME_PATTERN } from '../shared/protocol.js';
 import type { DownlinkNotify, LiveryEntry, LiveryFrame, LiveryView, Logger, SendResult, UserMessageRequest } from '../shared/protocol.js';
@@ -35,6 +34,7 @@ import {
 import { DIR_MODE, FILE_MODE, LIVERY_DIR, LIVERY_FILE } from './constants.js';
 import { isRecord } from './hooks.js';
 import { HubError } from './hub.js';
+import { replaceFile } from './safewrite.js';
 import { UNSAFE_IN_NAME } from './schedules.js';
 
 const NAME_RE = new RegExp(AGENT_NAME_PATTERN);
@@ -108,12 +108,6 @@ export function createLiveries(options: LiveriesOptions): Liveries {
     return run;
   };
 
-  const writeAtomic = async (path: string, value: unknown): Promise<void> => {
-    const tmp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    await writeFile(tmp, JSON.stringify(value, null, 2), { mode: FILE_MODE, flag: 'wx' });
-    await rename(tmp, path);
-  };
-
   const view = (): LiveryView => ({
     current,
     liveries: [...builtin, ...[...custom.values()].sort((a, b) => (a.slug < b.slug ? -1 : 1))].map((e) => ({ ...e, tokens: { ...e.tokens } })),
@@ -180,7 +174,7 @@ export function createLiveries(options: LiveriesOptions): Liveries {
         if (typeof input.slug !== 'string' || !SLUG_RE.test(input.slug)) throw bad('slug must be the slug of a livery', 'slug');
         if (!exists(input.slug)) throw new HubError('not_found', 'unknown livery', 'slug');
         if (input.slug === current) return view();
-        await writeAtomic(choice, { version: 1, current: input.slug });
+        await replaceFile(choice, JSON.stringify({ version: 1, current: input.slug }, null, 2), FILE_MODE);
         current = input.slug;
         return changed();
       });
@@ -191,7 +185,7 @@ export function createLiveries(options: LiveriesOptions): Liveries {
         if (builtin.some((b) => b.slug === slug)) throw new HubError('forbidden', 'a livery that ships cannot be deleted');
         if (!SLUG_RE.test(slug) || !custom.has(slug)) throw new HubError('not_found', 'unknown livery');
         if (current === slug) {
-          await writeAtomic(choice, { version: 1, current: DEFAULT_LIVERY });
+          await replaceFile(choice, JSON.stringify({ version: 1, current: DEFAULT_LIVERY }, null, 2), FILE_MODE);
           current = DEFAULT_LIVERY;
         }
         // force: a file already deleted by hand must not leave a livery that can never be removed
@@ -214,7 +208,7 @@ export function createLiveries(options: LiveriesOptions): Liveries {
           throw new HubError('conflict', `there are ${LIVERIES_MAX} custom liveries already: the Director has to delete one first`, 'livery');
         }
         const entry: LiveryEntry = { slug, name, description, builtin: false, author, tokens };
-        await writeAtomic(join(dir, `${slug}.json`), { version: 1, name, description, author, tokens });
+        await replaceFile(join(dir, `${slug}.json`), JSON.stringify({ version: 1, name, description, author, tokens }, null, 2), FILE_MODE);
         custom.set(slug, entry);
         changed();
         options.notify?.('livery', `${author} submitted the livery "${name}". Pick it in the Livery view to try it.`);

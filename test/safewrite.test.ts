@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { safeWriteHooks, writeNewFile } from '../src/server/safewrite.js';
+import { replaceFile, safeWriteHooks, writeNewFile } from '../src/server/safewrite.js';
 
 let root: string;
 let home: string;
@@ -17,6 +17,21 @@ beforeEach(() => {
 afterEach(() => {
   safeWriteHooks.afterCheck = () => undefined;
   rmSync(root, { recursive: true, force: true });
+});
+
+describe('replacing a file', () => {
+  it('swaps in a new file (0600), and a failed write leaves no temp file behind', async () => {
+    const path = join(root, 'state.json');
+    writeFileSync(path, 'old');
+    const before = statSync(path).ino;
+    await replaceFile(path, 'new', 0o600);
+    expect(readFileSync(path, 'utf8')).toBe('new');
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(statSync(path).ino).not.toBe(before);
+    mkdirSync(join(root, 'folder'));
+    await expect(replaceFile(join(root, 'folder'), 'x', 0o600)).rejects.toThrow();
+    expect(readdirSync(root).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+  });
 });
 
 describe('a new file in the inbox-files of an agent', () => {

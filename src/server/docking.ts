@@ -20,7 +20,7 @@
 import type { TriggerInput } from './triggers.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, rename } from 'node:fs/promises';
 import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
 import {
@@ -80,6 +80,7 @@ import {
 import { isRecord } from './hooks.js';
 import { MAIN_ROOM } from './rooms.js';
 import { HubError } from './hub.js';
+import { replaceFile } from './safewrite.js';
 import type { Actor, Tasks } from './tasks.js';
 import { cleanLine, createLinks, LINK_ID_RE, readOffer } from './links.js';
 import type { Link, LinkEvent, Links } from './links.js';
@@ -452,12 +453,7 @@ export function createDocking(options: DockingOptions): Docking {
     return run.then(() => undefined);
   };
 
-  const writeAtomic = (file: string, text: string): Promise<void> =>
-    later(async () => {
-      const tmp = join(dir, `.${file}.${process.pid}.${random(4)}.tmp`);
-      await writeFile(tmp, text, { mode: FILE_MODE, flag: 'wx' });
-      await rename(tmp, join(dir, file));
-    });
+  const writeAtomic = (file: string, text: string): Promise<void> => later(() => replaceFile(join(dir, file), text, FILE_MODE));
   /** What the Director marked shareable for each dock (shares.json). */
   const shares = createShares({ dir, write: writeAtomic, log });
   /** Undocks the other station did not hear (told: false): said again at each pull until it answers, for DOCK_UNDOCK_RETRY_MS. The secret is kept only to sign that call; no call is taken with it. */

@@ -7,7 +7,9 @@
  * window between the check and the create is closed by the check after it, not by the kernel. Left over: an attacker that swaps the link back to the real folder before the
  * cleanup finds nothing to remove, and an empty 0600 file with our name (never over an existing one: O_EXCL) stays where the link led.
  */
+import { randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, realpathSync, unlinkSync, writeSync } from 'node:fs';
+import { rename, rm, writeFile } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 
 /** Only for the tests: runs between the check of the folder and the creation of the file. */
@@ -50,4 +52,16 @@ export function writeNewFile(home: string, dirName: string, file: string, conten
     closeSync(fd);
   }
   return path;
+}
+
+/** Replaces `path` through a temp file and a rename: a crash or a full disk leaves the old file or the new one, never a cut one. */
+export async function replaceFile(path: string, content: string | Uint8Array, mode: number): Promise<void> {
+  const tmp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    await writeFile(tmp, content, { mode, flag: 'wx' });
+    await rename(tmp, path);
+  } catch (error) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }

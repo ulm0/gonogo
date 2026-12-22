@@ -23,8 +23,8 @@
  * shortcut: the whole index is kept in memory and rewritten at every checkpoint (40 chunks and when the queue is empty): 2000 entries of
  * 3 chunks at 768 floats is 18 MB; append to the file instead if that ever hurts. The loop does not pause when Max Q holds work back.
  */
-import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LogEntry, Logger } from '../shared/protocol.js';
 import { DIR_MODE, FILE_MODE } from './constants.js';
@@ -33,6 +33,7 @@ import type { EmbedOptions } from './embedder.js';
 import { HubError } from './hub.js';
 import { ManagedError, settingsProblem } from './ollama.js';
 import type { ManagedOllama, ManagedSettings, ManagedStatus } from './ollama.js';
+import { replaceFile } from './safewrite.js';
 
 export const SEMANTIC_DIR = 'semantic';
 export const CHUNK_CHARS = 800;
@@ -284,22 +285,12 @@ export function createSemantic(options: SemanticOptions): Semantic {
       return embed({ endpoint: c.endpoint, model: c.model, confirmed: c.confirmed, ...(apiKey === '' ? {} : { apiKey }), ...(timeoutMs === undefined ? {} : { timeoutMs }) }, texts);
     });
 
-  async function writeAtomic(path: string, data: string | Uint8Array): Promise<void> {
-    const tmp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    try {
-      await writeFile(tmp, data, { mode: FILE_MODE, flag: 'wx' });
-      await rename(tmp, path);
-    } catch (error) {
-      await rm(tmp, { force: true }).catch(() => undefined);
-      throw error;
-    }
-  }
   const aside = async (path: string, suffix: string): Promise<void> => void (await rename(path, `${path}.${suffix}`).catch(() => undefined));
 
   async function save(): Promise<void> {
     await mkdir(options.dir, { recursive: true, mode: DIR_MODE });
-    await writeAtomic(binPath, new Uint8Array(index.data.buffer, index.data.byteOffset, index.data.byteLength));
-    await writeAtomic(metaPath, JSON.stringify({ version: INDEX_VERSION, model: index.model, dim: index.dim, rows: index.rows }));
+    await replaceFile(binPath, new Uint8Array(index.data.buffer, index.data.byteOffset, index.data.byteLength), FILE_MODE);
+    await replaceFile(metaPath, JSON.stringify({ version: INDEX_VERSION, model: index.model, dim: index.dim, rows: index.rows }), FILE_MODE);
     unsaved = 0;
   }
 
@@ -562,10 +553,10 @@ export function createSemantic(options: SemanticOptions): Semantic {
       }
       await mkdir(options.dir, { recursive: true, mode: DIR_MODE });
       if (managed !== undefined) managed.settings(patch as Partial<ManagedSettings>);
-      await writeAtomic(configPath, JSON.stringify({ ...next, ...(managed === undefined ? {} : { managed: managed.settings() }) }));
+      await replaceFile(configPath, JSON.stringify({ ...next, ...(managed === undefined ? {} : { managed: managed.settings() }) }), FILE_MODE);
       if (keyNext !== apiKey) {
         if (keyNext === '') await rm(keyPath, { force: true });
-        else await writeAtomic(keyPath, keyNext);
+        else await replaceFile(keyPath, keyNext, FILE_MODE);
         apiKey = keyNext;
       }
       const modelChanged = configured && next.model !== config.model;

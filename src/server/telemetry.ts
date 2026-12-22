@@ -9,12 +9,13 @@
  * shortcut: calls are keyed by agent name, so a renamed agent starts an empty list and a removed agent's calls stay on disk
  * (at most TELEMETRY_PER_AGENT per name); key by record id and drop them on remove if that ever matters.
  */
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TELEMETRY_PER_AGENT } from '../shared/protocol.js';
 import type { HookEvent, Logger, ToolCall } from '../shared/protocol.js';
 import { FILE_MODE } from './constants.js';
 import { describeDoing } from './hub.js';
+import { replaceFile } from './safewrite.js';
 
 const FILE = 'telemetry.jsonl';
 /** Lines appended since the last rewrite before the file is cut back to the kept calls. */
@@ -92,7 +93,7 @@ export function createTelemetry(options: TelemetryOptions): Telemetry {
       // lines are written when a call ends; the list is in start order
       for (const v of read.sort((x, y) => x.at - y.at)) push(v.agent, { at: v.at, ms: v.ms, tool: v.tool, summary: v.summary, failed: v.failed, id: null });
       const kept = snapshot();
-      if (kept !== text) later(() => writeFile(path, kept, { mode: FILE_MODE }));
+      if (kept !== text) later(() => replaceFile(path, kept, FILE_MODE));
     },
 
     hook(agent, event, payload) {
@@ -112,7 +113,7 @@ export function createTelemetry(options: TelemetryOptions): Telemetry {
       if (appended >= TELEMETRY_FILE_SLACK) {
         appended = 0;
         const kept = snapshot();
-        later(() => writeFile(path, kept, { mode: FILE_MODE }));
+        later(() => replaceFile(path, kept, FILE_MODE));
       } else {
         const line = JSON.stringify({ agent, ...plain(call) }) + '\n';
         later(() => appendFile(path, line, { mode: FILE_MODE }));

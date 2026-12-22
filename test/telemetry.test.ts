@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -95,8 +95,10 @@ describe('Telemetry recorder', () => {
   it('at start skips a torn line and cuts the file to the kept calls', async () => {
     const lines = Array.from({ length: TELEMETRY_PER_AGENT + 3 }, (_, i) => JSON.stringify({ agent: 'ana', at: i, ms: 1, tool: 'Bash', summary: `Bash: ${i}`, failed: false }));
     await writeFile(join(home, 'telemetry.jsonl'), lines.join('\n') + '\n{"agent":"ana","at":');
+    const before = (await stat(join(home, 'telemetry.jsonl'))).ino;
     const t = await make();
     await t.close();
+    expect((await stat(join(home, 'telemetry.jsonl'))).ino).not.toBe(before);
     expect(t.calls('ana')).toHaveLength(TELEMETRY_PER_AGENT);
     expect(t.calls('ana').at(-1)?.at).toBe(3);
     expect((await file()).trim().split('\n')).toHaveLength(TELEMETRY_PER_AGENT);
@@ -104,12 +106,15 @@ describe('Telemetry recorder', () => {
 
   it('cuts the file back during a run after TELEMETRY_FILE_SLACK appended lines', async () => {
     const t = await make();
+    await writeFile(join(home, 'telemetry.jsonl'), '');
+    const before = (await stat(join(home, 'telemetry.jsonl'))).ino;
     for (let i = 0; i < TELEMETRY_FILE_SLACK; i += 1) {
       t.hook('ana', 'PreToolUse', bash(`n${i}`, `t${i}`));
       t.hook('ana', 'PostToolUse', { tool_name: 'Bash', tool_use_id: `t${i}` });
     }
     await t.close();
     expect((await file()).trim().split('\n')).toHaveLength(TELEMETRY_PER_AGENT);
+    expect((await stat(join(home, 'telemetry.jsonl'))).ino).not.toBe(before);
   });
 });
 
