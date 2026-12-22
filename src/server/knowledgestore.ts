@@ -159,8 +159,6 @@ export function createKnowledgeStore(options: StoreOptions): KnowledgeStore {
     return join(dir, repoId);
   };
 
-  /** Written whole to a temporary file and renamed: a reader sees the old text or the new. */
-
   const alive = (pid: number): boolean => {
     try {
       process.kill(pid, 0);

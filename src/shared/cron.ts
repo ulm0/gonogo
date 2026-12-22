@@ -7,8 +7,8 @@
  * take jan to dec and days of week sun to sat (any case); day of week 7 is Sunday. When both day fields are limited
  * (neither starts with `*`) a day matches when either does, as in Vixie cron.
  *
- * shortcut: a time that does not exist (the hour a clock skips in spring) does not fire that day, and one that happens
- * twice (the hour a clock repeats in autumn) fires once; Vixie cron runs the first late. Add that if it ever matters.
+ * shortcut: a time that does not exist (the hour a clock skips in spring) does not fire that day; Vixie cron runs it late.
+ * Add that if it ever matters. A time that happens twice (autumn) fires once, unless the hour field covers every hour.
  */
 
 export interface CronRule {
@@ -136,7 +136,10 @@ export function nextFire(rule: CronRule, after: number): number | null {
       d.setDate(d.getDate() + 1);
       d.setHours(0, 0, 0, 0);
     } else if (!rule.hours.has(d.getHours())) {
+      const was = d.getTime();
       d.setHours(d.getHours() + 1, 0, 0, 0);
+      // inside a repeated hour the setter can land before where it started (Pacific/Chatham)
+      if (d.getTime() <= was) d.setTime(was + 60_000);
     } else if (!rule.minutes.has(d.getMinutes()) || (rule.hours.size < 24 && secondTime(d))) {
       // a rule with set hours runs once at a time the clock shows twice; an every-hour rule runs both times
       d.setTime(d.getTime() + 60_000);

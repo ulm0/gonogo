@@ -112,6 +112,16 @@ describe('nextFire', () => {
     expect(text(nextFire(rule('30 1 * * *'), inside)!)).toBe('2026-11-02 01:30 Mon');
   });
 
+  it('never answers a time in the past where setting the next hour goes back (Pacific/Chatham, 45 minutes off)', () => {
+    process.env.TZ = 'Pacific/Chatham';
+    try {
+      const after = Date.parse('2026-04-04T13:18:00Z');
+      expect(nextFire(rule('0 3 * * *'), after)).toBe(Date.parse('2026-04-05T14:15:00Z'));
+    } finally {
+      process.env.TZ = 'America/New_York';
+    }
+  });
+
   it('every minute is every minute', () => {
     expect(fires('* * * * *', at(2026, 11, 17, 23, 58), 3)).toEqual(['2026-11-17 23:59 Tue', '2026-11-18 00:00 Wed', '2026-11-18 00:01 Wed']);
   });
