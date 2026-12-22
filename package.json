@@ -63,7 +63,7 @@
     "registry:check": "node scripts/registry-check.mjs"
   },
   "dependencies": {
-    "@lydell/node-pty": "1.2.0-beta.18",
+    "@lydell/node-pty": "1.2.0-beta.19",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@simplewebauthn/server": "14.2.0",
     "@xterm/addon-serialize": "0.14.0",
