@@ -92,6 +92,7 @@ Checked 3 hours ago.
 - One install at a time. A failure leaves the link as it was, and logs the last lines npm printed, as npm's own log goes with its cache folder. A reload or stop ends a running install and removes the half copy.
 - "Use the image's version" removes the link. An older engine may not read what a newer one wrote (opencode's session database); not tried.
 - `DISABLE_AUTOUPDATER` and `OPENCODE_DISABLE_AUTOUPDATE` stay set.
+- opencode opens "What's new in <version>" over its input box on the first start after a version change, and a pointer typed then is lost (seen with 2.6.7 in the image). Its consoles start with `OPENCODE_CLI_CONFIG_CONTENT={"highlights":false}`, which opencode merges over the owner's `cli.json`.
 
 ## Clean Room
 

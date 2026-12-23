@@ -234,7 +234,8 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
         // no --model: opencode 2 has none; the model is in the config (opencodeModel)
         // no silent free model: opencode's free models only when the Director chose one (an opencode/... model); otherwise a provider with no
         // credential for this agent fails as provider.no-route (the plugin reports it, the hub asks the Director) instead of running on a free model
-        env: { OPENCODE_CONFIG: file(OPENCODE_CONFIG_FILE), [OPENCODE_SETTINGS_ENV]: file(OPENCODE_SETTINGS_FILE), XDG_DATA_HOME: file(OPENCODE_DATA_DIR), OPENCODE_DISABLE_AUTOUPDATE: '1', ...(opencodeFreeModels(ctx.model) ? {} : { OPENCODE_DISABLE_FREE_MODELS: '1' }) },
+        // highlights: after any update opencode 2 opens "What's new" over its input, and a pointer typed then is lost (merged over the owner's cli.json)
+        env: { OPENCODE_CONFIG: file(OPENCODE_CONFIG_FILE), [OPENCODE_SETTINGS_ENV]: file(OPENCODE_SETTINGS_FILE), XDG_DATA_HOME: file(OPENCODE_DATA_DIR), OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_CLI_CONFIG_CONTENT: '{"highlights":false}', ...(opencodeFreeModels(ctx.model) ? {} : { OPENCODE_DISABLE_FREE_MODELS: '1' }) },
         files: {
           [OPENCODE_CONFIG_FILE]: JSON.stringify(config, null, 2),
           [OPENCODE_PLUGIN_PACKAGE_FILE]: OPENCODE_PLUGIN_PACKAGE,
