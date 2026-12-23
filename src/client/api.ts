@@ -2,6 +2,7 @@ import { searchPath } from './log.js';
 import { creationOptions, credentialJson, requestOptions } from './passkey.js';
 import type { FeaturePlan } from '../shared/features.js';
 import type {
+  BundledEngine,
   AgentView,
   AnswerRequest,
   AuditView,
@@ -1434,6 +1435,15 @@ export async function startUpdate(version: string, unverified = false): Promise<
   await call('POST', '/update', unverified ? { version, unverified: true } : { version });
 }
 
+/** Engine updates (docs/engine-updates-spec.md): install the newer release of one engine. The progress comes in engine-updates frames. */
+export async function updateEngine(engine: BundledEngine, version: string): Promise<void> {
+  await call('POST', `/engines/${engine}/update`, { version });
+}
+
+export async function backToImageEngine(engine: BundledEngine): Promise<void> {
+  await call('POST', `/engines/${engine}/image`, {});
+}
+
 /** Live reload: the server hands over to the installed gonogo (Flight Rules). Resolves with the note the server gives. */
 export async function reloadServer(): Promise<string> {
   const answer = asRecord(await call('POST', '/reload'));
@@ -1484,7 +1494,7 @@ const FRAME_FIELDS = new Map<string, ReadonlyArray<readonly [string, FieldType]>
 ]);
 
 /** A frame that does not parse, or lacks what its type needs, is dropped: the server only sends what protocol.ts says. */
-function parseFrame(text: string): ServerFrame | null {
+export function parseFrame(text: string): ServerFrame | null {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -1509,6 +1519,7 @@ function parseFrame(text: string): ServerFrame | null {
   else if (frame.t === 'relief') valid = isReliefView(frame.relief);
   else if (frame.t === 'docking') valid = typeof asRecord(frame.docking)?.station === 'string' && Array.isArray(asRecord(frame.docking)?.docks);
   else if (frame.t === 'rollout') valid = typeof asRecord(frame.rollout)?.current === 'string';
+  else if (frame.t === 'engine-updates') valid = Array.isArray(asRecord(frame.engineUpdates)?.engines);
   else if (frame.t === 'knowledge') valid = asRecord(frame.counts) !== null;
   else if (frame.t === 'log') valid = Array.isArray(frame.changed) && Array.isArray(frame.removed);
   else if (frame.t === 'downlink') valid = Array.isArray(asRecord(frame.downlink)?.items) && typeof asRecord(frame.downlink)?.unread === 'number';

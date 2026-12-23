@@ -30,6 +30,7 @@ import { agentCounts, stripHidden, UPDATE_TRUST_TEXT, updateDialogText, verifyPa
 import { goesToLogin, LOGIN_PATH, LOGIN_TRIED_KEY, MAIN_PATH } from './base.js';
 import { copyText } from './uplink.js';
 import { SERVER_GONE_TEXT } from './wording.js';
+import { EngineStrip } from './EngineUpdates.js';
 import { inMain, ROLLOUT_SHOW, setRolloutDismissed, useNewer, useRolloutDismissed } from './newer.js';
 import { ExposureBanner } from './ExposureBanner.js';
 import { SetupStrip } from './SetupStrip.js';
@@ -488,6 +489,7 @@ function Office(): ReactElement {
       <GoneStrip />
       <RolloutStrip />
       <OtherRoomStrip />
+      <EngineStrip />
       <Screen phone={phone} />
       {phone && form === null && <PhoneBar />}
       <LiveRegion />

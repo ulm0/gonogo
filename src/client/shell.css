@@ -60,6 +60,43 @@
   font-size: 12px;
 }
 
+/* Engine updates: a line per engine in the notice, a wrapping row per engine in Flight Rules. */
+.engine-line,
+.engine-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.engine-line,
+.engine-result {
+  flex-basis: 100%;
+}
+
+.engine-rows {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.engine-name {
+  min-width: 8.5em;
+  color: var(--text);
+}
+
+.engine-version {
+  min-width: 4.5em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.engine-source {
+  min-width: 8em;
+}
+
 .rollout-progress {
   flex-basis: 100%;
   display: flex;

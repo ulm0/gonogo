@@ -25,6 +25,7 @@ import { EgressBlock } from './EgressRules.js';
 import { GlobalMcpBlock } from './GlobalMcp.js';
 import { AutoReviewBlock } from './AutoReview.js';
 import { AutoUpdateBlock } from './AutoUpdateRules.js';
+import { EnginesRow } from './EngineUpdates.js';
 import { VersionCheckBlock } from './CheckNow.js';
 import { PushBlock } from './PushBlock.js';
 import { disableNotifications, enableNotifications, useNotifyStatus } from './notify-browser.js';
@@ -353,6 +354,7 @@ export function FlightRules(): ReactElement {
       <Group id="system" title="System and update">
         <Row name="Version and update check" now={version === '' ? null : `${version}`}><VersionCheckBlock /></Row>
         <Row name="Update by itself" now={auto}><AutoUpdateBlock /></Row>
+        <EnginesRow />
         <Row name="Reload after an update" now="on request"><ReloadBlock /></Row>
         <Row name="Runtime settings" now={runtime}><RuntimeSettingsBlock /></Row>
         <Row name="Features" now={off.length === 0 ? 'all on' : `${off.length} switched off`}><FeaturesBlock /></Row>
