@@ -137,6 +137,9 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   // trust in a station's Director approvals can be cut at once (docs/director-approval-spec.md): a PATCH of only trustApprovals: false asks for nothing; anything else with it asks
   if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path) && body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => k === 'trustApprovals' && v === false)) return null;
   if (/^\/api\/(uplinks|relay|docking)(\/|$)/.test(path)) return 'a secret of Uplink, Relay or Docking';
+  // an engine from npm, which the agents run from their next start; going back to the image's copy only does less
+  if (/^\/api\/engines\/[^/]+\/update$/.test(path)) return 'updating an engine';
+  if (/^\/api\/engines\/[^/]+\/image$/.test(path)) return null;
   if (/^\/api\/engines?(\/|$)/.test(path)) return 'the keys of an engine';
   // auto-update runs code of the publisher unattended: turning it on or moving its window asks; turning it off and SKIP THIS VERSION never do (they only make it do less)
   if (method === 'PUT' && path === '/api/autoupdate') return body === null || body.enabled === true || body.windows !== undefined ? 'turning on auto-update, or changing when it runs' : null;

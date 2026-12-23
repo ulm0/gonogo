@@ -122,6 +122,7 @@ import { splitAllowed, trustedProxyProblem } from './hosts.js';
 import { StartRefused, START_REFUSED_FILE } from './exposure.js';
 import { parsePublicUrl } from './exposure.js';
 import { MANAGERS, realHost, serviceControl, serviceInstall, serviceStatus, serviceUninstall, type Manager, type ServiceOptions } from './service.js';
+import { createEngineUpdates, pruneLinks } from './engineupdate.js';
 import { cachedLatest, createRollout, installKind, installNote, isNewer, updateCheckOff, updateCommand, updateText } from './rollout.js';
 import { verifyImage } from './attest.js';
 import { createAutoUpdater, createAutoUpdateStore } from './autoupdate.js';
@@ -1524,6 +1525,33 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       log: log.child('rollout'),
     });
     await rollout.load();
+    // Engine updates (docs/engine-updates-spec.md): the Docker image sets the folder. Room main offers them; every room drops a link the image has caught up with.
+    const enginesDir = env.GONOGO_INSTALL === 'docker' ? (env.GONOGO_ENGINES_DIR ?? '') : '';
+    if (enginesDir !== '') await pruneLinks(enginesDir, env);
+    const engineRoot = dirname(enginesDir);
+    const engineUpdates =
+      enginesDir === '' || !isMain
+        ? null
+        : createEngineUpdates({
+            dir: enginesDir,
+            homeDir: home.dir,
+            env,
+            checking: options.updateCheck === true,
+            homes: () => {
+              // a damaged rooms.json must not break the page: this room alone is counted then
+              try {
+                return supervised ? loadRooms(engineRoot).map((room) => roomHome(engineRoot, room.id)) : [home.dir];
+              } catch {
+                return [home.dir];
+              }
+            },
+            fetch: options.fetch ?? ((url, init) => fetch(url, init)),
+            now: io.now,
+            emit: (view) => web?.broadcast({ t: 'engine-updates', engineUpdates: view }),
+            log: log.child('engines'),
+          });
+    // the image's copies answer --version in the background: the server does not wait for them
+    void engineUpdates?.load().then(() => engineUpdates.start());
     // booted in the middle of a swap: follow update.json to its end, so the strip shows the result and UNDO without a restart
     let closing = false;
     if (dockerCall !== null && lastResult?.state === 'started') {
@@ -1734,6 +1762,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       docking: audited(docking, blackBox.record, DOCKING_AUDIT),
       relief: audited(relief, blackBox.record, RELIEF_AUDIT),
       rollout,
+      ...(engineUpdates === null ? {} : { engineUpdates }),
       // only a gonogo started from the command line has the signal handler that does the hand-over; a test or an embedder has not
       // only room main updates (and so only main can reach an update hook or the Docker socket through the page); the others answer 409
       ...(isMain ? { update: (version: unknown, how?: { unverified?: boolean }) => updater.start(version, how), undoUpdate: () => updater.undo() } : {}),
@@ -1864,6 +1893,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       await step('prices close', () => prices.close());
       await step('telemetry close', () => telemetry.close());
       await step('rollout close', () => rollout.close());
+      await step('engine updates close', async () => engineUpdates?.close());
       autoUpdater.close();
       await step('autoupdate close', () => autoStore.close());
       await step('room keys close', () => roomKeys.close());

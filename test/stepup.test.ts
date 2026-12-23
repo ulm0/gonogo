@@ -257,3 +257,10 @@ describe('the GO on a hire request (RSO M1)', () => {
     expect(stepUpReason('POST', '/api/relief/h1/no-go', null, { reliefMode: 'auto' })).toBeNull();
   });
 });
+
+describe('engine updates (an install runs code of the publisher)', () => {
+  it('asks the password to update an engine, not to go back to the image copy', () => {
+    expect(stepUpReason('POST', '/api/engines/claude/update', { version: '2.1.356' })).toBe('updating an engine');
+    expect(stepUpReason('POST', '/api/engines/claude/image', null)).toBeNull();
+  });
+});

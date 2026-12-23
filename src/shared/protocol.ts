@@ -1785,6 +1785,8 @@ export interface StateSnapshot {
   features?: FeaturesView;
   /** Absent from an older server: the page then shows no update note. */
   rollout?: RolloutView;
+  /** Engine updates: Docker install, room main. */
+  engineUpdates?: EngineUpdatesView;
 }
 
 /** How this gonogo was installed, from where its own file is. rpm: there is no rpm package, so such an install reads as npm (its file is under lib/node_modules) or other. */
@@ -2604,6 +2606,11 @@ export interface ReliefFrame {
 }
 
 /** The daily update check finished; carries the whole view. Also inside StateSnapshot. */
+export interface EngineUpdatesFrame {
+  t: 'engine-updates';
+  engineUpdates: EngineUpdatesView;
+}
+
 export interface RolloutFrame {
   t: 'rollout';
   rollout: RolloutView;
@@ -2633,6 +2640,7 @@ export type ServerFrame =
   | MissionsFrame
   | ReliefFrame
   | RolloutFrame
+  | EngineUpdatesFrame
   | DockingFrame
   | LiveryFrame
   | LogFrame
@@ -2652,7 +2660,7 @@ export type ServerFrame =
   | SizeFrame
   | ErrorFrame;
 /** What the hub emits to browsers. cli.ts passes it to the web server's broadcast(). */
-export type HubEvent = LinksFrame | InfoFrame | AgentFrame | AgentRemovedFrame | ActivityFrame | PollFrame | GovernorFrame | PropellantFrame | SchedulesFrame | UplinksFrame | TasksFrame | MissionsFrame | RoomFrame | TabNameFrame | DownlinkFrame | LogFrame | KnowledgeFrame | LiveryFrame | DockingFrame | ReliefFrame | RolloutFrame | FeaturesFrame | ModelsFrame;
+export type HubEvent = LinksFrame | InfoFrame | AgentFrame | AgentRemovedFrame | ActivityFrame | PollFrame | GovernorFrame | PropellantFrame | SchedulesFrame | UplinksFrame | TasksFrame | MissionsFrame | RoomFrame | TabNameFrame | DownlinkFrame | LogFrame | KnowledgeFrame | LiveryFrame | DockingFrame | ReliefFrame | RolloutFrame | EngineUpdatesFrame | FeaturesFrame | ModelsFrame;
 
 /* ------------------------------------------------------------------------------------------------------------
  * Part 3. Server-internal contracts

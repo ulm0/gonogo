@@ -75,6 +75,7 @@ import {
   sendText,
   sendUnauthorized,
 } from './hooks.js';
+import type { EngineUpdates } from './engineupdate.js';
 import { readCustomCommand } from './command.js';
 import type { BlackBox } from './blackbox.js';
 import type { Board } from './board.js';
@@ -262,6 +263,8 @@ export interface WebOptions {
   rollout?: Pick<Rollout, 'view'> & Partial<Pick<Rollout, 'checkNow'>>;
   /** Pad Check: where each engine is and what it calls itself; absent in tests that do not need it (the route answers 404). */
   engines?: () => Promise<EngineCheck[]>;
+  /** Engine updates (Docker install, room main): the view, an install and going back to the image's copy. */
+  engineUpdates?: Pick<EngineUpdates, 'view' | 'update' | 'useImage'>;
   /** Model lists: the models an engine offers, read from the program where it has a command for it; absent in tests that do not need it (the route answers 404). */
   engineModels?: (provider: Provider, refresh: boolean) => Promise<EngineModels>;
   log: Logger;
@@ -786,6 +789,7 @@ export function createWebServer(options: WebOptions): WebServer {
     relief: options.relief?.view(),
     features: options.features?.view(),
     rollout: options.rollout?.view(),
+    engineUpdates: options.engineUpdates?.view(),
   });
 
   const sendHubError = (res: ServerResponse, e: unknown): void => {
@@ -942,6 +946,27 @@ export function createWebServer(options: WebOptions): WebServer {
           if (!(PROVIDERS as readonly string[]).includes(provider) || PROVIDER_INFO[provider as Provider].model === null) return sendApiError(res, 404, `no engine with a model field is called "${provider}"`, 'not_found', 'provider');
           const refresh = new URL(req.url ?? '/', 'http://localhost').searchParams.get('refresh') === '1';
           sendJson(res, 200, await lists(provider as Provider, refresh));
+        },
+      };
+    }
+    // Engine updates (docs/engine-updates-spec.md): install a newer release, or go back to the image's copy
+    if (s.length === 4 && s[1] === 'engines' && (s[3] === 'update' || s[3] === 'image')) {
+      const engine = s[2] ?? '';
+      const back = s[3] === 'image';
+      return {
+        allow: ['POST'],
+        run: async (req, res) => {
+          const body = await jsonObject(req, res);
+          if (!body) return;
+          const updates = options.engineUpdates;
+          if (!updates) return sendApiError(res, 409, 'engine updates are not available here', 'conflict');
+          try {
+            if (back) sendJson(res, 200, updates.useImage(engine));
+            else sendJson(res, 202, updates.update(engine, body.version));
+          } catch (error) {
+            if (error instanceof UpdateError) sendApiError(res, error.code === 'bad_request' ? 400 : 409, error.message, error.code);
+            else throw error;
+          }
         },
       };
     }

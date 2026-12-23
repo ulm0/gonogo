@@ -70,4 +70,8 @@ if [ -d /state/config/gh ] && [ ! -e "$HOME/.config/gh" ] && mkdir -p "$HOME/.co
 if [ -f /state/config/git/config ] && [ ! -e "$HOME/.gitconfig" ]; then cp /state/config/git/config "$HOME/.gitconfig" 2>/dev/null; fi
 # A folder that is still not writable (the container was started with --user, or the bind is not one of the paths above): the copies above fail silently, so say it.
 [ -w "$HOME" ] || echo "gonogo: $HOME is not writable by uid $(id -u); on the host: chown 1000:1000 <GONOGO_DATA>/home" >&2
+# Engines updated from the page live in the data folder and come before the image's copy (docs/engine-updates-spec.md).
+if [ -n "${GONOGO_HOME:-}" ]; then
+  export GONOGO_ENGINES_DIR="$GONOGO_HOME/engines" PATH="$GONOGO_HOME/engines/bin:$PATH"
+fi
 exec gonogo "$@"
