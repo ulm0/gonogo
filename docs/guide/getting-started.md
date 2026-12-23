@@ -86,7 +86,7 @@ gonogo listens on `127.0.0.1` only. On your own machine run `ssh -L 7777:127.0.0
 
 ## Staff your first console
 
-`+ STAFF A CONSOLE`: an engine (Claude Code by default), a name (lowercase letters, digits, hyphens), a role, a working directory (absolute, must exist; the form starts with the folder gonogo was started in) and a permission mode ([Permissions](../features/permissions.md)). Type your first brief in the box under the room: it goes to FLIGHT. The answer shows in FLIGHT's console; an agent that messages you shows in the Downlink (the unread count on COMMS).
+`+ STAFF A CONSOLE`: an engine (Claude Code by default), a name (lowercase letters, digits, hyphens), a role, a working directory (absolute, must exist; the form starts with the folder gonogo was started in) and a permission mode ([Permissions](../features/permissions.md)). Type your first brief in the Brief box at the top of the room: it goes to FLIGHT. The answer shows in FLIGHT's console; an agent that messages you shows in the Downlink (the unread count on COMMS).
 
 ::: details Hire form details
 Name at most 32 characters; role at most 4000; `~` is not expanded in the directory; `bypassPermissions` needs a ticked box. At most 24 agents; edits apply at the next restart. Folds: [Payload](../features/payload.md), [Clean Room](../features/clean-room.md), MODEL and CLEARANCE ([Engine Bay](../features/engine-bay.md#model)). [Rollout](../features/rollout.md) tells you about a newer gonogo.

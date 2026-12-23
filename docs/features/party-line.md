@@ -2,7 +2,7 @@
 
 <PartyLineMock class="doc-mock" />
 
-The THREADS tab of [COMMS](./comms.md) (top bar, or `Comms: threads` in the Patch Panel, Cmd+K or Ctrl+K) shows the room's messages as conversations. Design and limits: [`docs/party-line-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/party-line-spec.md).
+The PARTY LINE · THREADS tab of [COMMS](./comms.md) (top bar, or `Comms: threads` in the Patch Panel, Cmd+K or Ctrl+K) shows the room's messages as conversations. Design and limits: [`docs/party-line-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/party-line-spec.md).
 
 ## What is a thread
 

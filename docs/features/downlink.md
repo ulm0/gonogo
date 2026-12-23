@@ -2,7 +2,7 @@
 
 <DownlinkMock class="doc-mock" />
 
-The INBOX tab of [COMMS](./comms.md) is your inbox. Design: [`docs/downlink-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/downlink-spec.md).
+The DOWNLINK · INBOX tab of [COMMS](./comms.md) is your inbox. Design: [`docs/downlink-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/downlink-spec.md).
 
 ## What lands in it
 
