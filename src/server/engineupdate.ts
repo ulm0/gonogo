@@ -3,16 +3,16 @@
  * the Director's click into the data folder, next to the image's own copy.
  */
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, readlinkSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { delimiter, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
+import { mkdir, readdir, readFile, rename, rm, symlink } from 'node:fs/promises';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { BUNDLED_ENGINES, type BundledEngine, type EngineUpdatesView, type Logger, PROVIDER_INFO } from '../shared/protocol.js';
-import { AGENTS_FILE, ENGINE_CHECK_TIMEOUT_MS, ENGINE_INSTALL_TIMEOUT_MS, ENGINE_MIN_AGE_MS, ENGINE_PACKAGES, ENGINE_PROBE_TIMEOUT_MS, ENGINE_REGISTRY_MAX_BYTES, ENGINE_REGISTRY_URL, ENGINES_FILE, FILE_MODE, nullLogger, ROLLOUT_EVERY_MS } from './constants.js';
+import { AGENTS_FILE, DIR_MODE, ENGINE_CHECK_TIMEOUT_MS, ENGINE_INSTALL_TIMEOUT_MS, ENGINE_MIN_AGE_MS, ENGINE_PACKAGES, ENGINE_PROBE_TIMEOUT_MS, ENGINE_REGISTRY_MAX_BYTES, ENGINE_REGISTRY_URL, ENGINES_FILE, FILE_MODE, nullLogger, ROLLOUT_EVERY_MS } from './constants.js';
 import { isRecord } from './hooks.js';
 import { findOnPath } from './providers.js';
 import { isNewer, readCapped } from './rollout.js';
 import { replaceFile } from './safewrite.js';
-import { installerEnv } from './updater.js';
+import { installerEnv, UpdateError } from './updater.js';
 
 const STABLE = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 const CHECK_TICK_MS = 60 * 60 * 1000;
@@ -92,6 +92,21 @@ export function usedEngines(homes: readonly string[]): Record<BundledEngine, num
   return used;
 }
 
+/** Removes each link that would hide the image's copy: one that leads nowhere, or whose copy is not newer. Every start runs it. */
+export async function pruneLinks(dir: string, env: NodeJS.ProcessEnv, run: Run = execRun): Promise<void> {
+  for (const engine of BUNDLED_ENGINES) {
+    const link = linkPath(dir, engine);
+    try {
+      readlinkSync(link);
+    } catch {
+      continue;
+    }
+    const copy = linkedVersion(dir, engine);
+    const image = copy === null ? null : await imageVersion(dir, engine, env, run);
+    if (copy === null || (image !== null && !isNewer(copy, image))) rmSync(link, { force: true });
+  }
+}
+
 export interface EngineUpdatesOptions {
   /** GONOGO_ENGINES_DIR. */
   dir: string;
@@ -114,6 +129,10 @@ export interface EngineUpdates {
   load(): Promise<void>;
   view(): EngineUpdatesView;
   check(): Promise<EngineUpdatesView>;
+  /** Installs the offered release of one engine and returns at once; the view then says how it goes. Throws UpdateError. */
+  update(engine: unknown, version: unknown): EngineUpdatesView;
+  /** Back to the image's copy: removes the link, keeps the files. Throws UpdateError. */
+  useImage(engine: unknown): EngineUpdatesView;
   /** Checks when a day has passed, as rollout.start does. */
   start(): void;
   /** Resolves when no check or install is running. */
@@ -131,6 +150,8 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
   let checkRunning: Promise<EngineUpdatesView> | null = null;
   let timer: NodeJS.Timeout | undefined;
   let closed = false;
+  let installing: Promise<void> | null = null;
+  const jobs: Partial<Record<BundledEngine, { state: 'installing' | 'done' | 'failed'; target: string; previous: string; reason?: string }>> = {};
 
   // shortcut: usedBy is read when a view is built, so a new hire shows at the next check or page load
   const view = (): EngineUpdatesView => {
@@ -144,7 +165,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
         const current = copy ?? image;
         const found = latest[engine];
         const newer = options.checking && found !== undefined && current !== null && isNewer(found, current);
-        return { engine, current, image, updated: copy !== null, latest: newer ? found : null, usedBy: used[engine], state: 'idle' };
+        return { engine, current, image, updated: copy !== null, latest: newer ? found : null, usedBy: used[engine], state: 'idle', ...jobs[engine] };
       }),
     };
   };
@@ -166,6 +187,9 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
           const text = res.ok ? await readCapped(res, ENGINE_REGISTRY_MAX_BYTES) : null;
           const found = text === null ? null : pickRelease(JSON.parse(text), options.now());
           if (found !== null) latest[engine] = found;
+          // a release after the one a result speaks of takes its place
+          const job = jobs[engine];
+          if (found !== null && job !== undefined && job.state !== 'installing' && job.target !== found) delete jobs[engine];
         } catch (error) {
           log.debug(`the check for a newer ${engine} got no answer: ${error instanceof Error ? error.name : 'error'}`);
         }
@@ -178,8 +202,58 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
 
   const check = (): Promise<EngineUpdatesView> => (options.checking ? (checkRunning ??= ask().finally(() => (checkRunning = null))) : Promise.resolve(view()));
   const due = (): boolean => checkedAt === null || options.now() - checkedAt >= ROLLOUT_EVERY_MS || checkedAt > options.now();
+
+  const named = (engine: unknown): BundledEngine => {
+    const name = BUNDLED_ENGINES.find((known) => known === engine);
+    if (name === undefined) throw new UpdateError('bad_request', 'no such engine');
+    if (installing !== null) throw new UpdateError('conflict', 'an engine is already installing');
+    return name;
+  };
+
+  /** Deletes every copy but the one now linked and the one before it: a running console may still read that one. */
+  async function prune(engine: BundledEngine, version: string, before: string | null): Promise<void> {
+    const base = join(options.dir, engine);
+    const others = (await readdir(base)).filter((name) => STABLE.test(name) && name !== version);
+    // no link before this install (the image's copy ran): the newest other folder is the one consoles may still hold
+    const keep = before ?? others.reduce<string | undefined>((best, name) => (best === undefined || isNewer(name, best) ? name : best), undefined);
+    for (const name of others) if (name !== keep) await rm(join(base, name), { recursive: true, force: true });
+  }
+
+  async function install(engine: BundledEngine, version: string): Promise<void> {
+    const bin = PROVIDER_INFO[engine].bin;
+    const prefix = join(options.dir, engine, version);
+    const program = join(prefix, 'bin', bin);
+    const npmCache = join(options.dir, '.cache');
+    const before = linkedVersion(options.dir, engine);
+    // a copy that already answers is used as it is: a console may be running it
+    if ((await versionAt(run, program, options.env)) !== version) {
+      try {
+        await rm(prefix, { recursive: true, force: true });
+        await mkdir(prefix, { recursive: true, mode: DIR_MODE });
+        const args = ['install', '--global', '--prefix', prefix, '--no-audit', '--no-fund', `${ENGINE_PACKAGES[engine]}@${version}`];
+        await run('npm', args, { ...installerEnv(options.env), npm_config_cache: npmCache });
+        const got = await versionAt(run, program, options.env);
+        if (got !== version) throw new Error(`the new program answers ${got ?? 'nothing'}, not ${version}`);
+      } catch (error) {
+        await rm(prefix, { recursive: true, force: true }).catch(() => undefined);
+        throw error;
+      } finally {
+        // every release would stay on the volume otherwise
+        await rm(npmCache, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+    const link = linkPath(options.dir, engine);
+    const temp = `${link}.${process.pid}.tmp`;
+    await mkdir(dirname(link), { recursive: true, mode: DIR_MODE });
+    await rm(temp, { force: true });
+    await symlink(`../${engine}/${version}/bin/${bin}`, temp);
+    await rename(temp, link);
+    await prune(engine, version, before === version ? null : before).catch((error: unknown) => log.warn(`could not delete old copies of ${engine}: ${error instanceof Error ? error.message : String(error)}`));
+  }
+
   const settled = async (): Promise<void> => {
     await checkRunning?.catch(() => undefined);
+    await installing;
   };
 
   return {
@@ -205,6 +279,36 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     },
     view,
     check,
+    update(engine, version) {
+      const name = named(engine);
+      if (typeof version !== 'string' || !STABLE.test(version)) throw new UpdateError('bad_request', 'version must be x.y.z');
+      const row = view().engines.find((entry) => entry.engine === name);
+      if (row?.latest !== version || row.current === null) throw new UpdateError('conflict', `${version} is not the release on offer`);
+      const job = { target: version, previous: row.current };
+      jobs[name] = { state: 'installing', ...job };
+      installing = install(name, version)
+        .then(
+          () => {
+            jobs[name] = { state: 'done', ...job };
+          },
+          (error: unknown) => {
+            const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]!.slice(0, 200).replace(/\.+$/, '');
+            log.warn(`could not install ${name} ${version}: ${reason}`);
+            jobs[name] = { state: 'failed', ...job, reason };
+          },
+        )
+        .finally(() => {
+          installing = null;
+          tell();
+        });
+      return tell();
+    },
+    useImage(engine) {
+      const name = named(engine);
+      rmSync(linkPath(options.dir, name), { force: true });
+      delete jobs[name];
+      return tell();
+    },
     start() {
       if (!options.checking || closed) return;
       const tick = (): void => {
@@ -219,7 +323,8 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     async close() {
       closed = true;
       clearTimeout(timer);
-      await settled();
+      // not an install: it can take minutes, and the next click redoes one that was cut off
+      await checkRunning?.catch(() => undefined);
     },
   };
 }

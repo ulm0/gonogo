@@ -2,11 +2,12 @@
  * Engine updates (docs/engine-updates-spec.md). A fake registry and a fake npm: nothing here reaches the network. Which release is
  * offered, who uses an engine, the daily check, and what an install, going back and a start do to the files.
  */
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createEngineUpdates, pickRelease, type Run, usedEngines } from '../src/server/engineupdate.js';
+import { createEngineUpdates, pickRelease, pruneLinks, type Run, usedEngines } from '../src/server/engineupdate.js';
+import { UpdateError } from '../src/server/updater.js';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const OLD = '2026-12-01T00:00:00Z';
@@ -121,5 +122,83 @@ describe('the daily check', () => {
     const r = await ready(rig({ checking: false }));
     expect(r.fetched).toEqual([]);
     expect(claude(r).latest).toBeNull();
+  });
+});
+
+const link = (r: ReturnType<typeof rig>) => join(r.dir, 'bin', 'claude');
+const install = async (r: ReturnType<typeof rig>, version = '2.1.356') => {
+  r.updates.update('claude', version);
+  await r.updates.settled();
+};
+
+describe('an update from the page', () => {
+  it('installs the offered release and links it for the next console', async () => {
+    const r = await ready(rig());
+    await install(r);
+    expect(readlinkSync(link(r))).toBe('../claude/2.1.356/bin/claude');
+    expect(claude(r)).toMatchObject({ current: '2.1.356', updated: true, latest: null, state: 'done', target: '2.1.356', previous: '2.1.325' });
+    expect(r.installs[0]).toEqual(['install', '--global', '--prefix', join(r.dir, 'claude', '2.1.356'), '--no-audit', '--no-fund', `${PKG.claude}@2.1.356`]);
+  });
+
+  it.each(['fail', 'wrong'] as const)('leaves the old copy when the install is %s', async (npm) => {
+    const r = await ready(rig({ npm }));
+    await install(r);
+    expect(existsSync(link(r))).toBe(false);
+    expect(existsSync(join(r.dir, 'claude', '2.1.356'))).toBe(false);
+    expect(claude(r)).toMatchObject({ current: '2.1.325', latest: '2.1.356', state: 'failed', target: '2.1.356', previous: '2.1.325', reason: expect.any(String) });
+  });
+
+  it('refuses what it did not offer, and a second install', async () => {
+    const r = await ready(rig());
+    expect(() => r.updates.update('claude', '9.9.9')).toThrow(UpdateError);
+    expect(() => r.updates.update('codex', '2.1.356')).toThrow(UpdateError);
+    expect(() => r.updates.useImage('codex')).toThrow(UpdateError);
+    expect(r.updates.update('claude', '2.1.356').engines[0]).toMatchObject({ state: 'installing', target: '2.1.356' });
+    expect(() => r.updates.update('claude', '2.1.356')).toThrow(/already/);
+    expect(() => r.updates.useImage('claude')).toThrow(/already/);
+    await r.updates.settled();
+  });
+
+  it('goes back to the image copy, and links a copy that is there without npm', async () => {
+    const r = await ready(rig());
+    await install(r);
+    r.updates.useImage('claude');
+    expect(existsSync(link(r))).toBe(false);
+    expect(claude(r)).toMatchObject({ current: '2.1.325', updated: false, latest: '2.1.356', state: 'idle' });
+    await install(r);
+    expect(r.installs).toHaveLength(1);
+    expect(claude(r)).toMatchObject({ current: '2.1.356', updated: true });
+  });
+
+  it('keeps the copy in use and the one before', async () => {
+    const r = await ready(rig());
+    for (const version of ['2.1.356', '2.1.357', '2.1.358']) {
+      r.latest[PKG.claude] = version;
+      await r.updates.check();
+      await install(r, version);
+    }
+    expect(readdirSync(join(r.dir, 'claude')).sort()).toEqual(['2.1.357', '2.1.358']);
+  });
+});
+
+describe('a start', () => {
+  it.each([['2.1.300', false], ['2.1.325', false], ['2.1.400', true]] as const)('keeps a link to %s only when it is newer than the image', async (version, kept) => {
+    const r = rig();
+    const program = join(r.dir, 'claude', version, 'bin', 'claude');
+    mkdirSync(dirname(program), { recursive: true });
+    writeFileSync(program, '');
+    r.says.set(program, version);
+    mkdirSync(join(r.dir, 'bin'), { recursive: true });
+    symlinkSync(`../claude/${version}/bin/claude`, link(r));
+    await pruneLinks(r.dir, r.env, r.run);
+    expect(existsSync(link(r))).toBe(kept);
+  });
+
+  it('removes a link that leads nowhere', async () => {
+    const r = rig();
+    mkdirSync(join(r.dir, 'bin'), { recursive: true });
+    symlinkSync('../claude/9.9.9/bin/claude', link(r));
+    await pruneLinks(r.dir, r.env, r.run);
+    expect(() => readlinkSync(link(r))).toThrow();
   });
 });
