@@ -65,7 +65,7 @@ import { remoteControlName } from './remotecontrol.js';
 import { effectiveRules } from './permissions.js';
 import { mergePayload } from './payload.js';
 import { globalView, mergeGlobal, readGlobalMcp } from './globalmcp.js';
-import { buildDockerArgs, cleanRoomFlavor, cleanRoomImage, createVerified, containerUrl, prepareCleanRoom, removeContainer } from './cleanroom.js';
+import { buildDockerArgs, engineCopy, cleanRoomFlavor, cleanRoomImage, createVerified, containerUrl, prepareCleanRoom, removeContainer } from './cleanroom.js';
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
@@ -744,7 +744,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
     }
     const names = [...new Set([...CLEAN_ROOM_ENV, ...CLEAN_ROOM_CREDENTIALS, ...(anthropicBaseUrl === undefined ? [] : ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL']), ...Object.keys(start.env), ...Object.keys(keys)])].filter((variable) => hasText(childEnv[variable]));
     const flavor = cleanRoomFlavor(agent.cleanRoom ?? {}, options.defaultSandbox?.());
-    const runArgs = buildDockerArgs({ image: cleanRoomImage(agent.cleanRoom ?? {}, options.env ?? process.env), flavor, uid, gid, place: clean, agentDir: base, names, command: [PROVIDER_INFO[provider].bin, ...start.args] });
+    const serverEnv = options.env ?? process.env;
+    const image = cleanRoomImage(agent.cleanRoom ?? {}, serverEnv);
+    const engines = engineCopy(serverEnv.GONOGO_ENGINES_DIR, image, PROVIDER_INFO[provider].bin);
+    const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command: [PROVIDER_INFO[provider].bin, ...start.args], engines });
     const runtime = CLEAN_ROOM_RUNTIMES[flavor];
     const args = runtime === null ? runArgs : await createVerified(runArgs, runtime, clean.container, childEnv);
     const started = byAgent.get(agent.name);
@@ -885,7 +888,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
         const names = [...new Set([...CLEAN_ROOM_ENV, ...CLEAN_ROOM_CREDENTIALS, ...(egressOn ? ['ANTHROPIC_BASE_URL'] : []), ...Object.keys(keys)])].filter((variable) => kept(variable) && hasText(childEnv[variable]));
         const command: [string, ...string[]] = [file, ...leading, ...claudeArgs];
         const flavor = cleanRoomFlavor(agent.cleanRoom ?? {}, options.defaultSandbox?.());
-        const runArgs = buildDockerArgs({ image: cleanRoomImage(agent.cleanRoom ?? {}, env), flavor, uid, gid, place: clean, agentDir: base, names, command });
+        const image = cleanRoomImage(agent.cleanRoom ?? {}, env);
+        const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command, engines: engineCopy(env.GONOGO_ENGINES_DIR, image, file) });
         // a runtime of its own is verified before the agent's process starts; docker (runc) runs as it always did
         const runtime = CLEAN_ROOM_RUNTIMES[flavor];
         const args = runtime === null ? runArgs : await createVerified(runArgs, runtime, clean.container, childEnv);

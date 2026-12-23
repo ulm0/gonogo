@@ -114,6 +114,16 @@ export function cleanRoomImage(cleanRoom: CleanRoom, env: Env): string {
 }
 
 /**
+ * An engine updated from the page (docs/engine-updates-spec.md), for the default image: its folder, mounted read-only at its own
+ * path, and the program to start. A custom image, a command with a path and an engine that was not updated keep what they had.
+ */
+export function engineCopy(dir: string | undefined, image: string, program: string): { mount: string; program: string } | undefined {
+  if (!dir || image !== CLEAN_ROOM_DEFAULT_IMAGE || program.includes('/')) return undefined;
+  const link = join(dir, 'bin', program);
+  return existsSync(link) ? { mount: dir, program: link } : undefined;
+}
+
+/**
  * GONOGO_CLEANROOM_NETWORK, or null when unset. Only `container:<name>`: the container shares gonogo's network and its
  * hosts file, where host.docker.internal must name 127.0.0.1. Another network would need a private address, and Claude
  * Code blocks HTTP hooks to those. `container:self` is gonogo's own container by its host name, which Docker sets to the
@@ -292,9 +302,11 @@ export function buildDockerArgs(input: {
   /** Names of variables of docker's own environment to pass on. */
   names: readonly string[];
   command: readonly [string, ...string[]];
+  /** From engineCopy. */
+  engines?: { mount: string; program: string } | undefined;
 }): string[] {
   const { place } = input;
-  for (const path of [place.worktree, input.agentDir]) {
+  for (const path of [place.worktree, input.agentDir, ...(input.engines === undefined ? [] : [input.engines.mount])]) {
     if (path.includes(':')) throw new Error(`the path ${path} has a colon, which docker cannot mount`);
   }
   return [
@@ -311,8 +323,9 @@ export function buildDockerArgs(input: {
     '-v', `${place.worktree}:${place.worktree}`,
     '-v', `${join(place.worktree, '.git')}:${join(place.worktree, '.git')}:ro`,
     '-v', `${input.agentDir}:${input.agentDir}`,
+    ...(input.engines === undefined ? [] : ['-v', `${input.engines.mount}:${input.engines.mount}:ro`]),
     '-w', place.cwd,
-    '--entrypoint', input.command[0],
+    '--entrypoint', input.engines?.program ?? input.command[0],
     input.image,
     ...input.command.slice(1),
   ];
