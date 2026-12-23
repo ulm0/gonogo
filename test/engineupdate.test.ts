@@ -95,8 +95,9 @@ function rig(options: { npm?: 'ok' | 'fail' | 'wrong'; checking?: boolean } = {}
     return version === undefined ? new Response('no', { status: 500 }) : Response.json(doc(version, { [version]: OLD }));
   };
   const env = { PATH: `${join(dir, 'bin')}:${image}` };
-  const updates = createEngineUpdates({ dir, homeDir, env, checking: options.checking ?? true, homes: () => [homeDir], fetch, now: () => NOW, run, emit: () => {} });
-  return { updates, dir, homeDir, env, run, says, latest, installs, fetched };
+  // a second one over the same folders is gonogo after a restart
+  const restart = () => createEngineUpdates({ dir, homeDir, env, checking: options.checking ?? true, homes: () => [homeDir], fetch, now: () => NOW, run, emit: () => {} });
+  return { updates: restart(), restart, dir, homeDir, env, run, says, latest, installs, fetched };
 }
 const ready = async (r: ReturnType<typeof rig>) => {
   await r.updates.load();
@@ -200,5 +201,96 @@ describe('a start', () => {
     symlinkSync('../claude/9.9.9/bin/claude', link(r));
     await pruneLinks(r.dir, r.env, r.run);
     expect(() => readlinkSync(link(r))).toThrow();
+  });
+});
+
+describe('updates by themselves', () => {
+  const hire = (r: ReturnType<typeof rig>, ...providers: string[]): void => writeFileSync(join(r.homeDir, 'agents.json'), JSON.stringify({ version: 1, agents: providers.map((provider, i) => ({ name: `a${i}`, provider })) }));
+  const installed = (r: ReturnType<typeof rig>) => r.installs.map((args) => args.at(-1));
+  const on = async (r: ReturnType<typeof rig>) => {
+    await r.updates.setAuto(true);
+    await r.updates.settled();
+  };
+
+  it('are off until turned on, and stay as set across a restart', async () => {
+    const r = await ready(rig());
+    expect(r.updates.view().auto).toBe(false);
+    expect(r.installs).toEqual([]);
+    await on(r);
+    const again = r.restart();
+    await again.load();
+    expect(again.view().auto).toBe(true);
+    await again.setAuto(false);
+    const third = r.restart();
+    await third.load();
+    expect(third.view().auto).toBe(false);
+  });
+
+  it('refuse anything but true or false, and turning on where the check is off', async () => {
+    const r = await ready(rig());
+    for (const bad of [undefined, 'true', 1]) await expect(r.updates.setAuto(bad)).rejects.toThrow('enabled must be true or false');
+    await expect((await ready(rig({ checking: false }))).updates.setAuto(true)).rejects.toThrow('the update check is off');
+  });
+
+  it('install what the check finds, one engine after another, only for engines in use', async () => {
+    const r = rig();
+    hire(r, 'claude', 'pi');
+    Object.assign(r.latest, { [PKG.pi]: '1.11.0', [PKG.opencode]: '2.6.7' });
+    await r.updates.load();
+    await on(r);
+    await r.updates.check();
+    await r.updates.settled();
+    expect(installed(r)).toEqual([`${PKG.claude}@2.1.356`, `${PKG.pi}@1.11.0`]);
+    expect(claude(r)).toMatchObject({ current: '2.1.356', state: 'done' });
+  });
+
+  it('take what is already on offer when turned on', async () => {
+    const r = await ready(rig());
+    await on(r);
+    expect(claude(r).current).toBe('2.1.356');
+  });
+
+  it('take at start what was found before a restart', async () => {
+    const r = rig();
+    writeFileSync(join(r.homeDir, 'engines.json'), JSON.stringify({ version: 1, checkedAt: NOW, latest: { claude: '2.1.356' }, auto: true }));
+    await r.updates.load();
+    r.updates.start();
+    await r.updates.settled();
+    expect(claude(r).current).toBe('2.1.356');
+    await r.updates.close();
+  });
+
+  it('leave a new major version to the click', async () => {
+    const r = rig();
+    r.latest[PKG.claude] = '3.0.0';
+    await on(await ready(r));
+    expect(r.installs).toEqual([]);
+    expect(claude(r).latest).toBe('3.0.0');
+  });
+
+  it('do not try a failed release again, but take the next one', async () => {
+    const r = await ready(rig({ npm: 'fail' }));
+    await on(r);
+    await r.updates.check();
+    await r.updates.settled();
+    expect(r.installs).toHaveLength(1);
+    r.latest[PKG.claude] = '2.1.357';
+    await r.updates.check();
+    await r.updates.settled();
+    expect(r.installs).toHaveLength(2);
+  });
+
+  it('are turned off by going back to the image copy, so it is not taken again', async () => {
+    const r = await ready(rig());
+    await on(r);
+    r.updates.useImage('claude');
+    await r.updates.check();
+    await r.updates.settled();
+    expect(r.updates.view().auto).toBe(false);
+    expect(claude(r).current).toBe('2.1.325');
+    expect(r.installs).toHaveLength(1);
+    const again = r.restart();
+    await again.load();
+    expect(again.view().auto).toBe(false);
   });
 });

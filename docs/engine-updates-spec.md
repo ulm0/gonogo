@@ -15,7 +15,7 @@ The Docker image installs Claude Code, pi and opencode at the versions written i
 
 ## Non-goals
 
-- No install without a click.
+- No install without a click, unless the Director turns on updates by themselves (below; added 2026-12-23, off by default).
 - Nothing outside Docker: npm and Homebrew installs keep the user's own CLIs.
 - No engines that the image does not carry.
 - No version picker and no release channel setting.
@@ -38,6 +38,10 @@ The Docker image installs Claude Code, pi and opencode at the versions written i
 - It checks the three engines the image carries. The notice shows only those that a hired agent uses, in any room (no provider means `claude`).
 - It offers the newest stable release that is at least one day old, as Renovate waits here.
 - It asks registry.npmjs.org and sends nothing about the user or the machine.
+
+## By itself
+
+Added while building, at the Director's request. A switch in the ENGINES block, off by default; turning it on asks for the password, turning it off does not. On, the daily check's offer installs at once (no time window: nothing restarts), one engine at a time, only for engines a hired agent uses, never a new major version. A failed release is not tried again by itself. **Use the image's version** turns the switch off, or the next check would take the same release again.
 
 ## Page
 

@@ -27,7 +27,7 @@ export const reliefGoId = (method: string, path: string): string | null => (meth
 
 export function bodyMatters(method: string, path: string): boolean {
   if (reliefGoId(method, path) !== null) return true;
-  if (method === 'PUT' && path === '/api/autoupdate') return true;
+  if (method === 'PUT' && (path === '/api/autoupdate' || path === '/api/engines/auto')) return true;
   if (method === 'POST' && path === '/api/rooms/main/migrate') return true;
   if (method === 'POST' && /^\/api\/knowledge\/[^/]+\/move$/.test(path)) return true;
   if (method === 'POST' && path === '/api/agents') return true;
@@ -137,7 +137,8 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   // trust in a station's Director approvals can be cut at once (docs/director-approval-spec.md): a PATCH of only trustApprovals: false asks for nothing; anything else with it asks
   if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path) && body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => k === 'trustApprovals' && v === false)) return null;
   if (/^\/api\/(uplinks|relay|docking)(\/|$)/.test(path)) return 'a secret of Uplink, Relay or Docking';
-  // an engine from npm, which the agents run from their next start; going back to the image's copy only does less
+  // an engine from npm, which the agents run from their next start; going back to the image's copy, or turning updates by themselves off, only does less
+  if (path === '/api/engines/auto') return body !== null && body.enabled === false ? null : 'turning on automatic engine updates';
   if (/^\/api\/engines\/[^/]+\/update$/.test(path)) return 'updating an engine';
   if (/^\/api\/engines\/[^/]+\/image$/.test(path)) return null;
   if (/^\/api\/engines?(\/|$)/.test(path)) return 'the keys of an engine';

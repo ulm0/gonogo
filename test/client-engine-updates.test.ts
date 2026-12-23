@@ -6,7 +6,7 @@ import type { EngineUpdateRow, EngineUpdatesView } from '../src/shared/protocol.
 
 const row = (over: Partial<EngineUpdateRow> = {}): EngineUpdateRow =>
   ({ engine: 'claude', current: '2.1.325', image: '2.1.325', updated: false, latest: '2.1.356', usedBy: 3, state: 'idle', ...over });
-const view = (...engines: EngineUpdateRow[]): EngineUpdatesView => ({ checking: true, checkedAt: 1, engines });
+const view = (...engines: EngineUpdateRow[]): EngineUpdatesView => ({ checking: true, checkedAt: 1, auto: false, engines });
 
 describe('the engine notice', () => {
   it('says each state in the words of the spec', () => {
@@ -33,8 +33,9 @@ describe('the engine notice', () => {
   it('sums up the Flight Rules row', () => {
     expect(engineSummary(view(row(), row({ engine: 'pi' })))).toBe('2 newer');
     expect(engineSummary(view(row({ latest: null })))).toBe('up to date');
-    expect(engineSummary({ checking: true, checkedAt: null, engines: [row({ latest: null })] })).toBe('not checked yet');
-    expect(engineSummary({ checking: false, checkedAt: null, engines: [] })).toBe('check off');
+    expect(engineSummary({ checking: true, checkedAt: null, auto: false, engines: [row({ latest: null })] })).toBe('not checked yet');
+    expect(engineSummary({ checking: false, checkedAt: null, auto: false, engines: [] })).toBe('check off');
+    expect(engineSummary({ ...view(row()), auto: true })).toBe('1 newer · by itself');
   });
 });
 

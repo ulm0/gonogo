@@ -263,4 +263,10 @@ describe('engine updates (an install runs code of the publisher)', () => {
     expect(stepUpReason('POST', '/api/engines/claude/update', { version: '2.1.356' })).toBe('updating an engine');
     expect(stepUpReason('POST', '/api/engines/claude/image', null)).toBeNull();
   });
+
+  it('asks to turn updates by themselves on, not off', () => {
+    expect(bodyMatters('PUT', '/api/engines/auto')).toBe(true);
+    for (const body of [{ enabled: true }, {}, null]) expect(stepUpReason('PUT', '/api/engines/auto', body), JSON.stringify(body)).toBe('turning on automatic engine updates');
+    expect(stepUpReason('PUT', '/api/engines/auto', { enabled: false })).toBeNull();
+  });
 });

@@ -264,7 +264,7 @@ export interface WebOptions {
   /** Pad Check: where each engine is and what it calls itself; absent in tests that do not need it (the route answers 404). */
   engines?: () => Promise<EngineCheck[]>;
   /** Engine updates (Docker install, room main): the view, an install and going back to the image's copy. */
-  engineUpdates?: Pick<EngineUpdates, 'view' | 'update' | 'useImage'>;
+  engineUpdates?: Pick<EngineUpdates, 'view' | 'update' | 'useImage' | 'setAuto'>;
   /** Model lists: the models an engine offers, read from the program where it has a command for it; absent in tests that do not need it (the route answers 404). */
   engineModels?: (provider: Provider, refresh: boolean) => Promise<EngineModels>;
   log: Logger;
@@ -949,19 +949,20 @@ export function createWebServer(options: WebOptions): WebServer {
         },
       };
     }
-    // Engine updates (docs/engine-updates-spec.md): install a newer release, or go back to the image's copy
-    if (s.length === 4 && s[1] === 'engines' && (s[3] === 'update' || s[3] === 'image')) {
+    // Engine updates (docs/engine-updates-spec.md): install a newer release, go back to the image's copy, or let them update by themselves
+    if (s[1] === 'engines' && ((s.length === 4 && (s[3] === 'update' || s[3] === 'image')) || (s.length === 3 && s[2] === 'auto'))) {
       const engine = s[2] ?? '';
-      const back = s[3] === 'image';
+      const what = s[3] ?? 'auto';
       return {
-        allow: ['POST'],
+        allow: [what === 'auto' ? 'PUT' : 'POST'],
         run: async (req, res) => {
           const body = await jsonObject(req, res);
           if (!body) return;
           const updates = options.engineUpdates;
           if (!updates) return sendApiError(res, 409, 'engine updates are not available here', 'conflict');
           try {
-            if (back) sendJson(res, 200, updates.useImage(engine));
+            if (what === 'auto') sendJson(res, 200, await updates.setAuto(body.enabled));
+            else if (what === 'image') sendJson(res, 200, updates.useImage(engine));
             else sendJson(res, 202, updates.update(engine, body.version));
           } catch (error) {
             if (error instanceof UpdateError) sendApiError(res, error.code === 'bad_request' ? 400 : 409, error.message, error.code);

@@ -1444,6 +1444,10 @@ export async function backToImageEngine(engine: BundledEngine): Promise<void> {
   await call('POST', `/engines/${engine}/image`, {});
 }
 
+export async function setEngineAuto(enabled: boolean): Promise<void> {
+  await call('PUT', '/engines/auto', { enabled });
+}
+
 /** Live reload: the server hands over to the installed gonogo (Flight Rules). Resolves with the note the server gives. */
 export async function reloadServer(): Promise<string> {
   const answer = asRecord(await call('POST', '/reload'));

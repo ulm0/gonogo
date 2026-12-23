@@ -2441,20 +2441,24 @@ describe('livery', () => {
     expect((await api((await startWeb()).port, 'GET', '/api/engines')).status).toBe(404);
   });
 
-  it('engine updates: install (202), go back (200), 405 on GET, 409 where there are none', async () => {
-    const view = { checking: true, checkedAt: 1, engines: [] };
+  it('engine updates: install (202), go back (200), by themselves (200), 405 on GET, 409 where there are none', async () => {
+    const view = { checking: true, checkedAt: 1, auto: false, engines: [] };
     const calls: unknown[] = [];
-    const { port } = await startWeb({ engineUpdates: { view: () => view, update: (e, v) => (calls.push([e, v]), view), useImage: (e) => (calls.push([e]), view) } });
+    const { port } = await startWeb({ engineUpdates: { view: () => view, update: (e, v) => (calls.push([e, v]), view), useImage: (e) => (calls.push([e]), view), setAuto: async (on) => (calls.push(['auto', on]), view) } });
     expect((await api(port, 'GET', '/api/state')).json()).toMatchObject({ engineUpdates: view });
     expect((await api(port, 'POST', '/api/engines/claude/update', { version: '2.1.356' })).status).toBe(202);
     expect((await api(port, 'POST', '/api/engines/claude/image', {})).status).toBe(200);
-    expect(calls).toEqual([['claude', '2.1.356'], ['claude']]);
+    expect((await api(port, 'PUT', '/api/engines/auto', { enabled: true })).status).toBe(200);
+    expect(calls).toEqual([['claude', '2.1.356'], ['claude'], ['auto', true]]);
+    expect((await api(port, 'GET', '/api/engines/auto')).status).toBe(405);
     expect((await api(port, 'GET', '/api/engines/claude/update')).status).toBe(405);
-    const refused = await startWeb({ engineUpdates: { view: () => view, update: () => { throw new UpdateError('conflict', 'no'); }, useImage: () => { throw new UpdateError('bad_request', 'no such engine'); } } });
+    const refused = await startWeb({ engineUpdates: { view: () => view, update: () => { throw new UpdateError('conflict', 'no'); }, useImage: () => { throw new UpdateError('bad_request', 'no such engine'); }, setAuto: async () => { throw new UpdateError('bad_request', 'enabled must be true or false'); } } });
+    expect((await api(refused.port, 'PUT', '/api/engines/auto', { enabled: 'yes' })).status).toBe(400);
     expect((await api(refused.port, 'POST', '/api/engines/claude/update', { version: '1.0.0' })).status).toBe(409);
     expect((await api(refused.port, 'POST', '/api/engines/codex/image', {})).status).toBe(400);
     const none = await startWeb({});
     expect((await api(none.port, 'POST', '/api/engines/claude/update', { version: '2.1.356' })).status).toBe(409);
+    expect((await api(none.port, 'PUT', '/api/engines/auto', { enabled: true })).status).toBe(409);
     expect('engineUpdates' in ((await api(none.port, 'GET', '/api/state')).json() as object)).toBe(false);
   });
 

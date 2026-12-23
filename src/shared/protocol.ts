@@ -1867,6 +1867,8 @@ export interface EngineUpdatesView {
   checking: boolean;
   /** ms epoch of the last check, or null. */
   checkedAt: number | null;
+  /** Updates by themselves: a release on offer installs without a click (never a new major version). Off unless the Director turns it on. */
+  auto: boolean;
   engines: EngineUpdateRow[];
 }
 

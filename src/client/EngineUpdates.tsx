@@ -10,6 +10,7 @@ import { checkedAgo } from './CheckNow.js';
 import { Row } from './Row.js';
 import { readStored, useStore, writeStored } from './store.js';
 import { Button } from '@/ui/button.js';
+import { Checkbox } from '@/ui/checkbox.js';
 
 /** Where this browser remembers what the Director dismissed on the notice. */
 const DISMISSED_KEY = 'gonogo.engines.dismissed';
@@ -37,11 +38,11 @@ export function rowText(row: EngineUpdateRow): string {
 export function engineSummary(view: EngineUpdatesView): string {
   if (!view.checking) return 'check off';
   const newer = view.engines.filter((row) => row.latest !== null).length;
-  if (newer > 0) return `${newer} newer`;
-  return view.checkedAt === null ? 'not checked yet' : 'up to date';
+  const now = newer > 0 ? `${newer} newer` : view.checkedAt === null ? 'not checked yet' : 'up to date';
+  return view.auto ? `${now} · by itself` : now;
 }
 
-/** The two actions; a refusal (or a cancelled password) is said under the rows. */
+/** The actions; a refusal (or a cancelled password) is said under the rows. */
 function useEngineActions() {
   const [error, setError] = useState<string | null>(null);
   const run = (act: Promise<void>): void => {
@@ -52,6 +53,7 @@ function useEngineActions() {
     error,
     update: (engine: BundledEngine, version: string) => run(api.updateEngine(engine, version)),
     back: (engine: BundledEngine) => run(api.backToImageEngine(engine)),
+    setAuto: (enabled: boolean) => run(api.setEngineAuto(enabled)),
   };
 }
 
@@ -95,7 +97,7 @@ export function EngineStrip(): ReactElement | null {
 }
 
 function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
-  const { error, update, back } = useEngineActions();
+  const { error, update, back, setAuto } = useEngineActions();
   const busy = view.engines.some((row) => row.state === 'installing');
   return (
     <section className="module rules-block" aria-labelledby="engines-title">
@@ -129,6 +131,13 @@ function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
           );
         })}
       </ul>
+      <label className="staff-check">
+        <Checkbox checked={view.auto} disabled={!view.checking && !view.auto} onChange={(event) => setAuto(event.target.checked)} />
+        Update these engines by itself
+      </label>
+      <p className="hint">
+        It installs a release once it has been out for a day, for engines your agents use, never a new major version. Running consoles keep the old copy. Going back to the image&apos;s copy turns this off. <strong>With it on, the publisher&apos;s code runs on this machine without you clicking.</strong>
+      </p>
       {error !== null && (
         <p className="error" role="alert">
           {error}

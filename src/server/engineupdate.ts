@@ -133,6 +133,8 @@ export interface EngineUpdates {
   update(engine: unknown, version: unknown): EngineUpdatesView;
   /** Back to the image's copy: removes the link, keeps the files. Throws UpdateError. */
   useImage(engine: unknown): EngineUpdatesView;
+  /** Turns updates by themselves on or off; on, a release on offer installs at once. Throws UpdateError. */
+  setAuto(enabled: unknown): Promise<EngineUpdatesView>;
   /** Checks when a day has passed, as rollout.start does. */
   start(): void;
   /** Resolves when no check or install is running. */
@@ -147,6 +149,8 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
   const images: Partial<Record<BundledEngine, string>> = {};
   const latest: Partial<Record<BundledEngine, string>> = {};
   let checkedAt: number | null = null;
+  let auto = false;
+  let saving: Promise<void> = Promise.resolve();
   let checkRunning: Promise<EngineUpdatesView> | null = null;
   let timer: NodeJS.Timeout | undefined;
   let closed = false;
@@ -159,6 +163,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     return {
       checking: options.checking,
       checkedAt,
+      auto,
       engines: BUNDLED_ENGINES.map((engine) => {
         const copy = linkedVersion(options.dir, engine);
         const image = images[engine] ?? null;
@@ -175,6 +180,12 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     if (!closed) options.emit(now);
     return now;
   };
+
+  // one write at a time, each of what is known when it runs
+  const save = (): Promise<void> =>
+    (saving = saving
+      .then(() => replaceFile(cache, JSON.stringify({ version: 1, checkedAt, latest, auto }, null, 2), FILE_MODE))
+      .catch((error: unknown) => log.warn(`could not save ${ENGINES_FILE}: ${error instanceof Error ? error.message : String(error)}`)));
 
   /** One GET for each engine. A refusal, a timeout or a long answer leaves what was known; the try still counts. */
   async function ask(): Promise<EngineUpdatesView> {
@@ -196,8 +207,10 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
       }),
     );
     checkedAt = options.now();
-    await replaceFile(cache, JSON.stringify({ version: 1, checkedAt, latest }, null, 2), FILE_MODE).catch((error: unknown) => log.warn(`could not save ${ENGINES_FILE}: ${error instanceof Error ? error.message : String(error)}`));
-    return tell();
+    await save();
+    tell();
+    autoNext();
+    return view();
   }
 
   const check = (): Promise<EngineUpdatesView> => (options.checking ? (checkRunning ??= ask().finally(() => (checkRunning = null))) : Promise.resolve(view()));
@@ -251,9 +264,48 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     await prune(engine, version, before === version ? null : before).catch((error: unknown) => log.warn(`could not delete old copies of ${engine}: ${error instanceof Error ? error.message : String(error)}`));
   }
 
+  /** Starts the install and returns at once; the view says how it goes. */
+  const begin = (name: BundledEngine, version: string, previous: string): EngineUpdatesView => {
+    const job = { target: version, previous };
+    jobs[name] = { state: 'installing', ...job };
+    installing = install(name, version)
+      .then(
+        () => {
+          jobs[name] = { state: 'done', ...job };
+        },
+        (error: unknown) => {
+          const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]!.slice(0, 200).replace(/\.+$/, '');
+          log.warn(`could not install ${name} ${version}: ${reason}`);
+          jobs[name] = { state: 'failed', ...job, reason };
+        },
+      )
+      .finally(() => {
+        installing = null;
+        tell();
+        autoNext();
+      });
+    return tell();
+  };
+
+  /**
+   * With updates by themselves on: the next release on offer for an engine in use. Never a new major version, and not one that
+   * already has a result (a failed one waits for a newer release or a click).
+   */
+  function autoNext(): void {
+    if (!auto || closed || installing !== null) return;
+    for (const row of view().engines) {
+      if (row.usedBy === 0 || row.state !== 'idle' || row.latest === null || row.current === null) continue;
+      if (row.latest.split('.')[0] !== row.current.split('.')[0]) continue;
+      begin(row.engine, row.latest, row.current);
+      return;
+    }
+  }
+
   const settled = async (): Promise<void> => {
     await checkRunning?.catch(() => undefined);
-    await installing;
+    // one install can start the next
+    while (installing !== null) await installing;
+    await saving;
   };
 
   return {
@@ -266,6 +318,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
             if (typeof found === 'string' && STABLE.test(found)) latest[engine] = found;
           }
           if (typeof saved.checkedAt === 'number' && Number.isFinite(saved.checkedAt)) checkedAt = saved.checkedAt;
+          auto = saved.auto === true;
         }
       } catch {
         // no file yet, or one that is not ours: the next check makes it
@@ -284,29 +337,25 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
       if (typeof version !== 'string' || !STABLE.test(version)) throw new UpdateError('bad_request', 'version must be x.y.z');
       const row = view().engines.find((entry) => entry.engine === name);
       if (row?.latest !== version || row.current === null) throw new UpdateError('conflict', `${version} is not the release on offer`);
-      const job = { target: version, previous: row.current };
-      jobs[name] = { state: 'installing', ...job };
-      installing = install(name, version)
-        .then(
-          () => {
-            jobs[name] = { state: 'done', ...job };
-          },
-          (error: unknown) => {
-            const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]!.slice(0, 200).replace(/\.+$/, '');
-            log.warn(`could not install ${name} ${version}: ${reason}`);
-            jobs[name] = { state: 'failed', ...job, reason };
-          },
-        )
-        .finally(() => {
-          installing = null;
-          tell();
-        });
-      return tell();
+      return begin(name, version, row.current);
     },
     useImage(engine) {
       const name = named(engine);
       rmSync(linkPath(options.dir, name), { force: true });
       delete jobs[name];
+      // or the next check would take again what was just left
+      if (auto) {
+        auto = false;
+        void save();
+      }
+      return tell();
+    },
+    async setAuto(enabled) {
+      if (typeof enabled !== 'boolean') throw new UpdateError('bad_request', 'enabled must be true or false');
+      if (enabled && !options.checking) throw new UpdateError('conflict', 'the update check is off here');
+      auto = enabled;
+      await save();
+      autoNext();
       return tell();
     },
     start() {
@@ -314,6 +363,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
       const tick = (): void => {
         if (closed) return;
         if (due()) void check();
+        else autoNext();
         timer = setTimeout(tick, CHECK_TICK_MS);
         timer.unref();
       };
@@ -325,6 +375,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
       clearTimeout(timer);
       // not an install: it can take minutes, and the next click redoes one that was cut off
       await checkRunning?.catch(() => undefined);
+      await saving;
     },
   };
 }
