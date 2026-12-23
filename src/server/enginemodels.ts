@@ -18,7 +18,7 @@ import { statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { MODEL_PATTERN, PROVIDER_INFO } from '../shared/protocol.js';
 import type { EngineModels, Provider } from '../shared/protocol.js';
-import { findOnPath, versionOf } from './providers.js';
+import { findOnPath, updatedEngine, versionOf } from './providers.js';
 
 /** How long one listing may take. opencode answered in 1.6 s and pi in under 1 s here (2.4.1 and 1.6.0); a first opencode run fetches its catalog. */
 export const MODEL_LIST_MS = 20_000;
@@ -149,7 +149,7 @@ export function createEngineModelLists(options: { env: Record<string, string | u
     const info = PROVIDER_INFO[provider];
     const hints = [...(info.model ?? [])];
     const lister = MODEL_LISTERS[provider];
-    const path = findOnPath(info.bin, options.env.PATH);
+    const path = updatedEngine(options.env.GONOGO_ENGINES_DIR, info.bin)?.program ?? findOnPath(info.bin, options.env.PATH);
     if (path === null) {
       cache.delete(provider);
       return { provider, source: 'missing', models: hints, command: null, version: null, at: now() };

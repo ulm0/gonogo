@@ -36,12 +36,13 @@ The Docker image installs Claude Code, pi and opencode at the versions written i
 
 - Once a day, with gonogo's own update check and behind the same switch (`GONOGO_UPDATE_CHECK=0`, `--no-update-check`).
 - It checks the three engines the image carries. The notice shows only those that a hired agent uses, in any room (no provider means `claude`).
-- It offers the newest stable release that is at least one day old, as Renovate waits here.
+- It offers the newest stable release that is at least a day old, as Renovate waits here, and an hour more, so that what it pulls in is a day old too.
+- It says which engines the registry did not answer for, and does not call them up to date.
 - It asks registry.npmjs.org and sends nothing about the user or the machine.
 
 ## By itself
 
-Added while building, at the Director's request. A switch in the ENGINES block, off by default; turning it on asks for the password, turning it off does not. On, the daily check's offer installs at once (no time window: nothing restarts), one engine at a time, only for engines a hired agent uses, never a new major version. A failed release is not tried again by itself. **Use the image's version** turns the switch off, or the next check would take the same release again.
+Added while building, at the Director's request. A switch in the ENGINES block, off by default; turning it on asks for the password, turning it off does not. On, the daily check's offer installs at once (no time window: nothing restarts), one engine at a time, only for engines a hired agent uses, never a new major version. A release already tried is not tried again by itself, across restarts too; turning the switch off and on tries it once more, and an install cut off by a reload does not count. A choice that cannot be saved is refused. **Use the image's version** turns the switch off, or the next check would take the same release again.
 
 ## Page
 
@@ -81,13 +82,15 @@ Checked 3 hours ago.
 
 `<GONOGO_HOME>` is the data folder of the whole install, shared by all rooms.
 
-- `npm install --global --prefix <GONOGO_HOME>/engines/<engine>/<version> <package>@<version>`, with fixed package names, no shell and a small environment, as `updater.ts` does.
+- `npm install --global --prefix <GONOGO_HOME>/engines/<engine>/<version> --allow-scripts=<package> --before=<a day ago> <package>@<version>`, with fixed package names, no shell and a small environment, as `updater.ts` does. `--before` holds what the release pulls in to the same day of age; `--allow-scripts` names the engine's own install script, which links its program (as the Dockerfile's `--allow-build` does), for an npm that runs no other.
+- A copy of that version that is already there is downloaded again, as it may be half written or changed. One that a running console names is left as it is, and linked only if it answers.
+- npm runs in a process group of its own, which is killed whole (`SIGKILL`) when gonogo closes or after 10 minutes: npm traps `SIGTERM` and works on.
 - Run the new program with `--version`. Only when it answers with that version, point `<GONOGO_HOME>/engines/bin/<name>` at it (rename a new link over the old one).
-- `<GONOGO_HOME>/engines/bin` is first on `PATH` (Docker only), so a new console starts the new copy.
-- Keep the current and the previous copy, because a running console may still read it. Delete older ones. Claude Code is about 350 MiB a copy.
+- `engines/bin` is on no `PATH`: agents can write it, and a planted `node`, `git` or `docker` would stand in for gonogo's own. gonogo starts an updated engine by the full path of its copy (consoles, Pad Check, the model lists, the opencode commands of a handoff). So an engine that an agent runs from its own shell, that a custom agent names, or that an agent command starts through a wrapper (`env X=1 claude`), is the image's copy.
+- A console that starts a downloaded copy has `GONOGO_ENGINE_COPY=<its folder>` in its environment. An install deletes the older copies, except the one before the new one and any that a running process names (read from `/proc`).
 - At start, remove a link whose copy is not newer than the image's.
-- One install at a time. A failure leaves the link as it was.
-- "Use the image's version" removes the link.
+- One install at a time. A failure leaves the link as it was, and logs the last lines npm printed, as npm's own log goes with its cache folder. A reload or stop ends a running install and removes the half copy.
+- "Use the image's version" removes the link. An older engine may not read what a newer one wrote (opencode's session database); not tried.
 - `DISABLE_AUTOUPDATER` and `OPENCODE_DISABLE_AUTOUPDATE` stay set.
 
 ## Clean Room
@@ -96,7 +99,7 @@ With the default image, mount `<GONOGO_HOME>/engines` read-only at the same path
 
 ## Security
 
-- An install runs the publisher's install scripts, outside the signed image. It takes fixed names and exact versions at least a day old, on the Director's click, with the password again.
+- An install runs install scripts outside the signed image: the publisher's, and those of its dependencies (`--allow-scripts` names the engine's own; npm 11 only warns about the others and runs them). It takes fixed names and exact versions at least a day old, on the Director's click (the password again in a signed-in session; a full-scope API key or the local socket needs none), or by itself when that was turned on. A click, going back and the switch are recorded in the Black Box.
 - The user gonogo runs as can write the engine folder. Agents outside Clean Room run as that user too, so one of them could change a downloaded engine that the others run. Without the Docker socket this is new: the image's copy is root's. With the compose socket such an agent can already reach root (`docs/guide/docker.md`). Clean Room agents get the folder read-only.
 
 ## Also in the same change

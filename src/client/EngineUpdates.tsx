@@ -38,8 +38,16 @@ export function rowText(row: EngineUpdateRow): string {
 export function engineSummary(view: EngineUpdatesView): string {
   if (!view.checking) return 'check off';
   const newer = view.engines.filter((row) => row.latest !== null).length;
-  const now = newer > 0 ? `${newer} newer` : view.checkedAt === null ? 'not checked yet' : 'up to date';
+  const now = newer > 0 ? `${newer} newer` : view.checkedAt === null ? 'not checked yet' : view.engines.some((row) => row.unanswered) ? 'could not check' : 'up to date';
   return view.auto ? `${now} · by itself` : now;
+}
+
+/** Under the rows: when the registry was last asked, and for which engines it did not answer. */
+export function checkedText(view: EngineUpdatesView): string {
+  if (!view.checking) return 'The update check is off here.';
+  if (view.checkedAt === null) return 'Not checked yet.';
+  const silent = view.engines.filter((row) => row.unanswered).map((row) => label(row.engine));
+  return `Checked ${checkedAgo(view.checkedAt)}.${silent.length > 0 ? ` No answer from the registry for ${silent.join(', ')}.` : ''}`;
 }
 
 /** The actions; a refusal (or a cancelled password) is said under the rows. */
@@ -143,7 +151,7 @@ function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
           {error}
         </p>
       )}
-      <p className="hint">{!view.checking ? 'The update check is off here.' : view.checkedAt === null ? 'Not checked yet.' : `Checked ${checkedAgo(view.checkedAt)}.`}</p>
+      <p className="hint">{checkedText(view)}</p>
     </section>
   );
 }

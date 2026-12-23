@@ -16,6 +16,7 @@ import type { AgentRecord, CleanRoom, CleanRoomFlavor, CleanRoomFlavors, Provide
 import { cwdInWorktree, ensureWorktree, messageOf, run, topOf } from './worktree.js';
 export { ensureWorktree };
 import type { Env } from './worktree.js';
+import { updatedEngine } from './providers.js';
 import {
   CLEAN_ROOM_DEFAULT_IMAGE,
   CLEAN_ROOM_HOME_DIR,
@@ -114,13 +115,12 @@ export function cleanRoomImage(cleanRoom: CleanRoom, env: Env): string {
 }
 
 /**
- * An engine updated from the page (docs/engine-updates-spec.md), for the default image: its folder, mounted read-only at its own
- * path, and the program to start. A custom image, a command with a path and an engine that was not updated keep what they had.
+ * An engine updated from the page (docs/engine-updates-spec.md), for the default image: the engines folder, mounted read-only at
+ * its own path, and the copy's program. A custom image, a command with a path and an engine that was not updated keep what they had.
  */
-export function engineCopy(dir: string | undefined, image: string, program: string): { mount: string; program: string } | undefined {
-  if (!dir || image !== CLEAN_ROOM_DEFAULT_IMAGE || program.includes('/')) return undefined;
-  const link = join(dir, 'bin', program);
-  return existsSync(link) ? { mount: dir, program: link } : undefined;
+export function engineCopy(dir: string | undefined, image: string, program: string): { mount: string; program: string; copy: string } | undefined {
+  const updated = image === CLEAN_ROOM_DEFAULT_IMAGE ? updatedEngine(dir, program) : undefined;
+  return updated === undefined ? undefined : { mount: dir as string, ...updated };
 }
 
 /**

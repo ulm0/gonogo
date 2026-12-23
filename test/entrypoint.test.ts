@@ -47,10 +47,11 @@ describe('the entrypoint says which data folder it is', () => {
     expect(say({ GONOGO_HOME: '' })).not.toContain('data folder');
   });
 
-  it('puts the engines updated from the page first on PATH, only with a GONOGO_HOME', () => {
-    const show = 'echo "engines=$GONOGO_ENGINES_DIR first=${PATH%%:*}" >&2';
-    expect(say({}, undefined, show)).toContain('engines=<data>/state/engines first=<data>/state/engines/bin');
-    expect(say({ GONOGO_HOME: '' }, undefined, show)).toMatch(/engines= first=[^\n]*bin\n/);
+  it('names the folder of the engines updated from the page, and puts nothing of it on PATH: agents can write it', () => {
+    const show = 'echo "engines=$GONOGO_ENGINES_DIR path=$PATH" >&2';
+    expect(say({}, undefined, show)).toContain('engines=<data>/state/engines path=');
+    expect(say({}, undefined, show)).not.toContain('engines/bin');
+    expect(say({ GONOGO_HOME: '' }, undefined, show)).toContain('engines= path=');
   });
 });
 

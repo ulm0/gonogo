@@ -30,6 +30,7 @@ import {
   ALLOWED_TOOLS,
   API_KEY_HELPER_COMMAND,
   CLAUDE_BIN,
+  ENGINE_COPY_ENV,
   CLEAN_ROOM_CREDENTIALS,
   SUBAGENT_LIMIT_ENV,
   CLEAN_ROOM_ENV,
@@ -69,7 +70,7 @@ import { buildDockerArgs, engineCopy, cleanRoomFlavor, cleanRoomImage, createVer
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
-import { buildProviderStart, knowsEffort, shellQuote, STATUS_LINE_SHIM } from './providers.js';
+import { buildProviderStart, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
 import { HANDOFF_FILE, handoffNote, handoffText, opencodeExporter, opencodeLister, readTranscript } from './handoff.js';
@@ -722,9 +723,12 @@ export function createLauncher(options: LauncherOptions): Launcher {
     if (provider === 'opencode') await prepareOpencodeData(base, options.env ?? process.env);
     const childEnv = { ...buildChildEnv({ base: options.env ?? process.env, token, seed: false, keys: keysOf(agent), gh: await ensureGh() }), ...start.env };
     if (clean === null) {
+      // an engine updated from the page starts by its own file, and its console names the copy so no update deletes it
+      const updated = updatedEngine((options.env ?? process.env).GONOGO_ENGINES_DIR, PROVIDER_INFO[provider].bin);
+      if (updated) childEnv[ENGINE_COPY_ENV] = updated.copy;
       const env = await withCoauthor(agent, childEnv, where, base);
       log.debug(`prepared ${agent.name} to run ${provider}`);
-      return { spec: { engine: provider, file: PROVIDER_INFO[provider].bin, args: start.args, env, cwd: where }, flag: 'session-id', token };
+      return { spec: { engine: provider, file: updated?.program ?? PROVIDER_INFO[provider].bin, args: start.args, env, cwd: where }, flag: 'session-id', token };
     }
     const uid = process.getuid?.();
     const gid = process.getgid?.();
@@ -747,6 +751,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     const serverEnv = options.env ?? process.env;
     const image = cleanRoomImage(agent.cleanRoom ?? {}, serverEnv);
     const engines = engineCopy(serverEnv.GONOGO_ENGINES_DIR, image, PROVIDER_INFO[provider].bin);
+    if (engines) childEnv[ENGINE_COPY_ENV] = engines.copy;
     const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command: [PROVIDER_INFO[provider].bin, ...start.args], engines });
     const runtime = CLEAN_ROOM_RUNTIMES[flavor];
     const args = runtime === null ? runArgs : await createVerified(runArgs, runtime, clean.container, childEnv);
@@ -846,14 +851,17 @@ export function createLauncher(options: LauncherOptions): Launcher {
       const roleText = buildRoleText(name, agent.role, memoryPath) + doorText('claude', options.rules?.() ?? '', await projectFile(clean?.cwd ?? startDir)) + ((await options.knowledge?.(name)) ?? '') + (clean === null ? '' : `\n${CLEAN_ROOM_NOTE.replace('{branch}', cleanRoomBranch(name))}`) + (plain === null ? '' : `\n${WORKTREE_NOTE.replace('{branch}', plain.branch)}`) + (await handoffLine(agent));
       const [file, ...leading] = agentCmdNow()?.length ? (agentCmdNow() as string[]) : [options.claudeBin ?? CLAUDE_BIN];
       // Effort: the console's own, else the room's. An old claude exits on an option it does not know: its own effort refuses the start (it asked for it), the room's is dropped with a warning (one setting must not stop every console). A Clean Room runs the image's claude, not the host's, so it is not asked.
+      // an engine updated from the page (docs/engine-updates-spec.md); a Clean Room decides by its image (engineCopy)
+      const updated = clean === null ? updatedEngine(env.GONOGO_ENGINES_DIR, file as string) : undefined;
       let effort = agent.effort ?? options.defaultEffort?.();
-      if (effort && clean === null && !agentCmdNow()?.length && (await knowsEffort(file as string, options.env ?? process.env)) === false) {
+      if (effort && clean === null && !agentCmdNow()?.length && (await knowsEffort(updated?.program ?? (file as string), options.env ?? process.env)) === false) {
         if (agent.effort) throw new Error(`${file} does not list --effort, so the effort of ${name} cannot be set: update claude, or clear the effort`);
         log.warn(`${file} does not list --effort: the room's default effort is not passed to ${name}; update claude`);
         effort = undefined;
       }
       const claudeArgs = buildArgv({ ...(agent.reviewOnly === true ? { onlyTools: REVIEW_TOOLS } : {}), flag, sessionId: agent.sessionId, mode: agent.mode, settingsPath, mcpPath, roleText, pluginDir, model: agent.model ?? options.defaultModel?.('claude', agent.position), remoteControl: agent.remoteControl === undefined ? undefined : remoteControlName(name), effort, toolsOff: options.toolsOff?.().map((tool) => `mcp__gonogo__${tool}`) });
       const childEnv = buildChildEnv({ base: env, token, seed, keys, gh: await ensureGh() });
+      if (updated) childEnv[ENGINE_COPY_ENV] = updated.copy;
       // Egress (egress.ts): the container holds a placeholder and a base URL, never the Anthropic API key (API-key mode: a subscription token is not swapped)
       let egressOn = false;
       if (clean !== null && options.egress !== undefined && (agent.cleanRoom?.egress ?? options.egress.enabled())) {
@@ -876,7 +884,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       if (subagentSetting.mode === 'limit') childEnv[SUBAGENT_LIMIT_ENV] = String(subagentSetting.limit);
       let spec: PreparedStart['spec'];
       if (clean === null) {
-        spec = { file, args: [...leading, ...claudeArgs], env: childEnv, cwd: startDir };
+        spec = { file: updated?.program ?? file, args: [...leading, ...claudeArgs], env: childEnv, cwd: startDir };
       } else {
         const uid = process.getuid?.();
         const gid = process.getgid?.();
@@ -889,7 +897,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
         const command: [string, ...string[]] = [file, ...leading, ...claudeArgs];
         const flavor = cleanRoomFlavor(agent.cleanRoom ?? {}, options.defaultSandbox?.());
         const image = cleanRoomImage(agent.cleanRoom ?? {}, env);
-        const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command, engines: engineCopy(env.GONOGO_ENGINES_DIR, image, file) });
+        const engines = engineCopy(env.GONOGO_ENGINES_DIR, image, file as string);
+        if (engines) childEnv[ENGINE_COPY_ENV] = engines.copy;
+        const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command, engines });
         // a runtime of its own is verified before the agent's process starts; docker (runc) runs as it always did
         const runtime = CLEAN_ROOM_RUNTIMES[flavor];
         const args = runtime === null ? runArgs : await createVerified(runArgs, runtime, clean.container, childEnv);

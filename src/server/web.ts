@@ -962,7 +962,7 @@ export function createWebServer(options: WebOptions): WebServer {
           if (!updates) return sendApiError(res, 409, 'engine updates are not available here', 'conflict');
           try {
             if (what === 'auto') sendJson(res, 200, await updates.setAuto(body.enabled));
-            else if (what === 'image') sendJson(res, 200, updates.useImage(engine));
+            else if (what === 'image') sendJson(res, 200, await updates.useImage(engine));
             else sendJson(res, 202, updates.update(engine, body.version));
           } catch (error) {
             if (error instanceof UpdateError) sendApiError(res, error.code === 'bad_request' ? 400 : 409, error.message, error.code);

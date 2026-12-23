@@ -8,6 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRecord, Launcher, LauncherOptions, Logger } from '../src/shared/protocol.js';
+import { downloadedCopy } from './engine-copy-helper.js';
 import {
   ROLE_PREAMBLE,
   SCRUB_ENV_EXACT,
@@ -935,6 +936,43 @@ describe('prepareStart', () => {
     await launcher().prepareStart(agent(), START);
     expect(await exists(claudeDir)).toBe(false);
     expect(await exists(join(fakeHome, '.claude.json'))).toBe(false);
+  });
+});
+
+describe('an engine updated from the page', () => {
+  it('starts by the copy\'s own file, and its console names the copy so no update deletes it', async () => {
+    const engines = join(tmp, 'engines');
+    const claude = downloadedCopy(engines, 'claude', '2.1.356');
+    const pi = downloadedCopy(engines, 'pi', '1.11.0');
+    const l = launcher({ env: baseEnv({ GONOGO_ENGINES_DIR: engines, GONOGO_ENGINE_COPY: '/inherited' }) });
+    const one = await l.prepareStart(agent(), START);
+    expect(one.spec.file).toBe(join(claude, 'bin', 'claude'));
+    expect(one.spec.env.GONOGO_ENGINE_COPY).toBe(claude);
+    const two = await l.prepareStart(agent({ name: 'ben', provider: 'pi' }), START);
+    expect(two.spec.file).toBe(join(pi, 'bin', 'pi'));
+    expect(two.spec.env.GONOGO_ENGINE_COPY).toBe(pi);
+    // the folder itself is on no PATH: an agent can write it
+    expect(one.spec.env.PATH).toBe('/usr/bin:/bin');
+  });
+
+  it('asks the copy it starts, not the image\'s claude, whether it knows --effort', async () => {
+    const engines = join(tmp, 'engines');
+    const image = join(tmp, 'image');
+    await mkdir(image);
+    await writeFile(join(image, 'claude'), '#!/bin/sh\necho "  --model <m>"\n', { mode: 0o755 });
+    downloadedCopy(engines, 'claude', '2.1.356', 'echo "  --effort <level>"');
+    const l = launcher({ env: baseEnv({ PATH: `${image}:/usr/bin:/bin`, GONOGO_ENGINES_DIR: engines }) });
+    const { spec } = await l.prepareStart(agent({ effort: 'high' }), START);
+    expect(spec.args).toContain('--effort');
+  });
+
+  it('starts by name, and names no copy, when nothing was downloaded', async () => {
+    const l = launcher({ env: baseEnv({ GONOGO_ENGINES_DIR: join(tmp, 'engines'), GONOGO_ENGINE_COPY: '/inherited' }) });
+    for (const one of [agent(), agent({ name: 'ben', provider: 'pi' })]) {
+      const { spec } = await l.prepareStart(one, START);
+      expect(spec.file).toBe(one.provider ?? 'claude');
+      expect(spec.env.GONOGO_ENGINE_COPY).toBeUndefined();
+    }
   });
 });
 

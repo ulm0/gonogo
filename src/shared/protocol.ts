@@ -1844,6 +1844,8 @@ export type BundledEngine = (typeof BUNDLED_ENGINES)[number];
 
 export interface EngineUpdateRow {
   engine: BundledEngine;
+  /** The registry did not answer the last check for this engine. */
+  unanswered?: boolean;
   /** What a new console starts. */
   current: string | null;
   /** The image's own copy. */

@@ -210,6 +210,13 @@ describe('the container starts as root only to fix a bind folder, and drops to u
     expect(rootPart).toContain('exec /usr/local/bin/gonogo-drop /usr/local/bin/gonogo-entrypoint "$@"');
   });
 
+  it('has the gonogo command name the engines folder too: `docker exec gonogo gonogo doctor` has none of the entrypoint\'s environment', () => {
+    // a stand-in for the two programs it execs
+    const script = wrapper.replaceAll('/usr/local/bin/gonogo-drop', '').replaceAll('/opt/gonogo/bin/gonogo.js', '/usr/bin/env');
+    const out = execFileSync('sh', ['-c', script, 'gonogo'], { env: { PATH: '/usr/bin:/bin', GONOGO_HOME: '/data/state' }, encoding: 'utf8' });
+    expect(out).toContain('GONOGO_ENGINES_DIR=/data/state/engines\n');
+  });
+
   it('drops to uid and gid 1000 with the container\'s supplementary groups but root\'s, and the gonogo command does it too (docker exec starts as root)', () => {
     expect(drop).toContain('setpriv --reuid=1000 --regid=1000 "--groups=$groups" --inh-caps=-all --bounding-set=-all "$@"');
     expect(drop).toContain('--clear-groups --inh-caps=-all --bounding-set=-all "$@"');

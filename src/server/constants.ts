@@ -258,6 +258,8 @@ export const SCRUB_ENV_EXACT = [
   'GONOGO_KNOWLEDGE_DIR',
   // where the install's rooms are: the Director's layout, not an agent's business
   'GONOGO_INSTALL_ROOT',
+  // which downloaded engine a console runs (launcher.ts sets its own)
+  'GONOGO_ENGINE_COPY',
   // the key the rooms of one install offer each other Telegram updates with (telegramroute.ts)
   'GONOGO_TELEGRAM_ROUTE_KEY',
   // the Director's own token (gonogo tui): an agent must never inherit it
@@ -564,7 +566,7 @@ export const ROLLOUT_OFF_WORDS = ['0', 'off', 'false', 'no'] as const;
 /** Engine updates (docs/engine-updates-spec.md): the cache of the last check, the packages, and how long and how much a check and an install may take. */
 export const ENGINES_FILE = 'engines.json';
 export const ENGINE_REGISTRY_URL = 'https://registry.npmjs.org/';
-/** The full packument, which alone carries each version's time: a few MB. */
+/** The full packument, which alone carries each version's time: a few MB. shortcut: opencode's is about 5 MB and grows with each release, raise this before it gets there. */
 export const ENGINE_REGISTRY_MAX_BYTES = 16 * 1024 * 1024;
 export const ENGINE_CHECK_TIMEOUT_MS = 30_000;
 /** A release is offered when it is at least this old, as Renovate waits here. */
@@ -572,6 +574,8 @@ export const ENGINE_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 export const ENGINE_INSTALL_TIMEOUT_MS = 10 * 60_000;
 /** `<engine> --version` while checking or installing: a fresh 350 MB copy is slow the first time. */
 export const ENGINE_PROBE_TIMEOUT_MS = 60_000;
+/** In a console's environment: the folder of the downloaded engine it runs. A copy that a running program names is not deleted. */
+export const ENGINE_COPY_ENV = 'GONOGO_ENGINE_COPY';
 export const ENGINE_PACKAGES: Readonly<Record<BundledEngine, string>> = { claude: '@anthropic-ai/claude-code', pi: '@earendil-works/pi-coding-agent', opencode: '@opencode/cli' };
 /** Mission Log (docs/mission-log-spec.md): the folder under the home, and how long a snippet of a search result is and how much of the text before the match it shows. */
 export const LOG_DIR = 'mission-log';

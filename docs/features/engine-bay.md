@@ -143,5 +143,5 @@ ok  Claude Code (claude)  2.1.325 (Claude Code)  /usr/local/bin/claude
 
 - Version: first line of `<program> --version`, no shell, 5 seconds at most, environment of `PATH`, `HOME`, `LANG`, `NO_COLOR` only. No answer: listed without a version.
 - Exit 1 when Claude Code is missing and `GONOGO_AGENT_CMD` is unset; otherwise 0.
-- **gonogo never installs an agent CLI** by itself. Two things install, on your click or because you turned their auto-update on: its own update ([Update from the page](update.md)) and, in the Docker install, a newer Claude Code, pi or opencode ([Engine updates](engine-updates.md)). Commands were copied from vendor pages (listed in the spec), read not run. Kimi CLI has none (not checked); the form links its page.
+- **gonogo does not install an agent CLI you do not have.** It installs two things, and only on your click or once you turned their auto-update on: its own update ([Update from the page](update.md)) and, in the Docker install, a newer Claude Code, pi or opencode ([Engine updates](engine-updates.md)). Commands were copied from vendor pages (listed in the spec), read not run. Kimi CLI has none (not checked); the form links its page.
 - The `not installed` marks and select order come from the `PATH` at start; the note below the select asks again each time the form opens.

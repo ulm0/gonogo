@@ -218,6 +218,12 @@ export const AUTO_REVIEW_AUDIT: Table = {
 };
 export const COAUTHOR_AUDIT: Table = { set: ['config', 'Director changed the co-author setting'] };
 export const SUBAGENTS_AUDIT: Table = { set: ['config', 'Director changed the subagent setting'] };
+/** Engine updates: which engine and which version, as asked at the click. An install by itself is a log line, as gonogo's own auto-update is. */
+export const ENGINE_UPDATES_AUDIT: Table = {
+  update: ['config', (args) => `Director asked to update ${plain(args[0]) ?? 'an engine'} to ${plain(args[1]) ?? 'a newer release'}`],
+  useImage: ['config', (args) => `Director went back to the image's ${plain(args[0]) ?? 'engine'}; engine updates by themselves are off`],
+  setAuto: ['config', (args) => `Director turned engine updates by themselves ${args[0] === true ? 'on' : 'off'}`],
+};
 export const AUTOUPDATE_AUDIT: Table = { set: ['config', 'Director changed auto-update'], skip: ['config', 'Director skipped a version for auto-update'] };
 export const STARTUP_AUDIT: Table = { set: ['config', 'Director changed the startup policy'] };
 /** Feature toggles: which features were switched, by id (ids are plain words). */

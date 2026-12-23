@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROVIDER_INFO } from '../src/shared/protocol.js';
+import { checkEngines } from '../src/server/providers.js';
+import { downloadedCopy } from './engine-copy-helper.js';
 import { AWS_LIST_PLACEHOLDER, createEngineModelLists, listEnv, MODEL_LIST_RETRY_MS, parseOpencodeModels, parsePiModels, runListing } from '../src/server/enginemodels.js';
 
 const fixture = (name: string): Promise<string> => readFile(join(import.meta.dirname, 'fixtures', 'engine-models', name), 'utf8');
@@ -55,6 +57,15 @@ describe('parsers, on the real output', () => {
 });
 
 describe('createEngineModelLists', () => {
+  it('asks the copy updated from the page, though it is on no PATH, and Pad Check reports it', async () => {
+    await program('pi', '1.6.0', `printf 'provider model\\nanthropic old\\n'`);
+    const engines = join(tmp, 'engines');
+    const copy = downloadedCopy(engines, 'pi', '1.11.0', `if [ "$1" = "--version" ]; then echo 1.11.0; else printf 'provider model\\nanthropic new\\n'; fi`);
+    const env = { PATH: `${bin}:/usr/bin:/bin`, HOME: tmp, GONOGO_ENGINES_DIR: engines };
+    expect(await createEngineModelLists({ env }).get('pi')).toMatchObject({ version: '1.11.0', models: ['anthropic/new'] });
+    expect((await checkEngines(env)).find((check) => check.provider === 'pi')).toMatchObject({ path: join(copy, 'bin', 'pi'), version: '1.11.0' });
+  });
+
   it('reads pi and opencode from the program, with the command and the version, and keeps only names the model field takes', async () => {
     await program('pi', '1.6.0', `cat <<'EOF'\nprovider   model    context\nanthropic  claude-opus-5-5  1M\n-bad        x    1M\nok  a$b  1M\nEOF`);
     await program('opencode', 'opencode v2.4.1', `[ "$1 $2" = "models --standalone" ] || exit 3\necho anthropic/claude-opus-5-5\necho openai/gpt-x`);
