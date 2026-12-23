@@ -2314,3 +2314,7 @@ Brief FLIGHT in a dialog over any screen (spec `docs/shell-spec.md`, section "Br
 - Tests: `test/client-shell.test.ts` (`isBriefKey`); `browser/smoke.spec.ts` step 7c (Ctrl+B on the Flight Plan, send, Esc and focus back, the draft kept, the panel's line, no dialog from Ctrl+B with the panel open).
 
 Checked in Chromium and Firefox (smoke); Chromium also at desk size and on a 390 px phone console. Not run: WebKit, a real IME, a screen reader, the StepUp dialog stacking.
+
+### Engine updates (2026-12-23)
+
+Spec `docs/engine-updates-spec.md`, user page `docs/features/engine-updates.md`. Docker install only, room main. `EngineUpdatesView` (`{ checking, checkedAt, engines: EngineUpdateRow[] }`) is `StateSnapshot.engineUpdates?` and the `engine-updates` frame; `POST /api/engines/<claude|pi|opencode>/update {version}` answers 202 (password again), `POST /api/engines/<engine>/image` 200. New state: `<GONOGO_HOME>/engines.json` and `<GONOGO_HOME>/engines/` (`<engine>/<version>/`, `bin/`). The entrypoint sets `GONOGO_ENGINES_DIR` and puts its `bin` first on `PATH`; a Clean Room on the default image mounts it read-only and starts the engine by full path.

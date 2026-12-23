@@ -1,6 +1,6 @@
 # Engine updates from the page (design)
 
-Status: proposed, not built.
+Status: built. The user's page is [`docs/features/engine-updates.md`](features/engine-updates.md); what was not run is in [`docs/reference/not-verified.md`](reference/not-verified.md).
 
 ## Why
 

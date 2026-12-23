@@ -128,6 +128,7 @@ export default defineConfig({
             items: [
               { text: 'Engine Bay · other agent CLIs', link: '/features/engine-bay' },
               { text: 'Engine switch', link: '/features/engine-switch' },
+              { text: 'Engine updates from the page', link: '/features/engine-updates' },
               { text: 'Payload · MCP and skills per agent', link: '/features/payload' },
               { text: 'Registry · MCP and skills to pick from', link: '/features/registry' },
               { text: 'Global MCP servers', link: '/features/global-mcp' },

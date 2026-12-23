@@ -58,7 +58,7 @@
     },
     {
       "description": "These change how agents start, report state or get mail: a stand-in cannot catch that",
-      "matchPackageNames": ["@lydell/node-pty", "@modelcontextprotocol/sdk", "ws"],
+      "matchPackageNames": ["@lydell/node-pty", "@modelcontextprotocol/sdk", "ws", "@anthropic-ai/claude-code", "@earendil-works/pi-coding-agent", "@opencode/cli"],
       "labels": ["needs-real-smoke"],
       "prBodyNotes": ["Before merging: `pnpm build && node scripts/smoke-real.mjs --spend` (real claude, haiku; spends a little quota)."]
     },
@@ -109,6 +109,30 @@
       "managerFilePatterns": ["/(^|/)Dockerfile$/"],
       "matchStrings": ["ARG PNPM_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The engines the image carries are ARG defaults in the Dockerfile: Claude Code",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["ARG CLAUDE_CODE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "@anthropic-ai/claude-code",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "pi in the image",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["ARG PI_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "@earendil-works/pi-coding-agent",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "opencode in the image",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["ARG OPENCODE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "@opencode/cli",
       "datasourceTemplate": "npm"
     }
   ]
