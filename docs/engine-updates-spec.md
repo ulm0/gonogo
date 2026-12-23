@@ -35,7 +35,7 @@ The Docker image installs Claude Code, pi and opencode at the versions written i
 ## Check
 
 - Once a day, with gonogo's own update check and behind the same switch (`GONOGO_UPDATE_CHECK=0`, `--no-update-check`).
-- Only engines in use: the providers of hired agents in all rooms, out of `claude`, `pi` and `opencode` (no provider means `claude`).
+- It checks the three engines the image carries. The notice shows only those that a hired agent uses, in any room (no provider means `claude`).
 - It offers the newest stable release that is at least one day old, as Renovate waits here.
 - It asks registry.npmjs.org and sends nothing about the user or the machine.
 
@@ -69,7 +69,7 @@ Checked 3 hours ago.
 
 - The notice shows only when a used engine has a newer release, or a result to report.
 - Dismiss holds for those versions, in this browser, as for the gonogo note.
-- No confirm dialog, because nothing stops. The button asks for the password again, as updating gonogo does (`stepup.ts`).
+- No confirm dialog, because nothing stops. The update button asks for the password again, as updating gonogo does (`stepup.ts`). Going back to the image's copy does not ask.
 - The ENGINES block says when the check is off, or when nothing has been checked yet.
 - The notice has a label, results are announced, and a busy button keeps focus (`aria-disabled`, as the gonogo one does). Rows wrap on a phone.
 
