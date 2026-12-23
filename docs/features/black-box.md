@@ -11,7 +11,7 @@ Names, ids, statuses and counts. Never a message, title, note, role, command, pa
 | Kind | Examples |
 |---|---|
 | `crew` | `Director hired ana`, `Director stopped ana`, `Director restarted ana`, `Director removed ana` |
-| `config` | `Director edited ana: role, mode` (field names only), `Director set Max Q to 4 working`, `Director changed schedule s3`, `Director made an uplink u1`, `Director set up Relay target slack`, `Director chose a livery`, `Director paired a station d1` |
+| `config` | `Director edited ana: role, mode` (field names only), `Director set Max Q to 4 working`, `Director changed schedule s3`, `Director made an uplink u1`, `Director set up Relay target slack`, `Director chose a livery`, `Director paired a station d1`, `Director asked to update claude to 2.1.356` |
 | `redline` | `guido tripped the Redline: loop`, `Director put guido on hold`, `Director resumed guido` |
 | `poll` | `Director started a T-minus poll`, `T-minus poll HOLD: no-go: simsup` |
 | `answer` | `Director answered ana: go`, `Director answered hire request h1: no-go` (Relief) |

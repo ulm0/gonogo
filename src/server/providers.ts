@@ -5,10 +5,10 @@
  * PROVIDER_INFO in protocol.ts. Nothing here touches the owner's project or the CLI's own home folder.
  */
 import { execFile } from 'node:child_process';
-import { accessSync, constants as fsConstants, statSync } from 'node:fs';
+import { accessSync, constants as fsConstants, existsSync, readlinkSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { DOCS_URL, MCP_SERVER_NAME, PROVIDER_INFO, PROVIDERS } from '../shared/protocol.js';
-import type { EngineCheck, HookEvent, McpServer, PermissionMode, Provider } from '../shared/protocol.js';
+import { BUNDLED_ENGINES, DOCS_URL, MCP_SERVER_NAME, PROVIDER_INFO, PROVIDERS } from '../shared/protocol.js';
+import type { BundledEngine, EngineCheck, HookEvent, McpServer, PermissionMode, Provider } from '../shared/protocol.js';
 import { ENGINE_VERSION_CHARS, ENGINE_VERSION_MS, HOOK_PATH_PREFIX, HOOK_TIMEOUT_S, MCP_PATH } from './constants.js';
 import { buildOpencodeConfig, buildOpencodeSettings, opencodeFreeModels, OPENCODE_CONFIG_FILE, OPENCODE_DATA_DIR, OPENCODE_PLUGIN_DIR, OPENCODE_PLUGIN_FILE, OPENCODE_PLUGIN_PACKAGE, OPENCODE_PLUGIN_PACKAGE_FILE, OPENCODE_PLUGIN_SOURCE, OPENCODE_ROLE_FILE, OPENCODE_SETTINGS_ENV, OPENCODE_SETTINGS_FILE } from './opencodeplugin.js';
 import type { GatePolicy } from './toolgate.js';
@@ -234,7 +234,8 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
         // no --model: opencode 2 has none; the model is in the config (opencodeModel)
         // no silent free model: opencode's free models only when the Director chose one (an opencode/... model); otherwise a provider with no
         // credential for this agent fails as provider.no-route (the plugin reports it, the hub asks the Director) instead of running on a free model
-        env: { OPENCODE_CONFIG: file(OPENCODE_CONFIG_FILE), [OPENCODE_SETTINGS_ENV]: file(OPENCODE_SETTINGS_FILE), XDG_DATA_HOME: file(OPENCODE_DATA_DIR), OPENCODE_DISABLE_AUTOUPDATE: '1', ...(opencodeFreeModels(ctx.model) ? {} : { OPENCODE_DISABLE_FREE_MODELS: '1' }) },
+        // highlights: after any update opencode 2 opens "What's new" over its input, and a pointer typed then is lost (merged over the owner's cli.json)
+        env: { OPENCODE_CONFIG: file(OPENCODE_CONFIG_FILE), [OPENCODE_SETTINGS_ENV]: file(OPENCODE_SETTINGS_FILE), XDG_DATA_HOME: file(OPENCODE_DATA_DIR), OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_CLI_CONFIG_CONTENT: '{"highlights":false}', ...(opencodeFreeModels(ctx.model) ? {} : { OPENCODE_DISABLE_FREE_MODELS: '1' }) },
         files: {
           [OPENCODE_CONFIG_FILE]: JSON.stringify(config, null, 2),
           [OPENCODE_PLUGIN_PACKAGE_FILE]: OPENCODE_PLUGIN_PACKAGE,
@@ -289,6 +290,34 @@ export function findOnPath(name: string, pathVar: string | undefined): string | 
 
 /** Whether `name` is an executable file in one of the PATH directories (moved here from cli.ts). */
 export const onPath = (name: string, pathVar: string | undefined): boolean => findOnPath(name, pathVar) !== null;
+
+export const STABLE_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
+
+/** Engine updates (docs/engine-updates-spec.md): the link in the engines folder that names the copy downloaded from the page. */
+export const engineLink = (dir: string, engine: BundledEngine): string => join(dir, 'bin', PROVIDER_INFO[engine].bin);
+
+/** The downloaded version a new console starts, or null when its link is absent or leads nowhere. */
+export function linkedVersion(dir: string, engine: BundledEngine): string | null {
+  try {
+    const version = readlinkSync(engineLink(dir, engine)).split('/')[2] ?? '';
+    return STABLE_VERSION.test(version) && existsSync(join(dir, engine, version, 'bin', PROVIDER_INFO[engine].bin)) ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `program` as updated from the page: the downloaded copy's own file and its folder, else undefined. The engines folder is on no
+ * PATH, because agents can write it: only an engine's own name is ever taken from it.
+ */
+export function updatedEngine(dir: string | undefined, program: string): { program: string; copy: string } | undefined {
+  const engine = BUNDLED_ENGINES.find((name) => PROVIDER_INFO[name].bin === program);
+  if (!dir || engine === undefined) return undefined;
+  const version = linkedVersion(dir, engine);
+  if (version === null) return undefined;
+  const copy = join(dir, engine, version);
+  return { program: join(copy, 'bin', program), copy };
+}
 
 // A terminal sequence (colour, title) whole, then what is left of control, C1 and text-direction characters: the line goes to a terminal and a web page.
 const TERMINAL_SEQUENCE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?)/g;
@@ -347,7 +376,7 @@ export function checkEngines(env: Record<string, string | undefined>): Promise<E
   return Promise.all(
     PROVIDERS.filter((provider) => provider !== 'custom').map(async (provider): Promise<EngineCheck> => {
       const { label, bin, install, docs } = PROVIDER_INFO[provider];
-      const path = findOnPath(bin, env.PATH);
+      const path = updatedEngine(env.GONOGO_ENGINES_DIR, bin)?.program ?? findOnPath(bin, env.PATH);
       return { provider, label, bin, path, version: path === null ? null : await versionOf(path, env).catch(() => null), install, docs, ...(provider === 'claude' && path !== null ? { effort: await knowsEffort(path, env) } : {}) };
     }),
   );

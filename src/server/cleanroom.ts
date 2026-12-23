@@ -16,6 +16,7 @@ import type { AgentRecord, CleanRoom, CleanRoomFlavor, CleanRoomFlavors, Provide
 import { cwdInWorktree, ensureWorktree, messageOf, run, topOf } from './worktree.js';
 export { ensureWorktree };
 import type { Env } from './worktree.js';
+import { updatedEngine } from './providers.js';
 import {
   CLEAN_ROOM_DEFAULT_IMAGE,
   CLEAN_ROOM_HOME_DIR,
@@ -111,6 +112,15 @@ export function cleanRoomImage(cleanRoom: CleanRoom, env: Env): string {
   const image = cleanRoom.image ?? (env[CLEAN_ROOM_IMAGE_ENV]?.trim() || CLEAN_ROOM_DEFAULT_IMAGE);
   if (!IMAGE_RE.test(image)) throw new Error(`${CLEAN_ROOM_IMAGE_ENV} is not a Docker image name: ${JSON.stringify(image)}`);
   return image;
+}
+
+/**
+ * An engine updated from the page (docs/engine-updates-spec.md), for the default image: the engines folder, mounted read-only at
+ * its own path, and the copy's program. A custom image, a command with a path and an engine that was not updated keep what they had.
+ */
+export function engineCopy(dir: string | undefined, image: string, program: string): { mount: string; program: string; copy: string } | undefined {
+  const updated = image === CLEAN_ROOM_DEFAULT_IMAGE ? updatedEngine(dir, program) : undefined;
+  return updated === undefined ? undefined : { mount: dir as string, ...updated };
 }
 
 /**
@@ -292,9 +302,11 @@ export function buildDockerArgs(input: {
   /** Names of variables of docker's own environment to pass on. */
   names: readonly string[];
   command: readonly [string, ...string[]];
+  /** From engineCopy. */
+  engines?: { mount: string; program: string } | undefined;
 }): string[] {
   const { place } = input;
-  for (const path of [place.worktree, input.agentDir]) {
+  for (const path of [place.worktree, input.agentDir, ...(input.engines === undefined ? [] : [input.engines.mount])]) {
     if (path.includes(':')) throw new Error(`the path ${path} has a colon, which docker cannot mount`);
   }
   return [
@@ -311,8 +323,9 @@ export function buildDockerArgs(input: {
     '-v', `${place.worktree}:${place.worktree}`,
     '-v', `${join(place.worktree, '.git')}:${join(place.worktree, '.git')}:ro`,
     '-v', `${input.agentDir}:${input.agentDir}`,
+    ...(input.engines === undefined ? [] : ['-v', `${input.engines.mount}:${input.engines.mount}:ro`]),
     '-w', place.cwd,
-    '--entrypoint', input.command[0],
+    '--entrypoint', input.engines?.program ?? input.command[0],
     input.image,
     ...input.command.slice(1),
   ];

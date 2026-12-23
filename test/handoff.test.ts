@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newestOpencodeSession, claudeTurns, HANDOFF_CHARS, HANDOFF_TURNS, handoffMarker, handoffNote, handoffText, lastTurns, opencodeTurns, piTurns, readTranscript } from '../src/server/handoff.js';
+import { newestOpencodeSession, claudeTurns, HANDOFF_CHARS, HANDOFF_TURNS, handoffMarker, handoffNote, handoffText, lastTurns, opencodeExporter, opencodeLister, opencodeTurns, piTurns, readTranscript } from '../src/server/handoff.js';
+import { downloadedCopy } from './engine-copy-helper.js';
 
 let tmp: string;
 beforeEach(async () => {
@@ -152,6 +153,16 @@ describe('sessions that gonogo did not name (an older version): found by the fol
     expect(asked).toStrictEqual(['ses_new']);
     // a session id that gonogo recorded is not a guess
     expect((await readTranscript({ name: 'ana', provider: 'opencode', sessionId: 's', engineSession: { for: 's', id: 'ses_known' } }, { agentDir: tmp, cwd: '/w', until: 5000, exportOpencode: async () => exported }))?.guessed).toBeUndefined();
+  });
+});
+
+describe('opencode, updated from the page', () => {
+  it('lists and exports sessions with the copy that wrote them, not the image\'s older one', async () => {
+    const engines = join(tmp, 'engines');
+    const copy = downloadedCopy(engines, 'opencode', '2.6.7', 'echo "$2 by $GONOGO_ENGINE_COPY"');
+    const env = { PATH: '/usr/bin:/bin', GONOGO_ENGINES_DIR: engines };
+    expect(await opencodeLister(env, tmp)()).toBe(`list by ${copy}\n`);
+    expect(await opencodeExporter(env, tmp)('ses_1')).toBe(`export by ${copy}\n`);
   });
 });
 

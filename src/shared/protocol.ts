@@ -1785,6 +1785,8 @@ export interface StateSnapshot {
   features?: FeaturesView;
   /** Absent from an older server: the page then shows no update note. */
   rollout?: RolloutView;
+  /** Engine updates: Docker install, room main. */
+  engineUpdates?: EngineUpdatesView;
 }
 
 /** How this gonogo was installed, from where its own file is. rpm: there is no rpm package, so such an install reads as npm (its file is under lib/node_modules) or other. */
@@ -1834,6 +1836,42 @@ export interface AutoUpdateView {
   waiting: string | null;
   /** The update it will start (when nothing changes): the version and the time. */
   plan: { version: string; startsAt: number } | null;
+}
+
+/** The engines the Docker image carries, which the page can update (docs/engine-updates-spec.md). */
+export const BUNDLED_ENGINES = ['claude', 'pi', 'opencode'] as const satisfies readonly Provider[];
+export type BundledEngine = (typeof BUNDLED_ENGINES)[number];
+
+export interface EngineUpdateRow {
+  engine: BundledEngine;
+  /** The registry did not answer the last check for this engine. */
+  unanswered?: boolean;
+  /** What a new console starts. */
+  current: string | null;
+  /** The image's own copy. */
+  image: string | null;
+  /** `current` is a copy downloaded from the page. */
+  updated: boolean;
+  /** Newer than `current`, else null. */
+  latest: string | null;
+  /** How many hired agents, in any room, run it. */
+  usedBy: number;
+  state: 'idle' | 'installing' | 'done' | 'failed';
+  /** done and failed: the version tried. */
+  target?: string;
+  /** done and failed: what ran before. */
+  previous?: string;
+  /** failed. */
+  reason?: string;
+}
+
+export interface EngineUpdatesView {
+  checking: boolean;
+  /** ms epoch of the last check, or null. */
+  checkedAt: number | null;
+  /** Updates by themselves: a release on offer installs without a click (never a new major version). Off unless the Director turns it on. */
+  auto: boolean;
+  engines: EngineUpdateRow[];
 }
 
 export interface RolloutView {
@@ -2572,6 +2610,11 @@ export interface ReliefFrame {
 }
 
 /** The daily update check finished; carries the whole view. Also inside StateSnapshot. */
+export interface EngineUpdatesFrame {
+  t: 'engine-updates';
+  engineUpdates: EngineUpdatesView;
+}
+
 export interface RolloutFrame {
   t: 'rollout';
   rollout: RolloutView;
@@ -2601,6 +2644,7 @@ export type ServerFrame =
   | MissionsFrame
   | ReliefFrame
   | RolloutFrame
+  | EngineUpdatesFrame
   | DockingFrame
   | LiveryFrame
   | LogFrame
@@ -2620,7 +2664,7 @@ export type ServerFrame =
   | SizeFrame
   | ErrorFrame;
 /** What the hub emits to browsers. cli.ts passes it to the web server's broadcast(). */
-export type HubEvent = LinksFrame | InfoFrame | AgentFrame | AgentRemovedFrame | ActivityFrame | PollFrame | GovernorFrame | PropellantFrame | SchedulesFrame | UplinksFrame | TasksFrame | MissionsFrame | RoomFrame | TabNameFrame | DownlinkFrame | LogFrame | KnowledgeFrame | LiveryFrame | DockingFrame | ReliefFrame | RolloutFrame | FeaturesFrame | ModelsFrame;
+export type HubEvent = LinksFrame | InfoFrame | AgentFrame | AgentRemovedFrame | ActivityFrame | PollFrame | GovernorFrame | PropellantFrame | SchedulesFrame | UplinksFrame | TasksFrame | MissionsFrame | RoomFrame | TabNameFrame | DownlinkFrame | LogFrame | KnowledgeFrame | LiveryFrame | DockingFrame | ReliefFrame | RolloutFrame | EngineUpdatesFrame | FeaturesFrame | ModelsFrame;
 
 /* ------------------------------------------------------------------------------------------------------------
  * Part 3. Server-internal contracts

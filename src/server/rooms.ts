@@ -50,14 +50,14 @@ const MAIN_HOMES: readonly unknown[] = ['.', 'rooms/main'];
  * new file of a room cannot be forgotten here.
  */
 export const ROOM_STATE_FILES: readonly string[] = [
-  'agents.json', 'agents', 'approvals-seen.json', 'autoupdate.json', 'black-box', 'board.md', 'cleanroom', 'cleanroom-home', 'coauthor.json', 'dock-outbox.json', 'links.json', 'shares.json', 'docking.json', 'downlink.json', 'egress.json', 'features.json', 'fuel.jsonl',
+  'agents.json', 'agents', 'approvals-seen.json', 'autoupdate.json', 'black-box', 'board.md', 'cleanroom', 'cleanroom-home', 'coauthor.json', 'dock-outbox.json', 'links.json', 'shares.json', 'docking.json', 'downlink.json', 'egress.json', 'engines.json', 'features.json', 'fuel.jsonl',
   'gh', 'global-mcp.json', 'auto-review.json', 'auto-review-jobs.json', 'hub-state.json', 'relief.json', 'relief.json.bad', 'crew-ledger.json', 'keys.json', 'keys.refused.json', 'knowledge-proposals', 'semantic', 'liveries', 'livery.json', 'messages.jsonl', 'messages.jsonl.1', 'mission-log', 'missions.json', 'models.json', 'ritual.md',
   'payload-defaults.json', 'payload-plugin', 'permissions.json', 'prices.json', 'propellant.json', 'quota.json', 'relay.json', 'reported.jsonl', 'reviews.json', 'rollout.json',
   'project-folder.json', 'room-keys.json', 'room-keys.refused.json', 'room.json', 'rules.md', 'run-state.json', 'runtime-settings.json', 'schedules.json', 'server.lock', 'startup.json', 'station.json', 'subagents.json', 'tabname.json',
   'tasks.json', 'telegram-poll.json', 'telemetry.jsonl', 'triggers.1.jsonl', 'triggers.jsonl', 'uplinks.json', 'worktrees',
 ];
 /** The supervisor's own files and folders: they stay at the root whatever the layout, and never say where main is. */
-export const SUPERVISOR_FILES: readonly string[] = ['auth.json', 'exposure-dismissed.json', 'runtime-settings-global.json', 'push.json', 'rooms.json', 'rooms-supervisor.json', 'setup-token', 'start-refused.json', 'token', 'supervisor.lock', 'rooms', 'run', 'main-migration.json', 'knowledge'];
+export const SUPERVISOR_FILES: readonly string[] = ['auth.json', 'exposure-dismissed.json', 'runtime-settings-global.json', 'push.json', 'rooms.json', 'rooms-supervisor.json', 'setup-token', 'start-refused.json', 'token', 'supervisor.lock', 'rooms', 'run', 'main-migration.json', 'knowledge', 'engines'];
 /** Names that only exist inside another folder (an agent's, or `run/`): never at a home's root, so they say nothing about the layout. */
 export const NESTED_FILES: readonly string[] = ['.seq', 'opencode-data', 'agy-hooks.json', 'gemini-settings.json', 'gonogo-opencode', 'gonogo-opencode.json', 'gonogo-pi.json', 'gonogo-pi.ts', 'handoff.md', 'inbox-files', 'mcp.json', 'memory.md', 'opencode-role.md', 'opencode.json', 'pi-sessions', 'ptyhost.key', 'ptyhost.log', 'ptyhost.sock', 'settings.json', 'tokens.json', 'update.json'];
 /** Where a room that is running has put something besides those: its socket and token. */

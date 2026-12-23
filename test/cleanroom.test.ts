@@ -3,6 +3,7 @@
  * real git repository in a temp folder and the fake docker of test/fake-docker.mjs. No Docker, no image, no model.
  */
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +24,7 @@ import {
   cleanRoomNetwork,
   ownContainerRef,
   containerName,
+  engineCopy,
   containerUrl,
   ensureWorktree,
   parseCleanRoom,
@@ -30,9 +32,10 @@ import {
   repoRoot,
   sameMountError,
 } from '../src/server/cleanroom.js';
-import { CLEAN_ROOM_NOTE } from '../src/server/constants.js';
+import { CLEAN_ROOM_DEFAULT_IMAGE, CLEAN_ROOM_NOTE } from '../src/server/constants.js';
 import { createLauncher } from '../src/server/launcher.js';
 import { cleanRoomEnv, fakeDockerBin, makeRepo } from './clean-room-helpers.js';
+import { downloadedCopy } from './engine-copy-helper.js';
 
 const SID = '0b2f5c1e-6d3a-4f7e-9a1b-2c3d4e5f6a7b';
 
@@ -298,6 +301,22 @@ describe('buildDockerArgs', () => {
         expect(source, source).not.toBe(home);
       }
     }
+  });
+
+  it('runs an engine updated from the page, in the default image only, from a read-only mount', () => {
+    const dir = join(tmp, 'engines');
+    const folder = downloadedCopy(dir, 'claude', '2.1.356');
+    const copy = { mount: dir, program: join(folder, 'bin', 'claude'), copy: folder };
+    expect(engineCopy(dir, CLEAN_ROOM_DEFAULT_IMAGE, 'claude')).toEqual(copy);
+    // a custom image keeps its own; an engine that was not updated, a command of the Director's and an install outside Docker change nothing
+    for (const [folder, image, program] of [[dir, 'mine', 'claude'], [dir, CLEAN_ROOM_DEFAULT_IMAGE, 'pi'], [dir, CLEAN_ROOM_DEFAULT_IMAGE, '/usr/bin/claude'], [undefined, CLEAN_ROOM_DEFAULT_IMAGE, 'claude']] as const) {
+      expect(engineCopy(folder, image, program)).toBeUndefined();
+    }
+    const args = buildDockerArgs({ ...input, engines: copy });
+    expect(args).toContain(`${dir}:${dir}:ro`);
+    expect(args[args.indexOf('--entrypoint') + 1]).toBe(copy.program);
+    expect(args.slice(args.indexOf('gonogo') + 1)).toEqual(['--resume', 'x']);
+    expect(() => buildDockerArgs({ ...input, engines: { mount: '/h/a:b', program: '/h/a:b/bin/claude' } })).toThrow(/colon/);
   });
 
   it('drops every capability and forbids gaining one (the container shares gonogo\'s network namespace), on either network, and adds nothing else of that kind', () => {
@@ -721,6 +740,25 @@ describe('the launcher starts a Clean Room agent through docker', () => {
 });
 
 describe("the room's keys and a Clean Room", () => {
+  it('starts an engine updated from the page from its read-only mount', async () => {
+    const engines = join(tmp, 'engines');
+    const copy = downloadedCopy(engines, 'claude', '2.1.356');
+    const launcher = createLauncher({ homeDir: home, hubUrl: () => 'http://127.0.0.1:7777', seed: false, env: { ...env, GONOGO_ENGINES_DIR: engines } });
+    const { spec } = await launcher.prepareStart(record(), { generation: 1, flag: null });
+    expect(spec.args).toContain(`${engines}:${engines}:ro`);
+    expect(spec.args[spec.args.indexOf('--entrypoint') + 1]).toBe(join(copy, 'bin', 'claude'));
+    // the docker command that lives as long as the container names the copy
+    expect(spec.env.GONOGO_ENGINE_COPY).toBe(copy);
+  });
+
+  it('names the copy a pi Clean Room console runs too', async () => {
+    const engines = join(tmp, 'engines');
+    const copy = downloadedCopy(engines, 'pi', '1.11.0');
+    const launcher = createLauncher({ homeDir: home, hubUrl: () => 'http://127.0.0.1:7777', seed: false, env: { ...env, GONOGO_ENGINES_DIR: engines } });
+    const { spec } = await launcher.prepareStart(record({ provider: 'pi' }), { generation: 1, flag: null });
+    expect(spec.env.GONOGO_ENGINE_COPY).toBe(copy);
+  });
+
   it('a Clean Room agent gets only the room keys marked for it, by name, never the value on the command line; its own key still wins', async () => {
     const asked: boolean[] = [];
     const roomKeys = (cleanRoom: boolean): Record<string, string> => {

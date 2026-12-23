@@ -283,6 +283,14 @@ describe('the model and effort of an opencode 2 agent (2.4.1 has no --model)', (
   });
 });
 
+describe('release highlights', () => {
+  // opencode opens "What's new in <version>" over its input on the first start after any update, and a pointer typed then is lost
+  it('are off for an agent, over whatever the owner has in cli.json', () => {
+    const { env } = buildProviderStart('opencode', { name: 'ana', mode: 'default', role: 'r', roleText: 'r', hubUrl: 'http://h', agentDir: '/a', tokenFile: '/a/t', token: 't' } as never);
+    expect(JSON.parse(env.OPENCODE_CLI_CONFIG_CONTENT as string)).toEqual({ highlights: false });
+  });
+});
+
 describe('no silent free model (RSO on #296)', () => {
   const ctx = (model?: string) => ({ name: 'ana', mode: 'default', role: 'r', roleText: 'r', hubUrl: 'http://h', agentDir: '/a', tokenFile: '/a/t', token: 't', ...(model ? { model } : {}) }) as never;
   it("opencode's free models stay off unless the Director chose one of opencode's own models", () => {

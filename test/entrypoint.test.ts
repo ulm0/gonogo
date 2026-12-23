@@ -5,13 +5,13 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 /** Runs the entrypoint as an ordinary user (not root: the root half is skipped) with a stand-in `gonogo`; what it said on stderr. */
-function say(env: Record<string, string>, seed: (home: string) => void = () => undefined): string {
+function say(env: Record<string, string>, seed: (home: string) => void = () => undefined, gonogo = 'exit 0'): string {
   const root = mkdtempSync(join(tmpdir(), 'gonogo-entry-'));
   const bin = join(root, 'bin');
   mkdirSync(bin);
   // gonogo exits at once; cp is a stand-in too: the script copies /etc/skel into the home, and on a CI runner image /etc/skel holds gigabytes (rust, nvm)
   for (const name of ['gonogo', 'cp']) {
-    writeFileSync(join(bin, name), '#!/bin/sh\nexit 0\n');
+    writeFileSync(join(bin, name), `#!/bin/sh\n${name === 'gonogo' ? gonogo : 'exit 0'}\n`);
     chmodSync(join(bin, name), 0o755);
   }
   const data = join(root, 'data');
@@ -45,6 +45,13 @@ describe('the entrypoint says which data folder it is', () => {
 
   it('says nothing about a data folder without GONOGO_HOME', () => {
     expect(say({ GONOGO_HOME: '' })).not.toContain('data folder');
+  });
+
+  it('names the folder of the engines updated from the page, and puts nothing of it on PATH: agents can write it', () => {
+    const show = 'echo "engines=$GONOGO_ENGINES_DIR path=$PATH" >&2';
+    expect(say({}, undefined, show)).toContain('engines=<data>/state/engines path=');
+    expect(say({}, undefined, show)).not.toContain('engines/bin');
+    expect(say({ GONOGO_HOME: '' }, undefined, show)).toContain('engines= path=');
   });
 });
 

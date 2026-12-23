@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { UpdateError } from '../src/server/updater.js';
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
@@ -2438,6 +2439,28 @@ describe('livery', () => {
     expect((await api(port, 'POST', '/api/engines', {})).status).toBe(405);
     expect((await api(port, 'GET', '/api/engines/claude')).status).toBe(404);
     expect((await api((await startWeb()).port, 'GET', '/api/engines')).status).toBe(404);
+  });
+
+  it('engine updates: install (202), go back (200), by themselves (200), 405 on GET, 409 where there are none', async () => {
+    const view = { checking: true, checkedAt: 1, auto: false, engines: [] };
+    const calls: unknown[] = [];
+    const { port } = await startWeb({ engineUpdates: { view: () => view, update: (e, v) => (calls.push([e, v]), view), useImage: async (e) => (calls.push([e]), view), setAuto: async (on) => (calls.push(['auto', on]), view) } });
+    expect((await api(port, 'GET', '/api/state')).json()).toMatchObject({ engineUpdates: view });
+    expect((await api(port, 'POST', '/api/engines/claude/update', { version: '2.1.356' })).status).toBe(202);
+    const back = await api(port, 'POST', '/api/engines/claude/image', {});
+    expect([back.status, back.json()]).toEqual([200, view]);
+    expect((await api(port, 'PUT', '/api/engines/auto', { enabled: true })).status).toBe(200);
+    expect(calls).toEqual([['claude', '2.1.356'], ['claude'], ['auto', true]]);
+    expect((await api(port, 'GET', '/api/engines/auto')).status).toBe(405);
+    expect((await api(port, 'GET', '/api/engines/claude/update')).status).toBe(405);
+    const refused = await startWeb({ engineUpdates: { view: () => view, update: () => { throw new UpdateError('conflict', 'no'); }, useImage: async () => { throw new UpdateError('bad_request', 'no such engine'); }, setAuto: async () => { throw new UpdateError('bad_request', 'enabled must be true or false'); } } });
+    expect((await api(refused.port, 'PUT', '/api/engines/auto', { enabled: 'yes' })).status).toBe(400);
+    expect((await api(refused.port, 'POST', '/api/engines/claude/update', { version: '1.0.0' })).status).toBe(409);
+    expect((await api(refused.port, 'POST', '/api/engines/codex/image', {})).status).toBe(400);
+    const none = await startWeb({});
+    expect((await api(none.port, 'POST', '/api/engines/claude/update', { version: '2.1.356' })).status).toBe(409);
+    expect((await api(none.port, 'PUT', '/api/engines/auto', { enabled: true })).status).toBe(409);
+    expect('engineUpdates' in ((await api(none.port, 'GET', '/api/state')).json() as object)).toBe(false);
   });
 
   it('Model lists: GET /api/engines/<provider>/models answers one engine\'s list, refresh=1 asks again, and only engines with a model field', async () => {
@@ -8506,5 +8529,15 @@ describe('search by meaning', () => {
     expect((await api((await startWeb()).port, 'GET', '/api/semantic')).status).toBe(404);
     const off = await startWeb({ semantic, features: { isOn: (id: string) => id !== 'semantic-search', label: (id: string) => id } as unknown as WebOptions['features'] });
     expect((await api(off.port, 'GET', '/api/semantic')).json()).toMatchObject({ code: 'feature_off' });
+  });
+});
+
+describe('cli: engine updates', () => {
+  it('writes what the Director does on the page into the Black Box', async () => {
+    installFakes();
+    const dir = tmpDir();
+    const { running } = await startCli({ env: { PATH: process.env.PATH, HOME: dir, GONOGO_INSTALL: 'docker', GONOGO_ENGINES_DIR: join(dir, 'engines') }, updateCheck: false });
+    expect((await api(running.port, 'PUT', '/api/engines/auto', { enabled: false }, running.browserToken)).status).toBe(200);
+    await vi.waitFor(async () => expect(JSON.stringify((await api(running.port, 'GET', '/api/black-box', undefined, running.browserToken)).body)).toContain('Director turned engine updates by themselves off'));
   });
 });

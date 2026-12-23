@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditKind } from '../src/shared/protocol.js';
-import { audited, PERMISSIONS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, pollText, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, SCHEDULES_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from '../src/server/audited.js';
+import { audited, ENGINE_UPDATES_AUDIT, PERMISSIONS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, pollText, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, SCHEDULES_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from '../src/server/audited.js';
 
 type Told = Array<[AuditKind, string]>;
 
@@ -13,6 +13,24 @@ function wrapped<T extends object>(store: T, table: Parameters<typeof audited>[2
 const SECRET = 'xoxb-1234567890-SECRET';
 
 describe('audited', () => {
+  it('tells which engine the Director updated, to what, and the switch for updating by themselves', async () => {
+    const updates = { update: (_engine: unknown, _version: unknown) => ({}), useImage: async (_engine: unknown) => ({}), setAuto: async (_enabled: unknown) => ({}) };
+    const { store: copy, told } = wrapped(updates, ENGINE_UPDATES_AUDIT);
+    copy.update('claude', '2.1.356');
+    await copy.useImage('claude');
+    await copy.setAuto(true);
+    await copy.setAuto(false);
+    copy.update('<script>', 'not a version\n');
+    expect(told).toEqual([
+      // at the click: how the install ends is not known yet
+      ['config', 'Director asked to update claude to 2.1.356'],
+      ['config', "Director went back to the image's claude; engine updates by themselves are off"],
+      ['config', 'Director turned engine updates by themselves on'],
+      ['config', 'Director turned engine updates by themselves off'],
+      ['config', 'Director asked to update an engine to a newer release'],
+    ]);
+  });
+
   it('tells after a call that worked, whether it answers at once or later, and gives back what the store gave', async () => {
     const store = {
       later: async (name: string) => ({ name, extra: 1 }),

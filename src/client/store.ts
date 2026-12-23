@@ -13,7 +13,7 @@ import type {
   PollView,
   PropellantView,
   ReliefRequest,
-  RolloutView,
+  EngineUpdatesView, RolloutView,
   ScheduleView,
   ServerFrame,
   ServerInfo,
@@ -102,6 +102,8 @@ export interface ClientState {
   knowledgeRev: number;
   /** Rollout: what the daily update check saw, or null from an older server. */
   rollout: RolloutView | null;
+  /** Engine updates: the Docker install's room main, else null. */
+  engineUpdates: EngineUpdatesView | null;
 }
 
 export interface Store {
@@ -225,6 +227,7 @@ export function emptyState(): ClientState {
     knowledge: {},
     knowledgeRev: 0,
     rollout: null,
+    engineUpdates: null,
   };
 }
 
@@ -428,6 +431,7 @@ function applyState(s: ClientState, snapshot: StateSnapshot, now: number): Clien
     // an older server sends none: every feature is on
     features: snapshot.features?.off ?? [],
     rollout: snapshot.rollout ?? null,
+    engineUpdates: snapshot.engineUpdates ?? null,
     // a state is a connect or a reconnect: frames may have been missed, so the view asks again
     log: { rev: s.log.rev + 1, changed: [], removed: [] },
   };
@@ -533,6 +537,8 @@ export function applyServerFrame(s: ClientState, frame: ServerFrame, now: number
       return { ...s, features: frame.features.off };
     case 'rollout':
       return { ...s, rollout: frame.rollout };
+    case 'engine-updates':
+      return { ...s, engineUpdates: frame.engineUpdates };
     case 'models':
       publishModelDefaults(frame.models);
       return s;

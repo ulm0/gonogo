@@ -13,7 +13,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Provider } from '../shared/protocol.js';
 import { providerInfo } from '../shared/protocol.js';
+import { ENGINE_COPY_ENV } from './constants.js';
 import { PI_SESSIONS_DIR } from './piextension.js';
+import { updatedEngine } from './providers.js';
 
 export const HANDOFF_FILE = 'handoff.md';
 /** At most this many turns (a user's or the assistant's text) and this many characters go into the file: the newest ones. */
@@ -191,11 +193,15 @@ export interface TranscriptPlaces {
   exportOpencode?: (id: string) => Promise<string>;
 }
 
-/** `opencode <args>` with that environment: no shell, at most 20 s and 64 MB. */
+/**
+ * `opencode <args>` with that environment: no shell, at most 20 s and 64 MB. An opencode updated from the page runs: it wrote the
+ * database that the image's older one may not read.
+ */
 function opencodeRunner(env: Record<string, string | undefined>, cwd: string, bin: string): (args: string[]) => Promise<string> {
   return (args) =>
     new Promise((done, fail) => {
-      execFile(bin, args, { env, cwd, timeout: 20_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => (error === null ? done(stdout) : fail(error)));
+      const updated = updatedEngine(env.GONOGO_ENGINES_DIR, bin);
+      execFile(updated?.program ?? bin, args, { env: updated ? { ...env, [ENGINE_COPY_ENV]: updated.copy } : env, cwd, timeout: 20_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => (error === null ? done(stdout) : fail(error)));
     });
 }
 

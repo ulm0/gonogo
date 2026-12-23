@@ -1,2 +1,4 @@
 - **Launch Window through the autumn clock change.** A rule that runs every hour, such as `*/15 * * * *`, no longer goes quiet for the hour the clock shows twice.
 - **Token spend survives a crash at start.** The fuel ledger and the tool-call list are now rewritten through a temporary file, so a crash or a full disk cannot leave them cut.
+- **Engine updates from the page (Docker).** gonogo says when Claude Code, pi or opencode has a newer release and one click updates it, without building an image or restarting the container. Use the image's version goes back, and a switch (off by default) lets them update by itself ([Engine updates](https://gonogo.ulm0.com/features/engine-updates)).
+- **opencode agents get their mail after an update.** opencode's "What's new" dialog no longer opens over an agent's input box and swallows the line gonogo types there.
