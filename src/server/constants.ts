@@ -570,6 +570,8 @@ export const ENGINE_CHECK_TIMEOUT_MS = 30_000;
 /** A release is offered when it is at least this old, as Renovate waits here. */
 export const ENGINE_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 export const ENGINE_INSTALL_TIMEOUT_MS = 10 * 60_000;
+/** `<engine> --version` while checking or installing: a fresh 350 MB copy is slow the first time. */
+export const ENGINE_PROBE_TIMEOUT_MS = 60_000;
 export const ENGINE_PACKAGES: Readonly<Record<BundledEngine, string>> = { claude: '@anthropic-ai/claude-code', pi: '@earendil-works/pi-coding-agent', opencode: '@opencode/cli' };
 /** Mission Log (docs/mission-log-spec.md): the folder under the home, and how long a snippet of a search result is and how much of the text before the match it shows. */
 export const LOG_DIR = 'mission-log';
