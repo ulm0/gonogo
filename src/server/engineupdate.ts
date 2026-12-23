@@ -234,7 +234,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     await Promise.all(
       BUNDLED_ENGINES.map(async (engine) => {
         try {
-          const url = ENGINE_REGISTRY_URL + ENGINE_PACKAGES[engine].replace('/', '%2F');
+          const url = ENGINE_REGISTRY_URL + ENGINE_PACKAGES[engine].replaceAll('/', '%2F');
           const res = await options.fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.any([stopping.signal, AbortSignal.timeout(ENGINE_CHECK_TIMEOUT_MS)]) });
           if (!res.ok) await res.body?.cancel().catch(() => undefined);
           const text = res.ok ? await readCapped(res, ENGINE_REGISTRY_MAX_BYTES) : null;
