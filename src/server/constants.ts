@@ -4,7 +4,7 @@
  * Limits that the browser also needs live in src/shared/protocol.ts and are re-exported here.
  * Times are in milliseconds unless the name says otherwise.
  */
-import type { DialogKind, Logger } from '../shared/protocol.js';
+import type { BundledEngine, DialogKind, Logger } from '../shared/protocol.js';
 import { positionById } from '../shared/positions.js';
 
 export {
@@ -561,6 +561,16 @@ export const ROLLOUT_TIMEOUT_MS = 5_000;
 export const ROLLOUT_MAX_BYTES = 256 * 1024;
 /** Rollout is off for a value in this list (GONOGO_UPDATE_CHECK). */
 export const ROLLOUT_OFF_WORDS = ['0', 'off', 'false', 'no'] as const;
+/** Engine updates (docs/engine-updates-spec.md): the cache of the last check, the packages, and how long and how much a check and an install may take. */
+export const ENGINES_FILE = 'engines.json';
+export const ENGINE_REGISTRY_URL = 'https://registry.npmjs.org/';
+/** The full packument, which alone carries each version's time: a few MB. */
+export const ENGINE_REGISTRY_MAX_BYTES = 16 * 1024 * 1024;
+export const ENGINE_CHECK_TIMEOUT_MS = 30_000;
+/** A release is offered when it is at least this old, as Renovate waits here. */
+export const ENGINE_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+export const ENGINE_INSTALL_TIMEOUT_MS = 10 * 60_000;
+export const ENGINE_PACKAGES: Readonly<Record<BundledEngine, string>> = { claude: '@anthropic-ai/claude-code', pi: '@earendil-works/pi-coding-agent', opencode: '@opencode/cli' };
 /** Mission Log (docs/mission-log-spec.md): the folder under the home, and how long a snippet of a search result is and how much of the text before the match it shows. */
 export const LOG_DIR = 'mission-log';
 /** The Knowledge store: the supervisor's own folder, shared by the rooms of an install (docs/features/knowledge.md). */

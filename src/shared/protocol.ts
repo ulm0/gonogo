@@ -1836,6 +1836,38 @@ export interface AutoUpdateView {
   plan: { version: string; startsAt: number } | null;
 }
 
+/** The engines the Docker image carries, which the page can update (docs/engine-updates-spec.md). */
+export const BUNDLED_ENGINES = ['claude', 'pi', 'opencode'] as const satisfies readonly Provider[];
+export type BundledEngine = (typeof BUNDLED_ENGINES)[number];
+
+export interface EngineUpdateRow {
+  engine: BundledEngine;
+  /** What a new console starts. */
+  current: string | null;
+  /** The image's own copy. */
+  image: string | null;
+  /** `current` is a copy downloaded from the page. */
+  updated: boolean;
+  /** Newer than `current`, else null. */
+  latest: string | null;
+  /** How many hired agents, in any room, run it. */
+  usedBy: number;
+  state: 'idle' | 'installing' | 'done' | 'failed';
+  /** done and failed: the version tried. */
+  target?: string;
+  /** done and failed: what ran before. */
+  previous?: string;
+  /** failed. */
+  reason?: string;
+}
+
+export interface EngineUpdatesView {
+  checking: boolean;
+  /** ms epoch of the last check, or null. */
+  checkedAt: number | null;
+  engines: EngineUpdateRow[];
+}
+
 export interface RolloutView {
   /** The check is on (GONOGO_UPDATE_CHECK, --no-update-check). When off, `latest` stays what was saved before, or null. */
   enabled: boolean;
