@@ -80,9 +80,13 @@ describe('moving room main into rooms/main', () => {
 
   it('a dry run lists what would move and what stays, and writes nothing', async () => {
     oldHome();
+    // engine updates (docs/engine-updates-spec.md): main's record moves with it, the folder of copies is the whole install's and stays
+    writeFileSync(join(root, 'engines.json'), '{}');
+    mkdirSync(join(root, 'engines'));
     const before = readdirSync(root).sort();
     const plan = await planMigration(root, 'forward', { running: false });
     expect(plan.problems).toEqual([]);
+    expect(plan.entries).toContain('engines.json');
     expect(plan.entries).toEqual(expect.arrayContaining(['agents.json', 'agents', 'black-box', 'gh', 'keys.json', 'messages.jsonl', 'mission-log', 'run/port', 'run/update.json']));
     expect(plan.entries).not.toContain('auth.json');
     expect(plan.stays).toEqual(['img']);
