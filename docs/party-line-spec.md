@@ -1,6 +1,6 @@
 # Spec: Party Line
 
-> On the page this is **Threads**, a switch in All messages since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Threads**, a switch in All messages since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-18. Feature of the self-hosted roadmap (`docs/backlog.md` section 2, marked inferred): the
 messages of the room grouped by conversation, the equivalent of Munder Difflin's Threads panel.

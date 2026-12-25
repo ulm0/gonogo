@@ -1,6 +1,6 @@
 # Spec: Mass Budget
 
-> On the page this is **Memory** (Reflect is Condense) since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Memory** (Reflect is Condense) since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-18. Feature of backlog section 3 (Memory), "Reflection: summarising `memory.md` so that it does not
 grow without bound". Reflection is the backlog's word; the feature is named Mass Budget: what an agent carries into every

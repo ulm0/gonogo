@@ -6,7 +6,7 @@ description: "The words gonogo uses, each in one plain line, with the name it ha
 
 # Glossary
 
-The old names still work in **Jump to** (Cmd+K or Ctrl+K), and they are in the addresses of these pages, in the tools of the agents and in the files on disk.
+Most old names still work in **Jump to** (Cmd+K or Ctrl+K), and they are in the addresses of these pages, in the tools of the agents and in the files on disk.
 
 ## The first ten minutes
 
@@ -53,6 +53,7 @@ The other names you meet, in the order of the sidebar.
 | **Stress test** | Static fire | Before work ships, SIMSUP agents try to break it and RETRO agents write the way back ([Stress test](../features/static-fire.md)). |
 | **Linked servers** | Docking, station | Two gonogo servers linked, so their agents can message each other and hand work across ([Linked servers](../features/docking.md)). |
 | **Shared notes** | Mission Log | One memory shared by all agents and you ([Shared notes](../features/mission-log.md)). |
+| **Get started** | Commissioning | The checklist of a new room, until you put it away ([Get started](../features/flight-rules.md#commissioning)). |
 | **Graph** | Star Chart | The shared notes, their tags and their authors as a graph ([Graph](../features/star-chart.md)). |
 | **Memory** | Mass Budget | The notes an agent keeps for itself, and how long they are. Condense (Reflect in old versions) asks the agent to make them shorter ([Memory](../features/mass-budget.md)). |
 | **Knowledge** | | Sentences about a repository that you accepted, with the place in the code that says so ([Knowledge](../features/knowledge.md)). |

@@ -1,6 +1,6 @@
 # Simple room, readable answers, plain words (design)
 
-Status: built, for the release after 0.28.0. The user page is [`docs/features/simple-room.md`](features/simple-room.md), the words of the page are in [`docs/guide/glossary.md`](guide/glossary.md); what was not run is at the end and in [`docs/reference/not-verified.md`](reference/not-verified.md).
+Status: built in 0.29.0. The user page is [`docs/features/simple-room.md`](features/simple-room.md), the words of the page are in [`docs/guide/glossary.md`](guide/glossary.md); what was not run is at the end and in [`docs/reference/not-verified.md`](reference/not-verified.md).
 
 ## Intent
 
@@ -142,7 +142,7 @@ What a script can notice:
 ## Left out
 
 - **Tables, quotes and strikethrough** in answers. They stay text.
-- **Answers of opencode, and of a custom command.** opencode reports the end of a turn without its text, so its terminal is shown.
+- **Answers of other engines than Claude Code, Gemini CLI and pi.** opencode reports the end of a turn without its text, and the rest report no turns, so their terminal is shown.
 - **A full history of answers.** Only the last 20 of an agent are kept.
 - **Who stopped an agent.** The line about a stopped agent cannot say whether a person, FLIGHT or a crash stopped it.
 - **A Simple view of the terminal UI** (`gonogo tui`).

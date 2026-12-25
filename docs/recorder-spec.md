@@ -1,6 +1,6 @@
 # Spec: Recorder
 
-> On the page this is **Git** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Git** since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-18. Section 8 of `docs/backlog.md` ("Git tab"), for one agent at a time. The files are the other half
 of that section: `docs/hangar-spec.md`.
