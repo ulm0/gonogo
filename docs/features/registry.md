@@ -2,7 +2,7 @@
 
 <RegistryMock class="doc-mock" />
 
-A short list of MCP servers and skills that were **checked against their repository and package**, so you can add one to a [Payload](payload.md) without writing its JSON from memory. Picking one only **fills the box**, which you can still edit: **gonogo never installs, downloads or runs anything from the list.** A server you pick is a command your agent's machine runs with that agent's rights, the same as one you typed.
+A short list of MCP servers and skills that were **checked against their repository and package**, so you can add one to the [tools and skills](payload.md) of an agent or of the room without writing its JSON from memory. Picking one only **fills the box**, which you can still edit: **gonogo never installs, downloads or runs anything from the list.** A server you pick is a command your agent's machine runs with that agent's rights, the same as one you typed.
 
 ## What an entry holds
 
@@ -20,9 +20,9 @@ A short list of MCP servers and skills that were **checked against their reposit
 
 - **Pinned, and not the newest.** An `npx` or `uvx` server is pinned to a version at least **14 days old** (`@playwright/mcp@0.0.84`), because an unpinned one runs whatever was published last and a fresh publish is the shape of a hijack. A pin fixes the package, **not what it depends on**: `npx` and `uvx` keep no lockfile. Edit the version to move on.
 - **Every card says:** it **downloads and runs code with your agent's rights when the agent starts** (or, for a remote server, that what the agent asks is sent to its host); that **its tool descriptions are read by your agent**, so a server you do not trust can instruct it; and how old the check is: **"checked N days ago", with a warning over 90.**
-- **Keys stay out of the file.** A server that needs a key has `${NAME}` where the value would go; Claude Code reads it from the agent's environment, so you set the value once in **Clearance** (one agent) or the room's keys. The Payload then holds only the name. (Documented by Claude Code; not tried with a payload server, see [What was not verified](../reference/not-verified.md).)
+- **Keys stay out of the file.** A server that needs a key has `${NAME}` where the value would go; Claude Code reads it from the agent's environment, so you set the value once in **Keys** (one agent) or in the [room keys](room-keys.md). The box then holds only the name. (Documented by Claude Code; not tried with a server added here, see [What was not verified](../reference/not-verified.md).)
 - **Some entries need an edit:** a folder or a repository path (`/path/to/a/folder`) is yours to fill in. The entry says which.
-- **Skills** are folders on your disk. The card shows the `git clone` line; you run it, then give the folder's absolute path to the Payload, as always.
+- **Skills** are folders on your disk. The card shows the `git clone` line; you run it, then give the folder's absolute path to **Tools and skills**, as always.
 
 ## What is in it (2026-11-21)
 
@@ -38,9 +38,9 @@ The list ships inside gonogo and is **never fetched at runtime**. A maintainer r
 
 ## Where it is in the page
 
-- **Hire and edit form, PAYLOAD fold.** "Add from the list" sits under the MCP servers box. "Add (the server) to the box" reads the box as JSON, adds the server under its id and writes the whole back, pretty-printed; a server of that name that is already there is **never overwritten** (you may have edited it): the key is off and says so. A box that is not a JSON object is left alone, with a message. The card shows the summary, who publishes it, the licence, a link to the repository ("Read it first"), how many days ago it was checked (with a warning after 90 days), **what it runs, in bold**, where it sends what the agent asks (when it is not just this machine), the registry's warnings (it downloads and runs code with the agent's rights; the version is pinned, which fixes the package and not what it depends on; its tool descriptions are read by your agent; and, when it needs keys, to set them in Clearance or the room keys, with their names: the box holds only the names), the runtime it needs (Node or uv) and what you edit in it. An engine that takes servers only (Gemini CLI, Kimi CLI) is offered no skill, and one with no payload has no fold.
-- **Flight Rules, PAYLOAD DEFAULTS.** The same picker for servers; it fills the name and the JSON of the form, which you still set with SET SERVER.
-- **Flight Rules, SKILLS.** The room's skills (with who gets each: Claude Code agents that are not in a Clean Room, minus the ones that replaced or switched it off), ADD FOLDER and REMOVE (the same storage as PAYLOAD DEFAULTS), the skill part of the list, and the skills of each agent's own with a key that opens its Edit form. For a skill from the list the page shows the `git clone` line and a key that **copies** it; you run it yourself, then give the absolute path of the folder to ADD FOLDER. The page runs, downloads and installs nothing, and the link is shown only when the address is https.
+- **Hire and edit form, fold "Tools and skills".** "Add from the list" sits under the MCP servers box. "Add (the server) to the box" reads the box as JSON, adds the server under its id and writes the whole back, pretty-printed; a server of that name that is already there is **never overwritten** (you may have edited it): the key is off and says so. A box that is not a JSON object is left alone, with a message. The card shows the summary, who publishes it, the licence, a link to the repository ("Read it first"), how many days ago it was checked (with a warning after 90 days), **what it runs, in bold**, where it sends what the agent asks (when it is not just this machine), the registry's warnings (it downloads and runs code with the agent's rights; the version is pinned, which fixes the package and not what it depends on; its tool descriptions are read by your agent; and, when it needs keys, to set them in **Keys** or the room keys, with their names: the box holds only the names), the runtime it needs (Node or uv) and what you edit in it. An engine that takes servers only (Gemini CLI, Kimi CLI) is offered no skill, and one that takes neither has no fold.
+- **[Settings](flight-rules.md) > Agents > Tools and skills.** The same picker for servers; it fills the name and the JSON of the form, which you still set with **Set server**.
+- **Settings > Agents > Skills registry.** The room's skills (with who gets each: Claude Code agents that are not in a sandbox, minus the ones that replaced or switched it off), **Add folder** and **Remove** (the same storage as **Tools and skills**), the skill part of the list, and the skills of each agent's own with a key that opens its Edit form. For a skill from the list the page shows the `git clone` line and a key that **copies** it; you run it yourself, then give the absolute path of the folder to **Add folder**. The page runs, downloads and installs nothing, and the link is shown only when the address is https.
 
 Not seen in a browser.
 
@@ -48,4 +48,4 @@ Not seen in a browser.
 
 - Remote servers (GitHub, Context7) are run by someone else: what the agent asks goes to them. The check cannot open them without a key.
 - The list is short on purpose. Anything not in it is written by hand in the same box.
-- Which engines take a Payload is unchanged: Claude Code both; Gemini CLI and Kimi CLI servers only.
+- Which engines take servers and skills: Claude Code both; Gemini CLI and Kimi CLI servers only.

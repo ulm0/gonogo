@@ -535,7 +535,7 @@ describe('the new-room form and its project folder', () => {
 
   it('has an optional folder field, with its hint, in the form', () => {
     const html = roomsPage(null, '1.2.3');
-    expect(html).toContain('PROJECT FOLDER (OPTIONAL)');
+    expect(html).toContain('Project folder (optional)');
     expect(html).toContain('name="dir"');
     expect(html).toContain('A folder asks for your password.');
   });

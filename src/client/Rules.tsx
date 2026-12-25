@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import * as api from './api.js';
+import { showBrief } from './Brief.js';
 import { DOCS_URL } from '../shared/protocol.js';
 import { DetailChips } from './DetailChips.js';
 import { currentEntry } from './look.js';
@@ -34,7 +35,7 @@ import { TabNameBlock } from './TabName.js';
 import { PHONE_MODES } from '../shared/protocol.js';
 import type { PhoneMode, RelayView } from '../shared/protocol.js';
 import { useAgentList, usePhone, useSeats } from './RoomView.js';
-import { securityNote } from './securityNote.js';
+import { pageHost, securityNote, unaskedAgents } from './securityNote.js';
 import { briefedBoss, commissioningSteps, loadMarks, nextStep, saveMarks, showCommissioning, VIEW_NAMES } from './shell.js';
 import type { Mark, Step } from './shell.js';
 import { openConsole, openEdit, setRulesGroup, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
@@ -113,7 +114,7 @@ function PhoneApprovals(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-phone`}>
       <h2 className="label" id={`${id}-phone`}>
-        PHONE APPROVALS
+        Phone approvals
       </h2>
       <NativeSelect
         data-fit
@@ -151,7 +152,7 @@ function ReloadBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-reload`}>
       <h2 className="label" id={`${id}-reload`}>
-        RELOAD
+        Reload
       </h2>
       <p className="hint">After you updated gonogo, start the new version. Started with --pty-host, the agents keep running and the page reconnects in a moment.</p>
       <Button
@@ -264,7 +265,7 @@ export function FlightRules(): ReactElement {
   const liveryBlock = (
     <section className="module rules-block" aria-labelledby={`${titleId}-look`}>
       <h2 className="label" id={`${titleId}-look`}>
-        THEME
+        Theme
       </h2>
       <p className="rules-value">{currentEntry(livery).name}</p>
       <p className="hint">The look of every device.</p>
@@ -276,7 +277,7 @@ export function FlightRules(): ReactElement {
   const consolesBlock = (
     <section className="module rules-block" aria-labelledby={`${titleId}-consoles`}>
       <h2 className="label" id={`${titleId}-consoles`}>
-        AGENTS
+        Agents
       </h2>
       <p className="hint">Each agent's directory, role, engine, permission mode, tools and skills are in its Edit form; its own budget is in its panel.</p>
       <ul className="rules-consoles">
@@ -296,7 +297,7 @@ export function FlightRules(): ReactElement {
   const browserBlock = (
     <section className="module rules-block" aria-labelledby={`${titleId}-browser`}>
       <h2 className="label" id={`${titleId}-browser`}>
-        THIS BROWSER
+        This browser
       </h2>
       <Notifications />
       <PushBlock />
@@ -410,7 +411,7 @@ function Notifications(): ReactElement {
   const blocked = status === 'unsupported' || status === 'insecure' || status === 'denied';
   return (
     <div className="rules-notify">
-      <h3 className="label">NOTIFICATIONS</h3>
+      <h3 className="label">Notifications</h3>
       <p className="hint" role="status">
         {STATUS_TEXT[status]}
       </p>
@@ -454,9 +455,9 @@ function SecurityNote(): ReactElement {
   }, []);
   const note = securityNote({
     login: status?.state ?? null,
-    host: status?.host ?? '',
+    host: pageHost(location.hostname, status?.host ?? ''),
     https: location.protocol === 'https:',
-    unasked: list.filter((a) => a.mode === 'bypassPermissions' && a.cleanRoom === null).map((a) => a.name),
+    unasked: unaskedAgents(list),
     linked,
   });
   return (
@@ -511,7 +512,7 @@ export function Commissioning({ simple = false }: { simple?: boolean } = {}): Re
         onClick={() => {
           // the box is at the top of the room, on a desk and on a phone (its field has the class `brief-input`)
           showRoom();
-          requestAnimationFrame(() => document.querySelector<HTMLElement>('.brief-input')?.focus());
+          requestAnimationFrame(() => showBrief());
         }}
       >
         Open the box
@@ -586,7 +587,7 @@ export function Commissioning({ simple = false }: { simple?: boolean } = {}): Re
     <section className="module commission" data-first={first || undefined} aria-labelledby={`${id}-title`}>
       <div className="commission-head">
         <h2 className="label" id={`${id}-title`}>
-          {first ? 'NEXT STEP' : 'WHEN YOU HAVE TIME'}
+          {first ? 'Next step' : 'When you have time'}
         </h2>
         <span className="hint">{`${steps.filter((s) => s.done).length} of ${steps.length} done`}</span>
         <Button type="button" data-kind="plain" onClick={showHelp}>

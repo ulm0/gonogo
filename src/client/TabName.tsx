@@ -26,7 +26,7 @@ export function TabNameBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        TAB NAME
+        Tab name
       </h2>
       <p className="hint">Tells this room from another in the tab bar. Every browser shows it.</p>
       <div className="rules-tabname">

@@ -1,18 +1,20 @@
-# Recorder: git of an agent
+# Git: the changes and commits of an agent
 
 <RecorderMock class="doc-mock" />
 
-OPEN GIT (next to OPEN FILES) or the GIT tab of [Hangar](./hangar.md) opens RECORDER: changes, diff, the last 50 commits and a commit with your message, for that agent's folder or [Clean Room](./clean-room.md) worktree. Git does not run inside a Clean Room container, so this commits its branch without a terminal. Under the diff: [Post-Flight Review](./review.md). Design and limits: [`docs/recorder-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/recorder-spec.md).
+**Git** (called Recorder before 0.29) shows the changes, the diff and the last 50 commits of an agent, and commits with your message. It works on the folder of the agent, or on its worktree when it runs in a [sandbox](./clean-room.md). Git does not run inside the container of a sandbox, so this is how you commit its branch without a terminal. Open it with **Open git** in the panel of the agent, or with the key **Git** in [Files](./hangar.md). Under the diff: [Review](./review.md). Design and limits: [`docs/recorder-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/recorder-spec.md).
 
 - **Changes**: branch and one row per file in words (`staged: modified`, `not staged: deleted`, `staged: renamed from a.txt`, `untracked`, `conflict`). At most 1000 files; an untracked folder is one row. A row shows that file's diff.
-- **Diff**: read-only. NOT STAGED (tree vs index), STAGED (index vs last commit), ALL CHANGES or one file. At most 256 KiB, then marked cut. A new file has no diff until staged.
+- **Diff**: read-only. **Not staged** (tree vs index), **Staged** (index vs last commit), **All changes** or one file. At most 256 KiB, then marked cut. A new file has no diff until staged.
 - **Log**: last 50 commits (short hash, subject, author, time).
-- **Commit**: message (1 to 10000 characters), then ALL CHANGES (`git add -A`, commit) or ONLY WHAT IS STAGED (stage with git yourself).
+- **Commit**: message (1 to 10000 characters), then **All changes** (`git add -A`, commit) or **Only what is staged** (stage with git yourself).
 - **Author**: from your git config (`user.name`, `user.email`). With none the commit is refused; gonogo never invents one.
 - **No hooks run**, for any call (the agent can write them): your `pre-commit` does not run here.
 - **Not here**: push, pull, checkout, reset, amend, branches, signing options.
 
-Works on the **top** of a repository only: an agent in a subfolder, in none, or in a repository holding gonogo's own folder sees why instead.
+It works on the **top** of a repository only: for an agent in a subfolder, or in a repository that holds gonogo's own folder, the page says why instead.
+
+**A folder that is not in git yet**: the page says what git would give you and has the key **Ask FLIGHT to set up git**. The key opens the Brief FLIGHT box with the request in it; you read it and send it.
 
 ## API
 

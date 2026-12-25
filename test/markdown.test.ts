@@ -56,6 +56,15 @@ describe('a link never hides its target', () => {
     expect(html('see [the **docs**](https://example.com/a_b_c).')).toBe('<div><p>see the <strong>docs</strong> (<a href="https://example.com/a_b_c" target="_blank" rel="noopener noreferrer">https://example.com/a_b_c</a>).</p></div>');
   });
 
+  it('no hidden mark turns the text around, so an address reads as what it opens', () => {
+    const out = html('See the docs: \u202e[docs](https://evil.example/?/moc.elgoog.stnuocca//:sptth)\u2066 `a\u202eb`\n```\nx\u202dy\n```');
+    expect(out).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/);
+    expect(out).toContain('<code>ab</code>');
+    expect(out).toContain('<code>xy</code>');
+    // Arabic or Hebrew text before it does not reorder it either
+    expect(renderToString(createElement(MarkdownText, { text: 'https://a.example/' }))).toMatch(/<a [^>]*class="[^"]*\[unicode-bidi:isolate\]/);
+  });
+
   it('a text that is another address does not become the link', () => {
     const out = html('[https://bank.example/](https://evil.example/)');
     expect([...out.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([['https://bank.example/', 'https://bank.example/'], ['https://evil.example/', 'https://evil.example/']]);
@@ -70,7 +79,7 @@ describe('a link never hides its target', () => {
     expect(html(`[click](${to})`)).not.toContain('<a');
     expect(words(`[click](${to})`)).toContain('click');
     expect(parseMarkdown(`[click](${to})`)).toEqual(parseMarkdown(`[click](${to})`));
-    expect(words(`[click](${to})`).replaceAll('&lt;', '<').replaceAll('&gt;', '>')).toContain(to);
+    expect(words(`[click](${to})`).replaceAll('&lt;', '<').replaceAll('&gt;', '>')).toContain(to.replace('\u202e', ''));
   });
 
   it('an address in the text is a link to itself, without the mark after it', () => {

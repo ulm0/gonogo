@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The F · PROPELLANT module tripping Redline: on the landing and at the top of docs/features/propellant.md.
+// The Budget module and Auto-stop: on the landing and at the top of docs/features/propellant.md.
 import { computed, ref } from 'vue';
 import './landing.css';
 
@@ -15,17 +15,17 @@ const fmt = (n: number): string => `${(n / 1_000_000).toFixed(1)}M`;
 <template>
   <div class="module lp-visual">
     <div class="lp-row">
-      <span class="label">F · Propellant · day</span>
+      <span class="label">Budget · day</span>
       <span class="legend">{{ fmt(used) }} / 2M</span>
     </div>
-    <span class="lp-bar lp-bar-big" :data-warn="fuel >= 80" role="meter" aria-label="Propellant used today" aria-valuemin="0" :aria-valuemax="LIMIT" :aria-valuenow="used">
+    <span class="lp-bar lp-bar-big" :data-warn="fuel >= 80" role="meter" aria-label="Budget used today" aria-valuemin="0" :aria-valuemax="LIMIT" :aria-valuenow="used">
       <span :style="{ width: `${fuel}%` }"></span>
     </span>
     <div class="tile room-tile lp-static" :data-kind="tripped ? 'needs' : 'working'">
       <span class="tile-head"><span class="led" :data-kind="tripped ? 'needs' : 'working'" data-on="true"></span><span class="tile-legend">FIDO</span></span>
       <span class="tile-lcd">
-        <span class="tile-sub">{{ tripped ? 'redline: propellant limit' : 'Edit src/hub.ts' }}</span>
-        <span class="tile-sub">{{ tripped ? 'held: redline on fido' : 'working' }}</span>
+        <span class="tile-sub">{{ tripped ? 'over budget: 2M of 2M tokens in day' : 'Edit src/hub.ts' }}</span>
+        <span class="tile-sub">{{ tripped ? 'held: auto-stop on fido' : 'working' }}</span>
       </span>
       <span class="tile-foot"><span class="tile-state">{{ tripped ? 'needs you' : 'working' }}</span></span>
     </div>

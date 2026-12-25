@@ -150,7 +150,7 @@ export function RuntimeSettingsBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        RUNTIME SETTINGS
+        Runtime settings
       </h2>
       <p className="hint">Settings of gonogo that you can change here instead of in the compose file, for this room or for all rooms. This room&apos;s value wins, then the one for all rooms, then the environment, then the built-in default. Reset goes back to the next one.</p>
       {problem !== null && (

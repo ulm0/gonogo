@@ -15,11 +15,11 @@ const render = (): string => renderToString(createElement(HireForm)).replaceAll(
 afterEach(() => store.setState((s) => ({ ...s, form: null, agents: {}, info: null }) as never));
 
 describe('the staffing forms', () => {
-  it('hire shows Own git worktree and TOOL PERMISSIONS once', () => {
+  it('hire shows Own git worktree and Tool permissions once', () => {
     openHire();
     const html = renderToString(createElement(HireForm));
     expect(count(html, 'Own git worktree')).toBe(1);
-    expect(count(html, 'TOOL PERMISSIONS')).toBe(1);
+    expect(count(html, 'Tool permissions')).toBe(1);
   });
 
   it('edit shows them once, not twice', () => {
@@ -27,11 +27,11 @@ describe('the staffing forms', () => {
     openEdit('ana');
     const html = renderToString(createElement(HireForm));
     expect(count(html, 'Own git worktree')).toBe(1);
-    expect(count(html, 'TOOL PERMISSIONS')).toBe(1);
+    expect(count(html, 'Tool permissions')).toBe(1);
   });
 });
 
-describe('MORE SETTINGS of the staffing forms', () => {
+describe('More settings of the staffing forms', () => {
   const more = (html: string): string => /<details class="staff-fold staff-more"[^>]*>/.exec(html)?.[0] ?? '';
   const at = (html: string, text: string): number => html.indexOf(text);
 
@@ -40,16 +40,16 @@ describe('MORE SETTINGS of the staffing forms', () => {
     const html = renderToString(createElement(HireForm));
     expect(more(html)).not.toBe('');
     expect(more(html)).not.toContain('open');
-    expect(at(html, 'Working directory')).toBeLessThan(at(html, 'MORE SETTINGS'));
-    expect(at(html, 'MORE SETTINGS')).toBeLessThan(at(html, 'Own git worktree'));
+    expect(at(html, 'Working directory')).toBeLessThan(at(html, 'More settings'));
+    expect(at(html, 'More settings')).toBeLessThan(at(html, 'Own git worktree'));
     // no position: the role is not filled in, so it stays up front
-    expect(at(html, '>Role<')).toBeLessThan(at(html, 'MORE SETTINGS'));
+    expect(at(html, '>Role<')).toBeLessThan(at(html, 'More settings'));
   });
 
-  it('a seeded position carries its role, which goes under MORE SETTINGS', () => {
+  it('a seeded position carries its role, which goes under More settings', () => {
     openHire('fao');
     const html = renderToString(createElement(HireForm));
-    expect(at(html, '>Role<')).toBeGreaterThan(at(html, 'MORE SETTINGS'));
+    expect(at(html, '>Role<')).toBeGreaterThan(at(html, 'More settings'));
   });
 
   it('editing an agent with the defaults keeps the fold closed; one with a model set opens it', () => {

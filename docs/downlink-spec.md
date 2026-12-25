@@ -1,5 +1,7 @@
 # Spec: Downlink
 
+> On the page this is **Inbox**, a tab of Messages since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): the Director's inbox, the
 equivalent of Munder Difflin's Inbox.
 
@@ -16,7 +18,7 @@ else is new: an agent still reaches the Director with `send_message` to `user`.
   inReplyTo, read, archived }` and an event is `{ type: 'event', id, at, kind, text, read, archived }`
   (`DownlinkItem` in `src/shared/protocol.ts`). The message id is the id of the message (`m12`), the event id is `e1`, `e2`,
   ... and is never used twice, also after a restart (the file keeps `seq`).
-- **Events.** `kind` is `redline`, `tminus`, `launch-window`, `uplink` or `flight-plan`; `text` is one line of at most 300
+- **Events.** `kind` is one of `DOWNLINK_EVENT_KINDS` in `src/shared/protocol.ts` (at first `redline`, `tminus`, `launch-window`, `uplink` and `flight-plan`; the newest is `security`, an alert of the login or the account, which was `redline` before); `text` is one line of at most 300
   characters, with control characters turned into spaces. Each part of the server tells the inbox through one function,
   `Downlink.post(kind, text)` (`DownlinkNotify`):
   - a Redline trip, the hub, from `tripRt` through `HubIo.notify` (the automatic detectors and a Propellant limit both come
@@ -48,22 +50,24 @@ else is new: an agent still reaches the Director with `send_message` to `user`.
   that has no flag read and answers the view. A call that changes nothing writes nothing and sends no frame.
 - **Frame.** `downlink` carries the whole view and is sent at every change (an item came, a flag changed);
   `StateSnapshot.downlink` has it at connect. An older server sends none and the page shows an empty inbox.
-- **The screen** is a view of its own, DOWNLINK (`Downlink.tsx`, `inbox.ts`, `downlink.css`; `store.view` is `downlink`), with
-  a DOWNLINK key in the top bar and a DOWN key in the phone bar, each with the unread count. The count replaces the one of the
+- **The screen** is the tab Inbox of the view Messages (`Comms.tsx` holds the title and the two tabs, `Downlink.tsx`, `inbox.ts` and `downlink.css` the list; `store.view` is `comms`). The key
+  Messages of the top bar and the phone bar has the unread count. The count replaces the one of the
   LOOP key, and `userMailSeenAt` with its storage key `gonogo.mailSeenAt`, `userMailCount` and `markMailSeen` are gone from
   the client. The view has filters ALL, MESSAGES, EVENTS and ARCHIVED (the first three show what is not archived) with their
-  counts, MARK ALL READ and ROOM. Unread rows come first, each group newest first, and an unread row is a key-coloured band
+  counts, and Mark all read. A closed message row shows its subject and the start of its text. Unread rows come first, each group newest first, and an unread row is a key-coloured band
   with a lit light. A row read while the page is up keeps its place until the page is left, so an opened message does not
-  jump down under the other unread ones; MARK READ leaves the keyboard on its row. A message row opens in place to show its text and the reply box of the comm loop (`Reply` of
+  jump down under the other unread ones; Mark read leaves the keyboard on its row. A message row opens in place to show its text and the reply box of the comm loop (`Reply` of
   `Activity.tsx`, which now takes any item with an id, a sender and a subject and an `onSent`); an event row is one line.
-  Every row has MARK READ (when it is unread) and ARCHIVE. The view draws the newest 100 rows of the filter and says how many
+  Every row has Mark read (when it is unread) and Archive. The view draws the newest 100 rows of the filter and says how many
   there are. The screen reader name of a key says what it is for (`Archive: Build is green`), the unread count is in the name
-  of the top-bar and phone-bar keys (`Downlink, 3 unread`), and the live region says when the count goes up.
+  of the top-bar and phone-bar keys (`Messages, 3 unread`), and the live region says when the count goes up.
 - **Keys.** While the view has focus: `j` moves to the next row and `k` to the previous (at an end it stays; with no row
   yet, `j` takes the first and `k` the last), `e` archives the row that has the keyboard and puts the keyboard on the one that
   takes its place, `r` opens the message and puts the keyboard in its reply box. They do nothing with Ctrl, Cmd or Alt, or
   while the keyboard is in a text field, a select or an editable element. Rows are focusable (one tab stop, the others by
-  `j` and `k`); the page puts the keyboard on its title when it opens.
+  `j` and `k`); the page puts the keyboard on its title when it opens, and `j` and `k` go to the rows from the title and the tabs too.
+- **An event that starts as read.** `Downlink.post(kind, text, read)` with `read` true puts the event in the list without raising the count. Used for the account the person just made, a login on this computer and a login of a
+  browser gonogo knows (`takenAsRead` in `auth.ts`). Such an event of the kind `security` still goes to the audit log, the chat and the phone.
 
 ## Decisions
 
@@ -76,7 +80,7 @@ else is new: an agent still reaches the Director with `send_message` to `user`.
   function. Deriving them from `agent`, `poll` and `tasks` frames would need a copy of what was seen before and could not
   tell who moved a task. The functions are optional, so a test or a fake does not need them.
 - **Opening a message reads it**, and so does answering it. A keyboard user who presses `r` has read it. A failed call leaves
-  it unread and the MARK READ key is still there.
+  it unread and the Mark read key is still there.
 - **The T-minus result of the Director's own abort is an event.** The brief lists go, hold and aborted without exception,
   and the inbox is also the record of what happened while he was away.
 - **`Mark all read` is the only bulk call.** It needs no ids. There is no archive-all: archive is a choice about one item.

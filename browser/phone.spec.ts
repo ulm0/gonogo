@@ -189,7 +189,7 @@ test('390 px: a finger beside a check box of the hire form still ticks it (44 px
   const page = await phone(browser, 390, 844);
   await page.getByRole('button', { name: 'Hire agent', exact: true }).first().tap();
   await expect(page.locator('.staff-pick .tile').first()).toContainText('NO POSITION');
-  await page.locator('summary', { hasText: 'MORE SETTINGS' }).tap();
+  await page.locator('summary', { hasText: 'More settings' }).tap();
   const boxes = page.locator('.staff-check input:visible');
   expect(await boxes.count()).toBeGreaterThan(0);
   const missed = await boxes.evaluateAll((inputs) =>

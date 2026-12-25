@@ -1,5 +1,7 @@
 # Spec: Star Chart
 
+> On the page this is **Graph** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Feature of backlog section 3 (Memory), "Knowledge graph and its panel", on top of the Mission Log
 (`docs/mission-log-spec.md`).
 

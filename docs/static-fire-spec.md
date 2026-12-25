@@ -1,5 +1,7 @@
 # Spec: Static fire
 
+> On the page this is **Stress test** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Max Q reading (b) of `docs/backlog.md` section 10, the stress ritual, under a name of its
 own. A static fire is a rocket's engine test on the stand: lit, held down, watched for what breaks.
 

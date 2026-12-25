@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Black Box page at the top of docs/features/black-box.md: the git line, the command that reads the repository and the newest
+// The Audit log page at the top of docs/features/black-box.md: the git line, the command that reads the repository and the newest
 // events, with the chips and the words of the app (src/client/audit.ts) and the texts the server writes (src/server/audited.ts).
 // Nothing is read from anywhere: the times are the example times of the page.
 import { ref } from 'vue';

@@ -162,7 +162,7 @@ export function Links({ chart, openId, onOpen }: Props): ReactElement {
       <p className="hint">{chartText(chart)}</p>
       <section aria-labelledby={`${id}-entries`}>
         <h2 className="label" id={`${id}-entries`}>
-          ENTRIES
+          Entries
         </h2>
         <ul className="chart-list">
           {found.entries.map((e) => (

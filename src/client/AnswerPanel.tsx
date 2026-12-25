@@ -153,7 +153,7 @@ function AnswerText({ answer, shown, now }: { answer: Answer; shown: string; now
   return (
     <Message from="assistant" className="max-w-full" aria-label={`${shown}, ${whenText(answer.at, now)}`}>
       <MessageStack className="gap-1">
-        <p className="font-mono text-[11.5px] text-muted-foreground">{whenText(answer.at, now)}</p>
+        <p className="font-mono text-[12px] text-muted-foreground">{whenText(answer.at, now)}</p>
         <MessageContent className="mb-0 px-0 leading-[1.55] text-foreground">
           <MarkdownText text={text.shown} />
         </MessageContent>
@@ -248,7 +248,7 @@ export function AnswerPanel({ agent, heading, compact = false, onOpenTerminal, t
           )}
           {!compact && done && <WorkKey name={agent.name} work={work} />}
           {onOpenTerminal !== undefined && !compact && (
-            <Button type="button" data-kind="plain" aria-expanded={terminalOpen} onClick={onOpenTerminal}>
+            <Button type="button" data-kind="plain" data-terminal-key="" aria-expanded={terminalOpen} onClick={onOpenTerminal}>
               {terminalOpen ? 'Hide terminal' : 'Open terminal'}
             </Button>
           )}

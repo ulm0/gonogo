@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Messages at the top of docs/features/comms.md: the two tabs, the hint under them and the Threads toggle, with the names, hints and unread
-// count of the app (src/client/Comms.tsx). The rows are the pages of the Downlink, the Loop and Party Line. Nothing leaves the page.
+// count of the app (src/client/Comms.tsx). The rows are the pages Inbox, All messages and Threads. Nothing leaves the page.
 import { computed, ref } from 'vue';
 
 const TABS = [
@@ -9,8 +9,8 @@ const TABS = [
 ];
 const VIEWS = {
   inbox: { hint: 'Messages to you and what the server noticed.', rows: ['ana: Write the spec', 'GO: all go (poll)'] },
-  traffic: { hint: 'Everything the agents send each other and you.', rows: ['ana to ben: Review the diff', 'ben to ana: Re: Review the diff'] },
-  threads: { hint: 'The same messages as conversations.', rows: ['Review the diff (2 messages)', 'Write the spec (1 message)'] },
+  traffic: { hint: 'What you send the agents, what they send each other, and what they send you. An answer to a brief is not a message: read it in the room, at the agent.', rows: ['ana to ben: Review the diff', 'ben to ana: Re: Review the diff'] },
+  threads: { hint: 'The same messages as conversations. An answer to a brief is not a message: read it in the room, at the agent.', rows: ['Review the diff (2 messages)', 'Write the spec (1 message)'] },
 };
 const tab = ref('inbox');
 const threads = ref(false);

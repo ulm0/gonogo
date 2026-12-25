@@ -1,8 +1,8 @@
-# Flight Plan: tasks
+# Tasks: the task board
 
 <FlightPlanMock class="doc-mock" />
 
-FLIGHT PLAN (top bar, or PLAN on a phone) is a task board shared by you and the agents. Design: [`docs/flight-plan-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/flight-plan-spec.md).
+**Tasks** (called Flight Plan before 0.29) is a task board shared by you and the agents. Open it from **Work > Tasks** in the top bar (in the [Simple room](./simple-room.md): **More > Tasks**) or in [Jump to](./patch-panel.md). Design: [`docs/flight-plan-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/flight-plan-spec.md).
 
 ## Tasks
 
@@ -13,9 +13,9 @@ FLIGHT PLAN (top bar, or PLAN on a phone) is a task board shared by you and the 
 
 ## The page
 
-Columns TODO, DOING, REVIEW, BLOCKED, DONE (stacked on a phone). A card shows id, assignee light and call sign, title; a fold opens detail and history. Each card has a key per other column, an assignee select, a Mission select and Remove (asks first). NEW TASK opens the form. No drag and drop; after a move, keyboard focus follows the card.
+The columns are **Todo**, **Doing**, **Review**, **Blocked** and **Done** (stacked on a phone). A card shows the id, the agent that has the task with its light, and the title. Under it are two lists: **Status** moves the card to another column, and **Give it to** gives the task to an agent. The fold **Details** has the detail, the history, a **Mission** list once the room has a mission, and **Remove** (it asks first). When a [server is linked](./docking.md), **Hand off** sends the task there. **New task** opens the form. There is no drag and drop; after a move, the keyboard follows the card.
 
-**Assigning sends a message** (only on assignee change; self-assignment sends nothing): subject `Flight Plan: t3 assigned to you: <title>`, body the detail and assigner, from the Director or the assigning agent (send limit, Redline and hop limit apply). If the agent cannot receive it (stopped, custom command), the task is still assigned with a note.
+**Giving a task to an agent sends it a message** (only when the agent changes; an agent that takes a task itself gets none). The subject is `Flight Plan: t3 assigned to you: <title>`, which the page shows as `Task: ...`; the text is the detail and who gave it. It comes from you or from the agent that gave the task (the send limit, Auto-stop and the hop limit apply). If the agent cannot receive it (stopped, custom command), the task is still assigned with a note.
 
 ## Agent tools
 

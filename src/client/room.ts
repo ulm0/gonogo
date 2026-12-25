@@ -112,7 +112,7 @@ export function stateText(agent: AgentView, now: number, timed = true): string {
   if (agent.transition !== null) return TRANSITION_WORDS[agent.transition];
   if (agent.provider === 'custom' && agent.state === 'working') return 'PRINTING';
   const label = STATE_LABELS[agent.state].toUpperCase();
-  // A phone tile with a vote has no room for the time.
+  // A phone tile that needs you or has a vote has no room for the time.
   return timed ? `${label} ${sinceText(now - agent.stateSince).toUpperCase()}` : label;
 }
 

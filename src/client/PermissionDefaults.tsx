@@ -31,7 +31,7 @@ export function PermissionDefaultsBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        TOOL PERMISSIONS
+        Tool permissions
       </h2>
       <p className="hint">The tools a Claude Code agent may use without asking, must ask about, or may never use. An agent with rules of its own (its Edit form) uses its own allow and ask instead of these (its allow can undo a room ask), but a room deny always applies. A deny or ask of Read, Edit or Write also covers the agent's own memory.md. It applies at each agent&apos;s next start.</p>
       {saved !== null && (

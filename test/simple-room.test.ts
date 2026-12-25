@@ -54,12 +54,13 @@ describe('Simple with FLIGHT alone', () => {
     expect(html()).toMatch(/aria-label="Set a limit on spending"/);
   });
 
-  it('says it when another folder waits for a restart of FLIGHT', () => {
+  it('says it when new agents start in another folder than FLIGHT works in, and promises nothing of a restart: FLIGHT keeps its folder over one', () => {
     load([flight()]);
     store.setState((s) => ({ ...s, info: { ...s.info, cwd: '/work/shop' } as never }));
-    expect(html()).not.toContain('Waits for a restart');
+    expect(html()).not.toContain('New agents start in');
     store.setState((s) => ({ ...s, info: { ...s.info, cwd: '/work/bakery' } as never }));
-    expect(html()).toMatch(/Builds in.*\/work\/shop.*Waits for a restart of FLIGHT:.*\/work\/bakery/);
+    expect(html()).toMatch(/Builds in.*\/work\/shop.*New agents start in.*\/work\/bakery/);
+    expect(html()).not.toContain('restart');
   });
 
   it('never says that something is off', () => {
@@ -235,7 +236,7 @@ describe('the spending line', () => {
 });
 
 describe('which chips have something to say in Simple', () => {
-  const quiet = { poll: null, governor: { limit: null, working: 0, holding: 0 }, fuel: NO_PROPELLANT.room } as const;
+  const quiet = { poll: null, governor: { limit: null, working: 0, holding: 0 }, fuel: NO_PROPELLANT.room, cost: NO_PROPELLANT.cost.room } as const;
   const shown = (patch: object): string[] => (['mission', 'sequence', 'tminus', 'maxq', 'propellant'] as const).filter((id) => chipHasState(id, { ...quiet, ...patch } as never));
 
   it('none in a room at rest; a brief, a mission, who works and what was used do not make one', () => {
@@ -247,6 +248,13 @@ describe('which chips have something to say in Simple', () => {
     expect(shown({ poll: { id: 1, status: 'open', startedAt: 1, note: '', entries: [] } })).toEqual(['tminus']);
     expect(shown({ governor: { limit: 2, working: 0, holding: 0 } })).toEqual(['maxq']);
     expect(shown({ fuel: { ...NO_PROPELLANT.room, limits: { day: 5 } } })).toEqual(['propellant']);
+  });
+
+  it('a dollar limit from 80 %: under it the spending line says all there is to say', () => {
+    const spent = (day: number): object => ({ cost: { ...quiet.cost, budget: { day: 10 }, usd: { ...quiet.cost.usd, day } } });
+    expect(shown(spent(7.9))).toEqual([]);
+    expect(shown(spent(8))).toEqual(['propellant']);
+    expect(shown(spent(12))).toEqual(['propellant']);
   });
 
   it('on the page: a working limit draws its chip and no other', () => {

@@ -24,7 +24,7 @@ export function GlobalMcpBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        GLOBAL MCP SERVERS
+        Global MCP servers
       </h2>
       <p className="hint">
         The servers you added with <code>claude mcp add --scope user</code> are read at each start of an agent and put under the room&apos;s defaults and the agent&apos;s own: the same name, the later one wins. An agent can switch one off in its Tools and skills fold.
@@ -42,7 +42,7 @@ export function GlobalMcpBlock(): ReactElement {
           <p className="hint">
             Off for a sandbox by default: a global server can carry a header or a token into the container, and the egress switch is there to keep secrets out. Turning either on asks for your password.
           </p>
-          <p className="label">{view.source.toUpperCase()}</p>
+          <p className="label">{view.source}</p>
           {view.servers.length === 0 ? (
             <p className="hint">None found. A server in a file that cannot be read, or with a field a server under Tools and skills does not have, is skipped (the log says which).</p>
           ) : (

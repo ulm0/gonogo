@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Relief at the top of docs/features/relief.md: the saffron block that FLIGHT's hire request makes in your console, with the rows
+// Hire requests at the top of docs/features/relief.md: the saffron block that FLIGHT's hire request makes in the room, with the rows
 // the app draws (src/client/relief.ts), and what each key does. Nothing leaves the page.
 import { computed, ref } from 'vue';
 import { positionById } from '../../../src/shared/positions';
@@ -24,7 +24,7 @@ const rows = reliefRows(request, NOW);
 const title = reliefTitle(request, 'FLIGHT');
 const answer = ref<'go' | 'no-go' | null>(null);
 const said = computed(() =>
-  answer.value === 'go' ? 'guido-1 is hired in /work/app and starting. FLIGHT gets a message: "Relief: guido-1 is staffed".' : 'Nobody is hired. FLIGHT gets a message: "Relief: request for guido-1 refused".',
+  answer.value === 'go' ? 'guido-1 is hired in /work/app and starting. FLIGHT gets a message: "Relief: guido-1 is hired".' : 'Nobody is hired. FLIGHT gets a message: "Relief: request for guido-1 refused".',
 );
 </script>
 

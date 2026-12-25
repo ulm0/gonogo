@@ -59,7 +59,7 @@ export function TriggerHistory(): ReactElement {
   return (
     <section className="module trg" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        HISTORY
+        History
       </h2>
       <p className="hint">Everything that fired by itself or came in from outside: webhooks, Telegram messages read by polling, schedule runs and calls from linked servers. Newest first. What came in is kept as one cut line with secrets replaced; the whole body is not.</p>
       <div className="trg-filters" role="group" aria-label="Filter the history">

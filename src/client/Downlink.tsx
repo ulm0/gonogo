@@ -51,8 +51,8 @@ function Row({ item, agents, now, open, stop, onToggle, onFocus, onRead, onArchi
         {item.type === 'message' ? (
           <button type="button" className="[grid-area:head] grid w-full appearance-none grid-cols-[14px_96px_150px_minmax(0,1fr)_16px] [grid-template-areas:'led_when_who_text_chev'] items-start gap-3.5 rounded-none border-0 bg-transparent px-0 py-0.5 [font:inherit] text-left text-inherit max-[699px]:grid-cols-[14px_minmax(0,1fr)_auto_16px] max-[699px]:[grid-template-areas:'led_who_when_chev'_'text_text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2.5 max-[699px]:gap-y-1 min-h-11 cursor-pointer" aria-expanded={open} onClick={onToggle}>
             {lamp}
-            <span className="[grid-area:when] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{whenText(item.at, now)}</span>
-            <span className="[grid-area:who] justify-self-start font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em]">{legendOf(item.from, agents)}</span>
+            <span className="[grid-area:when] pt-0.5 font-mono text-[12px] text-muted-foreground max-[699px]:pt-0">{whenText(item.at, now)}</span>
+            <span className="[grid-area:who] justify-self-start font-mono text-[12px] leading-[1.5] font-semibold tracking-[0.04em]">{legendOf(item.from, agents)}</span>
             <span className="[grid-area:text] min-w-0 text-[14px] [overflow-wrap:anywhere] [[data-unread]_&]:font-semibold">
               {title}
               {!open && snippet !== '' && <span className="block truncate text-[12.5px] font-normal text-muted-foreground">{snippet}</span>}
@@ -62,8 +62,8 @@ function Row({ item, agents, now, open, stop, onToggle, onFocus, onRead, onArchi
         ) : (
           <div className="[grid-area:head] grid w-full appearance-none grid-cols-[14px_96px_150px_minmax(0,1fr)] [grid-template-areas:'led_when_who_text'] items-start gap-3.5 rounded-none border-0 bg-transparent px-0 py-0.5 [font:inherit] text-left text-inherit max-[699px]:grid-cols-[14px_minmax(0,1fr)_auto] max-[699px]:[grid-template-areas:'led_who_when'_'text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2.5 max-[699px]:gap-y-1">
             {lamp}
-            <span className="[grid-area:when] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{whenText(item.at, now)}</span>
-            <Badge className="[grid-area:who] justify-self-start font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em]" data-tone={chipTone(item)} title={eventChip(item.kind).gloss}>
+            <span className="[grid-area:when] pt-0.5 font-mono text-[12px] text-muted-foreground max-[699px]:pt-0">{whenText(item.at, now)}</span>
+            <Badge className="[grid-area:who] justify-self-start font-mono text-[12px] leading-[1.5] font-semibold tracking-[0.04em]" data-tone={chipTone(item)} title={eventChip(item.kind).gloss}>
               {eventChip(item.kind).text}
             </Badge>
             <span className="[grid-area:text] min-w-0 text-[14px] [overflow-wrap:anywhere] [[data-unread]_&]:font-semibold">{title}</span>
@@ -193,14 +193,14 @@ export function Downlink({ heading }: { heading: RefObject<HTMLHeadingElement | 
         </Badge>
         <div className="flex flex-wrap gap-1.5 max-[699px]:order-3 max-[699px]:basis-full max-[699px]:gap-[5px]" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
-            <Button key={id} type="button" className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10.5px]" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+            <Button key={id} type="button" className="max-[699px]:px-1.5 max-[699px]:tracking-[0.02em]" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
               {label} <span className="font-semibold tabular-nums">{counts[id]}</span>
             </Button>
           ))}
         </div>
         <Button
           type="button"
-          className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10.5px]"
+          className="max-[699px]:px-2.5"
           aria-disabled={view.unread === 0 || undefined}
           onClick={() => {
             if (view.unread === 0) return;

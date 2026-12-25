@@ -7,14 +7,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { UNATTENDED_MODES } from '../shared/protocol.js';
 import { hostClass } from './auth.js';
 import { hostIpRange } from './hosts.js';
 
 export const EXPOSURE_DISMISSED_FILE = 'exposure-dismissed.json';
 const DISMISSED_MAX = 50;
 const DAY_MS = 24 * 3600_000;
-/** Modes in which an agent works without asking the Director. */
-const UNATTENDED_MODES = new Set(['auto', 'bypassPermissions']);
 
 export interface Finding {
   id: string;

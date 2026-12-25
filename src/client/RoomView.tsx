@@ -169,7 +169,7 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
         <span className="tile-sub">{second}</span>
       </span>
       <span className="tile-foot" aria-hidden="true">
-        <span className="tile-state">{stateText(agent, now, !(phone && vote !== null))}</span>
+        <span className="tile-state">{stateText(agent, now, !(phone && (vote !== null || agent.state === 'needs_you')))}</span>
         {vote !== null && <span className="tile-state tile-state-vote">· {vote}</span>}
         <StaleMark name={agent.name} />
         {right === '' && subagentChip(agent) !== '' ? (
@@ -200,7 +200,7 @@ export function Operations({ phone }: { phone: boolean }): ReactElement {
   return (
     <section className="operations module" aria-label="Agents">
       <div className="operations-head">
-        <h2 className="label">AGENTS</h2>
+        <h2 className="label">Agents</h2>
         <span className="hint">{staffedText(cells)}</span>
         {!phone && <EditRoomKey />}
       </div>
@@ -646,7 +646,7 @@ function ConsolePanel({ agent, legend, position, simple = false, phone = false }
   useEffect(() => {
     if (terminalOn || !held.current) return;
     held.current = false;
-    consoleRef.current?.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+    consoleRef.current?.querySelector<HTMLElement>('[data-terminal-key]')?.focus();
   }, [terminalOn]);
   const failed = error !== null && (
     <p className="error panel-error" role="alert">
@@ -692,13 +692,13 @@ function ConsolePanel({ agent, legend, position, simple = false, phone = false }
     <>
       {reportsSpend(agent.provider) && (
         <details className="panel-fuel">
-          <summary className="label" title={GLOSS.propellant}>BUDGET</summary>
+          <summary className="label" title={GLOSS.propellant}>Budget</summary>
           <AgentFuel name={agent.name} />
         </details>
       )}
       {massOn && !memoryNear && hasBudget(agent) && (
         <details className="panel-fuel">
-          <summary className="label" title={GLOSS.massBudget}>MEMORY</summary>
+          <summary className="label" title={GLOSS.massBudget}>Memory</summary>
           <MassBudget agent={agent} memory={memory} />
         </details>
       )}
@@ -879,7 +879,7 @@ function PhoneGo({ agent, legend, onTerminal }: { agent: AgentView; legend: stri
     <div className="phone-go">
       <header className="phone-go-head">
         <BackToRoom className="phone-back" onClick={closeConsole} />
-        <span className="label">{`WAITING ${sinceText(now - agent.stateSince)}`}</span>
+        <span className="label">{`Waiting ${sinceText(now - agent.stateSince)}`}</span>
       </header>
       <section className="phone-go-card module" aria-label={`${legend} asks for a go`}>
         <p className="phone-go-call">
@@ -1054,7 +1054,7 @@ export function Consoles({ phone }: { phone: boolean }): ReactElement {
   return (
     <section className="operations module lay-ops" aria-label="Agents">
       <div className="lay-ops-head">
-        <h2 className="label">AGENTS</h2>
+        <h2 className="label">Agents</h2>
         <span className="hint">{phone ? `${staffed.length} hired` : staffedText(cells)}</span>
         <span className="grow" />
         <Button type="button" data-kind="primary" aria-label="Hire agent" onClick={() => openHire()}>
@@ -1078,7 +1078,7 @@ export function ConsoleRail(): ReactElement {
   const selected = useStore((s) => s.selected);
   return (
     <nav className="lay-rail module" aria-label="Agents">
-      <span className="label">AGENTS</span>
+      <span className="label">Agents</span>
       {cells.map((cell) =>
         cell.type === 'agent' ? (
           <Button key={cell.agent.name} type="button" className="lay-rail-key" data-kind={cell.agent.name === selected ? 'primary' : 'quiet'} aria-current={cell.agent.name === selected ? 'true' : undefined} onClick={() => openConsole(cell.agent.name)}>

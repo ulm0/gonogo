@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Hold at the top of docs/features/hold.md: a running console with its Hold key, and the same console on hold, with the reason
-// and the held mail as the hub writes them (src/server/hub.ts) and the two keys that end a hold.
+// Hold at the top of docs/features/hold.md: a running agent with its Hold key, and another agent on hold, with the reason
+// and the held messages as the hub writes them (src/server/hub.ts) and the two keys that end a hold.
 import '../landing/landing.css';
 </script>
 
@@ -8,9 +8,9 @@ import '../landing/landing.css';
   <div
     class="module lp-visual"
     role="img"
-    aria-label="Two consoles. FIDO works and its panel has a Hold key. GUIDO is on hold: needs you, on hold, its mail held, with the keys Resume and Stop."
+    aria-label="Two agents. FIDO works and its panel has a Hold key. GUIDO is on hold: needs you, on hold, its messages held, with the keys Resume and Stop."
   >
-    <span class="label">Hold · one console</span>
+    <span class="label">Hold · one agent</span>
     <div class="hd-grid">
       <div class="hd-col">
         <div class="tile room-tile lp-static" data-kind="working">

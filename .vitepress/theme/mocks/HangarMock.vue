@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Hangar at the top of docs/features/hangar.md: a tree and the editor, with the app's own line numbers, size words and line
+// Files at the top of docs/features/hangar.md: a tree and the editor, with the app's own line numbers, size words and line
 // count (src/client/editor.ts). The box is a real textarea: type in it and the chip changes, as in the app.
 import { computed, ref } from 'vue';
 import { gutterText, lineCount, sizeText } from '../../../src/client/editor';

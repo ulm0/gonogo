@@ -1,5 +1,7 @@
 # Spec: Flight Plan
 
+> On the page this is **Tasks** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): a task board, the
 equivalent of Munder Difflin's Tasks.
 
@@ -57,8 +59,8 @@ else is new: giving a task to an agent is a message, and the agent works as it a
 - **The screen** is a view of its own, FLIGHT PLAN (`FlightPlan.tsx`, `plan.ts`, `plan.css`; `store.view` is `plan`),
   with a FLIGHT PLAN key in the top bar and a PLAN key in the phone bar. Five columns, TODO, DOING, REVIEW, BLOCKED, DONE,
   each with its count; they wrap on a medium page and stack on a phone. A card has the id, the light and call sign of
-  its assignee (the light is that of the assignee's console; UNASSIGNED has none), the title, a fold with the detail
-  and the history, one key for each other column, a select that gives it to an agent, and Remove, which asks first. The
+  its assignee (the light is that of the assignee's console; UNASSIGNED has none), the title, a select Status, a select Give it to,
+  and a fold Details with the rest: the detail, the history, the mission and Remove, which asks first. The
   form (NEW TASK) has title, detail and a select. A small count of the tasks that are doing or blocked sits on the
   top-bar key and the phone-bar key (saffron when one is blocked; the words are in its accessible name). After a card moves,
   the keyboard goes to it in its new column, and a status line says where it went.
@@ -72,7 +74,7 @@ else is new: giving a task to an agent is a message, and the agent works as it a
   back and forth, and would hide who handed the work over.
 - **The column order puts BLOCKED before DONE.** A stuck card is closer to the work than a finished one. The brief lists
   the statuses with `done` before `blocked`; that is the list, not a layout.
-- **Move is a key per column, assign is a select.** There are up to 24 agents, so one key each is not an option on a
+- **Move and assign are selects.** Move was a key per column at first: four keys on every card. There are up to 24 agents, so one key each is not an option on a
   phone. Both are real controls that the keyboard and a screen reader reach; there is no drag and drop.
 - **Only status, assignee and note change.** The brief names them for the tools, and the Director has no edit of a title
   or a detail either: remove and add again. Add it if it is missed.

@@ -63,7 +63,7 @@ export function AutoUpdateBlock(): ReactElement | null {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        AUTO-UPDATE
+        Auto-update
       </h2>
       <label className="staff-check">
         <Checkbox checked={view.enabled} disabled={view.source === 'env' || !view.available} onChange={(event) => apply(api.setAutoUpdate({ enabled: event.target.checked }))} />
@@ -72,7 +72,7 @@ export function AutoUpdateBlock(): ReactElement | null {
       {view.source === 'env' && <p className="hint">GONOGO_AUTO_UPDATE sets this switch: change the environment of the container.</p>}
       {!view.available && <p className="hint">Not available here: {view.unavailable}.</p>}
       <label className="field">
-        <span className="label">WINDOWS (24 HOURS, LOCAL TIME)</span>
+        <span className="label">Windows (24 hours, local time)</span>
         <Input aria-label="Auto-update windows" value={windows} onChange={(event) => setWindows(event.target.value)} onBlur={() => parsed !== null && windowsText(view.windows) !== windowsText(parsed) && apply(api.setAutoUpdate({ windows: parsed }))} />
       </label>
       {parsed === null && <p className="error">Windows look like 02:00-05:00, with commas between up to four; an end before the start runs over midnight.</p>}

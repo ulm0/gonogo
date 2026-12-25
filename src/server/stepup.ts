@@ -5,6 +5,7 @@
  *
  * Only a change is asked about (POST, PUT, PATCH, DELETE); a read never is. The reason is a short phrase for the dialog.
  */
+import { UNATTENDED_MODES } from '../shared/protocol.js';
 
 const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /**
@@ -12,7 +13,6 @@ const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * dir, cleanRoom, confirmBypass, worktree, remoteControl, keys, and one a later version adds) asks for the password again.
  */
 const PLAIN_EDIT_FIELDS = new Set(['name', 'position', 'autostart', 'coauthor', 'model', 'effort', 'protected']);
-const UNATTENDED = new Set(['auto', 'bypassPermissions']);
 
 /** A field that carries something: not missing, null, empty text, an empty object or an empty list. */
 const given = (value: unknown): boolean => value !== undefined && value !== null && value !== '' && value !== false && !(typeof value === 'object' && Object.keys(value as object).length === 0);
@@ -82,7 +82,7 @@ export interface StepUpContext {
 export function hireStepUpReason(body: Record<string, unknown> | null, context: StepUpContext = {}, unattendedOk = false): string | null {
   if (body === null) return 'hiring an agent';
   if (body.command !== undefined && body.command !== null) return 'hiring an agent with a command of your own';
-  if (!unattendedOk && typeof body.mode === 'string' && UNATTENDED.has(body.mode)) return 'hiring an agent that works without asking';
+  if (!unattendedOk && typeof body.mode === 'string' && UNATTENDED_MODES.has(body.mode)) return 'hiring an agent that works without asking';
   // a Clean Room with a wall below the room's own default: a session that has not stepped up cannot undercut what the Director stepped up to set
   const flavor = typeof body.cleanRoom === 'object' && body.cleanRoom !== null ? (body.cleanRoom as Record<string, unknown>).flavor : undefined;
   if (typeof flavor === 'string' && FLAVOR_RANK.indexOf(flavor) < FLAVOR_RANK.indexOf(context.roomSandbox ?? 'docker')) return "hiring below the room's sandbox";
@@ -100,7 +100,7 @@ export function hireStepUpReason(body: Record<string, unknown> | null, context: 
 export function stepUpReason(method: string, path: string, body: Record<string, unknown> | null, context: StepUpContext = {}): string | null {
   if (!CHANGES.has(method)) return null;
   // a GO on a hire request in a mode that works without asking is the hire form's step-up too (the form asks it for the same mode)
-  if (reliefGoId(method, path) !== null) return context.reliefMode !== undefined && UNATTENDED.has(context.reliefMode) ? 'hiring an agent that works without asking' : null;
+  if (reliefGoId(method, path) !== null) return context.reliefMode !== undefined && UNATTENDED_MODES.has(context.reliefMode) ? 'hiring an agent that works without asking' : null;
   if (method === 'POST' && path === '/api/agents') return hireStepUpReason(body, context);
   if ((method === 'PATCH' || method === 'PUT') && /^\/api\/agents\/[^/]+$/.test(path)) {
     if (body === null) return 'editing an agent';
@@ -109,7 +109,7 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
     return Object.keys(body).some((field) => body[field] !== undefined && !PLAIN_EDIT_FIELDS.has(field)) ? 'changing what an agent may do' : null;
   }
   // the room's default mode: auto or bypass makes every hire from the form start without asking; clearing it or a milder mode stays free
-  if (method === 'PUT' && path === '/api/models/mode') return body !== null && typeof body.mode === 'string' && UNATTENDED.has(body.mode) ? 'setting the room to work without asking' : body === null ? 'setting the room to work without asking' : null;
+  if (method === 'PUT' && path === '/api/models/mode') return body !== null && typeof body.mode === 'string' && UNATTENDED_MODES.has(body.mode) ? 'setting the room to work without asking' : body === null ? 'setting the room to work without asking' : null;
   // the rules of the boss's hires (docs/hire-fire-spec.md): turning them up asks; the two changes that only take power away (autoApprove off, autoOnHost off) never do, and STOP CREW is not a change of rules
   if (method === 'PUT' && path === '/api/relief/rules') return body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => (k === 'autoApprove' || k === 'autoOnHost') && v === false) ? null : 'changing what FLIGHT may hire without asking';
   // marking a note or a claim shareable is publishing it to a docked station

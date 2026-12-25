@@ -266,7 +266,7 @@ Docs: ${DOCS_URL}
 
 Environment:
   GONOGO_MAX_HOPS         hop cap for messages between agents (default ${DEFAULT_MAX_HOPS})
-  GONOGO_MAX_WORKING      working limit: at most this many Claude agents work at once, 1 to ${MAX_AGENTS} (default off)
+  GONOGO_MAX_WORKING      agents at once: at most this many agents work at the same time, 1 to ${MAX_AGENTS} (default off)
   GONOGO_STATION          this server's name for linked servers (default: the host name)
   GONOGO_AGENT_CMD        command that replaces claude
   GONOGO_CLEANROOM_IMAGE  Docker image of an agent in a sandbox (default ghcr.io/ulm0/gonogo)

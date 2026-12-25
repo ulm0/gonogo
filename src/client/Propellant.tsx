@@ -142,7 +142,7 @@ export function PlanBlock({ plan, now }: { plan: PlanQuota | undefined; now: num
   const age = ageText(plan, now);
   return (
     <div className="fuel-plan" data-stale={plan.stale ? '' : undefined}>
-      <h3 className="label">PLAN</h3>
+      <h3 className="label">Plan</h3>
       {planRows(plan, now).map((r) => (
         <div key={r.key} className="fuel-plan-row" data-level={r.level}>
           <span className="fuel-plan-name">{r.label}</span>
@@ -169,7 +169,7 @@ export function RoomFuel(): ReactElement {
       <PlanBlock plan={plan} now={Date.now()} />
       <FuelMeter gauge={room} cost={cost.room} who="the room" save={(limits) => api.setPropellant({ room: limits })} saveBudget={(room) => api.setPropellant({ budget: { room } })} />
       <details className="fuel-fold" id="fuel-days">
-        <summary className="label">COST BY DAY</summary>
+        <summary className="label">Cost by day</summary>
         <CostDays cost={cost} />
         <CostByKind spent={cost.room.usd.day + cost.room.usd.month} />
       </details>
@@ -225,7 +225,7 @@ export function BreakdownFold({ breakdown }: { breakdown: CostView['breakdown'] 
   const rows = breakdown?.[window] ?? [];
   return (
     <details className="fuel-fold" id="fuel-engines">
-      <summary className="label">BY ENGINE AND MODEL</summary>
+      <summary className="label">By engine and model</summary>
       <div role="group" aria-label="Window" className="fuel-windows">
         {FUEL_WINDOWS.map((w) => (
           <Button key={w} type="button" data-kind="quiet" aria-label={`By engine and model: ${WINDOW_WORDS[w]}`} aria-pressed={w === window} onClick={() => setWindow(w)}>
@@ -277,7 +277,7 @@ export function UnpricedList({ estimates }: { estimates: UnpricedEstimate[] }): 
   };
   return (
     <div data-testid="unpriced-estimates">
-      <p className="label">ESTIMATED (UNPRICED)</p>
+      <p className="label">Estimated (unpriced)</p>
       <ul>
         {estimates.map((m) => (
           <li key={m.model}>
@@ -437,7 +437,7 @@ export function PricesFold({ since }: { since: number | null }): ReactElement {
   const oldest = view === null ? null : Object.values(view.rows).map((r) => r.asOf).filter((d): d is string => d !== undefined).sort()[0];
   return (
     <details className="fuel-fold" id="fuel-prices" onToggle={(e) => e.currentTarget.open && view === null && load()}>
-      <summary className="label">PRICES</summary>
+      <summary className="label">Prices</summary>
       <p className="hint">
         Dollars per million tokens, at the list prices of the vendor{oldest ? ` (defaults as of ${oldest})` : ''}; your rows win. Check the vendor's page before you trust them.
         {since !== null && ` Priced since ${new Date(since).toLocaleDateString()}: older use shows as unpriced.`}

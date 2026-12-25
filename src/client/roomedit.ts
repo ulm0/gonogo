@@ -88,10 +88,10 @@ export function liveStrips(blocks: readonly Block[], poll: PollView | null, gove
   if (hidden('tminus') && poll !== null) {
     const answered = poll.entries.filter((e) => e.vote !== null).length;
     const what = poll.subject === undefined ? 'poll' : 'stress test';
-    out.push({ block: 'tminus', text: `POLL: ${what} ${poll.status === 'open' ? 'open' : poll.status}, ${answered} of ${poll.entries.length} answered.` });
+    out.push({ block: 'tminus', text: `Poll: ${what} ${poll.status === 'open' ? 'open' : poll.status}, ${answered} of ${poll.entries.length} answered.` });
   }
   if (hidden('maxq') && governor.holding > 0) {
-    out.push({ block: 'maxq', text: `AGENTS AT ONCE: ${governor.holding} ${governor.holding === 1 ? 'message waits' : 'messages wait'} for a free slot.` });
+    out.push({ block: 'maxq', text: `Agents at once: ${governor.holding} ${governor.holding === 1 ? 'message waits' : 'messages wait'} for a free slot.` });
   }
   if (hidden('propellant') && fuel !== undefined) {
     // at 80 % of a limit or a budget the light turns amber on the page; a hidden block must not hide that
@@ -101,7 +101,7 @@ export function liveStrips(blocks: readonly Block[], poll: PollView | null, gove
         if ((level === 'warn' || level === 'over') && (worst === null || (level === 'over' && worst.level === 'warn'))) worst = { level, window: w, money };
       }
     }
-    if (worst !== null) out.push({ block: 'propellant', text: `BUDGET: ${worst.level === 'over' ? 'over' : 'near'} the ${worst.money ? 'budget' : 'limit'} (${worst.window}).` });
+    if (worst !== null) out.push({ block: 'propellant', text: `Budget: ${worst.level === 'over' ? 'over' : 'near'} the ${worst.money ? 'budget' : 'limit'} (${worst.window}).` });
   }
   return out;
 }

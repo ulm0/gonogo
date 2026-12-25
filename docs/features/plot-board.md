@@ -1,29 +1,29 @@
-# Plot Board: the one plan
+# Plan: the one plan of the room
 
 <PlotBoardMock class="doc-mock" />
 
-PLOT BOARD (Patch Panel, Cmd+K or Ctrl+K) is one page of text, the room's current plan. Every agent reads it; only FLIGHT (the boss) and you write it. Not the [Flight Plan](flight-plan.md) (tasks) or [Mission Log](mission-log.md) (learnings). Design and limits: [`docs/plot-board-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/plot-board-spec.md).
+**Plan** (called Plot Board before 0.29) is one page of text, the current plan of the room. Every agent reads it; only FLIGHT and you write it. It is not [Tasks](flight-plan.md) (the task board) or [Shared notes](mission-log.md) (what the agents learned). Open it in [Missions](missions.md), in the fold **The room's plan**, or in [Jump to](./patch-panel.md) (Cmd+K or Ctrl+K). Design and limits: [`docs/plot-board-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/plot-board-spec.md).
 
 ## The plan
 
 - Plain text or markdown, at most 10000 characters, shown as typed. No NUL. Line ends kept as `\n`; trailing white space dropped. Empty allowed.
 - **Revision**: 0 until the first write, then +1 per write that changes the text.
-- A write names the revision it read; at another revision it is refused (`the Plot Board is at revision 5, not 4: read it again, then write`).
+- A write names the revision it read; at another revision it is refused (`the plan is at revision 5, not 4: read it again, then write`).
 
 ## The page
 
-A Plan box; under it the author (`Written by hand` for a hand-made file), time, revision, characters used. SAVE; the second key is DISCARD TYPING, or LOAD THE LATEST when the board changed meanwhile. The page polls every 5 s while visible: an untouched box follows the board, a box with your typing keeps it.
+A **Plan** box; under it the author (`Written by hand` for a hand-made file), time, revision, characters used. Then **Save**; the second key is **Discard typing**, or **Load the latest** when the plan changed meanwhile. The page polls every 5 s while visible: an untouched box follows the plan, a box with your typing keeps it.
 
 ## Agent tools
 
-In each Claude agent's `--allowedTools`; its role text says to read the board at the start.
+In each Claude agent's `--allowedTools`; its role text says to read the plan at the start.
 
 | Tool | Does |
 |---|---|
-| `board_read` | `{ ok, text, revision, author, updatedAt, canWrite }` (`canWrite` true for the boss) |
-| `board_write` | `text`, `revision`; only the boss (others get `only the boss may write the Plot Board`); answers `{ ok, revision, updatedAt }` |
+| `board_read` | `{ ok, text, revision, author, updatedAt, canWrite }` (`canWrite` true for FLIGHT) |
+| `board_write` | `text`, `revision`; only FLIGHT (others get `only the boss may write the Plot Board`); answers `{ ok, revision, updatedAt }` |
 
-The boss is asked at each call. Agents read the plan like mail: keep secrets out.
+Who is FLIGHT is checked at each call. Agents read the plan like a message: keep secrets out.
 
 ## File
 
@@ -34,4 +34,4 @@ The boss is asked at each call. Agents read the plan like mail: keep secrets out
 - `GET /api/board` -> `{ "text": "...", "revision": 4, "author": "flight", "updatedAt": 1763474580000 }` (`author`, `updatedAt` null if never written).
 - `PUT /api/board` `{"text": "# This week", "revision": 4}` -> the new view. 400 names the bad field; 409 stale revision.
 
-Writes are in the [Black Box](black-box.md).
+Writes are in the [Audit log](black-box.md).

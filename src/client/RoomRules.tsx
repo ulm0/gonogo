@@ -117,7 +117,7 @@ function TextBlock({ title, hint, placeholder, label, trims, load, save: send }:
 export function RoomRulesBlock(): ReactElement {
   return (
     <TextBlock
-      title="ROOM RULES"
+      title="Room rules"
       label="Rules"
       trims
       placeholder="Always branch from main. Report in two lines. Never touch the migrations folder."
@@ -136,7 +136,7 @@ export function RoomRulesBlock(): ReactElement {
 export function RitualTemplateBlock(): ReactElement {
   return (
     <TextBlock
-      title="CLOSING CHECKLIST TEMPLATE"
+      title="Closing checklist template"
       label="Template"
       trims={false}
       placeholder={'Tests pass on main\nNotes written in the Shared notes\n# a line that starts with # is a comment'}

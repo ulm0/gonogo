@@ -25,6 +25,8 @@ export type AgentState = (typeof AGENT_STATES)[number];
 
 /** Passed to `claude --permission-mode` verbatim. `default` is accepted by claude 2.1.325 (alias of `manual`). */
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'auto', 'bypassPermissions'] as const;
+/** The modes in which an agent runs commands without asking the person. */
+export const UNATTENDED_MODES: ReadonlySet<string> = new Set(['auto', 'bypassPermissions']);
 export type PermissionMode = (typeof PERMISSION_MODES)[number];
 
 /** Why an agent is in needs_you. The human text is AgentView.needsReason. */

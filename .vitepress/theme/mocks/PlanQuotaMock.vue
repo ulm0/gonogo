@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Plan quota at the top of docs/features/quota.md: the PLAN block of the Propellant module (week window at 82 %, the 5-hour window under
+// Plan quota at the top of docs/features/quota.md: the PLAN block of the Budget module (week window at 82 %, the 5-hour window under
 // 80 %) with the label of where the number comes from, and the line shown when there is no source. Static; numbers are the page's examples.
 import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual pq" role="img" aria-label="Propellant module. PLAN block: 5-hour window at 41 percent, resets in 2 hours 10 minutes; week window at 82 percent, saffron, resets in 1 day 4 hours. Labelled from Claude Code: your plan's own number. Below, the line shown with no source: no plan quota reported, the meters are an estimate.">
-    <span class="label">Propellant · PLAN</span>
+  <div class="module lp-visual pq" role="img" aria-label="Budget module. PLAN block: 5-hour window at 41 percent, resets in 2 hours 10 minutes; week window at 82 percent, saffron, resets in 1 day 4 hours. Labelled from Claude Code: your plan's own number. Below, the line shown with no source: no plan quota reported, the meters are an estimate.">
+    <span class="label">Budget · plan</span>
     <div class="pq-row"><span class="legend">5-HOUR</span><span class="pq-bar"><i style="width: 41%"></i></span><span class="lcd-num">41 %, resets in 2 h 10 min</span></div>
     <div class="pq-row" data-hot="true"><span class="legend">WEEK</span><span class="pq-bar"><i style="width: 82%"></i></span><span class="lcd-num">82 %, resets in 28 h 0 min</span><span class="chip" :class="$ui.badge" data-tone="amber">80 %</span></div>
     <span class="hint">from Claude Code: your plan's own number.</span>

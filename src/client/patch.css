@@ -14,6 +14,11 @@
   margin: 0;
 }
 
+/* a long list scrolls; the field above it keeps its height */
+.patch-input {
+  flex: none;
+}
+
 .patch-list {
   flex: 1 1 auto;
   min-height: 0;
@@ -47,10 +52,7 @@
 
 .patch-group {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--muted);
 }
 

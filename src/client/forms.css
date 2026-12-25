@@ -119,11 +119,7 @@
 
 .staff-pos-sign {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-}
-
-.staff-pos-tag {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .staff-wide-row {
@@ -156,7 +152,7 @@
 }
 
 .staff .tile.staff-wide .tile-sub {
-  font-size: 11px;
+  font-size: 12px;
   white-space: normal;
 }
 
@@ -422,7 +418,7 @@
 }
 
 .staff-mode-hint {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
   white-space: normal;
 }
@@ -606,7 +602,6 @@
   }
 
   .staff .tile-legend {
-    font-size: 10.5px;
     letter-spacing: 0.02em;
   }
 
@@ -630,10 +625,6 @@
     padding: 6px 8px;
   }
 
-  .staff .tile.staff-wide .tile-legend {
-    font-size: 10.5px;
-  }
-
   .staff-picked {
     gap: 2px 8px;
     margin-top: 0;
@@ -651,7 +642,7 @@
   .staff-picked-text {
     flex: 1 1 0;
     min-width: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 1.4;
   }
@@ -678,7 +669,6 @@
   }
 
   .staff-mode .tile-legend {
-    font-size: 10.5px;
     letter-spacing: 0.04em;
   }
 

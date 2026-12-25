@@ -54,7 +54,7 @@ export function TerminalBar({ phone = false, expand = true }: { phone?: boolean;
   const find = (backwards: boolean): void => setSaid(tools()?.find(query, backwards) === true ? '' : 'Not found.');
   return (
     <div className="lay-termbar" role="toolbar" aria-label="Terminal" ref={box}>
-      <span className="lay-termbar-title">Terminal</span>
+      <span className="label">Terminal</span>
       <span className="grow" />
       <Pop label={<>Copy <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Copy" kind="plain" align="end">
         {(close) => (

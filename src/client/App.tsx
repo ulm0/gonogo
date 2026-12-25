@@ -20,6 +20,7 @@ import { MissionLog } from './MissionLog.js';
 import { Recorder } from './Recorder.js';
 import { PlotBoard } from './PlotBoard.js';
 import { PatchPanel } from './PatchPanel.js';
+import { BRIEF_SHOW } from './Brief.js';
 import { BriefDialog } from './BriefDialog.js';
 import { HelpDialog } from './HelpDialog.js';
 import { HELP_SHOW } from './help.js';
@@ -62,7 +63,7 @@ function Unauthorized(): ReactElement {
       <section className="system-slab module" aria-label="Not signed in">
         <p className="label system-label">
           <span className="led" aria-hidden="true" />
-          LOGIN
+          Login
         </p>
         <h1 className="disp system-word" data-ghost="true">
           SIGNED OUT
@@ -85,7 +86,7 @@ function Standby(): ReactElement {
   return (
     <main className="system">
       <section className="system-slab module" aria-label="Loading">
-        <p className="label system-label">LOADING</p>
+        <p className="label system-label">Loading</p>
         <h1 className="disp system-word" data-ghost="true">
           STANDBY
         </h1>
@@ -112,7 +113,7 @@ function ServerGone(): ReactElement {
       <section className="system-slab module flood" data-tone="amber" aria-label="Server gone">
         <p className="label system-label">
           <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
-          LOSS OF SIGNAL
+          Loss of signal
         </p>
         <h1 className="disp system-word">LOS</h1>
         <p className="system-lead" role="status">
@@ -137,7 +138,7 @@ function ClientError({ error }: { error: { message: string; details: string } })
       <section className="system-slab module flood" data-tone="nogo" aria-label="Client error">
         <p className="label system-label">
           <span className="led" data-on="true" aria-hidden="true" />
-          CLIENT ERROR
+          Client error
         </p>
         <h1 className="disp system-word">NO-GO</h1>
         <p className="system-lead" role="alert">{`CLIENT ERROR: ${error.message}`}</p>
@@ -432,8 +433,8 @@ function Screen({ phone }: { phone: boolean }): ReactElement {
   );
 }
 
-/** The room's Brief box (YourConsole), when it is on the page and can be typed in. */
-const roomBrief = (): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>('.your-console .brief-input:not(:disabled)');
+/** The room's Brief box (YourConsole), when it is on the page and can be typed in; `flight`: and only while it writes to FLIGHT. */
+const roomBrief = (flight = false): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>(`.your-console ${flight ? '[data-flight] ' : ''}.brief-input:not(:disabled)`);
 
 function Office(): ReactElement {
   const phone = usePhone();
@@ -451,19 +452,26 @@ function Office(): ReactElement {
       e.preventDefault();
       // every house Dialog marks its content so; a Popover is role=dialog too, so that role is not asked
       if (document.querySelector('[data-slot="dialog-content"]') !== null) return;
-      // in the room the Brief box is on the page: the key goes to it instead of opening the same box in a dialog
-      const box = want === 'brief' ? roomBrief() : null;
-      if (box !== null) box.focus();
+      if (want === 'brief') brief(false);
       else setModal(want);
     };
+    // in the room the Brief box is on the page: the key goes to it instead of opening the same box in a dialog; a box that writes to another agent is not the one asked for
+    const brief = (dialog: boolean): void => {
+      const box = dialog ? null : roomBrief(true);
+      if (box !== null) box.focus();
+      else setModal('brief');
+    };
+    const onBrief = (e: Event): void => brief((e as CustomEvent).detail !== null);
     const onHelp = (): void => {
       if (document.querySelector('[data-slot="dialog-content"]') === null) setModal('help');
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener(HELP_SHOW, onHelp);
+    window.addEventListener(BRIEF_SHOW, onBrief);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(HELP_SHOW, onHelp);
+      window.removeEventListener(BRIEF_SHOW, onBrief);
     };
   }, []);
   const close = (): void => setModal(null);

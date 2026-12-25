@@ -77,13 +77,14 @@ describe('the Commissioning card, as a newcomer meets it', () => {
   it('has a step that briefs FLIGHT, with the box it points to and where the answer shows', () => {
     expect(rules).toContain("brief: { title: 'Brief FLIGHT'");
     expect(rules).toContain('The answer shows in FLIGHT');
-    expect(rules).toContain("document.querySelector<HTMLElement>('.brief-input')?.focus()");
+    // the box of the room, or the dialog when the room shows none
+    expect(rules).toContain('requestAnimationFrame(() => showBrief())');
   });
 
   it('shows one line, the next step, on every width, and a key opens the steps', () => {
     expect(rules).toContain('const open = asked ?? false;');
     expect(rules).toContain('const next = nextStep(steps);');
-    expect(rules).toContain("{first ? 'NEXT STEP' : 'WHEN YOU HAVE TIME'}");
+    expect(rules).toContain("{first ? 'Next step' : 'When you have time'}");
     expect(rules).toContain('All steps done.');
     expect(rules).toMatch(/aria-expanded=\{open\} onClick=\{\(\) => setAsked\(!open\)\}/);
     expect(rules).toContain('<ol className="commission-steps" hidden={!open}>');

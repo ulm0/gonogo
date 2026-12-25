@@ -61,6 +61,32 @@ describe('the controls of the page', () => {
   });
 });
 
+describe('the size of the letters', () => {
+  const sized = [...page, 'src/shared/controls.ts', 'src/server/authpage.ts', 'src/server/roomspage.ts'];
+  it.each(sized)('%s has no text under 12 px', (file) => {
+    const sizes = [...readFileSync(file, 'utf8').matchAll(/(?:font-size:\s*|text-\[|\bfont:[^;{}]*?)(\d+(?:\.\d+)?)px/g)].filter((m) => Number(m[1]) < 12);
+    expect(sizes.map((m) => m[0])).toEqual([]);
+  });
+
+  const rule = (selector: string): string => new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, '\\$&')} \\{([^}]*)\\}`).exec(primitives)?.[1] ?? '';
+  it.each(['.label', '.field > label,\n.field > legend', '.hint'])('%s is reading text: 13 px, as it is written', (selector) => {
+    expect(rule(selector)).toMatch(/font-size: 13px;/);
+    expect(rule(selector)).not.toMatch(/text-transform|letter-spacing|--font-mono/);
+  });
+
+  // the words of a label are not typed in capitals either, in the tag or in a string inside it; an acronym and a call sign are no words in capitals
+  const NAMES = new Set(['API', 'MCP', 'TOTP', 'PR', 'ID', 'FLIGHT']);
+  const labels = (text: string): string[] => [...text.matchAll(/<(\w+)\b[^<]*?class(?:Name)?="(?:[^"]* )?(?:label|brief-label)(?: [^"]*)?"[\s\S]*?<\/\1>/g)].map((m) => m[0]);
+  it.each(sized.filter((f) => !f.endsWith('.css')))('%s has no label typed in capitals', (file) => {
+    const typed = labels(readFileSync(file, 'utf8')).flatMap((label) => [...label.matchAll(/(?<![\w.])[A-Z][A-Z-]+(?![\w.(])/g)].map((m) => m[0]));
+    expect(typed.filter((word) => !NAMES.has(word))).toEqual([]);
+  });
+  it.each(page.filter((f) => f.endsWith('.tsx')))('%s names no field in the type of a call sign', (file) => {
+    expect(readFileSync(file, 'utf8')).not.toMatch(/<(?:label|legend)\b[^<]*?className="legend[ "]/);
+  });
+  it('that check sees a label in capitals', () => expect(labels('<h2 id="a" className="label">\n  {first ? \'NEXT STEP\' : \'\'}\n</h2>')).toHaveLength(1));
+});
+
 describe('no side stripe', () => {
   it.each(page)('%s marks a row on all its sides, not with a coloured bar on the left', (file) => {
     expect(readFileSync(file, 'utf8')).not.toMatch(/inset[ _]\d+px[ _]0[ _]0|border-left:\s*[2-9]px/);

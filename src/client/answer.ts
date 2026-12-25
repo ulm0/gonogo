@@ -45,18 +45,19 @@ export interface AnswerThread {
 }
 
 /**
- * Every brief to this agent with what it answered, newest first. A message to you belongs to the brief it was sent after, the text of a turn to the brief the agent
- * had by then; what came before every brief stands last, with none. `activity` and `saids` (GET /said: the last turn's, then the earlier ones) are newest first.
+ * Every brief to this agent with what it answered, newest first. A message to you belongs to the brief it names, else to the one it was sent after; the text
+ * of a turn to the brief the agent had by then; what came before every brief stands last, with none. `activity` and `saids` (GET /said: the last turn's, then the earlier ones) are newest first.
  */
 export function conversation(all: readonly ActivityItem[], agent: AgentView, saids: readonly LastSaid[]): AnswerThread[] {
   // an agent that was removed can have had the same name
   const activity = all.filter((i) => i.at >= (agent.createdAt ?? 0));
   const threads = [...activity.filter((i) => typedByYou(i) && i.to === agent.name && i.status !== 'undelivered'), null].map((brief): AnswerThread => ({ brief, answers: [] }));
+  const briefs = new Set(threads.flatMap((t) => t.brief?.id ?? []));
   const put = (answer: Answer, had: (brief: ActivityItem) => boolean): void => {
     const answers = threads.find((t) => t.brief === null || had(t.brief))?.answers ?? [];
     if (answer.id !== 'said' || !answers.some((a) => a.text.trim() === answer.text.trim())) answers.push(answer);
   };
-  for (const i of activity) if (i.from === agent.name && i.to === 'user') put({ id: i.id, at: i.at, text: i.body, truncated: i.truncated }, (brief) => i.at >= brief.at);
+  for (const i of activity) if (i.from === agent.name && i.to === 'user') put({ id: i.id, at: i.at, text: i.body, truncated: i.truncated }, (brief) => (briefs.has(i.inReplyTo ?? '') ? brief.id === i.inReplyTo : i.at >= brief.at));
   for (const said of saids) put({ id: 'said', ...said }, (brief) => taken(brief) && said.at > takenAt(brief));
   for (const t of threads) t.answers.sort((x, y) => x.at - y.at);
   return threads.filter((t) => t.brief !== null || t.answers.length > 0);

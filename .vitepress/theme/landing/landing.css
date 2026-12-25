@@ -208,47 +208,35 @@
   }
 }
 
-.lp-room-wall {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (max-width: 480px) {
-  .lp-room-wall {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .lp-room-wall > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-.lp-room-mod {
+.lp-room-strip {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 6px;
-  min-width: 0;
-  padding: 8px 10px;
 }
 
-.lp-room-clock {
-  align-self: flex-start;
-  padding: 4px 8px;
-  font-size: 18px;
-}
-
-.lp-room-word {
-  font-size: 24px;
-}
-
-.lp-room-sub {
-  color: var(--muted);
+.lp-room-strip > .module {
+  padding: 6px 10px;
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 10px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.lp-room-strip .label {
+  margin-right: 4px;
+}
+
+.lp-room-brief {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lp-room-brief .input {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .lp-room-grid {

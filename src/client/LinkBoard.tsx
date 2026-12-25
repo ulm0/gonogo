@@ -22,7 +22,7 @@ export function LinkBoard(): ReactElement | null {
   return (
     <section className="dk-board module" aria-labelledby={`${id}-t`}>
       <h3 id={`${id}-t`} className="label">
-        ACROSS SERVERS{review > 0 ? ` · ${review} to review` : ''}
+        Across servers{review > 0 ? ` · ${review} to review` : ''}
       </h3>
       <div className="dk-board-bar">
         <div role="group" aria-label="Direction" className="dk-board-dir">

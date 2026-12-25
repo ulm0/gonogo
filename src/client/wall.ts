@@ -168,7 +168,7 @@ export function fireTargets(agents: readonly AgentView[]): AgentView[] {
 }
 
 /** The heading of the poll block: STRESS TEST while one is on the wall, else POLL. */
-export const pollHeading = (poll: PollView | null): string => (poll?.subject === undefined ? 'POLL' : 'STRESS TEST');
+export const pollHeading = (poll: PollView | null): string => (poll?.subject === undefined ? 'Poll' : 'Stress test');
 
 export type Verdict = 'GO' | 'NO-GO' | 'WAIT' | 'READY';
 export interface VoteChip {
@@ -301,17 +301,18 @@ export interface ChipState {
   poll: PollView | null;
   governor: GovernorView;
   fuel: FuelGauge;
+  cost: CostGauge;
 }
 
 /**
  * Whether a panel has something to say, for the strip in Simple: only a limit or something that waits. The card of the agent and the list under it
- * tell who works and on what, and the spending line what it may cost.
+ * tell who works and on what, and the spending line what it may cost: a dollar limit is said here once most of it is used.
  */
 export function chipHasState(id: 'mission' | 'sequence' | 'tminus' | 'maxq' | 'propellant', s: ChipState): boolean {
   if (id === 'mission' || id === 'sequence') return false;
   if (id === 'tminus') return !pollWord(s.poll).ghost;
   if (id === 'maxq') return s.governor.limit !== null || s.governor.holding > 0;
-  return Object.keys(s.fuel.limits).length > 0;
+  return Object.keys(s.fuel.limits).length > 0 || FUEL_WINDOWS.some((w) => ['warn', 'over'].includes(budgetLevel(s.cost, w)));
 }
 
 /** The budget with this window set to `usd`, or removed for null. */

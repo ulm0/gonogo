@@ -1705,6 +1705,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     return reply;
   }
 
+  /** A turn Claude Code started by itself: a wake-up or a job the agent set, or background work that ended. Nobody typed it. */
+  const selfStarted = (payload: Record<string, unknown>, prompt: string): boolean => payload.source === 'loop_wakeup' || payload.source === 'schedule_wakeup' || prompt.startsWith('<task-notification>');
+
   function onPromptSubmit(rt: Rt, payload: Record<string, unknown>): void {
     const prompt = (typeof payload.prompt === 'string' ? payload.prompt : '').replace(/\r\n?/g, '\n').trim();
     let ours = false;
@@ -1717,11 +1720,13 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       confirmPointer(rt, rt.unconfirmed.ids);
       ours = true;
     }
-    if (!ours) {
+    if (!ours && !selfStarted(payload, prompt)) {
       // The Director typed into the terminal of a tripped agent: they took over, so the trip is over.
       if (rt.redline !== null) clearRedline(rt);
       newRequest(rt);
-      // A person submitted something else: the old trigger no longer says what this turn is about, and a pointer
+    }
+    if (!ours) {
+      // Something else was submitted: the old trigger no longer says what this turn is about, and a pointer
       // that sat in the box was either submitted with it or is gone.
       rt.trigger = null;
       rt.unconfirmed = null;
@@ -3646,7 +3651,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
     for (const saved of io.answers?.saved() ?? []) {
       const rt = agents.get(saved.name);
-      if (rt) Object.assign(rt, { answeredAt: saved.answeredAt, said: saved.said });
+      if (!rt) continue;
+      // by name: what is older than the agent was said by a removed one with the same name
+      const own = (at: number): boolean => at >= rt.record.createdAt;
+      Object.assign(rt, { answeredAt: saved.answeredAt !== null && own(saved.answeredAt) ? saved.answeredAt : null, said: saved.said.filter((s) => own(s.at)) });
     }
     let history: MessageRecord[] = [];
     try {

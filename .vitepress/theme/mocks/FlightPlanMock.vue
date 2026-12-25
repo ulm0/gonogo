@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Flight Plan board at the top of docs/features/flight-plan.md: the landing's five columns, and one card (t3) that moves with
+// The Tasks board at the top of docs/features/flight-plan.md: the landing's five columns, and one card (t3) that moves with
 // its Status select, leaving a history line as the server writes it (src/server/tasks.ts). Nothing is sent anywhere.
 import { computed, nextTick, ref } from 'vue';
 import { COLUMNS } from '../../../src/client/plan';
@@ -37,7 +37,7 @@ async function move(to: TaskStatus): Promise<void> {
         <details class="mk-fold">
           <summary>Details {{ history.length }}</summary>
           <span class="mk-small">one page</span>
-          <span class="mk-small">Made by the Director.</span>
+          <span class="mk-small">Made by you.</span>
           <span v-for="(h, i) in history" :key="i" class="mk-small mk-line">{{ h }}</span>
         </details>
         <label class="mk-field">

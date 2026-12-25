@@ -1,5 +1,7 @@
 # Spec: Hangar
 
+> On the page this is **Files** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Section 8 of `docs/backlog.md` ("File tree with a code editor"), for one agent at a time.
 Git is the other half of that section: `docs/recorder-spec.md`.
 
@@ -52,7 +54,7 @@ lets a path leave the folder.
 - **Where.** A view of its own, HANGAR (`Hangar.tsx`, `editor.ts`, `hangar.css`; `store.view` is `hangar`), reached with
   OPEN FILES in the actions of a console (the side panel, or MORE on a phone). It follows `store.selected`; an AGENT field
   switches the agent. FILES and GIT are the two tabs of the pair; ROOM goes back. No key was added to the top bar or the phone
-  bar, which are full.
+  bar, which are full. Under the open file stands its full path, with the key Copy path.
 - **The tree.** Folders are buttons with `aria-expanded`, loaded when they open; files are buttons, the open one is
   `aria-current`. NEW FILE asks for a path, with the open file's folder filled in. REFRESH lists the open folders again.
 - **The editor.** A plain monospaced `<textarea>` with a column of line numbers beside it (same font and line height,

@@ -34,7 +34,7 @@ export function PermissionsEditor({ id, value, onChange, error, inheritedDeny = 
         </p>
       )}
       <label htmlFor={`${id}-text`} className="label">
-        RULES
+        Rules
       </label>
       <Textarea variant="field"
         id={`${id}-text`}

@@ -64,7 +64,7 @@ const sane = (cols: number, rows: number): boolean =>
 
 /** xterm swallows Tab, so this is the keyboard way out of the terminal: back to the tile of the console, its name in the rail or its line in Simple. A page with none of them (a layout without the agents, a phone's console, FLIGHT alone in Simple) still lets go: to the first key of the panel. */
 function focusSelectedTile(): void {
-  (document.querySelector<HTMLElement>('.room-tile[data-selected="true"], .lay-rail-key[aria-current="true"], .simple-agent[aria-current="true"]') ?? document.querySelector<HTMLElement>('.phone-back, .simple-console [aria-expanded], .panel-actions [data-slot=button]'))?.focus();
+  (document.querySelector<HTMLElement>('.room-tile[data-selected="true"], .lay-rail-key[aria-current="true"], .simple-agent[aria-current="true"]') ?? document.querySelector<HTMLElement>('.phone-back, .simple-console [data-terminal-key]') ?? document.querySelector<HTMLElement>('.simple-console [aria-expanded], .panel-actions [data-slot=button]'))?.focus();
 }
 
 /** The LCD of the livery that is on (--lcd, --lcd-text): the screen of the terminal. */

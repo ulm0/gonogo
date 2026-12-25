@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The PAYLOAD fold at the top of docs/features/payload.md: pick an engine and see what the fold takes for it (the page's
+// The TOOLS AND SKILLS fold at the top of docs/features/payload.md: pick an engine and see what the fold takes for it (the page's
 // Engines rule). The boxes are read-only; the example is the page's own.
 import { computed, ref } from 'vue';
 import '../landing/landing.css';
@@ -28,7 +28,7 @@ const takes = computed(() => ENGINES.find((e) => e.name === engine.value)?.takes
       </select>
     </div>
     <div v-if="takes !== 'none'" class="flood pl-fold" data-tone="lit">
-      <span class="label">Payload</span>
+      <span class="label">Tools and skills</span>
       <div class="field">
         <label for="pl-servers">MCP servers</label>
         <textarea id="pl-servers" class="textarea" :class="$ui.textarea" rows="3" readonly :value="SERVERS"></textarea>
@@ -40,7 +40,7 @@ const takes = computed(() => ENGINES.find((e) => e.name === engine.value)?.takes
       <span class="hint">{{ takes === 'both' ? 'Claude Code takes both.' : `${engine} takes the servers (in its per-agent file, beside gonogo).` }}</span>
     </div>
     <span v-else class="hint pl-none">The fold is not shown for {{ engine }}, and the server refuses one.</span>
-    <span class="visually-hidden" aria-live="polite">{{ takes === 'none' ? 'No payload' : takes === 'both' ? 'MCP servers and skills' : 'MCP servers only' }}</span>
+    <span class="visually-hidden" aria-live="polite">{{ takes === 'none' ? 'No tools or skills' : takes === 'both' ? 'MCP servers and skills' : 'MCP servers only' }}</span>
   </div>
 </template>
 

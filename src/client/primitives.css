@@ -3,18 +3,16 @@
  * hardware, not a poster: a warm grey body, lighter modules with thin edges, keys with a thick bottom edge, small dark LCD screens
  * for numbers and terminals. Colour is a small LED (and a tint on the module that needs the Director), never a flood of the page.
  * Signals: indigo = working, saffron = needs the Director, sage = go, raspberry = no-go or danger. Every value comes from
- * tokens.css; plain classes and data attributes, no script. Source of truth for sizes and colours: docs/design/instrument/*.dc.html;
- * docs/design-system.md shows each one.
+ * tokens.css; plain classes and data attributes, no script. Source of truth for sizes and colours: docs/design-system.md, which shows
+ * each one. No text is under 12 px.
  */
 /* ---- type ---- */
 
-/* A module's name: small mono capitals, like the print on a panel ("A · MISSION"). */
+/* The name of a module or of a part of it: reading text, in sentence case ("Agents at once"). */
 .label {
-  font-family: var(--font-mono);
-  font-weight: 400;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -22,7 +20,7 @@
 .legend {
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -127,10 +125,9 @@
 
 .field > label,
 .field > legend {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 13px;
   color: var(--text-2);
 }
 
@@ -156,7 +153,7 @@
 }
 
 .hint {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -196,7 +193,7 @@
 .tile-legend {
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -210,7 +207,7 @@
 
 .tile-state {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-2);
@@ -278,20 +275,20 @@
   margin-left: auto;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .tile-lcd {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  min-height: 39px;
+  min-height: 45px;
   padding: 5px 7px;
   border-radius: 5px;
   background: var(--well);
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -394,7 +391,7 @@
   gap: 7px;
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 

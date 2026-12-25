@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Downlink at the top of docs/features/downlink.md: the filters, MARK ALL READ, and a key pair on each row, run by the app's
+// The Inbox at the top of docs/features/downlink.md: the filters, MARK ALL READ, and a key pair on each row, run by the app's
 // own rules (src/client/inbox.ts). The events are worded as the server words them; nothing leaves the page.
 import { computed, ref } from 'vue';
 import { chipTone, eventChip, FILTERS, filterCounts, filterItems, unreadText } from '../../../src/client/inbox';

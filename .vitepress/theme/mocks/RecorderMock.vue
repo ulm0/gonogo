@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Recorder at the top of docs/features/recorder.md: changed files in the app's own words, a diff coloured by the app's own
+// Git at the top of docs/features/recorder.md: changed files in the app's own words, a diff coloured by the app's own
 // reader of diffs (src/client/changes.ts), and a commit form that says why it cannot commit, as the app does.
 import { computed, ref } from 'vue';
 import { commitProblem, diffLines, fileLabels, stagedCount } from '../../../src/client/changes';

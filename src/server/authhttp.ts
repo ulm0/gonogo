@@ -609,7 +609,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     const done = devices.decide(approver(sessionId), who, typed, approve);
     if (!done.ok) return failPage('That terminal is no longer waiting.', 404);
     res.writeHead(200, { ...authPageHeaders(), ...(cookies.length === 0 ? {} : { 'Set-Cookie': cookies }) });
-    res.end(authPage({ kind: 'deviceDone', stylesheet: options.stylesheet, done: approve ? 'APPROVED' : 'DENIED' }));
+    res.end(authPage({ kind: 'deviceDone', stylesheet: options.stylesheet, done: approve ? 'Approved' : 'Denied' }));
   }
 
   const method0 = (req: IncomingMessage): string => req.method ?? 'GET';

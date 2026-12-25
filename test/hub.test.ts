@@ -881,6 +881,20 @@ describe('4.5 transition table', () => {
     expect(next.hub.lastSaid('eva')).toEqual({ said: { at, text: 'one', truncated: false }, earlier: [] });
   });
 
+  it('gives a new agent nothing of a removed one with the same name (removed by a version that does not know the file)', async () => {
+    const answer = (at: number, text: string): SavedAnswers['said'][number] => ({ at, text, truncated: false });
+    const saved: SavedAnswers[] = [
+      { name: 'ana', answeredAt: 90, said: [answer(90, 'of the old ana')] },
+      { name: 'ben', answeredAt: 110, said: [answer(110, 'mine'), answer(90, 'of the old ben')] },
+    ];
+    const h = makeHarness({ answers: { saved: () => saved, save: () => undefined }, roster: [rosterRecord('ana', { createdAt: 100 }), rosterRecord('ben', { createdAt: 100, desk: 2 })] });
+    await h.hub.start();
+    expect(h.view('ana').answeredAt).toBeNull();
+    expect(h.hub.lastSaid('ana')).toEqual({ said: null, earlier: [] });
+    expect(h.view('ben').answeredAt).toBe(110);
+    expect(h.hub.lastSaid('ben')).toEqual({ said: answer(110, 'mine'), earlier: [] });
+  });
+
   it('message() gives the whole record that the activity list cuts, and undefined for an id it does not have', async () => {
     const h = await withAna();
     const body = 'y'.repeat(5000);
@@ -6030,6 +6044,24 @@ describe('Redline', () => {
     expect(h.view('ana').state).toBe('working');
     h.hook('ana', 'PreToolUse', BASH);
     expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+  });
+
+  it.each<[string, string, HookPayload]>([
+    ['a background task that ended', '<task-notification>\n<summary>Background command "npm test" completed</summary>\n</task-notification>', {}],
+    ['ScheduleWakeup', 'look again', { source: 'loop_wakeup' }],
+    ['CronCreate', 'look again', { source: 'schedule_wakeup' }],
+  ])('a turn that no person started (%s) neither starts the count again nor ends the auto-stop', async (_what, prompt, extra) => {
+    const h = await withAna();
+    for (let i = 0; i < REDLINE_REPEATS; i += 1) {
+      h.prompt('ana', prompt, extra);
+      h.hook('ana', 'PreToolUse', BASH);
+      if (i < REDLINE_REPEATS - 1) h.hook('ana', 'Stop');
+    }
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+    h.prompt('ana', prompt, extra);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+    h.prompt('ana', 'I look at it myself');
+    expect(h.view('ana')).toMatchObject({ state: 'working', needsKind: null });
   });
 
   it('mail between agents does not start the count again', async () => {

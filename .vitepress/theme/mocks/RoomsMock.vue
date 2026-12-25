@@ -7,7 +7,7 @@ import '../landing/landing.css';
 <template>
   <div class="module lp-visual rm" role="img" aria-label="Rooms page: top bar with the logo and NEW ROOM. Three rooms as cards. Main: needs you, files in rooms/main with a note and UNDO, 3 of 4 agents running, 1 needs you and 2 working, last activity 4 minutes ago, OPEN. Team B: running, 2 of 2 agents running, OPEN, RENAME, REMOVE. Staging: crashed, with its reason, OPEN disabled, RENAME, REMOVE.">
     <div class="rm-bar">
-      <span class="label">GN-1 · ROOMS</span>
+      <span class="label">gonogo</span>
       <span class="btn" :class="$ui.button" data-kind="primary">NEW ROOM</span>
     </div>
     <div class="rm-sum"><span class="label">Rooms</span><span class="chip" :class="$ui.badge">3 rooms</span><span class="chip" :class="$ui.badge" data-tone="amber">1 needs you</span></div>

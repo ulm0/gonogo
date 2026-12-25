@@ -121,7 +121,7 @@ describe('the repository card', () => {
     for (const label of ['Trial run p1', 'Accept p1', 'Reject p1']) expect(html).toContain(`aria-label="${label}"`);
     expect(html).toContain('No trial run yet');
     expect(html).toContain('Run it again');
-    expect(html).toContain('PROPOSALS · 2 WAITING');
+    expect(html).toContain('Proposals · 2 waiting');
   });
   it('a decided proposal has no keys and shows its reason', () => {
     const html = draw(repo({ proposals: [proposal({ status: 'rejected', reason: 'too broad' })] }));

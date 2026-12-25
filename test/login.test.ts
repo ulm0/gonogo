@@ -117,7 +117,7 @@ describe('a fresh install', () => {
     expect(login.headers.location).toBe('/setup');
     const page = await call('GET', '/setup');
     expect(page.status).toBe(200);
-    expect(page.text).toContain('SET UP THE LOGIN');
+    expect(page.text).toContain('Set up the login');
     expect(page.text).toContain('can run anything on this machine');
     expect(page.text).toContain('Agents ask you before they change a file or run a command, until you change that.');
     // one script, a file of the server's own; nothing inline, and it may not talk to anything
@@ -200,7 +200,7 @@ describe('a fresh install', () => {
     const forwarded = { 'x-forwarded-for': '8.8.8.8' };
     const page = await call('GET', '/setup', forwarded);
     expect(page.status).toBe(403);
-    expect(page.text).toContain('LOGIN IS NOT SET UP');
+    expect(page.text).toContain('Login is not set up');
     const post = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), ...forwarded }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
     expect(post.status).toBe(403);
     expect(existsSync(join(home, 'token'))).toBe(true);
@@ -222,7 +222,7 @@ describe('a fresh install', () => {
     await boot();
     const page = await call('GET', '/setup', { host: 'gonogo.example.com' });
     expect(page.status).toBe(403);
-    expect(page.text).toContain('LOGIN IS NOT SET UP');
+    expect(page.text).toContain('Login is not set up');
     const post = await call('POST', '/api/auth/setup', { ...FORM, host: 'gonogo.example.com', origin: 'http://gonogo.example.com' }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
     expect(post.status).toBe(403);
     expect(existsSync(join(home, 'token'))).toBe(true);
@@ -317,7 +317,7 @@ describe('setup, login and the session cookie', () => {
     // the page itself
     const page = await call('GET', '/login');
     expect(page.status).toBe(200);
-    expect(page.text).toContain('LOG IN');
+    expect(page.text).toContain('Log in<');
     expect(page.text).toContain('Opened over plain http'.slice(0, 0));
     expect(page.text).not.toContain('first setup');
     // the address gonogo printed (with the key of the first setup) is refused once a login exists: the rooms page sends it here with ?old=1
@@ -709,7 +709,7 @@ describe('reset, alerts and the tamper alarm through the supervisor', () => {
     expect((await call('GET', '/api/state', cookieHeader(cookies))).status).toBe(200);
     const remote = await call('POST', '/api/auth/login', { ...FORM, host: 'gonogo.example.com', origin: 'http://gonogo.example.com' }, form({ user: 'director', password: PASSWORD }));
     expect(remote.status).toBe(423);
-    expect(remote.text).toContain('REMOTE LOGINS ARE PAUSED');
+    expect(remote.text).toContain('Remote logins are paused');
     // confirming through the local socket, with the password in memory
     const bad = await socketCall(sup.socketPath, 'POST', '/api/auth/confirm', { password: 'not the password!' });
     expect(bad.status).toBe(401);
@@ -779,14 +779,14 @@ describe('the second factor and step-up through the supervisor (PR 2)', () => {
     const { secret } = await withTotp();
     const first = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD }));
     expect(first.status).toBe(200);
-    expect(first.text).toContain('SECOND FACTOR');
+    expect(first.text).toContain('Second factor');
     expect(first.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
     expect(first.text).not.toContain(PASSWORD);
     expect(first.setCookie).toEqual([]);
     const pending = /name="pending" value="([^"]+)"/.exec(first.text)?.[1] as string;
     const wrong = await call('POST', '/api/auth/second', { ...FORM, ...origin() }, form({ pending, code: '000000' }));
     expect(wrong.status).toBe(401);
-    expect(wrong.text).toContain('SECOND FACTOR');
+    expect(wrong.text).toContain('Second factor');
     expect(wrong.text).toContain('Wrong name or password.');
     await new Promise((r) => setTimeout(r, 1100));
     clock += 31_000;
@@ -1290,13 +1290,13 @@ describe('the device login of a terminal through the supervisor', () => {
     await until(() => notices().includes('is asking to log in'));
     const page = await call('GET', '/login/device', cookieHeader(cookies));
     expect(page.status).toBe(200);
-    expect(page.text).toContain('SIGN IN A TERMINAL');
+    expect(page.text).toContain('Sign in a terminal');
     expect(page.text).not.toContain(flow.user_code);
     expect(page.text).not.toMatch(/<script/i);
     expect(page.text).not.toMatch(/value="[^"]+"/);
     const details = await typeCode(cookies, flow.user_code.toLowerCase());
     expect(details.status).toBe(200);
-    expect(details.text).toContain('A TERMINAL ASKS TO SIGN IN');
+    expect(details.text).toContain('A terminal asks to sign in');
     expect(details.text).toContain('127.0.0.1');
     expect(details.text).toContain('&#60;img src=x onerror=alert(1)&#62;');
     expect(details.text).not.toContain('<img src=x');
@@ -1304,7 +1304,7 @@ describe('the device login of a terminal through the supervisor', () => {
     // nothing is approved yet
     expect(JSON.parse((await poll(flow.device_code)).text)).toEqual({ error: 'authorization_pending' });
     const done = await decide(cookies, flow.user_code, 'approve');
-    expect(done.text).toContain('APPROVED');
+    expect(done.text).toContain('Approved');
     dclock += 6000;
     const got = await poll(flow.device_code);
     const token = (JSON.parse(got.text) as { token: string }).token;
@@ -1330,7 +1330,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect((await call('POST', '/login/device', { ...FORM, ...cookieHeader(cookies) }, form({ code: flow.user_code }))).status).toBe(403);
     expect((await call('POST', '/login/device/decide', { ...FORM, ...cookieHeader(cookies), origin: 'http://evil.example' }, form({ code: flow.user_code, action: 'approve' }))).status).toBe(403);
     expect((await call('POST', '/login/device', { ...FORM, ...origin() }, form({ code: flow.user_code }))).status).toBe(303);
-    expect((await decide(cookies, flow.user_code, 'deny')).text).toContain('DENIED');
+    expect((await decide(cookies, flow.user_code, 'deny')).text).toContain('Denied');
     dclock += 6000;
     expect(JSON.parse((await poll(flow.device_code)).text)).toEqual({ error: 'access_denied' });
     // the code is spent
@@ -1501,7 +1501,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect(once.text).toContain('second look');
     expect(JSON.parse((await poll(flow.device_code, { 'x-forwarded-for': '203.0.113.5' })).text)).toEqual({ error: 'authorization_pending' });
     const twice = await decide(cookies, flow.user_code, 'approve', { again: '1' }, asBrowser);
-    expect(twice.text).toContain('APPROVED');
+    expect(twice.text).toContain('Approved');
     // a terminal on the same network has no warning
     const same = await startFlow({ 'x-forwarded-for': '198.51.100.40' });
     const quiet = await typeCode(cookies, same.user_code, {}, asBrowser);
@@ -1518,16 +1518,16 @@ describe('the device login of a terminal through the supervisor', () => {
     expect(stale.text).toContain('name="totp"');
     const wrong = await typeCode(cookies, flow.user_code, { password: 'not the password', totp: '000000' });
     expect(wrong.status).toBe(401);
-    expect(wrong.text).not.toContain('A TERMINAL ASKS');
+    expect(wrong.text).not.toContain('A terminal asks');
     dclock += 31_000;
     const right = await typeCode(cookies, flow.user_code, { password: PASSWORD, totp: totpCode(secret, Math.floor(dclock / 30000)) });
     expect(right.status, right.text).toBe(200);
-    expect(right.text).toContain('A TERMINAL ASKS TO SIGN IN');
+    expect(right.text).toContain('A terminal asks to sign in');
     expect(right.cookies['gonogo-session']).toBeDefined();
     expect(right.cookies['gonogo-session']).not.toBe(cookies['gonogo-session']);
     // the new cookie decides at once
     const done = await decide({ ...cookies, 'gonogo-session': right.cookies['gonogo-session'] as string }, flow.user_code, 'approve');
-    expect(done.text).toContain('APPROVED');
+    expect(done.text).toContain('Approved');
   });
 
   it('RSO N1: both endpoints check the Host like /login does (403), and the address given back is put together from the accepted name and port, never the raw Host', async () => {
@@ -1555,7 +1555,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect(again.cookies['gonogo-session']).not.toBe(cookies['gonogo-session']);
     expect(again.status).toBe(429);
     expect(again.text).toContain('Too many wrong codes');
-    expect(again.text).not.toContain('A TERMINAL ASKS TO SIGN IN');
+    expect(again.text).not.toContain('A terminal asks to sign in');
     // with the new cookie the tries are still the old ones
     const retry = await typeCode({ ...cookies, 'gonogo-session': again.cookies['gonogo-session'] as string }, flow.user_code);
     expect(retry.status).toBe(429);

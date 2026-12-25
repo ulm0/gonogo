@@ -1,12 +1,12 @@
-# Uplink: webhooks
+# Webhooks: a post from outside becomes a message
 
 <UplinkMock class="doc-mock" />
 
-UPLINK (Flight Rules, Automation and connections, the row Uplink webhooks) lists webhooks: addresses a service or script posts JSON to; each post reaches an agent as a message from the Director (Max Q, Redline and held mail apply). Design and limits: [`docs/uplink-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/uplink-spec.md).
+**Webhooks** (called Uplink before 0.29; an uplink is one webhook) are in [Settings](./flight-rules.md) > **Automation and connections** > **Webhooks**. Each one is an address that a service or a script posts JSON to; each post reaches an agent as a message from you. [Agents at once](../guide/the-room.md#positions-t-minus-max-q-and-custom-agents), [Auto-stop](./redline.md) and the rules for messages that wait apply. Design and limits: [`docs/uplink-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/uplink-spec.md).
 
-- **An uplink**: name (at most 60 characters), recipient (FLIGHT, following the current boss, or a console that can read mail), and a secret gonogo makes (64 hex characters). Message subject `Uplink: <name>`, body the JSON pretty-printed, cut at 20000 characters with a note. At most 20 uplinks. Kind, fixed at creation: `generic` or `github`, `linear`, `slack`, `telegram` ([Relay](./relay.md)).
-- **The secret is shown once**, at creation and rotation (stored in `uplinks.json`). Lost: ROTATE SECRET; the old one stops at once.
-- **Each row**: address `<origin of the page>/uplink/<id>` with Copy, last delivery, a Deliveries fold with the last 20 (`queued`, `held`, `undelivered`, `refused`, `answered`, with message id or reason), Enabled switch, **TEST** (sends `{"test": true, ...}`, even when off), **ROTATE SECRET**, **DELETE**, **EDIT** (name, recipient, switch).
+- **A webhook** (key **New webhook**): **Name** (at most 60 characters), **Send to** (FLIGHT, or an agent that can read messages), and a secret gonogo makes (64 hex characters). The agent reads the message with the subject `Uplink: <name>`, the page shows `Webhook: <name>`; the body is the JSON pretty-printed, cut at 20000 characters with a note. At most 20 webhooks. Kind, fixed at creation: `generic` or `github`, `linear`, `slack`, `telegram` ([Chat integrations](./relay.md)).
+- **The secret is shown once**, at creation and rotation (stored in `uplinks.json`). Lost: **Rotate secret**; the old one stops at once.
+- **Each row**: address `<origin of the page>/uplink/<id>` with **Copy**, last delivery with a key **History** ([Trigger history](./triggers.md)), a **Deliveries** fold with the last 20 (`queued`, `held`, `undelivered`, `refused`, `answered`, with message id or reason), the switch **Enabled**, **Test** (sends `{"test": true, ...}`, even when off), **Rotate secret**, **Edit** (name, recipient, switch), **Delete**.
 
 ## The endpoint
 
@@ -18,14 +18,14 @@ UPLINK (Flight Rules, Automation and connections, the row Uplink webhooks) lists
 | Status | When |
 |---|---|
 | `202` | `{"ok": true, "id": "m12", "status": "queued"}` |
-| `404` | unknown or disabled uplink |
+| `404` | unknown or disabled webhook |
 | `401` | no valid proof (not recorded, not rate-counted) |
-| `429` | over 30 deliveries a minute per uplink, with `Retry-After` |
+| `429` | over 30 deliveries a minute per webhook, with `Retry-After` |
 | `400` | body is not JSON |
 | `409` | recipient is gone, with the reason |
 | `413` | body over 256 KiB |
 
-Relay kinds authenticate as their service does and may answer `200` (ping, challenge, event not for agents); see [Relay](./relay.md).
+The kinds of [Chat integrations](./relay.md) authenticate as their service does and may answer `200` (ping, challenge, event not for agents).
 
 ```
 URL=https://hooks.example.com/uplink/u1

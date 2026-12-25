@@ -1,5 +1,7 @@
 # Spec: Recorder
 
+> On the page this is **Git** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Section 8 of `docs/backlog.md` ("Git tab"), for one agent at a time. The files are the other half
 of that section: `docs/hangar-spec.md`.
 
@@ -54,7 +56,8 @@ with the GIT tab of Hangar. Left: the branch, the author (an amber chip when the
 (its words: `staged: modified`, `not staged: deleted`, `untracked`, `conflict`) that shows its diff, and the commit form (message,
 ALL CHANGES or ONLY WHAT IS STAGED with their counts, COMMIT, which says why it cannot when it cannot). Right: the diff on an LCD
 (added lines in the LCD's text colour, removed in its warm colour, the sign stays in the text), NOT STAGED and STAGED, and the log.
-Under 900 px the columns stack. The page asks again after a commit and on REFRESH; it does not watch the folder.
+Under 900 px the columns stack. The page asks again after a commit and on REFRESH; it does not watch the folder. In a folder without git the page says so, and the key
+Ask FLIGHT to set up git opens the Brief FLIGHT dialog with that request in it; the person sends it.
 
 ## Tests
 

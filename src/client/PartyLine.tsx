@@ -48,8 +48,8 @@ function Said({ item, agents, now }: { item: ActivityItem; agents: Readonly<Reco
     <Message from={you ? 'user' : 'assistant'} aria-label={`${routeText(item, agents)}, ${whenText(item.at, now)}`}>
       <MessageStack>
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 text-xs text-muted-foreground">
-          <span className="font-mono text-[11px] leading-normal font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
-          <span className="font-mono text-[11.5px] text-muted-foreground">{whenText(item.at, now)}</span>
+          <span className="font-mono text-[12px] leading-normal font-semibold tracking-[0.04em]">{routeText(item, agents)}</span>
+          <span className="font-mono text-[12px] text-muted-foreground">{whenText(item.at, now)}</span>
           {chip.tone !== 'quiet' && (
             <Badge data-tone={chip.tone}>
               {chip.text}
@@ -101,7 +101,7 @@ function Answer({ item, agents }: { item: Pick<ActivityItem, 'id' | 'from' | 'su
 
   return (
     <form className="flex flex-col gap-1.5" onSubmit={(event) => void send(event)}>
-      <label className="legend" htmlFor={`${id}-reply`}>
+      <label className="label" htmlFor={`${id}-reply`}>
         Reply to {to}
       </label>
       <PromptInput>
@@ -164,7 +164,7 @@ function Open({ thread, agents, now }: { thread: ThreadData; agents: Readonly<Re
         <div className="flex flex-col gap-2">
           {who.length > 1 && (
             <div className="flex items-center gap-2">
-              <label className="legend" htmlFor={`${id}-to`}>
+              <label className="label" htmlFor={`${id}-to`}>
                 Send to
               </label>
               <NativeSelect id={`${id}-to`} value={to} onChange={(event) => setChosen(event.target.value)}>
@@ -222,8 +222,8 @@ export function PartyLine({ shown }: { shown(item: ActivityItem): boolean }): Re
                     className="grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-3 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[auto_96px_200px_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-4"
                   >
                     <HugeiconsIcon icon={open ? ArrowDown01Icon : ArrowRight01Icon} className="mt-0.5 size-4 text-muted-foreground" aria-hidden="true" />
-                    <span className="font-mono text-[11.5px] text-muted-foreground pt-0.5">{whenText(thread.last.at, now)}</span>
-                    <span className="font-mono text-[11px] leading-normal font-semibold tracking-[0.04em] col-start-2 truncate sm:col-start-auto sm:pt-0.5">
+                    <span className="font-mono text-[12px] text-muted-foreground pt-0.5">{whenText(thread.last.at, now)}</span>
+                    <span className="font-mono text-[12px] leading-normal font-semibold tracking-[0.04em] col-start-2 truncate sm:col-start-auto sm:pt-0.5">
                       {thread.who.map((name) => legendOf(name, agents)).join(' · ')}
                     </span>
                     <span className="col-start-2 flex min-w-0 flex-col gap-1 sm:col-start-auto">
@@ -233,7 +233,7 @@ export function PartyLine({ shown }: { shown(item: ActivityItem): boolean }): Re
                           LINK · {linkLine(link as LinkItem)}
                         </Badge>
                       )}
-                      <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:text-[11.5px] max-[699px]:leading-[1.4]">{countText(thread.items.length)}</span>
+                      <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:leading-[1.4]">{countText(thread.items.length)}</span>
                     </span>
                     {chip.tone !== 'quiet' && (
                       <Badge className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto" data-tone={chip.tone}>

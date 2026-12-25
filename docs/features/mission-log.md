@@ -1,8 +1,8 @@
-# Mission Log: shared memory
+# Shared notes: one memory for the room
 
 <MissionLogMock class="doc-mock" />
 
-MISSION LOG (top bar; LOG on a phone) is one memory shared by all agents and you; each agent keeps its own `memory.md` too. Design and limits: [`docs/mission-log-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/mission-log-spec.md).
+**Shared notes** (called Mission Log before 0.29) is one memory shared by all the agents and you; each agent keeps its [own notes](./mass-budget.md) too. Open it from **Work > Shared notes** in the top bar (in the [Simple room](./simple-room.md): **More > Shared notes**) or in [Jump to](./patch-panel.md). Design and limits: [`docs/mission-log-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/mission-log-spec.md).
 
 ## Entries and search
 
@@ -11,7 +11,7 @@ MISSION LOG (top bar; LOG on a phone) is one memory shared by all agents and you
 
 ## The page
 
-Search box with count, up to 20 results, entry beside (below on a phone). Text shows as typed, not HTML or markdown. NEW ENTRY, EDIT, DELETE (asks first). Agent writes appear live. CHART and LINKS beside ENTRIES: [Star Chart](./star-chart.md).
+Search box with count, up to 20 results, entry beside (below on a phone). Text shows as typed, not HTML or markdown. Keys: **New entry**, **Edit**, **Delete** (asks first). What an agent writes appears at once. **Graph** and **Links**, beside **Entries**, show the same notes [as a graph](./star-chart.md).
 
 ## Agent tools
 
@@ -33,6 +33,6 @@ The server stamps the author. Agents cannot edit others' entries or delete; you 
 
 - `GET /api/log?q=cache` -> `{ "total": 40, "hits": [{ "id", "title", "author", "tags", "updatedAt", "snippet" }] }`, best first, newest 20 when `q` is empty.
 - `POST /api/log` `{"title": "Cache key", "body": "...", "tags": ["build"]}` (201).
-- `POST /api/log/:id/recheck`: [Knowledge anchors](./knowledge-anchors.md), the Director's key.
+- `POST /api/log/:id/recheck`: the **Recheck** key of [Knowledge anchors](./knowledge-anchors.md); agents have no tool for it.
 - `GET /api/log/:id`, `PUT /api/log/:id` (fields to change), `DELETE /api/log/:id` (204).
 - WebSocket frame `log`: `{ "t": "log", "changed": [{ "id", "title" }], "removed": [ids] }`, no text.

@@ -61,7 +61,7 @@ The other names you meet, in the order of the sidebar.
 | **Git** | Recorder | The git of an agent's folder: changes, diff, the last 50 commits and a commit with your message ([Git](../features/recorder.md)). |
 | **Review** | Post-Flight Review | Review an agent's diff like a pull request: comments on lines, a verdict, another agent's review ([Review](../features/review.md)). |
 | **Audit log** | Black Box | The room's record of events, in a git repository only the server writes ([Audit log](../features/black-box.md)). |
-| **Working limit** | Max Q | The most Claude agents that may work at the same time. |
+| **Agents at once** | Max Q | The most agents that may work at the same time ([The room](./the-room.md#positions-t-minus-max-q-and-custom-agents)). |
 | **Hold** | | Stop one agent until you say so; its messages wait ([Hold](../features/hold.md)). |
 | **Sandbox** | Clean Room | A Docker container for one agent, with a copy of the project and nothing else of your machine ([Sandbox](../features/clean-room.md)). |
 | **Schedules** | Launch Window | Messages gonogo sends to an agent by itself, at the times you set ([Schedules](../features/launch-window.md)). |

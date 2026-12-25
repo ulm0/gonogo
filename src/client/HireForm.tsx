@@ -133,7 +133,7 @@ function PositionTile({
         <span className="tile-legend">{position.job}</span>
       </span>
       <span className="tile-sub staff-pos-sign">{position.callSign}</span>
-      {tag !== '' && <span className="tile-state staff-pos-tag">{tag}</span>}
+      {tag !== '' && <span className="tile-state">{tag}</span>}
     </button>
   );
 }
@@ -885,7 +885,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   // Claude Code, pi and opencode take rules gonogo can set: the others say so
   const rulesFold = (
     <details className="staff-fold">
-      <summary className="label">TOOL PERMISSIONS</summary>
+      <summary className="label">Tool permissions</summary>
       {takesPermissions(values.provider) ? (
         <PermissionsEditor id={`${id}-rules`} value={values.rules} onChange={(next) => change({ rules: next }, 'permissions')} error={rulesError} inheritedDeny={roomDeny} />
       ) : (
@@ -925,7 +925,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   );
   const payloadFold = payloadKind !== null && (
     <details className="staff-fold" open={foldOpen} onToggle={(event) => setFoldOpen(event.currentTarget.open)}>
-      <summary className="label">TOOLS AND SKILLS</summary>
+      <summary className="label">Tools and skills</summary>
       <div className="staff-fold-body">
         {takesCleanRoom(values.provider) && values.cleanRoom && roomDefaults !== null && (roomDefaults.mcpServers.length > 0 || roomDefaults.skills.length > 0) && <p className="hint">An agent in a sandbox gets none of the room's tools and skills: their env and headers hold keys. Only what is written below.</p>}
         {roomPayload}
@@ -985,7 +985,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   );
   const keysFold = (
     <details className="staff-fold" open={keysOpen} onToggle={(event) => setKeysOpen(event.currentTarget.open)}>
-      <summary className="label">KEYS{storedKeys.length > 0 ? ` · ${storedKeys.length} SET` : ''}</summary>
+      <summary className="label">Keys{storedKeys.length > 0 ? ` · ${storedKeys.length} set` : ''}</summary>
       <div className="staff-fold-body">
         <p className="hint" id={`${id}-keys-hint`}>
           Environment variables for this agent only, such as an API key. They are saved on the gonogo machine (keys.json, mode 0600), given only to this agent's process and never shown again: a saved key says SET. A name typed again
@@ -1079,7 +1079,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   const moreShown = moreOpen || confirming || inMore.some((f) => (f !== 'role' || !roleUp) && shown(f) !== undefined);
   const more = (children: ReactElement): ReactElement => (
     <details className="staff-fold staff-more" open={moreShown} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
-      <summary className="label">MORE SETTINGS · OPTIONAL</summary>
+      <summary className="label">More settings (optional)</summary>
       <div className="staff-fold-body">{children}</div>
     </details>
   );

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The livery key of the site, in place of the light/dark switch. The script in config.mts puts the livery on <html> before the
+// The theme key of the site, in place of the light/dark switch. The script in config.mts puts the livery on <html> before the
 // first paint; this key changes it and keeps the choice in the browser.
 import { onMounted, ref } from 'vue';
 import { BUILTIN_LIVERIES, schemeOf } from '../../src/shared/livery';
@@ -31,7 +31,7 @@ function choose(slug: string): void {
 <template>
   <label class="livery-key">
     <span class="livery-key-mark icon" data-icon="half" aria-hidden="true" />
-    <span class="visually-hidden">Livery</span>
+    <span class="visually-hidden">Theme</span>
     <select :value="look" @change="choose(($event.target as HTMLSelectElement).value)">
       <option v-for="l in BUILTIN_LIVERIES" :key="l.slug" :value="l.slug">{{ l.name }}</option>
     </select>

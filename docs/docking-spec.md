@@ -1,5 +1,7 @@
 # Spec: Docking
 
+> On the page this is **Linked servers** (a station is a server) since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): two installations connect so
 that their agents can message each other and hand off work, the equivalent of Munder Difflin's Team Network.
 

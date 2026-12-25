@@ -194,7 +194,8 @@ test('a new home: the login strip, a brief, the answer, the terminal, a limit, t
     });
 
     await test.step('a go or no-go is answered here', async () => {
-      await brief(page, 'Put it online.\n@fake permission Bash 1000\n@fake say It is online.');
+      // long enough for a "Show all" key of its own, which is not the key of the terminal
+      await brief(page, `Put it online. ${'It is for my shop. '.repeat(25)}\n@fake permission Bash 1000\n@fake say It is online.`);
       await page.getByRole('button', { name: /^GO\b/ }).click({ timeout: 30_000 });
       // the terminal goes with the question: the keyboard is on the key that opens it, not lost
       await expect(page.getByRole('button', { name: 'Open terminal', exact: true })).toBeFocused();
@@ -286,6 +287,26 @@ test('more agents: a list, one press shows one; FLIGHT stopped: Start is on the 
     await brief(page, 'Start with the menu.\n@fake say The **menu** is there.');
     await expect(page.getByRole('region', { name: 'What ANA answered' }).getByText('The menu is there.', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel('Send to')).toHaveValue('ana');
+    // the key that briefs FLIGHT does so while the box is for ana: in a dialog
+    const flightBox = page.getByRole('dialog', { name: 'Brief FLIGHT' });
+    await page.keyboard.press('Control+b');
+    await expect(flightBox.getByLabel('Send to')).toHaveValue('boss');
+    await page.keyboard.press('Escape');
+    // git for ana's folder is asked of FLIGHT too, not of ana
+    await page.getByRole('button', { name: 'Open files', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Files and git' }).getByRole('button', { name: 'Git' }).click();
+    await page.getByRole('button', { name: 'Ask FLIGHT to set up git' }).click();
+    await expect(flightBox.getByLabel('Send to')).toHaveValue('boss');
+    await expect(flightBox.getByRole('textbox')).toHaveValue(`Set up git in ${at.project}: start a repository, leave out what does not belong in it, and save what is there now as the first commit.`);
+    await page.keyboard.press('Enter');
+    await expect(flightBox.getByRole('status')).toContainText('FLIGHT', { timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await page.goBack();
+    await page.goBack();
+    await expect(page.getByLabel('Send to')).toHaveValue('ana');
+    await agents.getByRole('button', { name: /^flight,/ }).click();
+    await expect(answer(page).getByText(/^Set up git in /)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel('Send to')).toHaveValue('boss');
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Jump to…', exact: true }).click();
     await page.keyboard.press('Escape');

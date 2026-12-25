@@ -110,6 +110,14 @@ describe('the conversation', () => {
     expect(conversation([], agent(), [])).toEqual([]);
   });
 
+  it('gives a message to the brief it says it answers, also when a newer one was sent meanwhile', () => {
+    const activity = [item('m3', 'flight', 'user', 260, { inReplyTo: 'm0' }), brief(), item('m0', 'user', 'flight', 40, { updatedAt: 45 })];
+    const parts = (all: ActivityItem[]) => conversation(all, agent(), []).map((t) => [t.brief?.id ?? null, t.answers.map((a) => a.id)]);
+    expect(parts(activity)).toEqual([['m1', []], ['m0', ['m3']]]);
+    // an answer to something that is no brief here (mail of another agent) goes by its time
+    expect(parts([item('m3', 'flight', 'user', 260, { inReplyTo: 'mX' }), ...activity.slice(1)])).toEqual([['m1', ['m3']], ['m0', []]]);
+  });
+
   it('leaves out what was said with a removed agent of the same name', () => {
     expect(conversation([item('m2', 'flight', 'user', 150), brief()], agent({ createdAt: 151 }), [])).toEqual([]);
     expect(conversation([brief()], agent({ createdAt: 100 }), [])).toHaveLength(1);

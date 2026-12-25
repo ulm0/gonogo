@@ -110,7 +110,7 @@ function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby="engines-title">
       <h2 className="label" id="engines-title">
-        ENGINES
+        Engines
       </h2>
       <ul className="engine-rows">
         {view.engines.map((row) => {

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The Room editor at the top of docs/features/room-editor.md: the 12-column grid with the six blocks as cards, and the keys SAVE, CANCEL, RESET.
 import '../landing/landing.css';
-const BLOCKS = [['MISSION', '1 / 5', '1'], ['ACTIVITY', '5 / 9', '1'], ['POLL', '9 / 13', '1'], ['WORKING LIMIT', '1 / 5', '2'], ['BUDGET', '5 / 9', '2'], ['AGENTS', '1 / 13', '3']];
+const BLOCKS = [['Mission', '1 / 5', '1'], ['Activity', '5 / 9', '1'], ['Poll', '9 / 13', '1'], ['Agents at once', '1 / 5', '2'], ['Budget', '5 / 9', '2'], ['Agents', '1 / 13', '3']];
 </script>
 
 <template>
-  <div class="module lp-visual re" role="img" aria-label="Room editor: six cards on a 12 column grid, MISSION, ACTIVITY, POLL, WORKING LIMIT, BUDGET and AGENTS, with Save, Cancel and Reset to default.">
+  <div class="module lp-visual re" role="img" aria-label="Room editor: six cards on a 12 column grid, MISSION, ACTIVITY, POLL, AGENTS AT ONCE, BUDGET and AGENTS, with Save, Cancel and Reset to default.">
     <span class="label">Edit room · 12 columns</span>
     <div class="re-grid"><div v-for="b in BLOCKS" :key="b[0]" class="module re-card" :style="{ gridColumn: b[1], gridRow: b[2] }"><span class="re-title">{{ b[0] }}</span><span class="re-grip" aria-hidden="true"></span></div></div>
     <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">Save</span><span class="btn" :class="$ui.button" data-kind="quiet">Cancel</span><span class="btn" :class="$ui.button" data-kind="quiet">Reset to default</span></span>

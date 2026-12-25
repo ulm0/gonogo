@@ -4,18 +4,21 @@ import type { ReactElement, ReactNode } from 'react';
 import { parseMarkdown } from './markdown.js';
 import type { Block, Inline } from './markdown.js';
 
+/** Without the marks that turn the order of a text around: with one, a command or an address reads as another one. A link stands apart from the text before it for the same reason. */
+const shown = (text: string): string => text.replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+
 const inline = (pieces: readonly Inline[]): ReactNode[] =>
   pieces.map((piece, i) => {
-    if (typeof piece === 'string') return piece;
+    if (typeof piece === 'string') return shown(piece);
     if (piece.t === 'code')
       return (
         <code key={i} className="rounded-[4px] bg-muted px-1 py-px font-mono text-[0.92em]">
-          {piece.text}
+          {shown(piece.text)}
         </code>
       );
     if (piece.t === 'link')
       return (
-        <a key={i} href={piece.href} target="_blank" rel="noopener noreferrer" className="text-inherit underline underline-offset-2">
+        <a key={i} href={piece.href} target="_blank" rel="noopener noreferrer" className="text-inherit underline underline-offset-2 [unicode-bidi:isolate]">
           {piece.href}
         </a>
       );
@@ -27,7 +30,7 @@ function Piece({ block }: { block: Block }): ReactElement {
   if (block.t === 'code')
     return (
       <pre tabIndex={0} role="group" aria-label="Code" className="m-0 max-w-full overflow-x-auto rounded-md border border-border bg-muted px-3 py-2 font-mono text-[12.5px] leading-[1.5] whitespace-pre">
-        <code>{block.text}</code>
+        <code>{shown(block.text)}</code>
       </pre>
     );
   if (block.t === 'h') {

@@ -1,5 +1,7 @@
 # Spec: Hold and Telemetry
 
+> On the page this is **Tool calls**; Hold keeps its name since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written 2026-11-18. Two backlog items (`docs/backlog.md` sections 4 and 7): a hold key for one agent, and a timeline of
 the tool calls an agent made.
 

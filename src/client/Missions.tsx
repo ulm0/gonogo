@@ -139,7 +139,7 @@ function Ritual({ mission }: { mission: Mission }): ReactElement {
   };
   return (
     <section className="mis-ritual" aria-label={`Closing checklist of ${mission.name}`}>
-      <h3 className="label">CLOSING CHECKLIST</h3>
+      <h3 className="label">Closing checklist</h3>
       {items.length === 0 ? (
         <p className="hint">Nothing to check before this mission is called done. Add a line, or set a template in Settings for every new mission.</p>
       ) : (
@@ -195,7 +195,7 @@ function MissionCost({ mission }: { mission: Mission }): ReactElement {
   };
   return (
     <section className="mis-cost" aria-label={`Cost of ${mission.name}`}>
-      <h3 className="label">COST</h3>
+      <h3 className="label">Cost</h3>
       <p className="mis-spend" data-level={share === null ? undefined : share >= 1 ? 'over' : share >= 0.8 ? 'low' : undefined}>
         {spendText(spend) || 'Nothing spent yet. Replies are counted to the mission while an agent has one of its tasks on doing.'}
       </p>
@@ -416,7 +416,7 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
       )}
       <Ritual mission={mission} />
       <MissionCost mission={mission} />
-      <h3 className="label">TASKS</h3>
+      <h3 className="label">Tasks</h3>
       {linked.length === 0 ? (
         <p className="hint">No task serves this mission yet. Link one from its card in Tasks, or give a task this mission when you make it.</p>
       ) : (

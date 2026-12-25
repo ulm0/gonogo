@@ -77,7 +77,7 @@ for (const device of [
     await page.goto(link);
 
     await expect(page.getByRole('alert')).toContainText('CLIENT ERROR:', { timeout: 15_000 });
-    await expect(page.getByText('LOSS OF SIGNAL')).toHaveCount(0);
+    await expect(page.getByText('Loss of signal')).toHaveCount(0);
     const copy = page.getByRole('button', { name: 'Copy details' });
     await expect(copy).toBeInViewport();
     await expect(page.getByRole('button', { name: 'Retry now' })).toBeInViewport();

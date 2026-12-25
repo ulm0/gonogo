@@ -42,6 +42,13 @@ describe('whom the Brief box writes to', () => {
     ]);
   });
 
+  it('shows one name beside the box: "Brief FLIGHT" alone, "Send to" once there is a list', () => {
+    room(agent('flight'));
+    expect(box(agent('flight'))).toMatch(/<label class="brief-label"[^>]*>Brief FLIGHT<\/label>/);
+    room(agent('flight'), agent('ana'));
+    expect(box(agent('flight'))).toMatch(/<label class="sr-only"[^>]*>Brief FLIGHT<\/label><span class="brief-whom"><label for="[^"]*">Send to</);
+  });
+
   it('lets a room without FLIGHT brief the others', () => {
     room(agent('ana'));
     const html = box(null);
@@ -49,6 +56,16 @@ describe('whom the Brief box writes to', () => {
     expect(html).toContain('This room has no FLIGHT to brief.');
     room();
     expect(box(null)).not.toContain('<select');
+  });
+
+  it('is marked while it writes to FLIGHT: the key that briefs FLIGHT asks for that, and opens its dialog when the box is for another agent', () => {
+    room(agent('flight'), agent('ana'));
+    const simple = (): string => plain(renderToString(createElement(Brief, { boss: agent('flight'), label: 'What do you want built?' })));
+    expect(simple()).toMatch(/<form [^>]*data-flight="true"/);
+    store.setState((s) => ({ ...s, selected: 'ana' }));
+    expect(simple()).not.toContain('data-flight');
+    // the full room has its own list, which starts at FLIGHT
+    expect(box(agent('flight'))).toMatch(/<form [^>]*data-flight="true"/);
   });
 
   it('says how Enter works', () => {

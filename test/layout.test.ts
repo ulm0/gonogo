@@ -138,7 +138,7 @@ describe('the phone and the words', () => {
   });
 
   it('says where a block is in one phrase for the live region', () => {
-    expect(say({ id: 'maxq', x: 3, y: 1, w: 4, h: 2 })).toBe('AGENTS AT ONCE, column 4, row 2, 4 wide, 2 high');
+    expect(say({ id: 'maxq', x: 3, y: 1, w: 4, h: 2 })).toBe('Agents at once, column 4, row 2, 4 wide, 2 high');
   });
 });
 

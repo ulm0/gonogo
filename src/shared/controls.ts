@@ -27,7 +27,7 @@ export const SWITCH_CLASS = `${BOX} pointer-coarse:before:absolute pointer-coars
  * case, for what only opens or copies (Open files, Copy, Mark read); `readout` is a flat window on a value that opens its panel (the status strip).
  */
 export const BUTTON_CLASS = [
-  'inline-flex min-h-11 cursor-pointer appearance-none items-center justify-center gap-2 rounded-sm border border-b-[3px] border-border bg-secondary px-4 font-mono text-[11.5px] leading-[normal] tracking-[0.06em] text-foreground uppercase no-underline',
+  'inline-flex min-h-11 cursor-pointer appearance-none items-center justify-center gap-2 rounded-sm border border-b-[3px] border-border bg-secondary px-4 font-mono text-[12px] leading-[normal] tracking-[0.06em] text-foreground uppercase no-underline',
   'active:not-disabled:not-aria-disabled:not-data-[kind=plain]:not-data-[kind=readout]:translate-y-[2px] active:not-disabled:not-aria-disabled:border-b',
   // a kind colours a key only while it can be used: a disabled key looks the same whatever its kind (the rules below)
   'data-[kind=primary]:not-disabled:not-aria-disabled:border-foreground data-[kind=primary]:not-disabled:not-aria-disabled:bg-foreground data-[kind=primary]:not-disabled:not-aria-disabled:text-card',
@@ -44,7 +44,7 @@ export const BUTTON_CLASS = [
 
 /** A chip: a status in a few letters, mono capitals in a pill. The caller gives its tone as data-tone (lit, amber, go, nogo, quiet, ink). */
 export const CHIP_CLASS = [
-  'inline-block rounded-full border border-transparent px-2 py-[3px] font-mono text-[10.5px] font-medium tracking-[0.06em] whitespace-nowrap uppercase',
+  'inline-block rounded-full border border-transparent px-2 py-[3px] font-mono text-[12px] font-medium tracking-[0.06em] whitespace-nowrap uppercase',
   'data-[tone=lit]:border-[var(--work)] data-[tone=lit]:text-[var(--work)]',
   'data-[tone=amber]:bg-accent data-[tone=amber]:text-accent-foreground',
   'data-[tone=go]:bg-[var(--go-tint)] data-[tone=go]:text-[var(--go-ink)]',
@@ -61,7 +61,7 @@ export const CHIP_CLASS = [
 export const TOPBAR_CLASS = [
   'topbar flex min-h-16 flex-wrap items-center gap-2 px-6 pt-5 pb-0',
   'min-[700px]:max-[999px]:px-5 min-[700px]:max-[999px]:pt-4',
-  'max-[699px]:min-h-[52px] max-[699px]:gap-x-1.5 max-[699px]:gap-y-1 max-[699px]:pt-1 max-[699px]:pr-2 max-[699px]:pb-1 max-[699px]:pl-2.5 max-[699px]:[&_[data-slot=button]]:px-1.5',
+  'max-[699px]:min-h-[52px] max-[699px]:gap-1 max-[699px]:pt-1 max-[699px]:pr-2 max-[699px]:pb-1 max-[699px]:pl-2.5 max-[699px]:[&_[data-slot=button]]:px-1.5 max-[699px]:[&_[data-slot=button]]:tracking-[0.02em]',
   'min-[700px]:max-[1399px]:[&_[data-slot=button]]:px-2.5 [&_[data-slot=badge]]:ml-0.5',
 ].join(' ');
 /** The logo's heading and the logo: the picture keeps its own colours, turned on a dark livery (light and dark swap, the hues stay) so the word still reads. */
@@ -70,7 +70,7 @@ export const MARK_NAME_CLASS = 'mark-name block h-[26px] w-auto max-[699px]:h-[1
 /** The word by the logo (ROOMS): a phone has no room for it. */
 export const MARK_UNIT_CLASS = 'max-[699px]:hidden';
 /** The running version by the logo, small and mono, a link to the changelog. */
-export const TOPBAR_VERSION_CLASS = 'inline-flex flex-none items-baseline gap-1.5 font-mono text-[11px] leading-[1.4]';
+export const TOPBAR_VERSION_CLASS = 'inline-flex flex-none items-baseline gap-1.5 font-mono text-[12px] leading-[1.4]';
 export const VERSION_MARK_CLASS = 'version-mark cursor-pointer border-0 bg-transparent px-0.5 [font:inherit] text-[var(--text-2)] no-underline hover:underline focus-visible:underline';
 /** The space between the left and the right of a bar. */
 export const GROW_CLASS = 'grow';

@@ -29,12 +29,12 @@ export interface BlockSpec {
 
 /** The catalogue: a new block is one row here and one component. */
 export const CATALOGUE: Readonly<Record<BlockId, BlockSpec>> = {
-  mission: { id: 'mission', label: 'MISSION', minW: 2, minH: 2, fixed: false },
-  sequence: { id: 'sequence', label: 'ACTIVITY', minW: 3, minH: 2, fixed: false },
-  tminus: { id: 'tminus', label: 'POLL', minW: 2, minH: 2, fixed: false, feature: 'tminus' },
-  maxq: { id: 'maxq', label: 'AGENTS AT ONCE', minW: 2, minH: 2, fixed: false, feature: 'maxq' },
-  propellant: { id: 'propellant', label: 'BUDGET', minW: 2, minH: 2, fixed: false },
-  operations: { id: 'operations', label: 'AGENTS', minW: 6, minH: 3, fixed: true },
+  mission: { id: 'mission', label: 'Mission', minW: 2, minH: 2, fixed: false },
+  sequence: { id: 'sequence', label: 'Activity', minW: 3, minH: 2, fixed: false },
+  tminus: { id: 'tminus', label: 'Poll', minW: 2, minH: 2, fixed: false, feature: 'tminus' },
+  maxq: { id: 'maxq', label: 'Agents at once', minW: 2, minH: 2, fixed: false, feature: 'maxq' },
+  propellant: { id: 'propellant', label: 'Budget', minW: 2, minH: 2, fixed: false },
+  operations: { id: 'operations', label: 'Agents', minW: 6, minH: 3, fixed: true },
 };
 
 /** Today's page as a layout: the five blocks of the wall in a row, the consoles under them. */
@@ -157,7 +157,7 @@ export function restore(blocks: readonly Block[], id: BlockId): Block[] {
 /** The blocks in reading order (rows, then columns): what a phone shows, one under the other. Hidden ones are left out. */
 export const phoneOrder = (blocks: readonly Block[]): Block[] => shown(blocks).sort((a, b) => a.y - b.y || a.x - b.x);
 
-/** What the live region says of a block: `AGENTS AT ONCE, column 4, row 2, 4 wide, 2 high`. */
+/** What the live region says of a block: `Agents at once, column 4, row 2, 4 wide, 2 high`. */
 export const describe = (b: Block): string => `${CATALOGUE[b.id].label}, column ${b.x + 1}, row ${b.y + 1}, ${b.w} wide, ${b.h} high`;
 
 /* ---- the order of the desks ---- */

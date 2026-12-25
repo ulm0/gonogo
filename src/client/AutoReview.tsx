@@ -86,7 +86,7 @@ export function AutoReviewBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        AUTO-REVIEW
+        Auto-review
       </h2>
       <p className="hint">
         Reviews the pull requests of the repos you link: a branch of the same repo, by you or the authors you list, never a fork or a draft. RSO and RETRO read the diff, read-only, and write findings; nothing is posted until you click POST (or turn on auto-post). It comments under your own GitHub login and never approves or merges. Turning it on or changing what it watches asks for your password.

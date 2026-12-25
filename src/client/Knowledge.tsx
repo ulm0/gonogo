@@ -268,7 +268,7 @@ function Roots({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next: Knowledge
   const twice = repo.roots.length > 1 && repo.roots.some((r) => !r.bound);
   return (
     <section className="know-roots" aria-label={`Checkouts of ${repo.label}`}>
-      <h4 className="label">CHECKOUTS</h4>
+      <h4 className="label">Checkouts</h4>
       {twice && <p className="hint">Two checkouts claim {plain(repo.label, 80)}. Only a checkout you bound counts: a checkout can say it is any repository, so an unbound one reads and proposes nothing here.</p>}
       <ul className="know-roots-list">
         {repo.roots.map((root) => (
@@ -382,7 +382,7 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
       )}
       <Roots repo={repo} onSaved={onSaved} />
       <Candidates repo={repo} onSaved={onSaved} />
-      <h4 className="label">CLAIMS</h4>
+      <h4 className="label">Claims</h4>
       {repo.claims.length === 0 ? (
         <p className="hint">No claim yet. A claim is something true about this repository that you want checked, such as a name that must not come back.</p>
       ) : (
@@ -399,7 +399,7 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
           Add claim
         </Button>
       )}
-      <h4 className="label">PROPOSALS{counts.pending > 0 ? ` · ${counts.pending} WAITING` : ''}</h4>
+      <h4 className="label">Proposals{counts.pending > 0 ? ` · ${counts.pending} waiting` : ''}</h4>
       {proposals.length === 0 ? (
         <p className="hint">No agent has proposed a claim. A proposal does nothing until you accept it, and the agent only learns that you accepted or rejected it.</p>
       ) : (
@@ -437,7 +437,7 @@ export function KnowledgeBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        KNOWLEDGE
+        Knowledge
       </h2>
       <p className="hint">
         What you want to stay true about a repository, checked read-only against each checkout an agent works in. &ldquo;Not confirmed&rdquo; means the check did not find it on that branch: it is a prompt to look, never a verdict, and nothing is ever blocked by it. Claims are yours; an agent can only

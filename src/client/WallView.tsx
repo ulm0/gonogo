@@ -84,7 +84,7 @@ export function Mission(): ReactElement {
   return (
     <div className="wall-block wall-mission module">
       <div className="wall-head">
-        <h2 className="label">MISSION</h2>
+        <h2 className="label">Mission</h2>
         <Button type="button" className="wall-missions-key" data-kind="quiet" onClick={() => (mission?.id === undefined ? showMissions() : (selectMission(mission.id), showMissions()))}>
           Missions
         </Button>
@@ -95,7 +95,7 @@ export function Mission(): ReactElement {
           {clockText(mission === null ? 0 : now - mission.at)}
         </span>
       </div>
-      <span className="label wall-clock-label">{mission === null ? 'NO MISSION YET' : `${mission.id === undefined ? 'ELAPSED SINCE THE BRIEF' : 'ELAPSED SINCE THE START'} · ${briefedText(mission.at)}`}</span>
+      <span className="label wall-clock-label">{mission === null ? 'No mission yet' : `${mission.id === undefined ? 'Elapsed since the brief' : 'Elapsed since the start'} · ${briefedText(mission.at)}`}</span>
     </div>
   );
 }
@@ -110,7 +110,7 @@ export function Sequence(): ReactElement {
   return (
     <div className="wall-block wall-sequence module">
       <div className="wall-head">
-        <h2 className="label">ACTIVITY</h2>
+        <h2 className="label">Activity</h2>
         <span className="seq-key">
           <span className="seq-swatch" data-kind="work" aria-hidden="true" />
           working
@@ -258,19 +258,19 @@ export function MaxQ(): ReactElement {
   const set = (limit: number | null): void => run(() => api.setGovernor({ limit }));
   return (
     <div className="wall-block wall-maxq module">
-      <h2 className="label">AGENTS AT ONCE</h2>
+      <h2 className="label">Agents at once</h2>
       {/* The knob: a ring of work colour over the track, as far round as the agents working are of the limit (270 degrees is all of them). */}
       <div
         className="knob"
         role={gauge.total > 0 ? 'img' : undefined}
-        aria-label={gauge.total > 0 ? `${governor.working} of ${governor.limit} Claude agents working${gauge.over ? ', over the limit' : ''}` : undefined}
+        aria-label={gauge.total > 0 ? `${governor.working} of ${governor.limit} agents working${gauge.over ? ', over the limit' : ''}` : undefined}
         data-full={gauge.full}
         style={{ '--fill': `${gauge.total > 0 ? (gauge.filled / gauge.total) * 270 : 0}deg` } as CSSProperties}
       >
         <p className="lcd-num wall-limit">{governor.limit === null ? 'OFF' : <>{governor.working}<span>/{governor.limit}</span></>}</p>
       </div>
       <p className="wall-note wall-maxq-note">
-        {governor.limit === null ? `No limit. ${governor.working} working.` : 'Claude agents working'}
+        {governor.limit === null ? `No limit. ${governor.working} working.` : 'agents working'}
         {governor.holding > 0 && ` · holding ${governor.holding}`}
       </p>
       {error !== null && (
@@ -304,7 +304,7 @@ export function MaxQ(): ReactElement {
 export function Propellant(): ReactElement {
   return (
     <div className="wall-block wall-fuel module">
-      <h2 className="label">BUDGET</h2>
+      <h2 className="label">Budget</h2>
       <RoomFuel />
     </div>
   );

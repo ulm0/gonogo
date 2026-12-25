@@ -6,21 +6,21 @@ Every agent of a room starts with `GH_CONFIG_DIR=<the room's home>/gh`, so the *
 
 ## Use it
 
-- In a console of the room run `gh auth login`; it writes only that room's folder. Other rooms and your own shell are untouched. `gh auth status` in a console says who the room is.
-- **Override:** `GH_CONFIG_DIR` in the environment gonogo itself runs in (container `environment:`, shell) is kept for every room; a **Clearance key** `GH_CONFIG_DIR` (hire or edit form, KEYS) sets it for one agent (not a reserved name). A Clearance key `GH_TOKEN` also works for one agent: gh prefers it to any login.
+- In the terminal of an agent of the room run `gh auth login`; it writes only that room's folder. Other rooms and your own shell are untouched. `gh auth status` in that terminal says who the room is.
+- **Override:** `GH_CONFIG_DIR` in the environment gonogo itself runs in (container `environment:`, shell) is kept for every room; a **key** `GH_CONFIG_DIR` (hire or edit form, **Keys**) sets it for one agent (not a reserved name). A key `GH_TOKEN` also works for one agent: gh prefers it to any login.
 - **Share the old login:** agents used to use the machine user's `~/.config/gh`. A room now has no login until someone logs in. To keep sharing, set `GH_CONFIG_DIR=$HOME/.config/gh` in gonogo's environment. gonogo never copies a login.
-- **Docker:** the room's home is under the home volume, so the login survives restarts and updates. `docker exec -it gonogo gh auth login` logs in the container's shell, not a room: use a console of the room, or give the room's environment a token.
+- **Docker:** the room's home is under the home volume, so the login survives restarts and updates. `docker exec -it gonogo gh auth login` logs in the container's shell, not a room: use the terminal of an agent of the room, or give the room's environment a token.
 
 ## What breaks
 
-- **`git push`:** if `~/.gitconfig` has `credential.helper = !gh auth git-credential`, `gh` now looks in the room's empty folder and a push fails with a **credential error** (not "logged out") until you run `gh auth login` in a console of that room.
-- **Clean Room:** gets **no** GitHub login (the `gh` folder is not mounted, `GH_CONFIG_DIR` not passed). If it must reach GitHub, give that agent a narrow Clearance key `GH_TOKEN`.
+- **`git push`:** if `~/.gitconfig` has `credential.helper = !gh auth git-credential`, `gh` now looks in the room's empty folder and a push fails with a **credential error** (not "logged out") until you run `gh auth login` in the terminal of an agent of that room.
+- **An agent in a [sandbox](./clean-room.md):** gets **no** GitHub login (the `gh` folder is not mounted, `GH_CONFIG_DIR` not passed). If it must reach GitHub, give that agent a narrow key `GH_TOKEN`.
 
 ## Security
 
-- **This separates logins, it does not isolate them.** Agents of every room outside a Clean Room run as the same OS user, so one can read another room's `gh/hosts.yml`. A Clean Room is the only boundary.
-- `<room home>/gh` holds the token `gh` saves (or the system keyring key). An agent in `bypassPermissions` outside a Clean Room runs as you and can read it. Log in as an account whose reach you accept, per room.
+- **This separates logins, it does not isolate them.** Agents of every room outside a sandbox run as the same OS user, so one can read another room's `gh/hosts.yml`. A sandbox is the only boundary.
+- `<room home>/gh` holds the token `gh` saves (or the system keyring key). An agent in `bypassPermissions` outside a sandbox runs as you and can read it. Log in as an account whose reach you accept, per room.
 
 ## Tried
 
-Tests start agents of two rooms and check the folder, its mode, the override by key and by environment, and that a Clean Room is not given it. A real `gh auth login` against GitHub was not run.
+Tests start agents of two rooms and check the folder, its mode, the override by key and by environment, and that a sandbox is not given it. A real `gh auth login` against GitHub was not run.

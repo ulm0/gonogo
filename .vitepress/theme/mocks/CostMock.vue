@@ -5,8 +5,8 @@ import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual cm" role="img" aria-label="Propellant meter in dollars: the day window at 82 percent of a 10 dollar budget, saffron. One price row: claude-sonnet-5-5, 3 dollars in, 15 out.">
-    <span class="label">Propellant · DOLLARS</span>
+  <div class="module lp-visual cm" role="img" aria-label="Budget meter in dollars: the day window at 82 percent of a 10 dollar budget, saffron. One price row: claude-sonnet-5-5, 3 dollars in, 15 out.">
+    <span class="label">Budget · dollars</span>
     <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="quiet">Tokens</span><span class="btn" :class="$ui.button" data-kind="primary">Dollars</span></span>
     <div class="cm-row"><span class="legend">5 H</span><span class="cm-bar"><i style="width: 31%"></i></span><span class="lcd-num">$1.20 / $4.00</span></div>
     <div class="cm-row" data-hot="true"><span class="legend">DAY</span><span class="cm-bar"><i style="width: 82%"></i></span><span class="lcd-num">$8.20 / $10.00</span><span class="chip" :class="$ui.badge" data-tone="amber">80 %</span></div>

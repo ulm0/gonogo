@@ -1,5 +1,7 @@
 # Spec: Plan quota in Propellant (built)
 
+> On the page this is **Budget** (Propellant) since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Design by FIDO, 2026-11-18, task t46. Status: built (PR S, by INCO; see "As built" at the end). Sources: Claude Code docs `code.claude.com/docs/en/statusline` and `/costs`, read 2026-11-18 (both pages are long; I searched them for the quota fields and read those parts). Nothing was run.
 
 ## What exists, from the docs

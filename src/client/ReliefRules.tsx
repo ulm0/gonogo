@@ -62,7 +62,7 @@ export function ReliefRulesBlock(): ReactElement {
     }, (e: unknown) => setProblem(text(e))).finally(() => setBusy(false));
   };
   const rules = view?.rules;
-  if (view === null || rules === undefined) return <section className="module rules-block" aria-labelledby={`${id}-title`}><h2 className="label" id={`${id}-title`}>HIRE ON DEMAND</h2>{problem !== null ? <p className="error" role="alert">{problem}</p> : <p className="hint">Loading…</p>}</section>;
+  if (view === null || rules === undefined) return <section className="module rules-block" aria-labelledby={`${id}-title`}><h2 className="label" id={`${id}-title`}>Hire requests</h2>{problem !== null ? <p className="error" role="alert">{problem}</p> : <p className="hint">Loading…</p>}</section>;
   const crew = view.crew ?? [];
   const set = (patch: Partial<ReliefRules>): void => setDraft({ ...draft, ...patch });
   const num = (value: string, fallback: number): number => (Number.isFinite(Number(value)) && value.trim() !== '' ? Number(value) : fallback);
@@ -70,7 +70,7 @@ export function ReliefRulesBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        HIRE REQUESTS
+        Hire requests
       </h2>
       <label className="staff-check">
         <Switch role="switch" checked={draft.autoApprove} onChange={(event) => set({ autoApprove: event.target.checked })} />

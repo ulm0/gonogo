@@ -30,7 +30,7 @@ export function AllStopBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        ALL STOP
+        All stop
       </h2>
       <p className="hint">Holds every agent that can be held: its turn is interrupted and its messages wait, as with the Hold key. An agent at a dialog, without hooks or stopped is left as it is. ALL RESUME lets the held ones go on; an agent that tripped Auto-stop is resumed by its own key.</p>
       <div className="rules-buttons">
@@ -67,7 +67,7 @@ export function SubagentsBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        SUBAGENTS
+        Subagents
       </h2>
       {settings !== null && (
         <>
@@ -115,7 +115,7 @@ export function CoauthorBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        CO-AUTHOR LINE AND PR FOOTER
+        Co-author line and PR footer
       </h2>
       {enabled !== null && (
         <label className="staff-check">
@@ -176,7 +176,7 @@ export function StartupBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        START AGAIN AFTER A RESTART
+        Start again after a restart
       </h2>
       {settings !== null && (
         <>

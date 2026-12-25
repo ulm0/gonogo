@@ -92,7 +92,7 @@ export function plainActivityNote(note: string): string {
  * reads after the name). Help has the long form (docs/guide/glossary.md).
  */
 export const GLOSS = {
-  maxq: 'Agents at once: the most Claude agents that may work at the same time (was Max Q)',
+  maxq: 'Agents at once: the most agents that may work at the same time (was Max Q)',
   poll: 'Poll: the agents vote go or no-go before you go ahead (was T-minus)',
   propellant: 'Budget: how many tokens or dollars the room and its agents may use (was Propellant)',
   redline: 'Auto-stop: stops an agent by itself after a loop, an error storm or a budget that is used up (was Redline)',

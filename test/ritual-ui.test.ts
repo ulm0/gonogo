@@ -62,7 +62,7 @@ describe('the Mission view', () => {
 
   it('draws the checklist with a box for each line, ticked ones checked, the count, and the way to close with items open', () => {
     const html = open(mission({ ritual: [item('Tests pass'), item('Notes written', { done: true, by: 'user', at: 5 })] }));
-    expect(html).toContain('CLOSING CHECKLIST');
+    expect(html).toContain('Closing checklist');
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).toMatch(/checked=""/);
     expect(html).toContain('1 of 2 closing items left.');
@@ -119,7 +119,7 @@ describe('the rules text', () => {
 
   it('the template block says a mission copies it, and that only the Director ticks', () => {
     const html = renderToString(createElement(RitualTemplateBlock));
-    expect(html).toContain('CLOSING CHECKLIST TEMPLATE');
+    expect(html).toContain('Closing checklist template');
     expect(html).toContain('copies it');
     expect(html).toContain('never a gate');
   });
@@ -140,7 +140,7 @@ describe('the rules text', () => {
 
   it('the block draws its title, its note about the role text and the password, and nothing of the rules before they arrive', () => {
     const html = renderToString(createElement(RoomRulesBlock));
-    expect(html).toContain('ROOM RULES');
+    expect(html).toContain('Room rules');
     expect(html).toContain('password is asked again');
     expect(html).toContain('AGENTS.md');
     expect(html).toContain('Room rules, written by the Director');

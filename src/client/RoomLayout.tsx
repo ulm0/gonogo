@@ -239,7 +239,7 @@ function RoomEditor(): ReactElement {
   return (
     <section className="room-edit" aria-label="Edit the room">
       <div className="re-bar module">
-        <h2 className="label">EDIT ROOM</h2>
+        <h2 className="label">Edit room</h2>
         <p className="hint">
           Drag a block by its title, or focus it and press M to move and R to resize (arrows, Enter drops, Escape cancels). H hides it. Nothing changes until you SAVE.
         </p>
@@ -282,13 +282,13 @@ function RoomEditor(): ReactElement {
       </p>
       {tray.length > 0 && (
         <div className="re-tray module" role="group" aria-label="Hidden blocks">
-          <span className="label">HIDDEN</span>
+          <span className="label">Hidden</span>
           {tray.map((b) =>
             blockIsOff(b, off) ? (
               <span key={b.id} className="hint re-off">{`${CATALOGUE[b.id].label}: off in Features`}</span>
             ) : (
               <Button key={b.id} type="button" onClick={() => restoreBlock(b.id)}>
-                {`RESTORE ${CATALOGUE[b.id].label}`}
+                {`Restore ${CATALOGUE[b.id].label.toLowerCase()}`}
               </Button>
             ),
           )}
@@ -310,7 +310,7 @@ function RoomEditor(): ReactElement {
               <span className="re-title">{CATALOGUE[b.id].label}</span>
               <span className="hint">{`${b.w} × ${b.h}`}</span>
               {!CATALOGUE[b.id].fixed && (
-                <Button type="button" className="re-hide" data-kind="quiet" aria-label={`Hide ${CATALOGUE[b.id].label}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => hideBlock(b.id)}>
+                <Button type="button" className="re-hide" data-kind="quiet" aria-label={`Hide ${CATALOGUE[b.id].label.toLowerCase()}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => hideBlock(b.id)}>
                   Hide
                 </Button>
               )}

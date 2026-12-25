@@ -1,5 +1,7 @@
 # Spec: Party Line
 
+> On the page this is **Threads**, a switch in All messages since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Feature of the self-hosted roadmap (`docs/backlog.md` section 2, marked inferred): the
 messages of the room grouped by conversation, the equivalent of Munder Difflin's Threads panel.
 
@@ -36,8 +38,8 @@ message already carries.
   `repliers(thread)` names the agents the Director can write to (not `user`, not `name@station`): the one that spoke last
   first (when only the Director spoke, the one he wrote to last). With two or more a select offers the rest; with none (a
   thread only with another station) there is no box.
-- **The page** (`src/client/PartyLine.tsx`, `partyline.css`): view `party` of the store, `showParty`. No key of its own: the top
-  bar (nine keys at 1280 px) and the phone bar (eight keys in 390 px) are full, so the Patch Panel opens it (the line "Party Line"). A row is a button
+- **The page** (`src/client/PartyLine.tsx`, `partyline.css`): the switch Threads in All messages (`commsTab` is `threads`). It shows
+  the same messages as conversations; Jump to has the line Threads. A row is a button
   (`aria-expanded`); it opens in place. The heading takes focus on arrival, as the Downlink's does. At most 100 threads are
   drawn.
 - **Names.** "Party Line" is the shared voice circuit of the control room, one conversation on one line. It clashes with

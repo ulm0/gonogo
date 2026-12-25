@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The rule field of a Launch Window schedule at the top of docs/features/launch-window.md: type a rule (or take one of the
+// The rule field of a schedule at the top of docs/features/launch-window.md: type a rule (or take one of the
 // page's examples) and see the next three fire times, worked out by the app's own code (src/client/launch.ts) in this browser.
 import { computed, onMounted, ref } from 'vue';
 import { previewOf } from '../../../src/client/launch';
@@ -15,7 +15,7 @@ const preview = computed(() => (now.value === null ? { times: [], problem: null 
 
 <template>
   <div class="module lp-visual lw">
-    <span class="label">Launch Window · rule</span>
+    <span class="label">Schedule · rule</span>
     <div class="lw-field">
       <label for="lw-rule">Rule</label>
       <input id="lw-rule" v-model="rule" class="input lw-input" :class="$ui.input" type="text" spellcheck="false" autocomplete="off" aria-describedby="lw-hint" />

@@ -21,7 +21,7 @@ export function PushBlock(): ReactElement {
   const say = (text: string | null): void => setNote(text ?? '');
   return (
     <div className="rules-notify rules-push">
-      <h3 className="label">PUSH TO THIS DEVICE</h3>
+      <h3 className="label">Push to this device</h3>
       <p className="hint" role="status">
         {PUSH_TEXT[status]}
       </p>

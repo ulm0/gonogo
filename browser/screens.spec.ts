@@ -263,7 +263,7 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   await view(page, group, 'docking 2: a verified go in the traffic', async () => {
     await open(page, 'Messages');
     await page.getByRole('tab', { name: /All messages/ }).click({ timeout: 3000 });
-    await page.getByText('verified go', { exact: true }).first().waitFor({ timeout: 5000 });
+    await page.getByText('verified go', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: a verified go, opened', () => page.getByRole('button', { name: /Merge #12/ }).first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: share marks on a Mission Log entry', async () => {
@@ -769,8 +769,8 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     await page.locator('.topbar').waitFor({ timeout: 30_000 });
     await page.getByRole('button', { name: /hire agent/i }).first().click({ timeout: 3000 });
   });
-  await view(page, group, 'hire form: a position picked, the rest folded', () => page.getByRole('button', { name: /^FAO/ }).first().click({ timeout: 3000 }), true);
-  await view(page, group, 'hire form: more settings open', () => page.locator('summary', { hasText: 'MORE SETTINGS' }).click({ timeout: 3000 }), true);
+  await view(page, group, 'hire form: a position picked, the rest folded', () => page.getByRole('button', { name: /, FAO,/ }).first().click({ timeout: 3000 }), true);
+  await view(page, group, 'hire form: more settings open', () => page.locator('summary', { hasText: 'More settings' }).click({ timeout: 3000 }), true);
   // the Sandbox select appears with Clean Room (the labels say which flavors are not installed on this machine)
   await view(page, group, 'hire form: a Clean Room console picks its sandbox', async () => {
     await page.getByLabel('Sandbox', { exact: true }).check({ timeout: 3000 });

@@ -121,7 +121,7 @@ export function ProjectFolderBlock({ onChanged, onDone }: { onChanged?: (view: P
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        PROJECT FOLDER
+        Project folder
       </h2>
       <p className="hint">
         {oneKey

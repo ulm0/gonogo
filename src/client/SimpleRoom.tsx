@@ -78,7 +78,7 @@ function LimitForm({ close }: { close(): void }): ReactElement {
 /** Where FLIGHT builds and what the room may spend, each with the key that changes it. */
 function Facts({ boss }: { boss: AgentCell | undefined }): ReactElement | null {
   const spending = useStore((s) => spendingText(s.propellant.cost.room.budget, s.propellant.room.limits));
-  // the project folder is another one than FLIGHT runs in: it was changed and FLIGHT was not restarted
+  // the project folder can be another one than FLIGHT runs in: FLIGHT keeps its own, over a restart too, until Change moves it
   const next = useStore((s) => s.info?.cwd ?? null);
   if (boss === undefined) return null;
   const unlimited = spending === 'no limit';
@@ -101,8 +101,8 @@ function Facts({ boss }: { boss: AgentCell | undefined }): ReactElement | null {
         </Pop>
       </div>
       {next !== null && next !== boss.agent.dir && (
-        <div className="simple-fact simple-fact-text" role="status">
-          Waits for a restart of FLIGHT:{' '}
+        <div className="simple-fact simple-fact-text">
+          New agents start in{' '}
           <code className="simple-dir" title={next}>
             <bdi>{next}</bdi>
           </code>
@@ -141,7 +141,7 @@ function Agents({ cells, shown, legends, phone }: { cells: AgentCell[]; shown: s
   return (
     <section className="simple-agents" aria-label="Agents">
       <div className="lay-ops-head">
-        <h2 className="label">AGENTS</h2>
+        <h2 className="label">Agents</h2>
         <span className="grow" />
         <Button type="button" data-kind="quiet" onClick={() => openHire()}>
           + Hire agent

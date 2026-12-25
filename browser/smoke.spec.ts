@@ -135,7 +135,7 @@ test('setup, login with a second factor, styles, a room with a live link and a c
   expect(topbar.height).toBeLessThan(200);
   // rules far down the sheets: a lost `}` nests every later rule under the broken one, and these lose their selectors
   const lamp = await page.locator('.lamp').evaluate((el) => ({ display: getComputedStyle(el).display, size: getComputedStyle(el).fontSize }));
-  expect(lamp).toEqual({ display: 'flex', size: '10.5px' });
+  expect(lamp).toEqual({ display: 'flex', size: '12px' });
   expect(await page.locator('.mark-name').evaluate((el) => getComputedStyle(el).height)).toBe('26px');
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => [...document.fonts].some((face) => face.family.includes('Geist') && face.status === 'loaded'))).toBe(true);
@@ -249,13 +249,15 @@ test('setup, login with a second factor, styles, a room with a live link and a c
       await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
     };
     await open(/^Room/);
-    for (const heading of ['ROOM RULES', 'CLOSING CHECKLIST TEMPLATE']) await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toBeVisible();
+    for (const heading of ['Room rules', 'Closing checklist template']) await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toBeVisible();
     await open(/^Agents/);
-    await expect(page.getByRole('heading', { name: 'SKILLS', exact: true }), 'SKILLS').toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Skills', exact: true }), 'Skills').toBeVisible();
     await open(/^Knowledge/);
-    await expect(page.getByRole('heading', { name: 'KNOWLEDGE', exact: true }), 'KNOWLEDGE').toBeVisible();
+    // the group has the same name: the block's own heading is the label
+    const own = page.getByRole('heading', { name: 'Knowledge', exact: true }).and(page.locator('.label'));
+    await expect(own, 'Knowledge').toBeVisible();
     // the switch is on: the block says nothing about being off, and shows no error
-    const knowledge = page.locator('section', { has: page.getByRole('heading', { name: 'KNOWLEDGE', exact: true }) });
+    const knowledge = page.locator('section', { has: own });
     await expect(knowledge.getByText('Turn on Knowledge in the Features block')).toHaveCount(0);
     expect(await knowledge.getByRole('alert').allTextContents(), 'the Knowledge block shows an error').toEqual([]);
     expectClean('the settings');
@@ -392,7 +394,7 @@ test('setup, login with a second factor, styles, a room with a live link and a c
 
   // 7d. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Jump panel's Brief FLIGHT line opens the same dialog
   await test.step('ctrl+b opens the brief dialog from any screen', async () => {
-    const dialog = page.getByRole('dialog', { name: 'BRIEF FLIGHT' });
+    const dialog = page.getByRole('dialog', { name: 'Brief FLIGHT' });
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').getByRole('button', { name: 'Work', exact: true }).click();
     await page.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Tasks', exact: true }).click();

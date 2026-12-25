@@ -44,7 +44,7 @@ export function ShareMarks({ kind, id, label }: { kind: DockShare['kind']; id: s
   const order = docks.map((d) => d.id);
   return (
     <fieldset className="dk-share" disabled={busy}>
-      <legend className="legend">{label}</legend>
+      <legend className="label">{label}</legend>
       {docks.map((d) => (
         <div className="staff-check" key={d.id}>
           <Checkbox

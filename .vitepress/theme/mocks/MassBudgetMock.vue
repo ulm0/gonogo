@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Mass Budget line at the top of docs/features/mass-budget.md: a console's memory file, the soft-limit warning, and REFLECT,
+// The Memory line at the top of docs/features/mass-budget.md: an agent's memory file, the soft-limit warning, and Condense,
 // worded by the app's own rules (src/client/mass.ts). Nothing is sent: the key only plays the three states of the line.
 import { computed, ref } from 'vue';
 import { askedText, overText, resultText, sizeLine } from '../../../src/client/mass';
@@ -30,13 +30,13 @@ function reset(): void {
 </script>
 
 <template>
-  <div class="module mk" role="group" aria-label="Memory file of the console GUIDO, as the page shows it">
+  <div class="module mk" role="group" aria-label="Memory file of the agent GUIDO, as the page shows it">
     <div class="mk-row">
-      <span class="label">MASS BUDGET</span>
+      <span class="label">Memory</span>
       <span class="mk-size"><code>memory.md</code> {{ sizeLine(view) }}</span>
-      <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="reflect">Reflect</button>
+      <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="reflect">Condense</button>
     </div>
-    <p v-if="over" class="mk-over">{{ over }}. Reflect asks guido to condense it.</p>
+    <p v-if="over" class="mk-over">{{ over }}. Condense asks guido to condense it.</p>
     <p v-if="asked" class="hint">{{ asked }}</p>
     <p v-if="notice" class="hint" role="status">{{ notice }}</p>
     <div class="mk-row mk-play">

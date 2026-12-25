@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Star Chart at the top of docs/features/star-chart.md: six entries of a made-up log, put through the server's own chart
+// The Graph at the top of docs/features/star-chart.md: six entries of a made-up log, put through the server's own chart
 // (src/server/logchart.ts) and the page's own layout (src/client/chart.ts). Choosing a tag or an author lights what it is joined to.
 import { computed, ref } from 'vue';
 import { buildChart } from '../../../src/server/logchart';

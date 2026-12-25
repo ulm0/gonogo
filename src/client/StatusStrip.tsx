@@ -40,7 +40,7 @@ function useValues(): { values: Record<PanelId, string>; says: (id: PanelId) => 
     maxq: `Agents at once: ${governor.limit === null ? 'no limit' : `${governor.working} of ${governor.limit}`}`,
     propellant: `Budget: ${fuelValue(fuel, cost)}`,
   };
-  return { values, says: (id) => chipHasState(id, { poll, governor, fuel }) };
+  return { values, says: (id) => chipHasState(id, { poll, governor, fuel, cost }) };
 }
 
 /** The plain meaning of each codename on the strip, on hover and as the key's description. */
@@ -112,7 +112,7 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
   const left = useStore((s) => leftStopped(Object.values(s.agents)).length > 0);
   if (chips.length === 0 && boxes.length === 0 && dockText === null && !left) return null;
   return (
-    <section className="mx-6 mt-3 flex flex-col gap-3 max-[700px]:mx-4" aria-label="Status of the room" data-phone={phone || undefined}>
+    <section className="mx-6 mt-3 flex flex-col gap-3 max-[700px]:mx-3" aria-label="Status of the room" data-phone={phone || undefined}>
       <StoppedLine />
       {(chips.length > 0 || dockText !== null) && (
         <div className="flex flex-wrap gap-2">

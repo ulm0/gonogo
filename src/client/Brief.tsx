@@ -36,15 +36,9 @@ export type BriefSlot = 'room' | 'comms' | 'dialog';
 
 const draftKey = (slot: BriefSlot): string => `gonogo.brief-draft:${BASE}:${slot}`;
 
-/** Puts a text in a brief box that is not on screen, for the person to read and send: the box shows it when it is drawn. False when this browser keeps no storage. */
-export function writeBriefDraft(slot: BriefSlot, change: (draft: string) => string): boolean {
-  try {
-    sessionStorage.setItem(draftKey(slot), change(sessionStorage.getItem(draftKey(slot)) ?? ''));
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const BRIEF_SHOW = 'gonogo:brief-show';
+/** Asks for the box that writes to FLIGHT, from anywhere: the room's when it is on the page, else the dialog. With `change`, always the dialog, its text changed so for the person to read and send. */
+export const showBrief = (change: ((draft: string) => string) | null = null): void => void window.dispatchEvent(new CustomEvent(BRIEF_SHOW, { detail: change }));
 
 /** A text not sent yet, kept in this browser tab until it is sent, so that a reload or a look at another view does not lose it. */
 export function useBriefDraft(slot: BriefSlot): [string, (text: string) => void] {
@@ -199,8 +193,9 @@ export function Brief({ boss, onLeave, draft, slot = 'room', label }: { boss: Ag
   const note = shows ? result : { text: off, tone: 'ok' as const };
   const ended = shows && failed === null && sent !== null && live?.done === true;
   return (
-    <form className="brief" data-asks={asks || undefined} onSubmit={onSubmit}>
-      <label className="brief-label" htmlFor={`${id}-text`}>
+    <form className="brief" data-asks={asks || undefined} data-flight={to === 'boss' || undefined} onSubmit={onSubmit}>
+      {/* beside the list of agents, "Send to" is the word: the name of the box is then for a screen reader */}
+      <label className={!asks && list.length > 1 ? 'sr-only' : 'brief-label'} htmlFor={`${id}-text`}>
         {label ?? `Brief ${shown}`}
       </label>
       {list.length > 1 && (

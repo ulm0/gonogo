@@ -18,7 +18,7 @@ export function EgressBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        SANDBOX API KEY
+        Sandbox API key
       </h2>
       {on !== null && (
         <label className="staff-check">

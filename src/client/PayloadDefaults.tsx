@@ -85,7 +85,7 @@ export function PayloadDefaultsBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        TOOLS AND SKILLS DEFAULTS
+        Tools and skills defaults
       </h2>
       <p className="hint">
         MCP servers and skill folders every agent of this room gets. An agent&apos;s own Tools and skills (its Edit form) win: a server or skill of the same name replaces the room&apos;s, and the agent can switch any of them off. An agent in a sandbox gets none of these (a server&apos;s env and headers hold keys), and an engine that takes no tools and skills gets none. It applies at each agent&apos;s next start. Values are saved in plain text on this machine (mode 0600) and never shown again: to change a server, set it again under its name.
@@ -97,7 +97,7 @@ export function PayloadDefaultsBlock(): ReactElement {
       )}
       {defaults !== null && (
         <>
-          <h3 className="label">MCP SERVERS</h3>
+          <h3 className="label">MCP servers</h3>
           {defaults.mcpServers.length === 0 ? (
             <p className="hint">None. Every agent has the gonogo tools and its own.</p>
           ) : (
@@ -152,7 +152,7 @@ export function PayloadDefaultsBlock(): ReactElement {
               </p>
             )}
           </div>
-          <p className="hint">Skills (folders for Claude Code) are in the SKILLS block below.</p>
+          <p className="hint">Skills (folders for Claude Code) are in the Skills block below.</p>
         </>
       )}
     </section>

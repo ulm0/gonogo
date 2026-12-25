@@ -1,5 +1,7 @@
 # Spec: Clean Room
 
+> On the page this is **Sandbox** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): an optional sandbox per
 agent, the equivalent of Munder Difflin's Sandbox Office. A Clean Room console runs in a Docker container that holds a
 copy of the project and the console's own files, and nothing else of your machine.

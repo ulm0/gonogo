@@ -470,9 +470,9 @@ describe('T-minus', () => {
     ];
     expect(fireTargets(list).map((a) => a.name)).toEqual(['sim', 'ret-2']);
     expect(fireTargets([agent('g', 1, { position: 'guido' })])).toEqual([]);
-    expect(pollHeading(null)).toBe('POLL');
-    expect(pollHeading(poll())).toBe('POLL');
-    expect(pollHeading(poll({ subject: 'login' }))).toBe('STRESS TEST');
+    expect(pollHeading(null)).toBe('Poll');
+    expect(pollHeading(poll())).toBe('Poll');
+    expect(pollHeading(poll({ subject: 'login' }))).toBe('Stress test');
     const legends = legendsOf(seat([agent('f', 1, { position: 'fido' })]));
     expect(noteLine(poll({ subject: 'login', entries: [{ agent: 'f', vote: 'no-go', reason: 'broke', at: 1 }] }), [], legends)).toBe('login · waiting for ana · FIDO: broke');
   });

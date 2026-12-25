@@ -1,8 +1,8 @@
 # Exposing gonogo safely
 
-> **0.5.0:** `gonogo expose <provider>` prints (or writes) the config for each provider below and `gonogo expose check` proves the public address is closed: see [Expose](./features/expose.md). The page on a public name needs the login with its second factor and an https `--public-url`; a webhook-only name is `--allow-host hooks.example.com:hooks`. The recipes on this page are older and were not run.
+> **Start here:** `gonogo expose <provider>` prints (or writes) the config for each provider below and `gonogo expose check` proves the public address is closed: see [Expose](./features/expose.md). The page on a public name needs the login with its second factor and an https `--public-url`; a webhook-only name is `--allow-host hooks.example.com:hooks`. The recipes on this page are older and were not run.
 
-gonogo speaks plain HTTP, no TLS. The browser token lets its holder run agents in `bypassPermissions` mode and type into every terminal, so read [Security](./reference/security.md) first.
+gonogo speaks plain HTTP, no TLS. Your login lets its holder run agents in `bypassPermissions` mode and type into every terminal, so read [Security](./reference/security.md) first.
 
 <ProxyPathsMock class="doc-mock" />
 
@@ -10,9 +10,9 @@ gonogo speaks plain HTTP, no TLS. The browser token lets its holder run agents i
 
 ## Choose how to reach it
 
-1. **Do not expose it.** Keep the bind address `127.0.0.1` and tunnel: `ssh -L 7777:127.0.0.1:7777 you@host`, then open `http://127.0.0.1:7777/#token=...`.
+1. **Do not expose it.** Keep the bind address `127.0.0.1` and tunnel: `ssh -L 7777:127.0.0.1:7777 you@host`, then open `http://127.0.0.1:7777/` (the first time, the setup link that gonogo printed).
 2. **A private network ([Tailscale](#tailscale)).** Simplest for a phone or laptop; only your devices reach it.
-3. **A public name behind an HTTPS reverse proxy.** Only for what the internet must reach: webhooks (Uplink, Relay) and another station (Docking). Keep the page off the public name if you can.
+3. **A public name behind an HTTPS reverse proxy.** Only for what the internet must reach: webhooks and a [linked server](./features/docking.md). Keep the page off the public name if you can.
 
 Never run `--host 0.0.0.0` on a machine whose port is reachable from outside. In Docker, publish as `-p 127.0.0.1:7777:7777`.
 
@@ -20,12 +20,12 @@ Never run `--host 0.0.0.0` on a machine whose port is reachable from outside. In
 
 | Path | Who calls it | Public? |
 |---|---|---|
-| `POST /uplink/<id>` | GitHub, Slack, Linear, Telegram, monitors, scripts (Uplink, inbound Relay) | Only if you use them. Proved by that uplink's secret. |
-| `/dock/*` | A docked gonogo (Docking) | Only if you dock. Proved by a signature. |
+| `POST /uplink/<id>` | GitHub, Slack, Linear, Telegram, monitors, scripts (webhooks and chat integrations) | Only if you use them. Proved by the secret of that webhook. |
+| `/dock/*` | A linked gonogo (linked servers) | Only if you link one. Proved by a signature. |
 | `/`, `/assets/*`, `/api/*`, `/ws` | Your browser | **No.** Use a private network, or see [The page behind a proxy](#the-page-behind-a-proxy). |
-| `/hook/*`, `/mcp` | Your agents | **Never.** Agents call `127.0.0.1` (a Clean Room calls `host.docker.internal`); a proxy can answer 404. |
+| `/hook/*`, `/mcp` | Your agents | **Never.** Agents call `127.0.0.1` (an agent in a sandbox calls `host.docker.internal`); a proxy can answer 404. |
 
-Prefer a name for webhooks and docking alone: the proxy forwards `/uplink/` and `/dock/` and answers 404 for the rest. Whatever the proxy does, gonogo limits an uplink to 30 deliveries a minute, a dock to 60 calls a minute, and a body to 256 KiB.
+Prefer a name for webhooks and linked servers alone: the proxy forwards `/uplink/` and `/dock/` and answers 404 for the rest. Whatever the proxy does, gonogo limits a webhook to 30 deliveries a minute, a linked server to 60 calls a minute, and a body to 256 KiB.
 
 ## Allow the name
 
@@ -38,7 +38,7 @@ gonogo --allow-host hooks.example.com --allow-host gonogo.example.com
 
 A name that should serve **only** the webhooks is `--allow-host hooks.example.com:hooks`: gonogo itself answers `/uplink/*` and `/dock/*` there and 404 to everything else (no page, no login), so even a proxy that forwards too much opens nothing. In Docker: `-e GONOGO_ALLOWED_HOSTS=hooks.example.com:hooks`. The proxy must pass the client's `Host`: Caddy does; nginx needs `Host $http_host`.
 
-## Webhooks and docking on a public name
+## Webhooks and linked servers on a public name {#webhooks-and-docking-on-a-public-name}
 
 Caddy gets its certificate itself (the name must point at the machine; ports 80 and 443 open):
 
@@ -72,7 +72,7 @@ server {
 }
 ```
 
-Give senders `https://hooks.example.com/uplink/<id>` (the Uplink row shows the origin you opened the page on; replace it). Give the other Director `https://hooks.example.com` for Docking. Docking traffic is plain text unless that address is `https`.
+Give senders `https://hooks.example.com/uplink/<id>` (the webhook's row shows the origin you opened the page on; replace it). Give the person of the other server `https://hooks.example.com` for the link. The traffic between linked servers is plain text unless that address is `https`.
 
 ## The page behind a proxy
 
@@ -105,16 +105,18 @@ server {
 }
 ```
 
-The browser token is then the only gate on a public name, so guard the name too: a private network, a client certificate, or a proxy that signs you in with a cookie. Not HTTP basic auth: the page sends its own `Authorization: Bearer` header on every `/api` call, so the proxy would refuse them (read from the code, not tried).
+On a public name gonogo answers `503 not ready` until your login has a second factor. Anyone can still try the name, so guard it too: a private network, a client certificate, or a proxy that signs you in with a cookie. Not HTTP basic auth: the page sends its own `Authorization: Bearer` header on every `/api` call, so the proxy would refuse them (read from the code, not tried).
 
-## The token in the URL
+## The setup link and the browser token {#the-token-in-the-url}
 
-`gonogo ready: http://127.0.0.1:7777/#token=<64 hex>` puts the token after the `#`, which browsers never send to a server. The page stores it in that browser's local storage and removes it from the address bar.
+The first start prints a setup link, `http://127.0.0.1:7777/setup#token=<setup token>` ([Login](./features/login.md)). It works once, for one hour, and only on the computer itself or your local network. The token stands after the `#`: browsers never send that part to a server.
 
-- Treat the whole URL as a password (bookmarks, chat, screenshots).
-- Afterwards the token travels in the `Authorization` header of `/api` calls and the `Sec-WebSocket-Protocol` header of `/ws`. Do not log either. nginx's default log format logs neither; Caddy logs nothing unless you add `log`, and then drop request headers.
-- The line is also in gonogo's output (`docker logs`, the systemd journal, log shippers). Rebuild the URL from the file instead: `echo "https://gonogo.example.com/#token=$(cat ~/.gonogo/token)"` (Docker: `docker exec gonogo cat /state/gonogo/token`).
-- The token never expires. To change it, delete `~/.gonogo/token` and restart gonogo; the old URL stops working.
+While there is no login, a later start can print `gonogo ready: http://127.0.0.1:7777/#token=<64 hex>` instead. That is the **browser token**: whoever has that address can use gonogo. **It stops working for good when you make the login.** Until then:
+
+- Treat the whole address as a password (bookmarks, chat, screenshots).
+- The page keeps the token in that browser and removes it from the address bar. It then travels in the `Authorization` header of `/api` calls and the `Sec-WebSocket-Protocol` header of `/ws`. Do not log either. nginx's default log format logs neither; Caddy logs nothing unless you add `log`, and then drop request headers.
+- Both lines are in gonogo's output (`docker logs`, the systemd journal, log shippers).
+- The browser token never expires. To change it, delete `~/.gonogo/token` (in Docker `/state/gonogo/token`) and restart gonogo; the old address stops working. Better: make the login.
 
 ## Tailscale
 
@@ -124,14 +126,14 @@ Install [Tailscale](https://tailscale.com) on the gonogo machine and your device
 tailscale serve --bg 7777
 ```
 
-This serves `https://<machine>.<tailnet>.ts.net` with a certificate, to your devices only, forwarding to `127.0.0.1:7777`. Allow the name and open it with `#token=...`. A `forbidden host` answer means the name is not allowed yet.
+This serves `https://<machine>.<tailnet>.ts.net` with a certificate, to your devices only, forwarding to `127.0.0.1:7777`. Allow the name, and make your login first, on the machine itself. A `forbidden host` answer means the name is not allowed yet.
 
 ```
 gonogo --allow-host <machine>.<tailnet>.ts.net
 ```
 
 - Do not turn on Funnel for the page: it makes the name public.
-- Two stations can dock over a tailnet with each other's `https://...ts.net` address (each must reach the other and allow its own name). No public name needed.
+- Two servers can be linked over a tailnet with each other's `https://...ts.net` address (each must reach the other and allow its own name). No public name needed.
 - `--host 100.x.y.z` also works, but the page is then `http`, which browsers treat as not secure. Prefer `tailscale serve`.
 
 ## Checklist
@@ -140,5 +142,5 @@ gonogo --allow-host <machine>.<tailnet>.ts.net
 - Every public name in `--allow-host`; TLS ends at the proxy.
 - A public name forwards only `/uplink/` and `/dock/`, or the page is on a private network.
 - `/hook/` and `/mcp` never forwarded.
-- No shared log holds the token URL or the `Authorization` and `Sec-WebSocket-Protocol` headers.
-- Uplink, Relay and Docking secrets are plain text in the home directory (mode 0600), see [Security](./reference/security.md).
+- No shared log holds the setup link, the address with the browser token, or the `Authorization` and `Sec-WebSocket-Protocol` headers.
+- The secrets of webhooks, chat integrations and linked servers are plain text in the home directory (mode 0600), see [Security](./reference/security.md).

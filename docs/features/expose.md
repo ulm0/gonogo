@@ -22,14 +22,14 @@ Quick Tunnels (`trycloudflare.com`) are for testing only: the name changes every
 |---|---|
 | `--allow-host gonogo.example.com` | a page host. Existing `GONOGO_ALLOWED_HOSTS` entries stay page hosts; a name in both lists is a page host. Must be a bare host name (`https://x`, `x/y` refused) |
 | `--allow-host hooks.example.com:hooks` | a hooks host: serves only `/uplink/*` and `/dock/*`; 404 for the rest, no login page, page or socket. `GONOGO_HOOKS_ONLY=1` in the overlays |
-| `--public-url https://gonogo.example.com` (or `GONOGO_PUBLIC_URL`) | the address other machines reach gonogo by (its webhooks for a `name:hooks`); taken on your word, not guessed from headers. Uplink and Relay webhook addresses use it |
+| `--public-url https://gonogo.example.com` (or `GONOGO_PUBLIC_URL`) | the address other machines reach gonogo by (its webhooks for a `name:hooks`); taken on your word, not guessed from headers. the addresses of [webhooks](./uplink.md) use it |
 | `--trusted-proxy 127.0.0.1` | the proxy whose forwarded address is believed. A tunnel makes every client look like 127.0.0.1; without it one shared bucket does the work |
 | `--client-ip-header x-forwarded-for\|cf-connecting-ip` | header read **only from a trusted proxy** |
 
 - **Host matching:** lower case, no port, no brackets, one trailing dot dropped, **exact** match. An unknown Host gets `403 forbidden host` everywhere (default deny). Hooks hosts check the parsed path: `/uplink/../api`, `//api`, `%2e%2e`, `/UPLINK` do not pass.
 - **A public page host needs the login with its second factor, and an https public URL.** Without an https public URL gonogo refuses to start, with one message saying what to do. Without the account or the second factor it starts and does not answer the public name: every request there gets `503 not ready` (page, API, login, webhooks, WebSocket) until you open `http://127.0.0.1:<port>/` on the machine and set them up; then the public name works with no restart. The log says what is missing once, at start. Public or private comes from the flags and the shape of the name (RFC 1918, tailnet 100.64/10, `.local`, `.lan`, a name with no dot are private), never from where it resolves. A private name may stay plain http with the login (the page says it is not encrypted). A bind other machines can reach (outside a container) also needs the login.
 - **`/hook` and `/mcp` are 404** on every Host the front port serves (agents use their room's loopback port). The Docker socket and `GONOGO_UPDATE_HOOK` are never reachable from the internet.
-- Flight Rules -> LOGIN shows which names gonogo answers on and whether the login stands behind them.
+- [Settings](./flight-rules.md) > **Security**, block LOGIN, shows which names gonogo answers on and whether the login stands behind them.
 
 ## The client address header
 
@@ -53,7 +53,7 @@ Next to `compose.yaml` each provider has a file: `compose.tailscale.yaml` (Serve
 
 ## When gonogo refuses to start, and when it waits
 
-**Waits (starts, answers 503 on the public side):** a public page name with no account or no second factor yet; a reachable bind outside Docker with no account. gonogo logs it once, and the public name answers `503 not ready` until you open `http://127.0.0.1:<port>/` on the machine, make the account and turn on the second factor (Flight Rules, LOGIN); then it answers, with no restart.
+**Waits (starts, answers 503 on the public side):** a public page name with no account or no second factor yet; a reachable bind outside Docker with no account. gonogo logs it once, and the public name answers `503 not ready` until you open `http://127.0.0.1:<port>/` on the machine, make the account and turn on the second factor (Settings > **Security**); then it answers, with no restart.
 
 **Refuses:** a public page name without an `https` `--public-url`; a hooks-only host that is this machine; a `--public-url` that names no allowed host; a `--trusted-proxy` that is a range or a public address; an `--allow-host` entry that is not a bare host name. Private names (`zimaos`, `nas.local`, `192.168.x.x`) are never refused. Under a service manager a refusal does not crash-loop: the service stays up and does nothing, and `gonogo service status` prints the reason.
 

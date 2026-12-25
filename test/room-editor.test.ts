@@ -142,11 +142,11 @@ describe('the strips for a hidden block with something live', () => {
 
   it('says that a poll is open and how many answered, and that messages wait for a slot', () => {
     expect(liveStrips(hiddenAll, poll, { limit: 2, working: 2, holding: 3 })).toEqual([
-      { block: 'tminus', text: 'POLL: poll open, 2 of 4 answered.' },
-      { block: 'maxq', text: 'AGENTS AT ONCE: 3 messages wait for a free slot.' },
+      { block: 'tminus', text: 'Poll: poll open, 2 of 4 answered.' },
+      { block: 'maxq', text: 'Agents at once: 3 messages wait for a free slot.' },
     ]);
-    expect(liveStrips(hiddenAll, null, { ...quiet, holding: 1 })[0]?.text).toBe('AGENTS AT ONCE: 1 message waits for a free slot.');
-    expect(liveStrips(hiddenAll, { ...poll, subject: 'the login form' } as PollView, quiet)[0]?.text).toBe('POLL: stress test open, 2 of 4 answered.');
+    expect(liveStrips(hiddenAll, null, { ...quiet, holding: 1 })[0]?.text).toBe('Agents at once: 1 message waits for a free slot.');
+    expect(liveStrips(hiddenAll, { ...poll, subject: 'the login form' } as PollView, quiet)[0]?.text).toBe('Poll: stress test open, 2 of 4 answered.');
     expect(liveStrips(hiddenAll, { ...poll, status: 'hold' } as PollView, quiet)[0]?.text).toContain('hold');
   });
 
@@ -154,13 +154,13 @@ describe('the strips for a hidden block with something live', () => {
     const gauge = (used: number, limit: number | undefined): PropellantView => ({ room: { used: { '5h': 0, day: used, week: 0, month: 0 }, limits: limit === undefined ? {} : { day: limit } }, agents: {}, cost: { room: { usd: { '5h': 0, day: 0, week: 0, month: 0 }, unpriced: { '5h': 0, day: 0, week: 0, month: 0 }, budget: {} }, agents: {}, days: [], pricedSince: null } });
     const hiddenFuel = DEFAULT_BLOCKS.map((b) => (b.id === 'propellant' ? { ...b, hidden: true } : { ...b }));
     expect(liveStrips(hiddenFuel, null, quiet, gauge(79, 100))).toEqual([]);
-    expect(liveStrips(hiddenFuel, null, quiet, gauge(80, 100))).toEqual([{ block: 'propellant', text: 'BUDGET: near the limit (day).' }]);
-    expect(liveStrips(hiddenFuel, null, quiet, gauge(100, 100))[0]?.text).toBe('BUDGET: over the limit (day).');
+    expect(liveStrips(hiddenFuel, null, quiet, gauge(80, 100))).toEqual([{ block: 'propellant', text: 'Budget: near the limit (day).' }]);
+    expect(liveStrips(hiddenFuel, null, quiet, gauge(100, 100))[0]?.text).toBe('Budget: over the limit (day).');
     expect(liveStrips(hiddenFuel, null, quiet, gauge(500, undefined))).toEqual([]);
     const dollars = gauge(0, undefined);
     dollars.cost.room.usd.week = 9;
     dollars.cost.room.budget.week = 10;
-    expect(liveStrips(hiddenFuel, null, quiet, dollars)[0]?.text).toBe('BUDGET: near the budget (week).');
+    expect(liveStrips(hiddenFuel, null, quiet, dollars)[0]?.text).toBe('Budget: near the budget (week).');
     // shown, the block says it itself
     expect(liveStrips(DEFAULT_BLOCKS.map((b) => ({ ...b })), null, quiet, gauge(100, 100))).toEqual([]);
   });

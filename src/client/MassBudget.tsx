@@ -58,7 +58,7 @@ export function MassBudget({ agent, memory }: { agent: AgentView; memory: Memory
   return (
     <section className="mass" aria-label="Memory file of this agent">
       <div className="mass-row">
-        <h3 className="label" title={GLOSS.massBudget}>MEMORY</h3>
+        <h3 className="label" title={GLOSS.massBudget}>Memory</h3>
         <p className="mass-size">
           <code>memory.md</code> {view === null ? (problem === null ? 'reading…' : 'unknown') : sizeLine(view)}
         </p>

@@ -46,7 +46,7 @@ describe('the room drawn to a string', () => {
   });
 
   it('opens each chip on a panel with the name the room editor has for it', () => {
-    for (const p of PANELS) expect(p.label.toUpperCase().split(' ')).toEqual(expect.arrayContaining(CATALOGUE[p.id].label.split(' ')));
+    for (const p of PANELS) expect(p.label.toUpperCase().split(' ')).toEqual(expect.arrayContaining(CATALOGUE[p.id].label.toUpperCase().split(' ')));
   });
 
   it('counts an agent that waits for the person in the Activity chip', () => {
@@ -75,11 +75,11 @@ describe('the room drawn to a string', () => {
     expect(html()).not.toMatch(/>Simple<span[^>]*> view</);
   });
 
-  it('heads the agents AGENTS with and without a saved layout, and no block has a letter', () => {
+  it('heads the agents Agents with and without a saved layout, and no block has a letter', () => {
     for (const layout of [null, { blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })), desks: DEFAULT_DESKS }]) {
       load({ room: { rev: 1, layout } });
       const out = html();
-      expect(out).toMatch(/<h2 class="label">AGENTS<\/h2>/);
+      expect(out).toMatch(/<h2 class="label">Agents<\/h2>/);
       expect(out).not.toContain('OPERATIONS');
       expect(out).not.toMatch(/[A-F] ·/);
     }
@@ -101,7 +101,7 @@ describe('the room drawn to a string', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'tminus');
     load({ room: { rev: 1, layout: { blocks, desks: DEFAULT_DESKS } }, poll: { id: 1, status: 'open', startedAt: 1, note: '', entries: [{ agent: 'ana', vote: 'go', reason: '', at: 1 }, { agent: 'ben', vote: null, reason: '', at: null }] } });
     const out = html();
-    expect(out).toContain('POLL: poll open, 1 of 2 answered.');
+    expect(out).toContain('Poll: poll open, 1 of 2 answered.');
     expect(out).toContain('SHOW');
   });
 
@@ -109,13 +109,13 @@ describe('the room drawn to a string', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'mission');
     load({ editingRoom: true, room: { rev: 2, layout: { blocks, desks: { sort: 'manual', order: ['a:ana', 'p:flight'] } } } });
     const out = html();
-    for (const word of ['EDIT ROOM', 'SAVE', 'CANCEL', 'RESET TO DEFAULT', 'RESTORE MISSION', 'Hidden blocks']) expect(out.replace(/<!-- -->/g, '')).toContain(word);
-    expect(out).toContain('aria-label="ACTIVITY, column 4, row 1, 3 wide, 2 high"');
-    expect(out).toContain('aria-label="AGENTS, column 1, row 3, 12 wide, 6 high"');
+    for (const word of ['Edit room', 'SAVE', 'CANCEL', 'RESET TO DEFAULT', 'Restore mission', 'Hidden blocks']) expect(out.replace(/<!-- -->/g, '')).toContain(word);
+    expect(out).toContain('aria-label="Activity, column 4, row 1, 3 wide, 2 high"');
+    expect(out).toContain('aria-label="Agents, column 1, row 3, 12 wide, 6 high"');
     expect(out.match(/class="re-grip"/g)).toHaveLength(5);
     // operations cannot be hidden: it has no Hide key, the others have
-    expect(out).not.toContain('aria-label="Hide AGENTS"');
-    expect(out).toContain('aria-label="Hide AGENTS AT ONCE"');
+    expect(out).not.toContain('aria-label="Hide agents"');
+    expect(out).toContain('aria-label="Hide agents at once"');
     // the chips follow the manual order: ana before flight
     expect(out.indexOf('aria-label="ANA"')).toBeGreaterThan(-1);
     expect(out.indexOf('aria-label="ANA"')).toBeLessThan(out.indexOf('aria-label="FLIGHT"'));
@@ -142,17 +142,17 @@ describe('the room drawn to a string', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'maxq');
     load({ features: ['maxq'], editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
     const out = html().replace(/<!-- -->/g, '');
-    expect(out).toContain('AGENTS AT ONCE: off in Features');
-    expect(out).not.toContain('RESTORE AGENTS AT ONCE');
-    expect(out).not.toContain('Hide AGENTS AT ONCE');
+    expect(out).toContain('Agents at once: off in Features');
+    expect(out).not.toContain('Restore agents at once');
+    expect(out).not.toContain('Hide agents at once');
   });
 
   it('draws the editor of a layout whose POLL block is on and shown, and leaves it out when that feature goes off', () => {
     const blocks = DEFAULT_BLOCKS.map((b) => ({ ...b }));
     load({ editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
-    expect(html()).toContain('POLL, column');
+    expect(html()).toContain('Poll, column');
     load({ features: ['tminus'], editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
-    expect(html()).not.toContain('POLL, column');
+    expect(html()).not.toContain('Poll, column');
   });
 });
 
@@ -161,7 +161,7 @@ describe('the console panel drawn to a string', () => {
     load({ selected: 'ana' });
     const out = html();
     const terminal = out.indexOf('id="terminal-panel"');
-    const memory = out.search(/<summary[^>]*>MEMORY</);
+    const memory = out.search(/<summary[^>]*>Memory</);
     const answer = out.search(/<summary[^>]*>Last answer</);
     expect(terminal).toBeGreaterThan(-1);
     expect(memory).toBeGreaterThan(terminal);
@@ -172,11 +172,11 @@ describe('the console panel drawn to a string', () => {
 
   it('has no memory fold when that feature is off, and neither fold for a plain command', () => {
     load({ selected: 'ana', features: ['mass-budget'] });
-    expect(html()).not.toMatch(/<summary[^>]*>MEMORY</);
+    expect(html()).not.toMatch(/<summary[^>]*>Memory</);
     load({ selected: 'logs', agents: { logs: agent('logs', 2, { provider: 'custom', command: '["tail"]' }) }, order: ['logs'] });
     const out = html();
     expect(out).toContain('aria-label="Terminal of logs"');
-    expect(out).not.toMatch(/<summary[^>]*>(MEMORY|Last answer)</);
+    expect(out).not.toMatch(/<summary[^>]*>(Memory|Last answer)</);
   });
 
   it('says that the terminal takes the keys and how to leave it, and ties that to the terminal', () => {
