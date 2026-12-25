@@ -20,6 +20,6 @@ import '../landing/landing.css';
 .rv-l { display: block; }
 .rv-del { color: var(--lcd-warm); }
 .rv-add { color: var(--lcd-text); }
-.rv-note { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--edge); border-left: 4px solid var(--you-edge); border-radius: 4px; background: var(--well); }
+.rv-note { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--you-edge); border-radius: 4px; background: var(--well); }
 .rv-author { font-weight: 600; }
 </style>

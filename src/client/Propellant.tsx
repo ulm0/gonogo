@@ -234,7 +234,7 @@ export function BreakdownFold({ breakdown }: { breakdown: CostView['breakdown'] 
       <summary className="label">BY ENGINE AND MODEL</summary>
       <div role="group" aria-label="Window" className="fuel-windows">
         {FUEL_WINDOWS.map((w) => (
-          <Button key={w} type="button" data-kind="quiet" aria-pressed={w === window} onClick={() => setWindow(w)}>
+          <Button key={w} type="button" data-kind="quiet" aria-label={`By engine and model: ${WINDOW_WORDS[w]}`} aria-pressed={w === window} onClick={() => setWindow(w)}>
             {WINDOW_WORDS[w]}
           </Button>
         ))}

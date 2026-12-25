@@ -73,6 +73,11 @@ describe('Model lists on the page', () => {
     const html = renderToString(createElement(ModelListStatus, { provider: 'opencode', state: { state: 'loading' } }));
     expect(html).toContain('Loading the models of opencode…');
     expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain('aria-label="Refresh the models of opencode"');
+  });
+
+  it('a second refresh key of one engine on a page says which list it stands under', () => {
+    expect(renderToString(createElement(ModelListStatus, { provider: 'opencode', state: { state: 'loading' }, where: ', by position' }))).toContain('aria-label="Refresh the models of opencode, by position"');
   });
 });
 

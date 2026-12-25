@@ -5,7 +5,7 @@ import { longTextKind, longTextNote } from '../shared/longtext.js';
 import type { AgentView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { draftFromBrief } from './missionsModel.js';
-import { openNewMission } from './store.js';
+import { openNewMission, useStore } from './store.js';
 import { briefSentText } from './wording.js';
 import './loop.css';
 import { Textarea } from '@/ui/textarea.js';
@@ -27,6 +27,8 @@ function subscribePhone(notify: () => void): () => void {
 /** The box that briefs FLIGHT. Its field has the class `brief-input`, so a screen can send the keyboard there. `onLeave` runs before Make this a mission changes the page (the Brief dialog closes then). `draft` keeps the text outside the box, so the dialog's survives Esc. */
 export function Brief({ boss, onLeave, draft }: { boss: AgentView | null; onLeave?: () => void; draft?: [string, (text: string) => void] }): ReactElement {
   const id = useId();
+  // a room that never made a mission is not offered one while typing: the first comes from the Missions view
+  const useMission = useStore((s) => s.missions.length > 0 && !s.features.includes('missions'));
   const phone = useSyncExternalStore(subscribePhone, onPhone, () => false);
   const own = useState('');
   const [text, setText] = draft ?? own;
@@ -93,7 +95,7 @@ export function Brief({ boss, onLeave, draft }: { boss: AgentView | null; onLeav
       <Button type="submit" className="brief-send" data-kind="primary" aria-disabled={blocked || body === ''}>
         {busy ? 'Sending…' : 'Send'}
       </Button>
-      {body !== '' && (
+      {useMission && body !== '' && (
         <Button type="button" className="brief-mission" data-kind="quiet" onClick={() => {
             const draft = draftFromBrief(text, MISSION_NAME_MAX_CHARS);
             onLeave?.();

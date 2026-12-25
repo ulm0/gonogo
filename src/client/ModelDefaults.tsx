@@ -263,7 +263,7 @@ export function ModelDefaultsBlock(): ReactElement {
           </p>
           <PositionEngine value={positionEngine} onChange={setPositionEngine} />
           <p className="hint">
-            <ModelListStatus provider={positionEngine} state={positionModels} />
+            <ModelListStatus provider={positionEngine} state={positionModels} where=", by position" />
           </p>
           <ul className="rules-model-list">
             {POSITIONS.map((p) => (

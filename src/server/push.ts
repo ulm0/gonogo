@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { DOCS_URL } from '../shared/protocol.js';
 import { PUSH_KINDS } from '../shared/protocol.js';
 import type { HubEvent, Logger, PushDevice, PushKind, PushView } from '../shared/protocol.js';
+import { plainPrefix } from '../shared/wire-words.js';
 import { FILE_MODE } from './constants.js';
 import { isRecord } from './hooks.js';
 import { cutText, HubError } from './hub.js';
@@ -137,6 +138,7 @@ const GENERIC: Record<PushKind, { body: string; open: PushNotice['open'] }> = {
   tminus: { body: 'A go or no-go poll wants your call', open: 'room' },
   relief: { body: 'A hire request waits for your GO', open: 'room' },
   permission: { body: 'An agent needs you', open: 'room' },
+  security: { body: 'A login or account alert', open: 'downlink' },
 };
 
 /** The room a push comes from: its id (where a tap goes) and its name (said in the title when it is not main). */
@@ -155,7 +157,7 @@ export function pushNotice(room: PushRoom, ev: PushEvent, snippet: boolean): Pus
   const where = room.id === 'main' ? '' : `, ${cut(room.name, 40)}`;
   const tag = `gonogo-${room.id}-${ev.kind}${ev.from === undefined ? '' : `-${cut(ev.from, 40)}`}`;
   const title = snippet && ev.from !== undefined ? `${cut(ev.from, 40)}${where}` : `gonogo${where}`;
-  return { tag, title, body: snippet ? cut(ev.text, SNIPPET_CHARS) : base.body, open: base.open, room: room.id };
+  return { tag, title, body: snippet ? cut(plainPrefix(ev.text), SNIPPET_CHARS) : base.body, open: base.open, room: room.id };
 }
 
 /**
@@ -165,7 +167,7 @@ export function pushNotice(room: PushRoom, ev: PushEvent, snippet: boolean): Pus
  */
 export const pushKindOf = (kind: string, text = ''): PushKind | null => {
   if (kind === 'tminus') return /^(?:Stress test on [^\n]*?: )?(?:GO|HOLD):/.test(text) ? 'tminus' : null;
-  return kind === 'redline' || kind === 'relief' || kind === 'permission' ? kind : null;
+  return kind === 'redline' || kind === 'relief' || kind === 'permission' || kind === 'security' ? kind : null;
 };
 
 /** What a hub frame says that is worth a push: a message to the Director. */

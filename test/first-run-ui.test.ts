@@ -15,6 +15,7 @@ describe('the first step: no login yet', () => {
     expect(strip).toContain('anyone who has this address can use gonogo');
     expect(strip).toContain('<code>setup-token</code>');
     expect(strip).toMatch(/href="\/setup"/);
+    expect(strip).toContain('Agents ask you before they change a file or run a command, until you change that.');
   });
 
   it('shows only when the server says there is no account, and says nothing when it cannot be read', () => {
@@ -72,6 +73,11 @@ describe('the Commissioning card, as a newcomer meets it', () => {
     expect(rules).toContain('const open = asked ?? !(phone && steps[0]?.done === true);');
     expect(rules).toMatch(/aria-expanded=\{open\} onClick=\{\(\) => setAsked\(!open\)\}/);
     expect(rules).toContain('<ol className="commission-steps" hidden={!open}>');
+  });
+
+  it('says that the address of the first setup is a password only until there is a login', () => {
+    expect(rules).toContain('Until you set up a login, the address with #token= is the password of this room.');
+    expect(rules).toContain('Once a login exists that address stops working');
   });
 
   it('has the security note and the docs as keys, not as bare text', () => {

@@ -8,6 +8,7 @@
  */
 import { isHoldReason } from '../shared/protocol.js';
 import type { AgentView, DownlinkEventKind, DownlinkItem, DownlinkView, ModelDefaults, PollView, ReliefRequest, ServerFrame, ServerInfo, TabNameView } from '../shared/protocol.js';
+import { plainPrefix } from '../shared/wire-words.js';
 
 export type Link = 'connecting' | 'open' | 'reconnecting' | 'unauthorized';
 
@@ -101,5 +102,5 @@ export const kindWord = (kind: DownlinkEventKind): string => KIND_WORDS[kind] ??
 
 /** One line for an item of the inbox: who and what, never more than `max` characters. */
 export function itemLine(i: DownlinkItem, max = 120): string {
-  return i.type === 'message' ? clean(`${i.from}: ${i.subject === '' ? i.body : i.subject}`, max) : clean(`${kindWord(i.kind)}: ${i.text}`, max);
+  return i.type === 'message' ? clean(`${i.from}: ${i.subject === '' ? i.body : plainPrefix(i.subject)}`, max) : clean(`${kindWord(i.kind)}: ${plainPrefix(i.text)}`, max);
 }

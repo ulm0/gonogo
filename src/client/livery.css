@@ -37,7 +37,6 @@
 
 .liv-row[data-current='true'] {
   border-color: var(--go);
-  box-shadow: inset 3px 0 0 var(--go);
 }
 
 /* The colours of the livery, drawn with its own values: a small strip of squares with a thin line round it. */

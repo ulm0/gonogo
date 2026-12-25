@@ -132,6 +132,7 @@ import type { Missions } from './missions.js';
 import type { Review } from './review.js';
 import type { RoomLayoutStore } from './roomlayout.js';
 import type { TabNameStore } from './tabname.js';
+import type { PageModeStore } from './pagemode.js';
 import { manifestOf } from './manifest.js';
 import type { Uplinks } from './uplinks.js';
 
@@ -178,6 +179,8 @@ export interface WebOptions {
   room?: Pick<RoomLayoutStore, 'view' | 'save' | 'reset'>;
   /** Tab name; absent in tests that do not need it (the route answers 404 and the snapshot has none). It tells the browsers itself. */
   tabName?: Pick<TabNameStore, 'view' | 'set'>;
+  /** Room view, Simple or Full; absent in tests that do not need it (the route answers 404 and the snapshot has none). It tells the browsers itself. */
+  pageMode?: Pick<PageModeStore, 'view' | 'set'>;
   /** Downlink; absent in tests that do not need it (the snapshot then shows an empty inbox and the routes answer 404). It tells the browsers itself. */
   downlink?: Pick<Downlink, 'view' | 'read' | 'archive' | 'readAll'>;
   /** Mission Log; absent in tests that do not need it (the routes answer 404 and the log tools say it is not available). It tells the browsers itself. */
@@ -783,6 +786,7 @@ export function createWebServer(options: WebOptions): WebServer {
     missions: options.missions?.list() ?? [],
     ...(options.room === undefined ? {} : { room: options.room.view() }),
     ...(options.tabName === undefined ? {} : { tabName: options.tabName.view() }),
+    ...(options.pageMode === undefined ? {} : { pageMode: options.pageMode.view() }),
     downlink: options.downlink?.view() ?? { unread: 0, items: [] },
     livery: options.liveries?.view(),
     docking: options.docking?.view(),
@@ -995,6 +999,17 @@ export function createWebServer(options: WebOptions): WebServer {
           // the proxy says (and only over the local socket, which only the supervisor reaches) that a signed-in browser made this request
           else if (viaSocket.has(req) && req.headers['x-gonogo-director'] === 'web') sendJson(res, 201, hub.sendFromDirector(parsed.value, 'web'));
           else sendJson(res, 201, hub.sendFromUser(parsed.value));
+        },
+      };
+    }
+    // one message with its whole body: the state and the frames carry it cut
+    if (s.length === 3 && s[1] === 'messages') {
+      return {
+        allow: ['GET'],
+        run: (_req, res) => {
+          const record = hub.message(s[2] ?? '');
+          if (record === undefined) sendNotFound(res, 'unknown message');
+          else sendJson(res, 200, record);
         },
       };
     }
@@ -1436,6 +1451,18 @@ export function createWebServer(options: WebOptions): WebServer {
           if (req.method === 'GET') return sendJson(res, 200, tabName.view());
           const body = await jsonObject(req, res);
           if (body) sendJson(res, 200, await tabName.set(body.name));
+        },
+      };
+    }
+    if (s[1] === 'page-mode' && s.length === 2) {
+      const pageMode = options.pageMode;
+      if (!pageMode) return null;
+      return {
+        allow: ['GET', 'PUT'],
+        run: async (req, res) => {
+          if (req.method === 'GET') return sendJson(res, 200, pageMode.view());
+          const body = await jsonObject(req, res);
+          if (body) sendJson(res, 200, await pageMode.set(body.mode));
         },
       };
     }
@@ -2248,6 +2275,16 @@ export function createWebServer(options: WebOptions): WebServer {
         run: (_req, res) => {
           const name = agentName(res, s[2]);
           if (name !== null) sendJson(res, 200, { calls: options.telemetry?.calls(name) ?? [] });
+        },
+      };
+    }
+    // what the agent said last: the same text its terminal shows, so keyMayDo refuses it to a key that may not see the terminal
+    if (s.length === 4 && s[3] === 'said') {
+      return {
+        allow: ['GET'],
+        run: (_req, res) => {
+          const name = agentName(res, s[2]);
+          if (name !== null) sendJson(res, 200, { said: hub.lastSaid(name) });
         },
       };
     }

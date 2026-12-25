@@ -79,7 +79,7 @@
 
 .rc-file[aria-pressed='true'] {
   border-color: var(--work);
-  box-shadow: inset 3px 0 0 var(--work);
+  box-shadow: 0 0 0 1px var(--work);
 }
 
 .rc-path {

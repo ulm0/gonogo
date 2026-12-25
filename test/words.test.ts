@@ -43,8 +43,8 @@ const OLD = [
 
 /** Lines that hold an old name on purpose. */
 const ALLOWED: ReadonlyArray<readonly [file: string, text: RegExp]> = [
-  // the page's words for the names on the wire, and "(was X)" for whoever learned the old one
-  ['src/client/wording.ts', /^\s*\['[^']+', '[^']+'\],$|\(was [A-Z][^)]*\)/],
+  // "(was X)" for whoever learned the old word
+  ['src/client/wording.ts', /\(was [A-Z][^)]*\)/],
   // what a message says to the agent that reads it
   ['src/client/LaunchWindow.tsx', /The agent reads “Launch Window:”/],
   ['src/client/UplinkPanel.tsx', /The agent reads “Uplink:”/],

@@ -1,20 +1,24 @@
-import { useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
+import { ArrowDown01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import type { ActivityItem, AgentView, ReceivedApproval } from '../shared/protocol.js';
 import * as api from './api.js';
 import { longTextKind, longTextNote } from '../shared/longtext.js';
 import { Brief, enterSends } from './Brief.js';
-import { approvalText, chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, subjectOf, ofAgent, trafficOf } from './loop.js';
+import { approvalText, chipOf, FILTERS, filterCounts, filterItems, legendOf, matches, noteOf, replyRequest, routeText, subjectOf, ofAgent, trafficOf } from './loop.js';
 import type { FilterId } from './loop.js';
 import { useStore } from './store.js';
 import { briefSentText } from './wording.js';
 import { COMMS_NAMES } from './inbox.js';
-import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import { Textarea } from '@/ui/textarea.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Button } from '@/ui/button.js';
 import { Badge } from '@/ui/badge.js';
+
+// Threads is the shadcn pilot: its libraries (Radix, Nexus UI, motion) load with it, not with the first screen
+const PartyLine = lazy(() => import('./PartyLine.js').then((m) => ({ default: m.PartyLine })));
 
 /** The loop draws at most this many rows; the store keeps more. */
 const MAX_ROWS = 100;
@@ -130,8 +134,8 @@ function Row({
   const toYou = item.to === 'user';
   const sender = item.from !== 'user' && Object.hasOwn(agents, item.from) ? item.from : null;
   return (
-    <li className="[&+&]:border-t [&+&]:border-border max-[699px]:data-[to-you]:-mx-3 max-[699px]:data-[to-you]:bg-secondary max-[699px]:data-[to-you]:px-3 max-[699px]:data-[to-you]:shadow-[inset_3px_0_0_var(--work)]" data-to-you={toYou ? '' : undefined} data-status={item.status}>
-      <button type="button" className="loop-row-btn grid w-full cursor-pointer appearance-none grid-cols-[56px_210px_minmax(0,1fr)_150px] [grid-template-areas:'time_route_text_chip'] items-start gap-[18px] rounded-none border-0 bg-transparent px-0 py-3 [font:inherit] text-left text-inherit hover:bg-[color-mix(in_srgb,var(--well)_60%,transparent)] max-[699px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[699px]:[grid-template-areas:'route_chip_time'_'text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2 max-[699px]:gap-y-1 max-[699px]:py-[11px]" aria-expanded={open} onClick={onToggle}>
+    <li className="[&+&]:border-t [&+&]:border-border max-[699px]:data-[to-you]:-mx-3 max-[699px]:data-[to-you]:bg-secondary max-[699px]:data-[to-you]:px-3" data-to-you={toYou ? '' : undefined} data-status={item.status}>
+      <button type="button" className="loop-row-btn grid w-full cursor-pointer appearance-none grid-cols-[56px_210px_minmax(0,1fr)_150px_16px] [grid-template-areas:'time_route_text_chip_chev'] items-start gap-[18px] rounded-none border-0 bg-transparent px-0 py-3 [font:inherit] text-left text-inherit hover:bg-[color-mix(in_srgb,var(--well)_60%,transparent)] max-[699px]:grid-cols-[minmax(0,1fr)_auto_auto_16px] max-[699px]:[grid-template-areas:'route_chip_time_chev'_'text_text_text_text'] max-[699px]:items-center max-[699px]:gap-x-2 max-[699px]:gap-y-1 max-[699px]:py-[11px]" aria-expanded={open} onClick={onToggle}>
         <span className="[grid-area:time] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{clockOf(item.at)}</span>
         <span className="[grid-area:route] font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em] max-[699px]:text-[10.5px]">{routeText(item, agents)}</span>
         <span className="[grid-area:text] flex min-w-0 flex-col gap-[3px]">
@@ -142,9 +146,10 @@ function Row({
         <Badge className="[grid-area:chip] justify-self-end max-[699px]:justify-self-auto" data-tone={chip.tone}>
           {chip.text}
         </Badge>
+        <HugeiconsIcon icon={open ? ArrowDown01Icon : ArrowRight01Icon} className="[grid-area:chev] mt-0.5 size-4 text-muted-foreground max-[699px]:mt-0" aria-hidden="true" />
       </button>
       {open && (
-        <div className="mt-0 mr-[168px] mb-3 ml-[292px] flex flex-col items-start gap-3 rounded-lg border border-border bg-secondary px-3.5 py-3 max-[699px]:m-0 max-[699px]:mb-3">
+        <div className="mt-0 mr-[202px] mb-3 ml-[292px] flex flex-col items-start gap-3 rounded-lg border border-border bg-secondary px-3.5 py-3 max-[699px]:m-0 max-[699px]:mb-3">
           {item.approval !== undefined && <p className="hint [overflow-wrap:anywhere]">{approvalText(item.approval)}</p>}
           <p className="self-stretch text-[13.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">
             {item.body}
@@ -167,24 +172,27 @@ function Row({
   );
 }
 
-/** The full comm loop: every message in the room, newest first, with the brief box at its foot. */
+/** The All messages tab of Messages: every message in the room, newest first or as threads, with the brief box at its foot. */
 export function Loop({
   items,
   agents,
   boss,
   onSelect,
-  onClose,
   agent = null,
   onAgent,
+  threads = false,
+  onThreads,
 }: {
   items: readonly ActivityItem[];
   agents: Readonly<Record<string, AgentView>>;
   boss: AgentView | null;
   onSelect(name: string): void;
-  onClose(): void;
   /** The agent the list is filtered to, or null for everyone; with `onAgent` the head shows the picker. */
   agent?: string | null;
   onAgent?(name: string | null): void;
+  /** The same messages as conversations; with `onThreads` the head shows the toggle. */
+  threads?: boolean;
+  onThreads?(on: boolean): void;
 }): ReactElement {
   const [filter, setFilter] = useState<FilterId>('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -193,11 +201,8 @@ export function Loop({
   const rows = useMemo(() => filterItems(mine, filter).slice(0, MAX_ROWS), [mine, filter]);
 
   return (
-    <section className="loop" aria-labelledby="loop-title">
-      <header className="loop-head">
-        <h1 id="loop-title" className="disp loop-title">
-          {COMMS_NAMES.traffic}
-        </h1>
+    <div className="loop">
+      <div className="loop-head">
         <div className="flex flex-wrap gap-1.5 max-[699px]:order-3 max-[699px]:basis-full max-[699px]:gap-[5px]" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
             <Button
@@ -226,33 +231,33 @@ export function Loop({
             </NativeSelect>
           </label>
         )}
-        <BackToRoom onClick={onClose} />
-      </header>
-      <div className="loop-scroll module">
-        {rows.length === 0 ? (
-          <p className="loop-empty">{mine.length === 0 ? 'No messages yet.' : 'Nothing in this filter.'}</p>
-        ) : (
-          <ol className="m-0 min-w-[720px] list-none p-0 max-[699px]:min-w-0">
-            {rows.map((item) => (
-              <Row
-                key={item.id}
-                item={item}
-                agents={agents}
-                open={openId === item.id}
-                onToggle={() => setOpenId(openId === item.id ? null : item.id)}
-                onSelect={(name) => {
-                  onSelect(name);
-                  onClose();
-                }}
-              />
-            ))}
-          </ol>
+        {onThreads !== undefined && (
+          <Button type="button" data-kind={threads ? 'primary' : 'quiet'} aria-pressed={threads} onClick={() => onThreads(!threads)}>
+            {COMMS_NAMES.threads}
+          </Button>
         )}
       </div>
+      {threads ? (
+        <Suspense fallback={<p className="hint">Loading the threads…</p>}>
+          <PartyLine shown={(item) => matches(item, filter, agent)} />
+        </Suspense>
+      ) : (
+        <div className="loop-scroll module">
+          {rows.length === 0 ? (
+            <p className="loop-empty">{mine.length === 0 ? 'No messages yet.' : 'Nothing in this filter.'}</p>
+          ) : (
+            <ol className="m-0 min-w-[720px] list-none p-0 max-[699px]:min-w-0">
+              {rows.map((item) => (
+                <Row key={item.id} item={item} agents={agents} open={openId === item.id} onToggle={() => setOpenId(openId === item.id ? null : item.id)} onSelect={onSelect} />
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
       <div className="loop-foot module">
         <Brief boss={boss} />
       </div>
-    </section>
+    </div>
   );
 }
 

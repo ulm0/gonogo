@@ -127,6 +127,20 @@ describe('downlink: the items', () => {
     expect(emitted).toHaveLength(2);
   });
 
+  it('posts an event as read: it is in the list, it is not counted, and that is so after a reload', async () => {
+    const d = make();
+    await d.load();
+    d.post('security', 'your account was created', true);
+    d.post('security', 'the password was changed');
+    await d.close();
+    const again = make();
+    await again.load();
+    for (const view of [d.view(), again.view()]) {
+      expect(view.unread).toBe(1);
+      expect(view.items.map((i) => [i.id, i.read, i.archived])).toEqual([['e2', false, false], ['e1', true, false]]);
+    }
+  });
+
   it('cuts the text of an event, and keeps the newest DOWNLINK_EVENTS_MAX with their flags dropped as they go', async () => {
     const d = make();
     await d.load();

@@ -113,13 +113,14 @@ function send(thread: (typeof threads.value)[number]): void {
   display: grid;
   gap: 2px;
   margin: 0;
-  padding-left: 10px;
-  border-left: 3px solid var(--edge);
+  padding: 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
   font-size: 13.5px;
 }
 
 .mk-msg[data-from-you] {
-  border-left-color: var(--work);
+  border-color: var(--work);
 }
 
 .mk-reply {

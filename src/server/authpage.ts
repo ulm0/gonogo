@@ -38,6 +38,8 @@ export interface AuthPageInput {
   stylesheet: string | null;
   /** What went wrong, in words the Director can act on; never the reason a login failed beyond "wrong name or password". */
   message?: string;
+  /** The login page: why the person is here, when nothing went wrong. */
+  note?: string;
   user?: string;
   /** The device-login pages: whether the session must confirm its password (and a code) first, and what the terminal said about itself. */
   stepUp?: { code: boolean };
@@ -108,6 +110,7 @@ export function authPage(input: AuthPageInput): string {
     return (
       `${head}<form class="module lg-form" method="post" action="/api/auth/setup" autocomplete="on"><h2 class="label">SET UP THE LOGIN</h2>` +
       `<p>One account, for you. <strong>A logged-in session can run anything on this machine</strong>: it can type into every agent's terminal. Use a long password and keep this page off the internet unless you need it there.</p>` +
+      `<p class="hint">Agents ask you before they change a file or run a command, until you change that.</p>` +
       `<label><span class="label">SETUP TOKEN</span><input class="${INPUT_CLASS}" data-slot="input" name="token" type="password" autocomplete="off" required spellcheck="false" aria-describedby="t"></label>` +
       `<p id="t" class="hint">It is in the file <code>setup-token</code> in gonogo's home folder (valid for one hour, used once), or the old browser token of this install.</p>` +
       `<label><span class="label">NAME</span><input class="${INPUT_CLASS}" data-slot="input" name="user" value="${esc(input.user ?? 'director')}" autocomplete="username" required maxlength="64"></label>` +
@@ -116,7 +119,7 @@ export function authPage(input: AuthPageInput): string {
     );
   }
   return (
-    `${head}<form class="module lg-form" method="post" action="/api/auth/login" autocomplete="on"><h2 class="label">LOG IN</h2>` +
+    `${head}<form class="module lg-form" method="post" action="/api/auth/login" autocomplete="on"><h2 class="label">LOG IN</h2>${input.note === undefined ? '' : `<p class="hint lg-warn" role="status">${esc(input.note)}</p>`}` +
     `<label><span class="label">NAME</span><input class="${INPUT_CLASS}" data-slot="input" name="user" value="${esc(input.user ?? 'director')}" autocomplete="username" required maxlength="64"></label>` +
     `<label><span class="label">PASSWORD</span><input class="${INPUT_CLASS}" data-slot="input" name="password" type="password" autocomplete="current-password" required maxlength="256" autofocus></label>` +
     `${error}${plain}<button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">LOG IN</button>${input.passkey === true ? `<button class="${BUTTON_CLASS}" data-slot="button" type="button" id="pk" hidden>LOG IN WITH A PASSKEY</button><p id="pkmsg" class="error lg-warn" role="alert" hidden></p>` : ''}</form>${input.passkey === true ? '<script src="/login/passkey.js" defer></script>' : ''}${tail}`

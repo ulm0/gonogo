@@ -76,20 +76,26 @@ function Control({
   label,
   hint,
   error,
+  required,
   children,
 }: {
   id: string;
   label: string;
   hint?: ReactNode;
   error?: string;
+  required?: boolean;
   children: ReactNode;
 }): ReactElement {
   return (
     <div className="field" data-invalid={error !== undefined ? '' : undefined}>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        {/* the control's own `required` says it to a screen reader */}
+        {required === true && <span aria-hidden="true"> · required</span>}
+      </label>
       {children}
       {error !== undefined && (
-        <p className="error" id={`${id}-error`}>
+        <p className="error" id={`${id}-error`} role="alert">
           {error}
         </p>
       )}
@@ -106,33 +112,26 @@ function PositionTile({
   position,
   picked,
   seated,
-  n,
   onPick,
 }: {
   position: Position;
   picked: boolean;
   seated: boolean;
-  n: number;
   onPick(id: string): void;
 }): ReactElement {
-  const boss = position.id === BOSS_POSITION;
-  const tag = positionTag(position, picked, seated);
+  const tag = positionTag(picked, seated);
   return (
     <button
       type="button"
       className="tile staff-pos"
-      data-kind={boss ? 'stopped' : picked ? 'working' : seated ? undefined : 'open'}
-      aria-pressed={boss ? undefined : picked}
+      data-kind={picked ? 'working' : seated ? undefined : 'open'}
+      aria-pressed={picked}
       aria-label={`${position.callSign}, ${position.title}, ${tag.toLowerCase()}`}
-      disabled={boss}
       onClick={() => onPick(position.id)}
     >
       <span className="staff-tile-head">
         <span className="led" data-on={picked ? 'true' : undefined} aria-hidden="true" />
         <span className="tile-legend">{position.callSign}</span>
-        <span className="staff-tile-num" aria-hidden="true">
-          {String(n).padStart(2, '0')}
-        </span>
       </span>
       <span className="tile-sub staff-pos-short">
         {positionShort(position.summary)}
@@ -259,6 +258,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   const [keysOpen, setKeysOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(() => form.mode === 'edit' && differsFromDefault(values, Object.keys(current?.keys ?? {}).length));
   const [checks, setChecks] = useState<EngineCheck[]>([]);
+  const [allEngines, setAllEngines] = useState(false);
   const roomModels = useModelDefaults();
   const engineModels = useEngineModels(values.provider);
   // the room's keys, for the warning on an opencode model whose provider needs one (asked once, when the engine is opencode)
@@ -288,6 +288,7 @@ function Staff({ form }: { form: Target }): ReactElement {
     setValues((v) => withRoomDefaults(v, roomModels));
   }, [roomModels, form.mode]);
   const formRef = useRef<HTMLFormElement | null>(null);
+  const engineSelect = useRef<HTMLSelectElement | null>(null);
   const bypassTile = useRef<HTMLButtonElement | null>(null);
   const confirmBox = useRef<HTMLInputElement | null>(null);
 
@@ -481,6 +482,8 @@ function Staff({ form }: { form: Target }): ReactElement {
   const modelError = shown('model');
   const keysError = shown('keys');
   const modelHints = providerInfo(values.provider).model === null ? null : modelNames(values.provider, engineModels);
+  // a name that cannot be used is not shown as a branch
+  const hintName = problems.name === undefined ? values.name : 'name';
   const storedKeys = Object.keys(original?.keys ?? {}).sort();
   const startsWith = startModel({ model: values.model.trim() || null, provider: values.provider, position: values.position === '' ? null : values.position }, roomModels)?.name ?? '';
   const keyNames = [...storedKeys.filter((n) => !values.keysRemoved.includes(n)), ...values.keys.map((row) => row.name.trim()).filter((n) => n !== ''), ...(roomKeys ?? []).filter((k) => !values.cleanRoom || k.cleanRoom).map((k) => k.name)];
@@ -499,10 +502,12 @@ function Staff({ form }: { form: Target }): ReactElement {
       label="Name"
       hint={nameLocked ? 'Stop the agent to rename it.' : 'A short name. You and the other agents reach this agent by it: lowercase letters, digits and hyphens.'}
       error={nameError}
+      required={!nameLocked}
     >
       <Input
         id={`${id}-name`}
         type="text"
+        required={!nameLocked}
         value={values.name}
         readOnly={nameLocked}
         autoComplete="off"
@@ -530,10 +535,12 @@ function Staff({ form }: { form: Target }): ReactElement {
         )
       }
       error={dirError}
+      required
     >
       <Input
         id={`${id}-dir`}
         type="text"
+        required
         value={values.dir}
         autoComplete="off"
         autoCapitalize="none"
@@ -551,10 +558,12 @@ function Staff({ form }: { form: Target }): ReactElement {
       label="Command"
       hint={'Words split on spaces, or a JSON array when an argument has spaces. No shell: pipes and quotes need the array form, for example ["sh","-c","make watch"].'}
       error={commandError}
+      required
     >
       <Input
         id={`${id}-command`}
         type="text"
+        required
         value={values.command}
         placeholder={'htop   or   ["node","server.js"]'}
         autoComplete="off"
@@ -567,24 +576,43 @@ function Staff({ form }: { form: Target }): ReactElement {
       />
     </Control>
   );
+  // what the server saw at its start, and what is there now
+  const here = [...(info?.installed ?? []), ...checks.filter((c) => c.path !== null).map((c) => c.provider)];
+  const engines = engineOptions(here);
+  const listed = allEngines ? engines : engineOptions(here, values.provider);
   const engineField = !custom && (
     <>
       <Control id={`${id}-engine`} label="Engine" hint={engineHint(values.provider)}>
         <NativeSelect
+          ref={engineSelect}
           id={`${id}-engine`}
           className="staff-engine"
           value={values.provider}
           aria-describedby={`${id}-engine-hint ${id}-engine-note`}
           onChange={(event) => pick((v) => (editing ? chooseEngineAgain(v, event.target.value as Provider, opened) : chooseEngine(v, event.target.value as Provider)))}
         >
-          {engineOptions(info?.installed ?? []).map((option) => (
+          {listed.map((option) => (
             <option key={option.provider} value={option.provider}>
               {option.text}
             </option>
           ))}
         </NativeSelect>
       </Control>
-      <EngineNoteView key={values.provider} id={`${id}-engine-note`} note={engineNote(values.provider, info?.installed ?? [], checks.find((c) => c.provider === values.provider))} />
+      {listed.length < engines.length && (
+        <Button
+          type="button"
+          data-kind="plain"
+          className="staff-engines-more"
+          onClick={() => {
+            setAllEngines(true);
+            // the key goes away: the keyboard moves to the list it opened
+            engineSelect.current?.focus();
+          }}
+        >
+          Other engines…
+        </Button>
+      )}
+      <EngineNoteView key={values.provider} id={`${id}-engine-note`} note={engineNote(values.provider, here, checks.find((c) => c.provider === values.provider))} />
     </>
   );
   const modelField = modelHints !== null && (
@@ -653,9 +681,11 @@ function Staff({ form }: { form: Target }): ReactElement {
       label="Role"
       hint={`${position !== null && !editing ? `The default for ${position.callSign}. Yours to rewrite. ` : ''}${roleLength} / ${ROLE_MAX_CHARS}`}
       error={roleError}
+      required
     >
       <Textarea variant="field"
         id={`${id}-role`}
+        required
         className="staff-role"
         value={values.role}
         aria-invalid={roleError !== undefined}
@@ -707,6 +737,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         <Checkbox
           id={`${id}-ok`}
           ref={confirmBox}
+          required
           checked={values.confirm}
           aria-invalid={confirmError !== undefined}
           aria-describedby={confirmError !== undefined ? `${id}-ok-error` : undefined}
@@ -716,7 +747,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-ok`}>I understand. Let it run without asking.</label>
       </div>
       {confirmError !== undefined && (
-        <p className="error" id={`${id}-ok-error`}>
+        <p className="error" id={`${id}-ok-error`} role="alert">
           {confirmError}
         </p>
       )}
@@ -754,7 +785,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-clean`}>Sandbox</label>
       </div>
       {cleanError !== undefined && (
-        <p className="error" id={`${id}-clean-error`}>
+        <p className="error" id={`${id}-clean-error`} role="alert">
           {cleanError}
         </p>
       )}
@@ -769,7 +800,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         </div>
       )}
       <p className="hint" id={`${id}-clean-hint`}>
-        Runs in a Docker container that holds only a copy of the project (a git worktree on the branch gonogo/{values.name === '' ? 'name' : values.name}) and this agent's own files. Docker must be running and the folder must be inside a git repository. To
+        Runs in a Docker container that holds only a copy of the project (a git worktree on the branch gonogo/{hintName}) and this agent's own files. Docker must be running and the folder must be inside a git repository. To
         take the work back, commit in the worktree and merge the branch. Use it for an agent you do not trust: one outside a sandbox runs as you and can type as you.
       </p>
       {sandboxSelect}
@@ -789,12 +820,12 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-worktree`}>Own git worktree</label>
       </div>
       {worktreeError !== undefined && (
-        <p className="error" id={`${id}-worktree-error`}>
+        <p className="error" id={`${id}-worktree-error`} role="alert">
           {worktreeError}
         </p>
       )}
       <p className="hint" id={`${id}-worktree-hint`}>
-        Starts in its own copy of the project on the branch gonogo/{values.name === '' ? 'name' : values.name}, so it does not step on other agents. The folder must be inside a git repository. Commit in the worktree, then merge the branch.
+        Starts in its own copy of the project on the branch gonogo/{hintName}, so it does not step on other agents. The folder must be inside a git repository. Commit in the worktree, then merge the branch.
       </p>
     </div>
   );
@@ -845,12 +876,12 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-remote`}>Approve in the Claude app</label>
       </div>
       {remoteError !== undefined && (
-        <p className="error" id={`${id}-remote-error`}>
+        <p className="error" id={`${id}-remote-error`} role="alert">
           {remoteError}
         </p>
       )}
       <p className="hint" id={`${id}-remote-hint`}>
-        Starts Claude Code with --remote-control, so its session shows in the Claude app as gonogo-{values.name === '' ? 'name' : values.name} and you can approve there. Needs a claude.ai login on this machine: it does not work with an API key or a token. gonogo does not see what you answer in the app.
+        Starts Claude Code with --remote-control, so its session shows in the Claude app as gonogo-{hintName} and you can approve there. Needs a claude.ai login on this machine: it does not work with an API key or a token. gonogo does not see what you answer in the app.
       </p>
     </div>
   );
@@ -1137,20 +1168,6 @@ function Staff({ form }: { form: Target }): ReactElement {
       <div className="staff-body">
         <section className="staff-pick module" aria-label="Position">
           <h2 className="label">A · Position</h2>
-          <div className="staff-matrix-scroll">
-            <div className="staff-matrix">
-              {POSITIONS.map((p, i) => (
-                <PositionTile
-                  key={p.id}
-                  position={p}
-                  n={i + 1}
-                  picked={!custom && values.position === p.id}
-                  seated={seated.has(p.id)}
-                  onPick={(positionId) => pick((v) => choosePosition(v, positionId, agents, true))}
-                />
-              ))}
-            </div>
-          </div>
           <div className="staff-wide-row">
             <button
               type="button"
@@ -1179,6 +1196,21 @@ function Staff({ form }: { form: Target }): ReactElement {
               <span className="tile-sub">Any program in a terminal. No hooks, no messages.</span>
             </button>
           </div>
+          <h3 className="label">Or start from a template</h3>
+          <p className="hint">A template fills in the name and the role. You can change both.</p>
+          <div className="staff-matrix-scroll">
+            <div className="staff-matrix">
+              {POSITIONS.filter((p) => p.id !== BOSS_POSITION).map((p) => (
+                <PositionTile
+                  key={p.id}
+                  position={p}
+                  picked={!custom && values.position === p.id}
+                  seated={seated.has(p.id)}
+                  onPick={(positionId) => pick((v) => choosePosition(v, positionId, agents, true))}
+                />
+              ))}
+            </div>
+          </div>
           {custom ? (
             <p className="staff-notice">Any program in a terminal. No position, no permissions, no hooks and no messages.</p>
           ) : (
@@ -1194,7 +1226,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         </section>
         <form className="staff-form module" aria-label="Agent" noValidate ref={formRef} onSubmit={onSubmit}>
           <h2 className="label">B · Agent</h2>
-          <p className="hint staff-lead">Pick a position or No position, name it and point it at a folder. Everything else can wait.</p>
+          <p className="hint staff-lead">Name it, say what it does and point it at a folder. Everything else can wait.</p>
           <fieldset className="staff-fields" disabled={busy}>
             {engineField}
             {nameField}

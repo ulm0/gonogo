@@ -108,7 +108,7 @@ export function commands({ agents, legends, poll, unread, livery, room, off = []
     const legend = Object.hasOwn(legends, a.name) ? legends[a.name] : a.name.toUpperCase();
     out.push({ id: `console:${a.name}`, label: `Open ${legend}`, group: 'Agent', also: `${a.name} agent console terminal`, act: { kind: 'console', name: a.name } });
   }
-  // Messages is three lines, one for each tab; the old words still find them
+  // Messages is three lines: its two tabs, and All messages with Threads on; the old words still find them
   out.push({ id: 'comms:inbox', label: COMMS_NAMES.inbox, group: 'View', also: 'downlink comms messages events', act: { kind: 'comms', tab: 'inbox' } });
   out.push({ id: 'comms:traffic', label: COMMS_NAMES.traffic, group: 'View', also: 'comm loop comms traffic', act: { kind: 'comms', tab: 'traffic' } });
   out.push({ id: 'comms:threads', label: COMMS_NAMES.threads, group: 'View', also: 'party line comms conversations messages', act: { kind: 'comms', tab: 'threads' } });

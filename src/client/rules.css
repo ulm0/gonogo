@@ -381,6 +381,16 @@
   gap: 8px;
 }
 
+/* two radios under each other: each keeps its own 44 px */
+@media (pointer: coarse) {
+  .rules-keys > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+}
+
 .rules-block [data-over] {
   color: var(--nogo-text);
 }

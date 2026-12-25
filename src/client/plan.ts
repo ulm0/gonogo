@@ -8,11 +8,11 @@ import type { TileKind } from './room.js';
 
 /** The five columns, left to right. Blocked sits before done: a stuck card is closer to the work than a finished one. */
 export const COLUMNS: readonly { status: TaskStatus; label: string }[] = [
-  { status: 'todo', label: 'TODO' },
-  { status: 'doing', label: 'DOING' },
-  { status: 'review', label: 'REVIEW' },
-  { status: 'blocked', label: 'BLOCKED' },
-  { status: 'done', label: 'DONE' },
+  { status: 'todo', label: 'Todo' },
+  { status: 'doing', label: 'Doing' },
+  { status: 'review', label: 'Review' },
+  { status: 'blocked', label: 'Blocked' },
+  { status: 'done', label: 'Done' },
 ];
 
 export const labelOf = (status: TaskStatus): string => COLUMNS.find((c) => c.status === status)?.label ?? status.toUpperCase();
@@ -93,3 +93,13 @@ export const requestOf = (v: Values): TaskRequest => ({ title: v.title.trim(), d
 
 /** The id of a card's element, for the focus that follows a move. */
 export const cardId = (id: string): string => `plan-card-${id}`;
+
+/**
+ * Up or Down on a closed select opens its list. Chromium and Firefox outside a Mac change the value at once instead, and on a card a change is
+ * a request: a task moved, or given to an agent in a message, by a key that only looked for the next choice. An open list has its own keys.
+ */
+export function arrowOpens(event: { key: string; altKey: boolean; preventDefault(): void; currentTarget: { showPicker?(): void } }): void {
+  if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.currentTarget.showPicker === undefined) return;
+  event.preventDefault();
+  event.currentTarget.showPicker();
+}

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseFrame } from '../src/client/api.js';
 import type {
   ActivityItem,
   AgentView,
@@ -1009,5 +1010,17 @@ describe('info frame', () => {
     const before = run([stateFrame([])]);
     const info = { ...(before.info as NonNullable<typeof before.info>), cwd: '/srv/project' };
     expect(run([{ t: 'info', info }], before).info?.cwd).toBe('/srv/project');
+  });
+});
+
+describe('the frames that change a setting in every open page', () => {
+  it.each([
+    ['features', 'features', { off: ['relay'] }, {}],
+    ['info', 'info', { cwd: '/w' }, 'x'],
+    ['links', 'links', [], {}],
+    ['models', 'models', { mode: 'default' }, null],
+  ])('takes a %s frame, and drops one it does not understand', (t, key, good, bad) => {
+    expect(parseFrame(JSON.stringify({ t, [key]: good }))).toEqual({ t, [key]: good });
+    expect(parseFrame(JSON.stringify({ t, [key]: bad }))).toBeNull();
   });
 });

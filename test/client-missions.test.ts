@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it } from 'vitest';
 import { defaultView } from '../src/shared/livery.js';
-import type { ActivityItem, Mission, StateSnapshot, Task } from '../src/shared/protocol.js';
+import type { ActivityItem, AgentView, Mission, StateSnapshot, Task } from '../src/shared/protocol.js';
 import { MISSION_NAME_MAX_CHARS } from '../src/shared/protocol.js';
+import { Brief } from '../src/client/Brief.js';
+import { Missions } from '../src/client/Missions.js';
 import { actionsOf, draftFromBrief, emptyMissionValues, missionOptions, nameOf, progressOf, sortMissions, tasksOf, validateMission } from '../src/client/missionsModel.js';
 import { requestOf } from '../src/client/plan.js';
 import { commands } from '../src/client/shell.js';
@@ -117,5 +121,28 @@ describe('the Patch Panel', () => {
     const list = commands({ agents: [], legends: {}, poll: null, unread: 0, livery: defaultView() });
     expect(list.find((c) => c.id === 'view:missions')).toMatchObject({ label: 'Missions', group: 'View' });
     expect(list.find((c) => c.id === 'new-mission')).toMatchObject({ label: 'New mission', group: 'Action', act: { kind: 'new-mission' } });
+  });
+});
+
+describe('one place for the planning', () => {
+  afterEach(() => store.setState(emptyState));
+  const boss = { name: 'flight', boss: true, provider: 'claude', position: null, state: 'idle' } as AgentView;
+  const briefBox = (patch: Partial<ReturnType<typeof emptyState>>): string => {
+    store.setState(() => ({ ...emptyState(), ...patch }));
+    return renderToString(createElement(Brief, { boss, draft: ['Ship it', () => undefined] }));
+  };
+
+  it('offers Make this a mission only to a room that has a mission and the feature on', () => {
+    expect(briefBox({ missions: [] })).not.toContain('Make this a mission');
+    expect(briefBox({ missions: [mission('ms1')] })).toContain('Make this a mission');
+    expect(briefBox({ missions: [mission('ms1')], features: ['missions'] })).not.toContain('Make this a mission');
+  });
+
+  it('holds the plan of the room in a closed fold, and none when that feature is off', () => {
+    store.setState(emptyState);
+    const html = renderToString(createElement(Missions));
+    expect(html).toMatch(/<details class="plan-more"><summary>The room&#x27;s plan<\/summary><\/details>/);
+    store.setState(() => ({ ...emptyState(), features: ['plot-board'] }));
+    expect(renderToString(createElement(Missions))).not.toContain('The room&#x27;s plan');
   });
 });

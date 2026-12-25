@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The Flight Plan board at the top of docs/features/flight-plan.md: the landing's five columns, and one card (t3) that moves with
-// a key for every other column, leaving a history line as the server writes it (src/server/tasks.ts). Nothing is sent anywhere.
+// its Status select, leaving a history line as the server writes it (src/server/tasks.ts). Nothing is sent anywhere.
 import { computed, nextTick, ref } from 'vue';
 import { COLUMNS } from '../../../src/client/plan';
 import type { TaskStatus } from '../../../src/shared/protocol';
@@ -35,14 +35,17 @@ async function move(to: TaskStatus): Promise<void> {
         <span class="lp-row"><span class="tile-num">t3</span><span class="led" data-kind="working" data-on="true"></span><span class="legend">ANA</span></span>
         <span>Write the spec</span>
         <details class="mk-fold">
-          <summary>Detail and history {{ history.length }}</summary>
+          <summary>Details {{ history.length }}</summary>
           <span class="mk-small">one page</span>
           <span class="mk-small">Made by the Director.</span>
           <span v-for="(h, i) in history" :key="i" class="mk-small mk-line">{{ h }}</span>
         </details>
-        <span class="mk-keys" role="group" aria-label="Move t3">
-          <button v-for="o in COLUMNS.filter((x) => x.status !== status)" :key="o.status" type="button" class="btn mk-key" :aria-label="`Move t3 to ${o.label.toLowerCase()}`" @click="move(o.status)">{{ o.label }}</button>
-        </span>
+        <label class="mk-field">
+          Status
+          <select :class="$ui.select" aria-label="Status (t3)" :value="status" @change="move(($event.target as HTMLSelectElement).value as TaskStatus)">
+            <option v-for="o in COLUMNS" :key="o.status" :value="o.status">{{ o.label }}</option>
+          </select>
+        </label>
       </div>
       <div v-for="t in c.others" :key="t.id" class="lp-card">
         <span class="lp-row"><span class="tile-num">{{ t.id }}</span><span class="led" :data-kind="t.kind" data-on="true"></span><span class="legend">{{ t.who }}</span></span>
@@ -98,16 +101,21 @@ async function move(to: TaskStatus): Promise<void> {
   overflow-wrap: anywhere;
 }
 
-.mk-keys {
-  display: flex;
-  flex-wrap: wrap;
+.mk-field {
+  display: grid;
   gap: 4px;
+  color: var(--text-2);
+  font-size: 12px;
 }
 
-.btn.mk-key {
-  min-height: 28px;
-  padding: 2px 6px;
-  font-size: 10px;
+.mk-field select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  /* a column of the mock is narrow: the longest status has to fit beside the arrow */
+  padding: 0 17px 0 6px;
+  background-position: calc(100% - 10px) 50%, calc(100% - 4px) 50%;
+  font-size: 12px;
 }
 
 .mk-lcd {

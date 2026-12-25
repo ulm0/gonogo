@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DOWNLINK_EVENT_KINDS } from '../src/shared/protocol.js';
-import type { DownlinkItem } from '../src/shared/protocol.js';
-import { afterLeaving, EVENT_CHIPS, filterCounts, filterItems, FILTERS, keyAction, rowId, stepId, unreadText, whenText } from '../src/client/inbox.js';
+import type { DownlinkEvent, DownlinkEventKind, DownlinkItem } from '../src/shared/protocol.js';
+import { kindWord } from '../src/server/tui-state.js';
+import { afterLeaving, chipTone, EVENT_CHIPS, eventChip, filterCounts, filterItems, FILTERS, keyAction, rowId, stepId, unreadText, whenText } from '../src/client/inbox.js';
 
 const message = (id: string, at: number, extra: Partial<Extract<DownlinkItem, { type: 'message' }>> = {}): DownlinkItem => ({
   type: 'message',
@@ -72,6 +73,23 @@ describe('the words of the Downlink', () => {
   it('has a chip for every kind of event the server can post', () => {
     for (const kind of DOWNLINK_EVENT_KINDS) expect(EVENT_CHIPS[kind].text, kind).toMatch(/^[A-Z -]+$/);
     expect(Object.keys(EVENT_CHIPS).sort()).toEqual([...DOWNLINK_EVENT_KINDS].sort());
+  });
+
+  it('says the same word for a kind on the page and in the terminal UI', () => {
+    for (const kind of DOWNLINK_EVENT_KINDS) expect(kindWord(kind), kind).toBe(EVENT_CHIPS[kind].text.toLowerCase());
+  });
+
+  it('a security line asks for a look until it is read; an auto-stop stays loud', () => {
+    const tone = (kind: DownlinkEventKind, read: boolean): string => chipTone(event('e1', 1, { kind, read }) as DownlinkEvent);
+    expect([tone('security', false), tone('security', true)]).toEqual(['amber', 'quiet']);
+    expect([tone('redline', false), tone('redline', true)]).toEqual(['nogo', 'nogo']);
+  });
+
+  it('a kind this page does not know (a newer server) gets a neutral chip', () => {
+    for (const kind of ['next-year', 'constructor'] as unknown as DownlinkEventKind[]) {
+      expect(eventChip(kind)).toEqual({ text: 'EVENT', tone: 'quiet' });
+      expect(chipTone(event('e1', 1, { kind }) as DownlinkEvent)).toBe('quiet');
+    }
   });
 
   it('says how many are unread, and names a row for the page', () => {

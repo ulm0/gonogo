@@ -95,9 +95,9 @@
 /* the index of the groups of Flight Rules: one key for each, at the top, always in reach */
 .lay-group-nav { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 0; z-index: 5; padding: 8px 0; background: var(--body); }
 @media (max-width: 700px) {
-  .lay-group-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .lay-group-nav::-webkit-scrollbar { display: none; }
-  .lay-group-nav [data-slot=button] { flex: none; min-height: 44px; }
+  .lay-group-nav > * { min-height: 44px; }
+  /* a phone has one list in place of the keys (Rules.tsx) */
+  .lay-group-nav > [data-slot=native-select] { flex: 1; }
 }
 .lay-row-body :is(.win-block, .up, .rl, .dk) > .loop-head { justify-content: flex-start; }
 

@@ -22,6 +22,9 @@ const MATCHES: Record<FilterId, (item: ActivityItem) => boolean> = {
 
 export const filterItems = (items: readonly ActivityItem[], filter: FilterId): ActivityItem[] => items.filter(MATCHES[filter]);
 
+/** The same choice for one message, with the agent picker: what a thread is kept by. */
+export const matches = (item: ActivityItem, filter: FilterId, agent: string | null): boolean => MATCHES[filter](item) && (agent === null || item.from === agent || item.to === agent);
+
 export function filterCounts(items: readonly ActivityItem[]): Record<FilterId, number> {
   const counts: Record<FilterId, number> = { all: 0, you: 0, held: 0, lost: 0 };
   for (const item of items) for (const { id } of FILTERS) if (MATCHES[id](item)) counts[id] += 1;
@@ -63,6 +66,9 @@ export function subjectOf(item: Pick<ActivityItem, 'subject' | 'body'>): string 
   if (item.subject.trim() !== '') return plainPrefix(item.subject);
   return item.body.trim().split('\n')[0] ?? '';
 }
+
+/** The first line of the body, shown under a subject; empty when there is no subject, for subjectOf shows that line then. */
+export const snippetOf = (item: Pick<ActivityItem, 'subject' | 'body'>): string => (item.subject.trim() === '' ? '' : (item.body.trim().split('\n')[0]?.trim() ?? ''));
 
 export const noteOf = (item: ActivityItem): string => (item.note === null ? '' : plainActivityNote(item.note));
 

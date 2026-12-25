@@ -144,8 +144,11 @@ export default function gonogo(pi: any): void {
     return text.length > 300 ? text.slice(0, 300) + "..." : text;
   };
 
+  // what the agent said last goes with its end-of-turn hook, as Claude Code's Stop has it
+  let said = "";
   pi.on("message_end", async (event: any) => {
     const m = event?.message;
+    if (m?.role === "assistant") said = (Array.isArray(m.content) ? m.content : []).filter((b: any) => b?.type === "text" && typeof b.text === "string").map((b: any) => b.text).join("\\n");
     const u = m?.usage;
     if (m?.role !== "assistant" || u === undefined || u === null) return;
     const id = typeof m.responseId === "string" && m.responseId !== "" ? m.responseId : String(m.timestamp ?? Date.now()) + ":" + String(m.model ?? "");
@@ -184,6 +187,7 @@ export default function gonogo(pi: any): void {
     if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Edit form" });
   });
   pi.on("before_agent_start", async (event: any, ctx: any) => {
+    said = "";
     if (event.messageType !== "user") return;
     let session: string | undefined;
     try {
@@ -217,7 +221,7 @@ export default function gonogo(pi: any): void {
       await post("StopFailure", { error: String(event.outcome) });
       return undefined;
     }
-    const reply = await post("Stop", {});
+    const reply = await post("Stop", said === "" ? {} : { last_assistant_message: said });
     if (reply.decision !== "block" || typeof reply.reason !== "string" || reply.reason === "") return undefined;
     return {
       entries: [...(event.entries ?? []), { type: "custom_message", customType: "gonogo", content: reply.reason, display: true }],

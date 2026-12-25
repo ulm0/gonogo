@@ -286,7 +286,7 @@ export const AUDIT_TEXT_MAX_CHARS = 200;
 /** How a part of the server tells the Black Box of an event: names, ids and words of the server, never a text somebody wrote. */
 export type AuditRecord = (kind: AuditKind, text: string) => void;
 /** Downlink (docs/downlink-spec.md): what besides a message to the Director lands in his inbox. */
-export const DOWNLINK_EVENT_KINDS = ['redline', 'notice', 'tminus', 'launch-window', 'uplink', 'flight-plan', 'livery', 'relief', 'permission', 'mission', 'review', 'startup', 'update', 'semantic'] as const;
+export const DOWNLINK_EVENT_KINDS = ['redline', 'notice', 'tminus', 'launch-window', 'uplink', 'flight-plan', 'livery', 'relief', 'permission', 'mission', 'review', 'startup', 'update', 'semantic', 'security'] as const;
 export type DownlinkEventKind = (typeof DOWNLINK_EVENT_KINDS)[number];
 /** How a part of the server tells the inbox of something the Director should see (`Downlink.post`). */
 /** What a `permission` or `relief` event is about, for the buttons of a phone (docs/phone-approvals-spec.md): the dialog of an agent, or a hire request. */
@@ -804,6 +804,18 @@ export interface AgentView {
    * restarts on it) when the turn ends; its mail waits until then. null or absent: none pending (absent from an older server).
    */
   pendingEngine?: Provider | null;
+  /**
+   * ms epoch of the end of the last finished turn (a Stop hook) of this process, with or without a readable text; null before the first.
+   * The text itself is not in the view: GET /api/agents/<name>/said. Absent from an older server.
+   */
+  answeredAt?: number | null;
+}
+/** What an agent said last when its turn ended: GET /api/agents/<name>/said. `at` equals the view's `answeredAt`. */
+export interface LastSaid {
+  at: number;
+  /** Plain text, at most BODY_MAX_CHARS. */
+  text: string;
+  truncated: boolean;
 }
 
 /** One position's answer in a T-minus poll. */
@@ -1774,6 +1786,8 @@ export interface StateSnapshot {
   room?: RoomView;
   /** Absent from an older server: the page then titles the tab `gonogo`. */
   tabName?: TabNameView;
+  /** Absent from an older server: the page then shows the full Room view. */
+  pageMode?: PageModeView;
   downlink: DownlinkView;
   /** Absent from an older server: the page then shows the Instrument look. */
   livery?: LiveryView;
@@ -2409,7 +2423,7 @@ export interface TabNameView {
   fallback: string | null;
 }
 /** Push to the installed app (docs/features/mobile.md): what is pushed, and the devices that get it. */
-export const PUSH_KINDS = ['message', 'redline', 'tminus', 'relief', 'permission'] as const;
+export const PUSH_KINDS = ['message', 'redline', 'tminus', 'relief', 'permission', 'security'] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 export interface PushDevice {
   id: string;
@@ -2429,6 +2443,17 @@ export interface PushView {
 export interface TabNameFrame {
   t: 'tabname';
   tabName: TabNameView;
+}
+/** Room view, Simple or Full: how much of it the page shows. It hides on the page only; nothing is switched off on the server. */
+export type PageMode = 'simple' | 'full';
+export const isPageMode = (value: unknown): value is PageMode => value === 'simple' || value === 'full';
+export interface PageModeView {
+  mode: PageMode;
+}
+/** Someone chose Simple or Full. Also inside StateSnapshot. */
+export interface PageModeFrame {
+  t: 'page-mode';
+  pageMode: PageModeView;
 }
 /** The title of the tab without a count: `<name> · gonogo` with the Director's name or the station's, plain `gonogo` with neither. The page and the terminal client use it. */
 export function tabTitle(view: TabNameView): string {
@@ -2639,6 +2664,7 @@ export type ServerFrame =
   | InfoFrame
   | ModelsFrame
   | TabNameFrame
+  | PageModeFrame
   | RoomFrame
   | FeaturesFrame
   | MissionsFrame
@@ -2664,7 +2690,7 @@ export type ServerFrame =
   | SizeFrame
   | ErrorFrame;
 /** What the hub emits to browsers. cli.ts passes it to the web server's broadcast(). */
-export type HubEvent = LinksFrame | InfoFrame | AgentFrame | AgentRemovedFrame | ActivityFrame | PollFrame | GovernorFrame | PropellantFrame | SchedulesFrame | UplinksFrame | TasksFrame | MissionsFrame | RoomFrame | TabNameFrame | DownlinkFrame | LogFrame | KnowledgeFrame | LiveryFrame | DockingFrame | ReliefFrame | RolloutFrame | EngineUpdatesFrame | FeaturesFrame | ModelsFrame;
+export type HubEvent = LinksFrame | InfoFrame | AgentFrame | AgentRemovedFrame | ActivityFrame | PollFrame | GovernorFrame | PropellantFrame | SchedulesFrame | UplinksFrame | TasksFrame | MissionsFrame | RoomFrame | TabNameFrame | PageModeFrame | DownlinkFrame | LogFrame | KnowledgeFrame | LiveryFrame | DockingFrame | ReliefFrame | RolloutFrame | EngineUpdatesFrame | FeaturesFrame | ModelsFrame;
 
 /* ------------------------------------------------------------------------------------------------------------
  * Part 3. Server-internal contracts
@@ -3201,6 +3227,10 @@ export interface Hub {
   views(): AgentView[];
   /** Newest first, at most ACTIVITY_HUB_MAX (constants.ts) items. */
   activity(): ActivityItem[];
+  /** What the agent said at the end of its last turn, or null: none yet, or its engine did not report a text. HubError not_found for an unknown agent. */
+  lastSaid(name: string): LastSaid | null;
+  /** One message with its whole body (activity() cuts it), or undefined when the hub no longer has it. */
+  message(id: string): MessageRecord | undefined;
   /**
    * Validate, create, save, spawn. Resolves with the view after io.spawn resolved (state starting) or failed (state stopped,
    * exit.text "could not start: ..."). Once shutdown() has begun, hire, edit, restart, stop and remove reject with

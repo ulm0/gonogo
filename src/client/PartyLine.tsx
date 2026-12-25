@@ -1,21 +1,21 @@
 /**
- * Party Line: the messages of the room as conversations, the one with the newest message first. A conversation is a reply
+ * Threads: the messages of the room as conversations, the one with the newest message first. A conversation is a reply
  * chain, or the same two parties with the same subject (src/client/threads.ts). Opening one shows its messages in order and a
  * box to answer as the Director, through the same route as the comm loop's reply box.
  *
  * The shadcn pilot (docs/ui-library-assessment.md §3): the open thread is a Nexus UI Thread of Messages, the answer box a Nexus
  * PromptInput with a shadcn Button and Tooltip, the icons Hugeicons (free) and "Sending" a motion-primitives TextShimmer. Styles
- * are Tailwind utilities over the Livery tokens (shadcn.css); the chips and the page head stay the Instrument's. Comms loads this
+ * are Tailwind utilities over the Livery tokens (shadcn.css); the chips and the page head stay the Instrument's. Activity.tsx loads this
  * file lazily, so its libraries are not in the first screen's bundle.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
 import { ArrowDown01Icon, ArrowRight01Icon, BubbleChatIcon, SentIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { ActivityItem, AgentView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { enterSends } from './Brief.js';
-import { COMMS_NAMES, whenText } from './inbox.js';
+import { whenText } from './inbox.js';
 import { chipOf, legendOf, noteOf, replyRequest, routeText } from './loop.js';
 import { useStore } from './store.js';
 import { linkLine } from './links.js';
@@ -24,7 +24,6 @@ import { useLinks } from './linksData.js';
 import { groupThreads, repliers, replyTarget } from './threads.js';
 import type { Thread as ThreadData } from './threads.js';
 import { briefSentText } from './wording.js';
-import { BackToRoom } from './BackToRoom.js';
 import { Button } from '@/ui/button.js';
 import { Kbd } from '@/ui/kbd.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip.js';
@@ -185,36 +184,27 @@ function Open({ thread, agents, now }: { thread: ThreadData; agents: Readonly<Re
   );
 }
 
-/** The THREADS tab of COMMS. */
-export function PartyLine(): ReactElement {
-  const titleId = useId();
+/** All messages with Threads on. A thread is whole or absent: it stays when `shown` keeps any of its messages. */
+export function PartyLine({ shown }: { shown(item: ActivityItem): boolean }): ReactElement {
   const items = useStore((s) => s.activity);
   const agents = useStore((s) => s.agents);
   const [openId, setOpenId] = useState<string | null>(null);
-  const heading = useRef<HTMLHeadingElement | null>(null);
   const links = useLinks();
-  const threads = useMemo(() => groupThreads(items, new Set(links.map((l) => l.id))), [items, links]);
+  const all = useMemo(() => groupThreads(items, new Set(links.map((l) => l.id))), [items, links]);
+  const threads = all.filter((thread) => thread.items.some(shown));
   const rows = threads.slice(0, MAX_ROWS);
   const now = useMemo(() => Date.now(), [items]);
-  // The page replaces the room: the keyboard starts at its title, not on a button that is gone.
-  useEffect(() => heading.current?.focus(), []);
 
   return (
-    <section className="flex flex-[1_0_auto] flex-col gap-3 px-4 pt-4 pb-5 sm:px-6" aria-labelledby={titleId}>
-      <header className="loop-head">
-        <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title focus-visible:outline-none">
-          {COMMS_NAMES.threads}
-        </h1>
-        <Badge data-tone="quiet">
-          {threads.length} {threads.length === 1 ? 'thread' : 'threads'}
-        </Badge>
-        <BackToRoom />
-      </header>
+    <div data-slot="threads" className="flex flex-[1_1_auto] flex-col gap-2">
+      <p className="hint">
+        {threads.length} {threads.length === 1 ? 'thread' : 'threads'}
+      </p>
       <div className="module overflow-hidden">
         {rows.length === 0 ? (
           <p className="flex items-center gap-2 p-6 text-muted-foreground">
             <HugeiconsIcon icon={BubbleChatIcon} className="size-5 shrink-0" aria-hidden="true" />
-            No messages yet. Conversations between agents, and with you, appear here.
+            {all.length === 0 ? 'No messages yet. Conversations between agents, and with you, appear here.' : 'Nothing in this filter.'}
           </p>
         ) : (
           <ol className="m-0 list-none divide-y divide-border p-0">
@@ -263,6 +253,6 @@ export function PartyLine(): ReactElement {
           </p>
         )}
       </div>
-    </section>
+    </div>
   );
 }

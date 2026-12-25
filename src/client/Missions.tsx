@@ -18,7 +18,8 @@ import { incoming, outgoing } from './links.js';
 import { useLinks } from './linksData.js';
 import { cardId, labelOf } from './plan.js';
 import { useAgentList } from './RoomView.js';
-import { selectMission, showPlan, useStore } from './store.js';
+import { PlanBox } from './PlotBoard.js';
+import { selectMission, showPlan, useFeature, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { BackToRoom } from './BackToRoom.js';
 import { VIEW_NAMES } from './shell.js';
@@ -444,6 +445,19 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
   );
 }
 
+/** The Plot Board, here too, so the goal and the plan are on one page. The box is mounted at the first opening: until then nothing asks the server for the plan. */
+function RoomPlan(): ReactElement | null {
+  const on = useFeature('plot-board');
+  const [opened, setOpened] = useState(false);
+  if (!on) return null;
+  return (
+    <details className="plan-more" onToggle={(e) => { if (e.currentTarget.open) setOpened(true); }}>
+      <summary>The room&apos;s plan</summary>
+      {opened && <PlanBox />}
+    </details>
+  );
+}
+
 /** The view of the Patch Panel's Missions line. */
 export function Missions(): ReactElement {
   const titleId = useId();
@@ -507,6 +521,7 @@ export function Missions(): ReactElement {
           )}
         </>
       )}
+      <RoomPlan />
     </section>
   );
 }

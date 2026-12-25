@@ -4,7 +4,7 @@
 // server and uses the boss as its subject. Every scenario starts from a fresh server.
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import type { IncomingHttpHeaders } from 'node:http';
@@ -16,6 +16,7 @@ import xtermHeadless from '@xterm/headless';
 import type { Terminal as HeadlessTerminal } from '@xterm/headless';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ACCOUNT_CREATED } from '../src/server/auth.js';
 import { startGonogo } from '../src/server/cli.js';
 import { startPtyHost } from '../src/server/ptyhost.js';
 import { createRemoteTerminalHost } from '../src/server/remoteterminal.js';
@@ -730,6 +731,51 @@ describe('end to end with the stand-in agent', () => {
     expect(await api(h, 'PUT', '/api/models/mode', { mode: 'bypassPermissions', confirmBypass: true })).toMatchObject({ status: 403 }); // no Director login marker on this socket
     expect((await api(h, 'PUT', '/api/models/mode', { mode: 'acceptEdits' })).status).toBe(200);
     expect((await api(h, 'GET', '/api/models')).body).toMatchObject({ mode: 'acceptEdits', effort: 'high' });
+  });
+
+  it('1c. what the agent said at the end of its turn is readable, a turn with no text clears it, and a long message comes whole', async () => {
+    const h = await startServer();
+    await waitState(h, 'flight', 'idle');
+    const said = async (): Promise<unknown> => (await api<{ said: unknown }>(h, 'GET', '/api/agents/flight/said')).body.said;
+    expect(await said()).toBeNull();
+    const page = await Client.open(h);
+    const from = page.mark();
+    await send(h, 'flight', '@fake say The page is ready.');
+    const first = await waitView(h, 'flight', (a) => a.state === 'idle' && typeof a.answeredAt === 'number', 15_000, 'the end of the turn');
+    expect(await said()).toEqual({ at: first.answeredAt, text: 'The page is ready.', truncated: false });
+    // the page hears the time, never the text
+    const frame = await page.waitFrame((f) => f.t === 'agent' && f.agent.name === 'flight' && f.agent.answeredAt === first.answeredAt, 5000, 'the agent frame', from);
+    expect(JSON.stringify(frame)).not.toContain('The page is ready.');
+    await send(h, 'flight', '@fake mute');
+    await waitView(h, 'flight', (a) => a.state === 'idle' && (a.answeredAt ?? 0) > (first.answeredAt as number), 15_000, 'the end of the second turn');
+    expect(await said()).toBeNull();
+    expect((await api(h, 'GET', '/api/agents/nobody/said')).status).toBe(404);
+    expect((await api(h, 'POST', '/api/agents/flight/said', {})).status).toBe(405);
+    expect((await api(h, 'GET', '/api/agents/flight/said', undefined, null)).status).toBe(401);
+
+    const body = `@fake say ${'z'.repeat(5000)}`;
+    const sent = await send(h, 'flight', body);
+    expect((await getState(h)).activity.find((i) => i.id === sent.body.id)?.truncated).toBe(true);
+    expect((await api(h, 'GET', `/api/messages/${sent.body.id}`)).body).toMatchObject({ id: sent.body.id, to: 'flight', body });
+    expect(await api(h, 'GET', '/api/messages/m999')).toMatchObject({ status: 404, body: { code: 'not_found' } });
+  });
+
+  it('1d. a new installation starts in Simple, and a home that has agents starts in Full', async () => {
+    const h = await startServer();
+    expect((await getState(h)).pageMode).toEqual({ mode: 'simple' });
+    expect(JSON.parse(readFileSync(join(h.home, 'page-mode.json'), 'utf8'))).toEqual({ version: 1, mode: 'simple' });
+    const page = await Client.open(h);
+    const from = page.mark();
+    expect((await api(h, 'PUT', '/api/page-mode', { mode: 'full' })).body).toEqual({ mode: 'full' });
+    expect(await page.waitFrame((f) => f.t === 'page-mode', 5000, 'the page-mode frame', from)).toEqual({ t: 'page-mode', pageMode: { mode: 'full' } });
+    await h.run.stop();
+    // the same home as an older gonogo left it
+    rmSync(join(h.home, 'page-mode.json'));
+    const old = await startServer({ home: h.home });
+    expect((await getState(old)).pageMode).toEqual({ mode: 'full' });
+    expect(existsSync(join(h.home, 'page-mode.json'))).toBe(false);
+    // it runs in the folder that the clean-up removes with the first server
+    await old.run.stop();
   });
 
   it('2. terminal: snapshot, binary frames, input, resize, size ownership', async () => {
@@ -1955,6 +2001,20 @@ describe('end to end with the stand-in agent', () => {
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ version: 1, seq: 2, flags: { [messageId]: 'read', e1: 'archived', e2: 'read' } });
   }, 90_000);
+
+  it('26b. Alerts of the login: a security event, not a trip; the account made is there as read, and the Black Box has no false trip and no address', async () => {
+    const h = await startServer();
+    h.run.alert(`${ACCOUNT_CREATED} from 192.0.2.7; the old browser token no longer works`);
+    const inbox = async (): Promise<DownlinkView> => (await api<DownlinkView>(h, 'GET', '/api/downlink')).body;
+    expect(await inbox()).toMatchObject({ unread: 0, items: [{ kind: 'security', read: true }] });
+    h.run.alert('the password was changed');
+    expect(await inbox()).toMatchObject({ unread: 1, items: [{ kind: 'security', text: 'the password was changed', read: false }, { read: true }] });
+    const events = await waitFor(async () => {
+      const found = (await api<AuditView>(h, 'GET', '/api/black-box')).body.events.map((e) => e.text);
+      return found.filter((text) => text.startsWith('Security alert')).length === 2 ? found : undefined;
+    }, 5000, 'the alerts in the Black Box');
+    expect(events.join('\n')).not.toMatch(/tripped|192\.0\.2\.7/);
+  }, 60_000);
 
   it('27. Mission Log: agents write, search and read one shared log, a frame carries only titles, the Director edits it, and the files are private', async () => {
     const h = await startServer();

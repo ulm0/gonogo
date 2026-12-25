@@ -9,7 +9,10 @@ import type { AgentView } from '../src/shared/protocol.js';
 const count = (html: string, text: string): number => html.split(text).length - 1;
 const agent = { name: 'ana', role: 'r', dir: '/w', mode: 'default', provider: 'claude', boss: false, state: 'idle' } as unknown as AgentView;
 
-afterEach(() => store.setState((s) => ({ ...s, form: null, agents: {} }) as never));
+/** The page as text parts next to each other: React puts a comment between them. */
+const render = (): string => renderToString(createElement(HireForm)).replaceAll('<!-- -->', '');
+
+afterEach(() => store.setState((s) => ({ ...s, form: null, agents: {}, info: null }) as never));
 
 describe('the staffing forms', () => {
   it('hire shows Own git worktree and TOOL PERMISSIONS once', () => {
@@ -56,6 +59,74 @@ describe('MORE SETTINGS of the staffing forms', () => {
     store.setState((s) => ({ ...s, agents: { ana: { ...agent, model: 'opus' } } }) as never);
     openEdit('ana');
     expect(more(renderToString(createElement(HireForm)))).toContain('open');
+  });
+});
+
+describe('the positions of a new hire', () => {
+  it('NO POSITION comes first and is pressed; FLIGHT, which cannot be hired, is not offered', () => {
+    openHire();
+    const html = render();
+    const plain = /<button[^>]*>(?:(?!<\/button>).)*NO POSITION/.exec(html);
+    expect(plain?.[0]).toContain('aria-pressed="true"');
+    expect(plain?.index).toBeLessThan(html.indexOf('Or start from a template'));
+    expect(html.indexOf('Or start from a template')).toBeLessThan(html.indexOf('aria-label="FAO,'));
+    expect(count(html, 'class="tile staff-pos"')).toBe(15);
+    expect(html).not.toContain('aria-label="FLIGHT,');
+  });
+});
+
+describe('the engine select', () => {
+  const engines = (html: string): string[] => [...(/<select[^>]*staff-engine[^>]*>(.*?)<\/select>/.exec(html)?.[1] ?? '').matchAll(/<option value="([^"]*)"/g)].map((m) => m[1] ?? '');
+
+  it('lists what is installed, with a key for the other engines', () => {
+    store.setState((s) => ({ ...s, info: { installed: ['claude', 'gemini', 'custom'], cwd: '/w' } }) as never);
+    openHire();
+    const html = render();
+    expect(engines(html)).toEqual(['claude', 'gemini']);
+    expect(html).toContain('Other engines…');
+  });
+
+  it('keeps the engine of an edited agent when its program is missing', () => {
+    store.setState((s) => ({ ...s, info: { installed: ['claude', 'custom'], cwd: '/w' }, agents: { ana: { ...agent, provider: 'codex' } } }) as never);
+    openEdit('ana');
+    expect(engines(render())).toEqual(['claude', 'codex']);
+  });
+});
+
+describe('the branch in the worktree hint', () => {
+  const hint = (name: string): string => {
+    store.setState((s) => ({ ...s, agents: { [name]: { ...agent, name, state: 'stopped' } } }) as never);
+    openEdit(name);
+    return /id="[^"]*-worktree-hint">([^<]*)</.exec(render())?.[1] ?? '';
+  };
+
+  it('shows the name only when it can be used', () => {
+    expect(hint('ana')).toContain('on the branch gonogo/ana,');
+    expect(hint('My Agent!')).toContain('on the branch gonogo/name,');
+  });
+});
+
+describe('required fields', () => {
+  const tag = (html: string, field: string): string => new RegExp(`<(?:input|textarea)[^>]* id="[^"]*-${field}"[^>]*>`).exec(html)?.[0] ?? '';
+  const required = (html: string, field: string): boolean => {
+    expect(tag(html, field), field).not.toBe('');
+    return / required=""/.test(tag(html, field));
+  };
+
+  it('name, role and folder say so to the eye and to a screen reader; the model does not', () => {
+    openHire();
+    const html = render();
+    for (const field of ['name', 'role', 'dir']) expect(required(html, field), field).toBe(true);
+    expect(required(html, 'model')).toBe(false);
+    expect(count(html, '<span aria-hidden="true"> · required</span>')).toBe(3);
+  });
+
+  it('a custom command is required, and the locked name of a running agent is not', () => {
+    store.setState((s) => ({ ...s, form: { mode: 'hire', custom: true } }));
+    expect(required(render(), 'command')).toBe(true);
+    store.setState((s) => ({ ...s, agents: { ana: agent } }) as never);
+    openEdit('ana');
+    expect(required(render(), 'name')).toBe(false);
   });
 });
 

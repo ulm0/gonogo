@@ -459,6 +459,8 @@ describe('PR 2: the room side of the question, and Update from main only', () =>
     const seen = await rolloutOf(team);
     expect(seen.canUpdate).toBe(false);
     expect(seen.installNote).toMatch(/update from the main room/);
+    // a room made beside main is made by someone who knows the page: only a new main room starts in Simple
+    expect(existsSync(join(home, 'page-mode.json'))).toBe(false);
     await team.stop();
     const main = await start('main');
     expect((await rolloutOf(main)).installNote ?? '').not.toMatch(/main room/);
@@ -470,6 +472,7 @@ describe('PR 2: the room side of the question, and Update from main only', () =>
     const running = await start('main', { askBusy: async () => (asked.push(1), { busy: 'a poll or stress test is open in room "Team B": wait for its answer, then update', room: 'team' }) });
     // not the docker socket here: the room still builds its update from the install kind (docker without a socket: the hook or the commands)
     expect(asked).toEqual([]);
+    expect(JSON.parse(readFileSync(join(home, 'page-mode.json'), 'utf8'))).toMatchObject({ mode: 'simple' });
     await running.stop();
   }, 60_000);
 });

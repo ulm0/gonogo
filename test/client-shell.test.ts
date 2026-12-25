@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { defaultView } from '../src/shared/livery.js';
 import type { AgentView, PollView } from '../src/shared/protocol.js';
 import { commands, commissioningSteps, fuzzyCost, isBriefKey, isPanelKey, matchCommands, readMarks, showCommissioning, stepIndex, VIEW_NAMES } from '../src/client/shell.js';
 import type { CommandInput } from '../src/client/shell.js';
 import { COMMS_NAMES, commsName } from '../src/client/inbox.js';
-import { plainPrefix } from '../src/client/wording.js';
+import { plainError, plainPrefix } from '../src/client/wording.js';
 import { NO_PROPELLANT } from '../src/client/store.js';
 
 function agent(name: string, extra: Partial<AgentView> = {}): AgentView {
@@ -146,6 +147,26 @@ describe('names on the wire, in the words of the page', () => {
 
   it('leaves any other text alone', () => {
     for (const text of ['', 'Fix the Uplink: it is slow', 'Uplinks: three', 'The Livery is nice', 'Redline', 'we ran out of propellant', 'Re: hello', 'on hold']) expect(plainPrefix(text)).toBe(text);
+  });
+});
+
+describe('the short answers of the server, in a sentence', () => {
+  it.each([
+    ['internal error', 'gonogo hit an error. The reason is in its log. Try again.'],
+    ['unauthorized', 'This tab is not signed in. Log in again.'],
+    ['not found', 'This gonogo does not have that. Reload the page: it may be older than the server.'],
+    ['method not allowed', 'This gonogo does not have that. Reload the page: it may be older than the server.'],
+    ['starting', 'gonogo is starting. Try again in a moment.'],
+  ])('%s', (wire, shown) => expect(plainError(wire)).toBe(shown));
+
+  it('leaves a written sentence, and a word that only looks like a key, alone', () => {
+    for (const text of ['', 'agent "ana" not found', 'The server answered 502.', 'constructor', 'Could not reach the gonogo server.']) expect(plainError(text)).toBe(text);
+  });
+
+  it('is what every caller of the API puts around the text of the server', () => {
+    const api = readFileSync('src/client/api.ts', 'utf8');
+    expect(api.match(/plainError\(error\.error\) : `The server answered/g)).toHaveLength(3);
+    expect(api.match(/`The server answered/g)).toHaveLength(3);
   });
 });
 

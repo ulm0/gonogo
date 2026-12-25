@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { AUTH_FILE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/server/auth.js';
+import { ACCOUNT_CREATED, AUTH_FILE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/server/auth.js';
 import { authCommand, socketCall } from '../src/server/authcli.js';
 import { createTuiClient } from '../src/server/tui-client.js';
 import { localSocketOf } from '../src/server/tui-cli.js';
@@ -119,6 +119,7 @@ describe('a fresh install', () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('SET UP THE LOGIN');
     expect(page.text).toContain('can run anything on this machine');
+    expect(page.text).toContain('Agents ask you before they change a file or run a command, until you change that.');
     expect(page.text).not.toMatch(/<script/i);
     expect(page.headers['content-security-policy']).toMatch(/default-src 'none'.*frame-ancestors 'none'/);
     expect(sup.setupToken).toMatch(/^[0-9a-f]{64}$/);
@@ -276,6 +277,9 @@ describe('setup, login and the session cookie', () => {
     const old = await call('GET', '/login?old=1');
     expect(old.status).toBe(200);
     expect(old.text).toContain('That address was for the first setup, before a login existed. Sign in with your name and password.');
+    // it is said, not alarmed about: nobody did anything wrong yet
+    expect(old.text).toMatch(/<p class="hint lg-warn" role="status">That address was/);
+    expect(old.text).not.toContain('role="alert">That address');
   });
 
   it('the plain-http warning is for a page opened from another machine, not for 127.0.0.1 reached through a Docker bridge (t115)', async () => {
@@ -491,6 +495,8 @@ describe('the local socket (R2) and the API keys', () => {
     const act = await make('actor', 'act');
     const remote = await make('remote', 'full', true);
     expect((await call('GET', '/api/state', { authorization: `Bearer ${read}` })).status).toBe(200);
+    // what an agent said is refused like its terminal, also with the path in another spelling
+    for (const path of ['/api/agents/ana/said', '/r/main/api/agents/ana/said', '/r/main/%61pi/agents/ana/s%61id']) expect((await call('GET', path, { authorization: `Bearer ${read}` })).status, path).toBe(403);
     expect((await call('POST', '/api/messages', { authorization: `Bearer ${read}`, ...JSONH }, '{}')).status).toBe(403);
     expect((await call('POST', '/api/messages', { authorization: `Bearer ${act}`, ...JSONH }, '{}')).status).toBe(200);
     expect((await call('POST', '/api/agents', { authorization: `Bearer ${act}`, ...JSONH }, '{}')).status).toBe(403);
@@ -564,6 +570,20 @@ describe('reset, alerts and the tamper alarm through the supervisor', () => {
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toMatch(/gnk_/);
     expect(text).not.toMatch(/[0-9a-f]{64}/);
+  });
+
+  it('the setup is one line in the inbox, the alert with the address, and no notice of a login beside it; a later login does write one', async () => {
+    const notices = (): string => (existsSync(join(home, 'notices')) ? readFileSync(join(home, 'notices'), 'utf8') : '');
+    await boot();
+    await setUp();
+    await until(() => /account was created/.test(alerts()));
+    await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD }));
+    await until(() => /login from/.test(notices()));
+    expect(notices().match(/login from/g)).toHaveLength(1);
+    const made = alerts().split('\n').filter((line) => line.includes('account was created'));
+    expect(made).toHaveLength(1);
+    expect((JSON.parse(made[0] as string) as string).startsWith(ACCOUNT_CREATED)).toBe(true);
+    expect(made[0]).toContain('from 127.0.0.1; the old browser token no longer works');
   });
 
   it('gonogo auth reset: the alert, every session and socket ends, public names see "not set up", no TCP token works, the setup token is refused on a public name', async () => {

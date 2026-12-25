@@ -287,6 +287,32 @@ describe('relay: forwarding', () => {
     expect(calls.slice(6).map((c) => c.json.text.split(': ')[0])).toEqual(['Poll', 'Poll']);
   });
 
+  it('forwards a login alert under its own name with the switch of the auto-stop, and nothing when that is off', async () => {
+    const relay = make();
+    await relay.load();
+    await relay.set('telegram', { token: TELEGRAM_TOKEN, to: CHAT });
+    answers = [telegramOk(1)];
+    relay.event('security', 'the password was changed');
+    await sent(1);
+    await relay.forward({ kinds: ['message', 'tminus', 'flight-plan'] });
+    relay.event('security', 'a new API key was made (ci, read)');
+    await quietly(relay);
+    expect(calls.map((c) => c.json.text)).toEqual(['Security: the password was changed']);
+  });
+
+  it('shows the names on the wire in the words of the page, and keeps the subject of the thread as it was', async () => {
+    const relay = make();
+    await relay.load();
+    await relay.set('telegram', { token: TELEGRAM_TOKEN, to: CHAT });
+    answers = [telegramOk(1), telegramOk(2)];
+    relay.observe(message({ subject: 'Re: Flight Plan: t1 assigned to you: Fix it', body: 'Uplink: stays as ana wrote it' }));
+    relay.event('redline', 'ana: out of propellant: 2M of 1M tokens in 5h');
+    await sent(2);
+    await quietly(relay);
+    expect(calls.map((c) => c.json.text)).toEqual(['Message from ana: Re: Task: t1 assigned to you: Fix it\n\nUplink: stays as ana wrote it', 'Auto-stop: ana: over budget: 2M of 1M tokens in 5h']);
+    expect(relay.find(`telegram:${CHAT}:1`)?.subject).toBe('Re: Flight Plan: t1 assigned to you: Fix it');
+  });
+
   it('sends nothing when there is no target, and keeps the order of what it sends', async () => {
     const relay = make();
     await relay.load();

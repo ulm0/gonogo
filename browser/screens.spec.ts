@@ -121,6 +121,13 @@ async function measure(page: Page, group: string, title: string, scope = 'body')
   for (const problem of await geometry(page, group.endsWith('phone'), scope)) geo.push(`${group}: ${title}: ${problem}`);
 }
 
+/** Opens a group of the settings by its whole name: a list on a phone, a row of keys above it. */
+async function pickGroup(page: Page, title: string): Promise<void> {
+  const list = page.locator('.lay-group-nav select');
+  if ((await list.count()) > 0) await list.selectOption({ label: title }, { timeout: 3000 });
+  else await page.locator('.lay-group-nav').getByRole('link', { name: title, exact: true }).click({ timeout: 3000 });
+}
+
 /** A thing the terminal toolbar must do, checked in the page: a failure goes in geometry.txt like a geometry problem. */
 async function proof(group: string, what: string, check: () => Promise<boolean>): Promise<void> {
   const ok = await check().catch(() => false);
@@ -242,7 +249,7 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   await view(page, group, 'docking 2: a handoff waits for GO', () => page.locator('.relief-need', { hasText: 'send a task to lab' }).waitFor({ timeout: 10_000 }), true);
   await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click({ timeout: 3000 });
   await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 3000 });
-  await page.locator('.lay-group-nav a', { hasText: /Automation/ }).click({ timeout: 3000 });
+  await pickGroup(page, 'Automation and connections');
   await page.locator('.lay-row', { hasText: 'Linked servers' }).locator('summary').first().click({ timeout: 3000 });
   await view(page, group, 'docking 2: the docks', () => page.locator('.dk-rules').first().waitFor({ timeout: 5000 }), true);
   await view(page, group, 'docking 2: the rules of a dock', () => page.locator('.dk-rules > summary').first().click({ timeout: 3000 }), true);
@@ -590,8 +597,13 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     await open(page, 'Messages');
     await page.getByRole('tab', { name: /inbox/i }).click({ timeout: 3000 });
   });
-  await view(page, group, t('comms traffic'), () => page.getByRole('tab', { name: /all messages/i }).click({ timeout: 3000 }));
-  await view(page, group, t('comms threads'), () => page.getByRole('tab', { name: /threads/i }).click({ timeout: 3000 }));
+  await view(page, group, t('comms traffic'), async () => {
+    await page.getByRole('tab', { name: /all messages/i }).click({ timeout: 3000 });
+    // the last pass left Threads on
+    const threads = page.getByRole('button', { name: 'Threads', exact: true });
+    if ((await threads.getAttribute('aria-pressed')) === 'true') await threads.click({ timeout: 3000 });
+  });
+  await view(page, group, t('comms threads'), () => page.getByRole('button', { name: 'Threads', exact: true }).click({ timeout: 3000 }));
   // the shadcn pilot: an open thread shows the Nexus Thread of Messages and the PromptInput reply box
   if (full) {
     await view(page, group, 'comms threads: one open', async () => {
@@ -616,15 +628,12 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await measure(page, group, 'flight rules');
   await measureDuplicates(page, group, 'flight rules', '.lay-rules');
   // every group opened with every one of its rows open: the controls and the labels of each must be there once
-  // the index at the top when there is one, else the heading keys of the groups
-  const index = page.locator('.lay-group-nav a');
-  const titles = (await index.count().catch(() => 0)) > 0 ? index : page.locator('.lay-group-title button');
-  const count = await titles.count().catch(() => 0);
-  for (let i = 0; i < count; i += 1) {
-    const title = ((await titles.nth(i).textContent()) ?? '').replace(/[▾▸]/g, '').trim();
+  const titles = (await page.locator('.lay-group-nav :is(a, option)').allTextContents().catch(() => [])).map((title) => title.trim());
+  if (titles.length === 0) geo.push(`${group}: flight rules: no groups found, so none was measured`);
+  for (const title of titles) {
     const label = `flight rules: ${title}, every row open`;
     await view(page, group, label, async () => {
-      if ((await titles.nth(i).getAttribute('aria-expanded')) !== 'true') await titles.nth(i).click({ timeout: 3000 });
+      await pickGroup(page, title);
       await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
       await page.waitForTimeout(300);
     }, true);
@@ -633,7 +642,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   }
   // Engine Bay: the room's default permission mode, and the confirmation that bypass asks for
   await view(page, group, 'engine bay: permission mode', async () => {
-    await page.locator('.lay-group-nav a', { hasText: 'Agents' }).first().click({ timeout: 3000 });
+    await pickGroup(page, 'Agents');
     await page.locator('.lay-row', { hasText: 'Engine, model and effort' }).locator('summary').first().click({ timeout: 3000 });
     await page.locator('.rules-models').scrollIntoViewIfNeeded({ timeout: 3000 });
   }, true);
@@ -649,7 +658,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await view(page, group, 'engine bay: clean room sandbox', () => page.getByLabel(/^Sandbox type/).scrollIntoViewIfNeeded({ timeout: 3000 }), true);
   await measure(page, group, 'engine bay: clean room sandbox', '.rules-models');
   // back to the System and update group with every row open, where the runtime settings views that follow expect to be
-  await page.locator('.lay-group-nav a', { hasText: 'System and update' }).first().click({ timeout: 3000 });
+  await pickGroup(page, 'System and update');
   await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
   // Runtime settings (the System and update group is the one open now, with every row open): an editor, a refused value, the warning of a sensitive setting, a setting for all rooms only
   await view(page, group, 'runtime settings: change a setting', () => page.getByRole('button', { name: 'Change Message hops' }).click({ timeout: 3000 }), true);
@@ -671,7 +680,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await measureDuplicates(page, group, 'runtime settings: a setting for all rooms only', '.lay-rules');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   // the project folder (Room group): the editor, a refused folder, a folder set (the boss runs elsewhere: the page offers to restart it), then Reset
-  await page.locator('.lay-group-nav a', { hasText: 'Room' }).first().click({ timeout: 3000 }).catch(() => undefined);
+  await pickGroup(page, 'Room').catch(() => undefined);
   // a group that was just opened has its rows folded: the row of the project folder is opened
   await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true))).catch(() => undefined);
   await view(page, group, 'project folder: the editor', () => page.getByRole('button', { name: 'Change the project folder' }).click({ timeout: 3000 }), true);

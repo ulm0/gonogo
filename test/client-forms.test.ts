@@ -26,7 +26,7 @@ import {
   validate,
 } from '../src/client/form.js';
 import type { Values } from '../src/client/form.js';
-import { chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, subjectOf, trafficOf } from '../src/client/loop.js';
+import { chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, snippetOf, subjectOf, trafficOf } from '../src/client/loop.js';
 import { briefSentText } from '../src/client/wording.js';
 
 function agent(name: string, desk: number, extra: Partial<AgentView> = {}): AgentView {
@@ -143,6 +143,14 @@ describe('the engine (Engine Bay)', () => {
     expect(options.find((o) => o.provider === 'crush')?.text).toBe('Crush · not installed · unverified · no messages');
   });
 
+  it('with the picked engine, lists only the installed ones and the picked one', () => {
+    expect(engineOptions(['claude', 'gemini', 'custom'], 'claude').map((o) => o.provider)).toEqual(['claude', 'gemini']);
+    const codex = engineOptions(['claude', 'gemini', 'custom'], 'codex');
+    expect(codex.map((o) => o.provider)).toEqual(['claude', 'gemini', 'codex']);
+    expect(codex[2]?.text).toContain('not installed');
+    expect(engineOptions([], 'claude').map((o) => o.provider)).toEqual(['claude']);
+  });
+
   it('a position keeps the engine; an engine without permission modes runs in default and drops the bypass tick', () => {
     const gemini = chooseEngine({ ...EMPTY, mode: 'bypassPermissions', confirm: true }, 'gemini');
     expect(gemini).toMatchObject({ provider: 'gemini', mode: 'bypassPermissions', confirm: false });
@@ -193,13 +201,10 @@ describe('position tiles', () => {
     ]);
   });
 
-  it('tags the position of FLIGHT, the picked one, a hired one and an open one', () => {
-    const [flight, fao] = [positionById('flight'), positionById('fao')];
-    if (flight === null || fao === null) throw new Error('missing position');
-    expect(positionTag(flight, false, true)).toBe('FLIGHT HOLDS IT');
-    expect(positionTag(fao, true, true)).toBe('PICKED');
-    expect(positionTag(fao, false, true)).toBe('HIRED · ADD ANOTHER');
-    expect(positionTag(fao, false, false)).toBe('OPEN');
+  it('tags the picked position, a hired one and an open one', () => {
+    expect(positionTag(true, true)).toBe('PICKED');
+    expect(positionTag(false, true)).toBe('HIRED · ADD ANOTHER');
+    expect(positionTag(false, false)).toBe('OPEN');
   });
 });
 
@@ -558,6 +563,10 @@ describe('comm loop rows', () => {
   it('shows the subject, else the first line of the body, and the note in the room words', () => {
     expect(subjectOf(item('m', 'a', 'b', { subject: 'Hello' }))).toBe('Hello');
     expect(subjectOf(item('m', 'a', 'b', { subject: ' ', body: '\nFirst\nSecond' }))).toBe('First');
+    // under a subject, the first line of the body; without one the title already is that line
+    expect(snippetOf(item('m', 'a', 'b', { subject: 'Hello', body: '\n  First\nSecond' }))).toBe('First');
+    expect(snippetOf(item('m', 'a', 'b', { subject: ' ', body: 'First' }))).toBe('');
+    expect(snippetOf(item('m', 'a', 'b', { subject: 'Hello', body: ' \n' }))).toBe('');
     expect(noteOf(item('m', 'a', 'b'))).toBe('');
     expect(noteOf(item('m', 'a', 'b', { note: 'waiting: load limit (2 of 3 agents working)' }))).toBe(
       'waiting for the working limit: 2 of 3 agents working',

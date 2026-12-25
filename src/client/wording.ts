@@ -50,29 +50,19 @@ export function stoppedCardDetail(exit: ExitSummary | null): string | null {
   return exit.text;
 }
 
-/** The names the server and the agents write at the head of a subject, and the page's own word for each. */
-const WIRE_PREFIXES: ReadonlyArray<readonly [string, string]> = [
-  ['Flight Plan', 'Task'],
-  ['Launch Window', 'Schedule'],
-  ['Uplink', 'Webhook'],
-  ['T-minus', 'Poll'],
-  ['Static fire', 'Stress test'],
-  ['Relief', 'Hire request'],
-  ['Mass Budget', 'Memory'],
-  ['Livery', 'Theme'],
-];
+export { plainPrefix } from '../shared/wire-words.js';
 
-/**
- * A subject, a reason or an event in the page's words, for display only: agents and saved messages keep the names on the wire, so an
- * old message reads the same as a new one. Never use it on text that goes back to the server.
- */
-export function plainPrefix(text: string): string {
-  const reply = /^(?:(?:re|fwd?): ?)*/i.exec(text)?.[0] ?? '';
-  const rest = text.slice(reply.length);
-  const found = WIRE_PREFIXES.find(([old]) => rest.startsWith(`${old}:`));
-  if (found !== undefined) return `${reply}${found[1]}${rest.slice(found[0].length)}`;
-  return text.replace(/^redline: /, '').replace(/^((?:[a-z0-9-]{1,32}: )?(?:room )?)out of propellant\b/, '$1over budget');
-}
+/** The short answers of the server that are not a sentence, in one that says what to do. */
+const SHORT_ANSWERS: ReadonlyMap<string, string> = new Map([
+  ['internal error', 'gonogo hit an error. The reason is in its log. Try again.'],
+  ['unauthorized', 'This tab is not signed in. Log in again.'],
+  ['not found', 'This gonogo does not have that. Reload the page: it may be older than the server.'],
+  ['method not allowed', 'This gonogo does not have that. Reload the page: it may be older than the server.'],
+  ['starting', 'gonogo is starting. Try again in a moment.'],
+]);
+
+/** What a refused request says on the page: the server's own sentence, or a sentence in place of a short answer. */
+export const plainError = (message: string): string => SHORT_ANSWERS.get(message) ?? message;
 
 const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working(?:, (\d+) with no hook for (\d+) min: stale)?\)$/;
 

@@ -289,7 +289,8 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
         return sendJson(res, 200, { ok: false, second: true, pending: result.pending });
       }
       if (result.ok) {
-        options.note?.(`login from ${who.cls}${who.natted === true ? ' (gateway NAT: the client behind Docker is unknown)' : ''}: client ${who.address}${who.proxy === undefined ? '' : ` via proxy ${who.proxy}`}`);
+        // after a setup the alert of the new account says it already
+        if (which !== 'setup') options.note?.(`login from ${who.cls}${who.natted === true ? ' (gateway NAT: the client behind Docker is unknown)' : ''}: client ${who.address}${who.proxy === undefined ? '' : ` via proxy ${who.proxy}`}`);
         const cookies = cookiesFor(who, result);
         if (asHtml) return redirect(res, '/', cookies);
         return sendJson(res, 200, { ok: true, user: result.user }, { 'Set-Cookie': cookies as unknown as string });
@@ -658,7 +659,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
           const rp = rpOf(req, who);
           // the address gonogo printed has the key of the first setup in it: once a login exists the page of the rooms sends that visit here with ?old=1, and the page says why
           const oldLink = (req.url ?? '').includes('?') && new URLSearchParams((req.url ?? '').split('?').slice(1).join('?')).get('old') === '1';
-          return (html(res, 200, auth.locked() && !isLocalClass(who.cls) ? 'locked' : 'login', { plain: plainHttp(req, who), passkey: rp !== null && options.passkeys?.has(rp) === true, ...(oldLink ? { message: 'That address was for the first setup, before a login existed. Sign in with your name and password.' } : {}) }), true);
+          return (html(res, 200, auth.locked() && !isLocalClass(who.cls) ? 'locked' : 'login', { plain: plainHttp(req, who), passkey: rp !== null && options.passkeys?.has(rp) === true, ...(oldLink ? { note: 'That address was for the first setup, before a login existed. Sign in with your name and password.' } : {}) }), true);
         }
         if (state === 'account') return (redirect(res, '/login'), true);
         return (html(res, isLocalClass(who.cls) ? 200 : 403, isLocalClass(who.cls) ? 'setup' : 'unset', { plain: plainHttp(req, who) }), true);

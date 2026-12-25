@@ -21,9 +21,9 @@ import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** The view of the top bar's PLOT BOARD key. */
-export function PlotBoard(): ReactElement {
-  const titleId = useId();
+/** The plan and the box that edits it: the page below, and a fold of the Missions view. */
+export function PlanBox(): ReactElement {
+  const id = useId();
   const agents = useStore((s) => s.agents);
   const [server, setServer] = useState<BoardView | null>(null);
   const [text, setText] = useState('');
@@ -32,11 +32,9 @@ export function PlotBoard(): ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const heading = useRef<HTMLHeadingElement | null>(null);
   // what the box holds now, and what it held when it was last the server's text: a box that still holds it has not been typed in
   const typed = useRef('');
   const synced = useRef<string | null>(null);
-  useEffect(() => heading.current?.focus(), []);
 
   const adopt = (view: BoardView): void => {
     setServer(view);
@@ -80,13 +78,7 @@ export function PlotBoard(): ReactElement {
   };
 
   return (
-    <section className="rec" aria-labelledby={titleId}>
-      <header className="loop-head">
-        <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
-          {VIEW_NAMES.board}
-        </h1>
-        <BackToRoom />
-      </header>
+    <>
       <p className="rec-lead">The one current plan of the room. Every agent can read it; only FLIGHT and you can write it. It is not Tasks (the task board) or Shared notes (what agents learned).</p>
       <form
         className="module rec-form"
@@ -96,15 +88,15 @@ export function PlotBoard(): ReactElement {
         }}
       >
         <div className="field">
-          <label htmlFor={`${titleId}-text`}>Plan</label>
+          <label htmlFor={`${id}-text`}>Plan</label>
           <Textarea variant="field"
-            id={`${titleId}-text`}
+            id={`${id}-text`}
             className="rec-text"
             rows={18}
             value={text}
             maxLength={BOARD_MAX_CHARS}
             spellCheck={false}
-            aria-describedby={`${titleId}-meta`}
+            aria-describedby={`${id}-meta`}
             disabled={server === null}
             onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
               typed.current = e.target.value;
@@ -113,7 +105,7 @@ export function PlotBoard(): ReactElement {
             }}
           />
         </div>
-        <p className="hint" id={`${titleId}-meta`}>
+        <p className="hint" id={`${id}-meta`}>
           {server === null ? 'Loading…' : `${writtenText(server, agents, Date.now())} ${countText(text)}.`}
         </p>
         {mode === 'stale' && server !== null && (
@@ -149,6 +141,24 @@ export function PlotBoard(): ReactElement {
       <p className="sr-only" role="status">
         {notice}
       </p>
+    </>
+  );
+}
+
+/** The view of the Patch Panel's Room plan line. */
+export function PlotBoard(): ReactElement {
+  const titleId = useId();
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <section className="rec" aria-labelledby={titleId}>
+      <header className="loop-head">
+        <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
+          {VIEW_NAMES.board}
+        </h1>
+        <BackToRoom />
+      </header>
+      <PlanBox />
     </section>
   );
 }

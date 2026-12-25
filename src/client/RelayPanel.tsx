@@ -122,6 +122,7 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
         <label htmlFor={`${id}-token`}>Bot token</label>
         <Input
           id={`${id}-token`}
+          aria-label={`Bot token of ${label}`}
           type="password"
           value={token}
           placeholder={saved === null ? '' : 'Saved. Leave empty to keep it.'}

@@ -152,8 +152,11 @@ test('setup, login with a second factor, styles, a room with a live link and a c
       expect(await overlaps(page), `the room at ${size.width} px`).toEqual([]);
       // the top bar's Messages key on a desktop, the bottom bar's on a phone
       await page.getByRole('button', { name: /^messages/i }).first().click();
-      await page.getByRole('tab', { name: /threads/i }).click();
-      await page.locator('h1', { hasText: 'Threads' }).waitFor({ timeout: 10_000 });
+      await page.getByRole('tab', { name: 'All messages' }).click();
+      const threads = page.getByRole('button', { name: 'Threads', exact: true });
+      // the choice is kept in the browser: the next size finds it on
+      if ((await threads.getAttribute('aria-pressed')) !== 'true') await threads.click();
+      await page.locator('[data-slot="threads"]').waitFor({ timeout: 10_000 });
       expect(await overlaps(page), `the threads at ${size.width} px`).toEqual([]);
     }
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -246,6 +249,16 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await expect(knowledge.getByText('Turn on Knowledge in the Features block')).toHaveCount(0);
     expect(await knowledge.getByRole('alert').allTextContents(), 'the Knowledge block shows an error').toEqual([]);
     expectClean('the settings');
+  });
+
+  // the hire form names what is missing in an alert, and the keyboard lands on it
+  await test.step('hire form: a missing name', async () => {
+    await page.goto(`${base}/r/main/`);
+    await page.getByRole('button', { name: 'Hire agent', exact: true }).first().click();
+    await page.locator('.staff-go').click();
+    await expect(page.getByRole('alert').filter({ hasText: 'A name is required.' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+    expectClean('the hire form');
   });
 
   // 7b. Ctrl+K right after the room has loaded opens the Jump panel: FLIGHT's terminal must not have taken the keyboard (xterm keeps Ctrl+K for itself)

@@ -115,6 +115,10 @@ import type {
   ReviewVerdictKind,
   ReviewView,
   RoomView,
+  LastSaid,
+  MessageRecord,
+  PageMode,
+  PageModeView,
   TabNameView,
   UserMessageRequest,
   WorktreeStatus,
@@ -126,6 +130,7 @@ import { withBase } from './base.js';
 import { changesExposure, EXPOSURE_REFRESH } from './exposureModel.js';
 import {
   API_PREFIX,
+  isPageMode,
   RECONNECT_DELAYS_MS,
   TOKEN_FRAGMENT_KEY,
   TOKEN_STORAGE_KEY,
@@ -137,6 +142,7 @@ import {
 } from '../shared/protocol.js';
 import type { ModelPrice, PricesView } from '../shared/prices.js';
 import { applyServerFrame, pruneEnvelopes, readStored, store, writeStored } from './store.js';
+import { plainError } from './wording.js';
 
 /** What the terminal pane receives. api.ts drops snapshots and output of an attach that is no longer the current one. */
 export interface TerminalListener {
@@ -228,7 +234,7 @@ async function callOnce(method: string, path: string, body?: unknown): Promise<u
   }
   if (!response.ok) {
     const error = asRecord(parsed);
-    const message = typeof error?.error === 'string' ? error.error : `The server answered ${response.status}.`;
+    const message = typeof error?.error === 'string' ? plainError(error.error) : `The server answered ${response.status}.`;
     const diagnostics = Array.isArray(error?.diagnostics) ? error.diagnostics.filter((d): d is { line: number; message: string } => typeof asRecord(d)?.line === 'number' && typeof asRecord(d)?.message === 'string') : undefined;
     throw Object.assign(
       failure(message, response.status, typeof error?.field === 'string' ? error.field : undefined),
@@ -706,7 +712,7 @@ async function pushCall(method: string, path: string, body?: unknown): Promise<u
   }
   if (!response.ok) {
     const error = asRecord(parsed);
-    throw failure(typeof error?.error === 'string' ? error.error : `The server answered ${response.status}.`, response.status, typeof error?.field === 'string' ? error.field : undefined);
+    throw failure(typeof error?.error === 'string' ? plainError(error.error) : `The server answered ${response.status}.`, response.status, typeof error?.field === 'string' ? error.field : undefined);
   }
   return parsed;
 }
@@ -986,6 +992,21 @@ export async function telemetry(name: string): Promise<ToolCall[]> {
   return record.calls as ToolCall[];
 }
 
+/** What the agent said when its last turn ended; null when it said nothing yet or its engine does not report it. `answeredAt` in its view says when to ask again. */
+export async function lastSaid(name: string): Promise<LastSaid | null> {
+  const record = asRecord(await call('GET', `${agentPath(name)}/said`));
+  const said = asRecord(record?.said);
+  if (record === null || (record.said !== null && (typeof said?.text !== 'string' || typeof said.at !== 'number'))) throw failure('The server sent an answer gonogo does not understand.');
+  return record.said as LastSaid | null;
+}
+
+/** One message with its whole body: the list has it cut (`truncated`). */
+export async function message(id: string): Promise<MessageRecord> {
+  const value = asRecord(await call('GET', `/messages/${encodeURIComponent(id)}`));
+  if (typeof value?.body !== 'string') throw failure('The server sent an answer gonogo does not understand.');
+  return value as unknown as MessageRecord;
+}
+
 /** Launch Window: a schedule that sends a message by itself on a cron rule. The list comes in the state and in `schedules` frames. */
 export async function createSchedule(request: ScheduleRequest): Promise<ScheduleView> {
   return toScheduleView(await call('POST', '/schedules', request));
@@ -1009,6 +1030,13 @@ export async function setTabName(name: string | null): Promise<TabNameView> {
   const value = await call('PUT', '/tab-name', { name });
   if (asRecord(value) === null) throw failure('The server sent an answer gonogo does not understand.');
   return value as TabNameView;
+}
+
+/** Room view, Simple or Full, for every browser of this room. */
+export async function setPageMode(mode: PageMode): Promise<PageModeView> {
+  const value = await call('PUT', '/page-mode', { mode });
+  if (!isPageMode(asRecord(value)?.mode)) throw failure('The server sent an answer gonogo does not understand.');
+  return value as PageModeView;
 }
 
 /** Room editor: save the layout from the revision it was made from, or go back to today's page (all of it, or only the order of the desks). */
@@ -1518,7 +1546,12 @@ export function parseFrame(text: string): ServerFrame | null {
   else if (frame.t === 'tasks') valid = Array.isArray(frame.tasks);
   else if (frame.t === 'missions') valid = Array.isArray(frame.missions);
   else if (frame.t === 'tabname') valid = typeof asRecord(frame.tabName) === 'object' && asRecord(frame.tabName) !== null;
+  else if (frame.t === 'page-mode') valid = isPageMode(asRecord(frame.pageMode)?.mode);
   else if (frame.t === 'room') valid = typeof asRecord(frame.room)?.rev === 'number';
+  else if (frame.t === 'features') valid = Array.isArray(asRecord(frame.features)?.off);
+  else if (frame.t === 'info') valid = asRecord(frame.info) !== null;
+  else if (frame.t === 'links') valid = Array.isArray(frame.links);
+  else if (frame.t === 'models') valid = asRecord(frame.models) !== null;
   else if (frame.t === 'livery') valid = asRecord(frame.livery) !== null && Array.isArray(asRecord(frame.livery)?.liveries) && typeof asRecord(frame.livery)?.current === 'string';
   else if (frame.t === 'relief') valid = isReliefView(frame.relief);
   else if (frame.t === 'docking') valid = typeof asRecord(frame.docking)?.station === 'string' && Array.isArray(asRecord(frame.docking)?.docks);
@@ -1787,7 +1820,7 @@ async function authCallOnce(method: string, path: string, body?: unknown, base =
   }
   if (!response.ok) {
     const error = asRecord(parsed);
-    throw Object.assign(failure(typeof error?.error === 'string' ? error.error : `The server answered ${response.status}.`, response.status, typeof error?.field === 'string' ? error.field : undefined), error?.stepUp === true ? { stepUp: true, second: error.second === true, passkey: error.passkey === true } : {});
+    throw Object.assign(failure(typeof error?.error === 'string' ? plainError(error.error) : `The server answered ${response.status}.`, response.status, typeof error?.field === 'string' ? error.field : undefined), error?.stepUp === true ? { stepUp: true, second: error.second === true, passkey: error.passkey === true } : {});
   }
   // the login and the keys are findings too (no second factor, an old key)
   if (typeof window !== 'undefined' && base === '/api/auth' && changesExposure(method, '/auth')) window.dispatchEvent(new Event(EXPOSURE_REFRESH));

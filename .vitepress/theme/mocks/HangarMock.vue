@@ -74,7 +74,6 @@ const dirty = computed(() => text.value !== SAVED);
 
 .mk-file[aria-current='true'] {
   background: var(--well);
-  box-shadow: inset 3px 0 0 var(--work);
   font-weight: 600;
 }
 

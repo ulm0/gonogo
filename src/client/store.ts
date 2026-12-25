@@ -20,6 +20,7 @@ import type {
   StateSnapshot,
   Mission,
   RoomView,
+  PageMode,
   TabNameView,
   Task,
   UplinkView,
@@ -75,6 +76,8 @@ export interface ClientState {
   room: RoomView;
   /** Tab name: what the title of the tab says of this room. */
   tabName: TabNameView;
+  /** Room view, Simple or Full: how much of it the page shows. */
+  pageMode: PageMode;
   /** Room editor: the Director is editing a draft of the layout. */
   editingRoom: boolean;
   /** The mission whose detail the Missions view shows, or null for the list. */
@@ -213,6 +216,7 @@ export function emptyState(): ClientState {
     missions: [],
     room: NO_ROOM,
     tabName: { name: null, fallback: null },
+    pageMode: 'full',
     editingRoom: false,
     selectedMission: null,
     launchTab: 'triggers',
@@ -253,7 +257,7 @@ export const selectAgent = (name: string): void => store.setState((s) => (s.sele
 export const openConsole = (name: string): void => store.setState((s) => ({ ...s, selected: name, consoleOpen: true, view: 'room' }));
 export const closeConsole = (): void => store.setState((s) => (s.consoleOpen ? { ...s, consoleOpen: false } : s));
 export const showRoom = (): void => store.setState((s) => ({ ...s, view: 'room', consoleOpen: false }));
-/** COMMS: one view with three tabs. With no tab it opens the one the Director used last (kept in this browser). A tab chosen in the bar is remembered; the shortcuts below only open it. */
+/** Messages: one view, two tabs. 'inbox' is Inbox, 'traffic' is All messages and 'threads' is All messages with Threads on. With no tab it opens the one the Director used last (kept in this browser). A tab chosen in the bar is remembered; the shortcuts below only open it. */
 export const showComms = (tab?: CommsTab, agent: string | null = null): void => store.setState((s) => ({
     ...s,
     view: 'comms',
@@ -267,9 +271,9 @@ export const chooseCommsTab = (tab: CommsTab): void => {
   store.setState((s) => ({ ...s, commsTab: tab }));
 };
 export const setCommsAgent = (agent: string | null): void => store.setState((s) => ({ ...s, commsAgent: agent }));
-/** The old views, now tabs of COMMS: they keep their names so that the callers do not change. */
+/** The old views, now parts of Messages: they keep their names so that the callers do not change. */
 export const showLoop = (): void => showComms('traffic');
-/** The console's "Comm loop" link: TRAFFIC filtered to that agent. */
+/** The console's "All messages" link: the list filtered to that agent. */
 export const showTraffic = (agent: string): void => showComms('traffic', agent);
 export const showDownlink = (): void => showComms('inbox');
 export const showParty = (): void => showComms('threads');
@@ -421,6 +425,7 @@ function applyState(s: ClientState, snapshot: StateSnapshot, now: number): Clien
     // an older server sends no room
     room: snapshot.room ?? NO_ROOM,
     tabName: snapshot.tabName ?? { name: null, fallback: null },
+    pageMode: snapshot.pageMode?.mode ?? 'full',
     downlink: snapshot.downlink ?? NO_DOWNLINK,
     // an older server sends no livery: the page then shows the default look
     livery: snapshot.livery ?? defaultView(),
@@ -521,6 +526,8 @@ export function applyServerFrame(s: ClientState, frame: ServerFrame, now: number
       return { ...s, room: frame.room };
     case 'tabname':
       return { ...s, tabName: frame.tabName };
+    case 'page-mode':
+      return { ...s, pageMode: frame.pageMode.mode };
     case 'info':
       return { ...s, info: frame.info };
     case 'links':

@@ -271,9 +271,9 @@ describe('what is pushed', () => {
     const h = harness();
     await h.push.load();
     await h.push.subscribe(sub(phone()), 's1');
-    for (const kind of ['redline', 'tminus', 'relief', 'permission']) h.push.notify(MAIN, { kind: pushKindOf(kind, 'HOLD: text') as PushEvent['kind'], text: 'text' });
+    for (const kind of ['redline', 'tminus', 'relief', 'permission', 'security']) h.push.notify(MAIN, { kind: pushKindOf(kind, 'HOLD: text') as PushEvent['kind'], text: 'text' });
     await settle();
-    expect(h.sent).toHaveLength(4);
+    expect(h.sent).toHaveLength(5);
     // a T-minus result is pushed when it wants a call (HOLD or GO), not when the Director aborted it
     for (const text of ['HOLD: no-go: ana', 'GO: all go', 'Stress test on the deploy: GO: all go · ana: ok', 'Stress test on x: HOLD: held by you']) expect(pushKindOf('tminus', text), text).toBe('tminus');
     for (const text of ['ABORTED: aborted by you', 'Stress test on x: ABORTED: aborted by you', 'OPEN: waiting', '', 'GOING: x']) expect(pushKindOf('tminus', text), text).toBeNull();
@@ -326,5 +326,10 @@ describe('what is pushed', () => {
     expect(n('redline', 'x', false).body).toBe('An agent was auto-stopped');
     expect(n('relief', 'x', false).body).toBe('A hire request waits for your GO');
     expect(n('message', 'x', false).open).toBe('downlink');
+    expect(n('security', 'the password was changed', false)).toMatchObject({ body: 'A login or account alert', open: 'downlink' });
+    expect(n('security', 'the password was changed', true).body).toBe('the password was changed');
+    // a detailed text is read by a person: the names on the wire are in the words of the page
+    expect(n('message', 'Uplink: ci: the build is red', true).body).toBe('Webhook: ci: the build is red');
+    expect(n('redline', 'ana: out of propellant: 2M of 1M tokens in 5h', true).body).toBe('ana: over budget: 2M of 1M tokens in 5h');
   });
 });

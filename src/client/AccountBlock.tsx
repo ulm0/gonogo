@@ -133,13 +133,13 @@ export function AccountBlock(): ReactElement {
           <ExposureLine exposure={account.exposure} login={account.state} mfa={account.mfa.enabled} />
           <h3 className="label">SESSIONS</h3>
           <ul className="rules-list">
-            {account.sessions.map((s) => (
+            {account.sessions.map((s, i) => (
               <li key={s.id}>
                 <span>
                   {s.type === 'tui' ? `TERMINAL ${s.label === '' ? '(no name)' : s.label}` : s.agent === '' ? 'unknown browser' : s.agent.slice(0, 60)} · {s.address} · last used {when(s.last)}
                   {s.id === account.current ? ' · this one' : ''}
                 </span>
-                <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`Revoke the session from ${s.address}`}>
+                <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`Revoke session ${i + 1} from ${s.address}, last used ${when(s.last)}`}>
                   REVOKE
                 </Button>
               </li>
@@ -179,7 +179,7 @@ export function AccountBlock(): ReactElement {
             ))}
           </ul>
           <form className="rules-row" onSubmit={submitKey}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name" aria-label="Key name" maxLength={60} required />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name" aria-label="API key name" maxLength={60} required />
             <NativeSelect value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Key scope">
               <option value="read">read</option>
               <option value="act">act (messages, answers, hold, resume)</option>

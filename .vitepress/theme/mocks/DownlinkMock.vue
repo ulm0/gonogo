@@ -2,7 +2,7 @@
 // The Downlink at the top of docs/features/downlink.md: the filters, MARK ALL READ, and a key pair on each row, run by the app's
 // own rules (src/client/inbox.ts). The events are worded as the server words them; nothing leaves the page.
 import { computed, ref } from 'vue';
-import { EVENT_CHIPS, FILTERS, filterCounts, filterItems, unreadText } from '../../../src/client/inbox';
+import { chipTone, eventChip, FILTERS, filterCounts, filterItems, unreadText } from '../../../src/client/inbox';
 import type { FilterId } from '../../../src/client/inbox';
 import type { DownlinkItem } from '../../../src/shared/protocol';
 
@@ -42,7 +42,7 @@ function mark(ids: string[], archive: boolean): void {
       <div v-for="i in rows" :key="i.id" class="mk-item" :data-unread="!i.read || undefined">
         <span class="led" :data-on="!i.read" aria-hidden="true"></span>
         <span v-if="i.type === 'message'" class="legend mk-who">{{ i.from }}</span>
-        <span v-else class="chip mk-who" :class="$ui.badge" :data-tone="EVENT_CHIPS[i.kind].tone">{{ EVENT_CHIPS[i.kind].text }}</span>
+        <span v-else class="chip mk-who" :class="$ui.badge" :data-tone="chipTone(i)">{{ eventChip(i.kind).text }}</span>
         <span class="mk-text">{{ titleOf(i) }}</span>
         <span class="mk-keys">
           <button v-if="!i.read" type="button" class="btn" :class="$ui.button" :aria-label="`Mark read: ${titleOf(i)}`" @click="mark([i.id], false)">Mark read</button>
@@ -88,7 +88,6 @@ function mark(ids: string[], archive: boolean): void {
 
 .mk-item[data-unread] {
   background: var(--key);
-  box-shadow: inset 3px 0 0 var(--work);
 }
 
 .mk-item[data-unread] .led {

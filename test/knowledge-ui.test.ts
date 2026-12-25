@@ -180,7 +180,7 @@ describe('the live frame', () => {
     expect(applyServerFrame(emptyState(), { t: 'log', changed: [], removed: [] } as never, 1).knowledgeRev).toBe(0);
     const src = readFileSync(new URL('../src/client/Knowledge.tsx', import.meta.url), 'utf8');
     expect(src).toMatch(/useStore\(\(s\) => s\.knowledgeRev\)/);
-    expect(src).toMatch(/\}, \[rev\]\);/);
+    expect(src).toMatch(/\}, \[on, rev\]\);/);
   });
 });
 
@@ -206,7 +206,8 @@ describe('Knowledge with its switch off', () => {
   it('the block shows the off line, and no alert, for that answer', () => {
     // the block asks on mount; what it draws for enabled: false is the hint (tested through the source: the branch is the one that reads view.enabled)
     const src = readFileSync(new URL('../src/client/Knowledge.tsx', import.meta.url), 'utf8');
-    expect(src).toContain('view !== null && !view.enabled');
+    expect(src).toContain('const off = !on || view?.enabled === false;');
+    expect(src).toContain('!off && problem !== null');
     expect(src).toContain('Turn on “Knowledge anchors” in the Features block');
   });
 });

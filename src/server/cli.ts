@@ -9,6 +9,7 @@ import { DOCS_URL, PROTOCOL_VERSION } from '../shared/protocol.js';
 import { MAX_AGENTS, providerInfo, reportsSpend } from '../shared/protocol.js';
 import type { AuditRecord, DownlinkNotify, Hub, HubIo, InstallKind, Logger, ServerInfo, Task, TerminalHost } from '../shared/protocol.js';
 import {
+  AGENTS_FILE,
   CLAUDE_BIN,
   DEFAULT_HOME_DIRNAME,
   DEFAULT_HOST,
@@ -36,7 +37,7 @@ import { createSettings, globalSetting } from './settings.js';
 import { checkFolder, createProjectFolder, writeFolder } from './projectfolder.js';
 import type { SettingKey } from './settings.js';
 import { createRitualTemplate } from './ritual.js';
-import { audited, RITUAL_TEMPLATE_AUDIT, AUTOUPDATE_AUDIT, ENGINE_UPDATES_AUDIT, FEATURES_AUDIT, COAUTHOR_AUDIT, EGRESS_AUDIT, AUTO_REVIEW_AUDIT, GLOBAL_MCP_AUDIT, RULES_AUDIT, SUBAGENTS_AUDIT, STARTUP_AUDIT, PERMISSIONS_AUDIT, PAYLOAD_DEFAULTS_AUDIT, ROOM_KEYS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, MISSIONS_AUDIT, pollText, PRICES_AUDIT, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, ROOM_AUDIT, SCHEDULES_AUDIT, TABNAME_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from './audited.js';
+import { audited, RITUAL_TEMPLATE_AUDIT, AUTOUPDATE_AUDIT, ENGINE_UPDATES_AUDIT, FEATURES_AUDIT, COAUTHOR_AUDIT, EGRESS_AUDIT, AUTO_REVIEW_AUDIT, GLOBAL_MCP_AUDIT, RULES_AUDIT, SUBAGENTS_AUDIT, STARTUP_AUDIT, PERMISSIONS_AUDIT, PAYLOAD_DEFAULTS_AUDIT, ROOM_KEYS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, MISSIONS_AUDIT, pollText, PRICES_AUDIT, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, ROOM_AUDIT, SCHEDULES_AUDIT, PAGE_MODE_AUDIT, TABNAME_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from './audited.js';
 import { createBlackBox } from './blackbox.js';
 import { createBoard } from './board.js';
 import { createDocking, lanAddresses, pinStationName, stationName } from './docking.js';
@@ -90,6 +91,7 @@ import { createMissionLog } from './missionlog.js';
 import { createMissions } from './missions.js';
 import { createReview } from './review.js';
 import { createRoomLayout } from './roomlayout.js';
+import { createPageMode } from './pagemode.js';
 import { createTabName } from './tabname.js';
 import { createTasks } from './tasks.js';
 import { createTriggers } from './triggers.js';
@@ -130,6 +132,7 @@ import type { AutoUpdater } from './autoupdate.js';
 import { createUpdater } from './updater.js';
 import { migrate, planMigration } from './mainmigrate.js';
 import { addRoom, updateRoom, loadRooms, mainLayout, MAIN_ROOM, recordedMainHome, NO_SUPERVISOR_HINT, removeRoom, roomHome, supervisorRunning } from './rooms.js';
+import { ACCOUNT_CREATED } from './auth.js';
 import { authCommand } from './authcli.js';
 import { exposeCommand } from './exposecli.js';
 import { startSupervisor } from './supervisor.js';
@@ -205,7 +208,7 @@ export interface Running {
   port: number;
   browserToken: string;
   home: string;
-  /** A login alert of the supervisor (docs/login-spec.md R4): the Director's inbox and Relay, as a `redline` event. */
+  /** A login alert of the supervisor (docs/login-spec.md R4): the Director's inbox, the phone and Relay, as a `security` event. */
   alert(text: string): void;
   /** The open pages hear it (the room's Downlink), and nothing else: no Relay, no phone, no Black Box. */
   notice(text: string): void;
@@ -975,13 +978,15 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     /** What the parts of the server tell the Director's inbox goes to the targets of Relay too; a trip and a poll result go to the Black Box. */
     let phone: Phone | null = null;
     const tell: DownlinkNotify = (kind, text, ref) => {
-      downlink.post(kind, text);
+      downlink.post(kind, text, kind === 'security' && text.startsWith(ACCOUNT_CREATED));
       if (features.isOn('relay')) relay.event(kind, text);
       const pushKind = pushKindOf(kind, text);
       if (pushKind !== null) push.send({ kind: pushKind, text });
       if (ref !== undefined) phone?.approval(ref, text);
       if (kind === 'redline') audit('redline', tripText(text));
       else if (kind === 'tminus') audit('poll', pollText(text));
+      // the text can hold an address or a name somebody typed: the record says only that there was one
+      else if (kind === 'security') audit('config', 'Security alert: its text is in the Inbox');
     };
 
     /** Stops what Propellant says is over its limit or budget: a room limit every Claude agent, a mission's budget the agents working on it, an agent's own only that agent. */
@@ -1396,6 +1401,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     }), blackBox.record, REVIEW_AUDIT);
     const room = audited(createRoomLayout({ dir: home.dir, emit: (view) => web?.broadcast({ t: 'room', room: view }), log: log.child('room') }), blackBox.record, ROOM_AUDIT);
     const tabName = audited(createTabName({ dir: home.dir, fallback: (runtime.get('station') ?? env[STATION_ENV] ?? '').trim() === '' ? null : stationName(runtime.get('station') ?? env[STATION_ENV], hostname()), emit: (view) => web?.broadcast({ t: 'tabname', tabName: view }), log: log.child('tabname') }), blackBox.record, TABNAME_AUDIT);
+    const pageMode = audited(createPageMode({ dir: home.dir, emit: (view) => web?.broadcast({ t: 'page-mode', pageMode: view }), log: log.child('page mode') }), blackBox.record, PAGE_MODE_AUDIT);
     // the rules of the boss's hires (docs/hire-fire-spec.md): off by default; the file is checked against the last change this process wrote, on every decision and on a timer
     const reliefRules = createReliefRules({ dir: home.dir, log: log.child('relief rules'), budgetEnforced: true, alarm: (text) => tell('relief', text) });
     await reliefRules.load();
@@ -1709,6 +1715,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       missions,
       room,
       tabName,
+      pageMode,
       downlink,
       missionLog,
       knowledgeAgents: async () => {
@@ -1806,6 +1813,8 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     await missions.load();
     await room.load();
     await tabName.load();
+    // the hub's first start writes the roster, so until then a home without one is a new installation (its folders and lock are there already)
+    await pageMode.load({ fresh: isMain && !existsSync(join(home.dir, AGENTS_FILE)) });
     // the open count of each active mission is seeded here, so the last task done after a restart is announced
     missions.observe(tasks.list());
     await missionLog.load();
@@ -1856,6 +1865,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       await step('missions close', () => missions.close());
       await step('room close', () => room.close());
       await step('tab name close', () => tabName.close());
+      await step('page mode close', () => pageMode.close());
       await step('semantic stop', () => semantic.stop());
       await step('mission log close', () => missionLog.close());
       await step('board close', () => board.close());
@@ -1941,7 +1951,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       port: addr.port,
       browserToken: home.browserToken,
       home: home.dir,
-      alert: (text) => tell('redline', text.slice(0, 300)),
+      alert: (text) => tell('security', text.slice(0, 300)),
       notice: (text) => downlink.post('notice', text.slice(0, 300)),
       stop,
       release,

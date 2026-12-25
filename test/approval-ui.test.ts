@@ -43,7 +43,7 @@ describe('the verified go chip', () => {
 
   it('is on a message that carries an approval, in the comm loop and under a console, and on no other', () => {
     const items = [item('m1', { approval }), item('m2')];
-    const loop = renderToString(createElement(Loop, { items, agents: {}, boss: null, onSelect: () => undefined, onClose: () => undefined }));
+    const loop = renderToString(createElement(Loop, { items, agents: {}, boss: null, onSelect: () => undefined }));
     expect(chips(loop)).toBe(1);
     expect(loop).toContain(`aria-label="${approvalText(approval).replace(/"/g, '&quot;')}"`);
     const strip = renderToString(createElement(ConsoleTraffic, { items: [item('m1', { approval, to: 'cara' }), item('m2', { to: 'cara' })], name: 'cara', onOpenLoop: () => undefined }));

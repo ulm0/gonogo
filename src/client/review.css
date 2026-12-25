@@ -189,17 +189,16 @@
   gap: 4px;
   padding: 8px 10px;
   border: 1px solid var(--edge);
-  border-left: 4px solid var(--edge);
   border-radius: 4px;
   background: var(--well, transparent);
 }
 
 .rv-note[data-tone='warning'] {
-  border-left-color: var(--you-edge);
+  border-color: var(--you-edge);
 }
 
 .rv-note[data-tone='error'] {
-  border-left-color: var(--nogo);
+  border-color: var(--nogo);
 }
 
 .rv-note[data-nested] {
@@ -211,7 +210,7 @@
 }
 
 .rv-note[data-status='addressed'] {
-  border-left-style: dashed;
+  border-style: dashed;
 }
 
 .rv-note-top,

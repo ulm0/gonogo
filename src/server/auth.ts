@@ -417,9 +417,12 @@ export function cleanText(value: unknown, max: number): string {
   return value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+/** How the alert of a new account starts: the inbox takes this one as read (cli.ts), because whoever reads it is the person who made the account. */
+export const ACCOUNT_CREATED = 'your account was created';
+
 export interface AuthOptions {
   home: string;
-  /** The Downlink `redline` event and Relay: a text with the address and device, never a secret. */
+  /** The Downlink `security` event and Relay: a text with the address and device, never a secret. */
   alert: (text: string) => void;
   /** The open pages and the log, not a redline and not Relay: something the Director should see but nobody should be pushed to (docs/login-spec.md, TUI device login). */
   notice?: (text: string) => void;
@@ -971,7 +974,7 @@ export function openAuth(options: AuthOptions): AuthStore {
       succeed(keys);
       const result = finish(who, false);
       for (const listener of madeListeners) listener();
-      options.alert('your account was created; the old browser token no longer works');
+      options.alert(`${ACCOUNT_CREATED} from ${who.address === 'socket' ? 'the command line' : who.address}; the old browser token no longer works`);
       return result;
     },
 
@@ -1329,7 +1332,8 @@ export function keyMayDo(scope: KeyScope, method: string, path: string): boolean
   if (path.startsWith('/api/auto-review/jobs/')) return false;
   const get = method === 'GET' || method === 'HEAD';
   if (scope === 'full') return true;
-  if (get) return !/^\/(?:api\/)?(?:terminal|clearance|keys|rules)/.test(path);
+  // what an agent said last is text of its terminal, so it goes with it
+  if (get) return !/^\/(?:api\/)?(?:terminal|clearance|keys|rules|agents\/[^/]+\/said)/.test(path);
   if (scope === 'read') return false;
   return method === 'POST' && (/^\/api\/messages$/.test(path) || /^\/api\/agents\/[^/]+\/(?:hold|resume|answer)$/.test(path) || /^\/api\/(?:poll\/(?:hold|abort)|relief\/[^/]+\/(?:go|no-go))$/.test(path));
 }

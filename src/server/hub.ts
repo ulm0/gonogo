@@ -47,6 +47,7 @@ import type {
   HubIo,
   HubOptions,
   InputEffect,
+  LastSaid,
   MessageRecord,
   NeedsKind,
   Payload,
@@ -467,6 +468,10 @@ interface Rt {
   history: StateChange[];
   /** The tool call of the last PreToolUse hook of this process (AgentView.doing). */
   doing: string | null;
+  /** When the last Stop of this process came (AgentView.answeredAt), and the text it carried: null when it carried none, so an old answer never looks new. */
+  answeredAt: number | null;
+  // shortcut: the last answer is in memory only, save it with the roster when people ask for it after a restart
+  said: LastSaid | null;
   needsKind: NeedsKind | null;
   needsReason: string | null;
   /** How many PermissionRequest hooks this agent has made (the dialog that is open is the last one). */
@@ -711,6 +716,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       stateSince: now,
       history: [{ state: 'stopped', at: now }],
       doing: null,
+      answeredAt: null,
+      said: null,
       needsKind: null,
       needsReason: null,
       needSeq: 0,
@@ -838,6 +845,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       subagents: subagentsOf(rt),
       history: trimHistory(rt.history, io.now()),
       pendingEngine: rt.pendingEdit?.provider ?? null,
+      answeredAt: rt.answeredAt,
     };
   }
 
@@ -1650,6 +1658,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         meter(rt, payload, true);
         break;
       case 'Stop':
+        {
+          const text = typeof payload.last_assistant_message === 'string' ? payload.last_assistant_message.trim() : '';
+          rt.answeredAt = io.now();
+          rt.said = text === '' ? null : { at: rt.answeredAt, text: text.slice(0, BODY_MAX_CHARS), truncated: text.length > BODY_MAX_CHARS };
+        }
         reply = onStop(rt);
         meter(rt, payload, true);
         try {
@@ -2132,6 +2145,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     rt.trigger = null;
     rt.stopBlocks = 0;
     rt.doing = null;
+    rt.answeredAt = null;
+    rt.said = null;
     rt.exit = null;
     rt.hooksSeen = false;
     rt.pointed.clear();
@@ -3791,6 +3806,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       }
       return items;
     },
+    lastSaid: (name) => lookup(name).said,
+    message: (id) => messages.get(id),
     hire,
     edit: async (name, request) => {
       assertOpen();

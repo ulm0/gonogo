@@ -79,20 +79,13 @@
   max-width: 640px;
 }
 
-/* ---- tile heads: LED, call sign, cell number ---- */
+/* ---- tile heads: LED, call sign ---- */
 
 .staff-tile-head {
   display: flex;
   align-items: center;
   gap: 7px;
   min-width: 0;
-}
-
-.staff-tile-num {
-  margin-left: auto;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
 }
 
 /* ---- the position matrix ---- */
@@ -114,10 +107,6 @@
   min-height: 96px;
 }
 
-.staff .tile.staff-pos:disabled {
-  cursor: not-allowed;
-}
-
 /* The summary sits on a light strip, like the two lines of a console in the room. */
 .staff-pos-short {
   display: block;
@@ -132,8 +121,7 @@
   overflow-wrap: anywhere;
 }
 
-.staff .tile.staff-pos[data-kind='open'] .staff-pos-short,
-.staff .tile.staff-pos[data-kind='stopped'] .staff-pos-short {
+.staff .tile.staff-pos[data-kind='open'] .staff-pos-short {
   padding-left: 0;
   background: transparent;
 }
@@ -250,6 +238,10 @@
 .staff [data-slot=native-select].staff-engine {
   background-color: var(--key);
   color: var(--text);
+}
+
+.staff-engines-more {
+  align-self: flex-start;
 }
 
 .staff-role {

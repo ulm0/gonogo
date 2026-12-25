@@ -186,7 +186,7 @@ export async function overlaps(page: Page, scope = 'body'): Promise<string[]> {
 
 /**
  * No control or label appears twice for the same thing on a view (the Director's "botones duplicados" on Flight Rules): among what is visible inside `scope`, two keys with the
- * same name, a heading with the name of a row, two headings with one name, and a value line that a row already shows. A 1 px label for a screen reader is not drawn, so it does not count.
+ * same name, two fields with the same name, a heading with the name of a row, two headings with one name, and a value line that a row already shows. A 1 px label for a screen reader is not drawn, so it does not count.
  */
 export async function duplicates(page: Page, scope: string, sentences = false): Promise<string[]> {
   return page.evaluate(({ scope, sentences }) => {
@@ -219,6 +219,14 @@ export async function duplicates(page: Page, scope: string, sentences = false): 
       if (el.matches('.lay-group-title')) continue;
       note(kind, text, '');
     }
+    // two fields with one name ("Bot token" of Slack and of Telegram): looked at among themselves, a key or a heading may have the word of a field
+    for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
+      if (!inside(el) || !drawn(el)) continue;
+      const name = norm(el.getAttribute('aria-label') ?? el.labels?.[0]?.textContent ?? '');
+      if (name === '') continue;
+      if (seen.has('field:' + name)) problems.push(`"${name}" appears twice as a field`);
+      seen.set('field:' + name, 'a field');
+    }
     // the same sentence twice on a view (the update note printed in two places): any two drawn blocks of text of 40 characters or more that say the same
     const said = new Map<string, number>();
     // (only where asked: two settings may say "applies at once" each)
@@ -239,7 +247,7 @@ export async function duplicates(page: Page, scope: string, sentences = false): 
     for (const row of document.querySelectorAll<HTMLElement>('details.lay-row')) {
       if (!inside(row) || !drawn(row)) continue;
       const now = norm(row.querySelector('.lay-row-now')?.textContent ?? '');
-      if (now === '' || now === 'see edit') continue;
+      if (now === '') continue;
       for (const v of row.querySelectorAll<HTMLElement>('.rules-value')) if (drawn(v) && norm(v.textContent ?? '') === now) problems.push(`"${now}" is shown by the row and again in its block`);
     }
     return problems;

@@ -85,6 +85,8 @@ export const HOOK_SHIM = [
   'let d="";process.stdin.on("data",c=>d+=c).on("end",async()=>{try{',
   'const i=JSON.parse(d||"{}"),b={};',
   'for(const k of ["prompt","tool_name","tool_input","notification_type","message"])if(i[k]!==undefined)b[k]=i[k];',
+  // AfterAgent: what the agent said, under the name Claude Code's Stop has for it
+  'if(typeof i.prompt_response==="string")b.last_assistant_message=i.prompt_response;',
   'const t=require("fs").readFileSync(process.argv[2],"utf8").trim();',
   'const r=await fetch(process.argv[1],{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},',
   `body:JSON.stringify(b),signal:AbortSignal.timeout(${HOOK_TIMEOUT_S * 1000})});`,

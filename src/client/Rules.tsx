@@ -50,6 +50,7 @@ import { rowText as folderRowText } from './projectFolderModel.js';
 import { DOCKING_ROW, takeRulesTarget } from './rulesTarget.js';
 import { RuntimeSettingsBlock } from './RuntimeSettings.js';
 import { summary as runtimeSummary } from './runtimeSettingsModel.js';
+import { hireText, loginText, semanticText, skillsText } from './settingsRows.js';
 import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './rules.css';
@@ -93,16 +94,20 @@ const PHONE_HINT: Record<PhoneMode, string> = {
 /** Phone approvals: where a pending permission or hire request is sent. The Telegram target stays in Relay. */
 function PhoneApprovals(): ReactElement {
   const id = useId();
+  const relayOn = useFeature('relay');
   const [view, setView] = useState<RelayView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    // the read belongs to the chat integrations and answers 404 without them; the choice itself can be saved all the same
+    if (!relayOn) return;
     let live = true;
     api.getRelay().then((found) => live && setView(found), (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       live = false;
     };
-  }, []);
+  }, [relayOn]);
   const mode = view?.phone ?? 'off';
+  const unseen = view === null && !relayOn;
   return (
     <section className="module rules-block" aria-labelledby={`${id}-phone`}>
       <h2 className="label" id={`${id}-phone`}>
@@ -111,20 +116,21 @@ function PhoneApprovals(): ReactElement {
       <NativeSelect
         data-fit
         aria-label="Phone approvals"
-        value={mode}
-        disabled={view === null}
+        value={unseen ? '' : mode}
+        disabled={view === null && relayOn}
         onChange={(event) => {
           setError(null);
           api.setPhoneMode(event.target.value as PhoneMode).then(setView, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
         }}
       >
+        {unseen && <option value="" disabled>Choose</option>}
         {PHONE_MODES.map((m) => (
           <option key={m} value={m}>
             {PHONE_TEXT[m]}
           </option>
         ))}
       </NativeSelect>
-      <p className="hint">{PHONE_HINT[mode]}</p>
+      <p className="hint">{unseen ? 'Chat integrations is off in the Features block, so the present choice is not shown here. The Telegram buttons need it on; the Claude app does not.' : PHONE_HINT[mode]}</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -229,7 +235,14 @@ export function FlightRules(): ReactElement {
   const rules = useValue(() => api.rulesView().then((r) => (r.bytes === 0 ? 'none written' : `${r.bytes} bytes`)));
   const template = useValue(() => api.ritualTemplate().then((r) => (r.bytes === 0 ? 'none written' : `${r.bytes} bytes`)));
   const startup = useValue(() => api.startupSettings().then((x) => `after a restart: ${STARTUP_TEXT[x.policy]}`));
-  const know = useValue(() => api.knowledge().then((k) => (k.enabled ? `on, ${k.repos.length} repositories` : 'off')));
+  const know = useValue(() => api.knowledge().then((k) => (k.enabled ? `on, ${k.repos.length} repositories` : 'off')), useFeature('knowledge-anchors'));
+  const semantic = useValue(() => api.getSemantic().then(semanticText), useFeature('semantic-search'));
+  const skills = useValue(() => api.payloadDefaults().then((p) => skillsText(p.skills.length)));
+  const login = useValue(() => loginText(api.authStatus(), api.authAccount));
+  const relayOn = useFeature('relay');
+  const phoneNow = useValue(() => api.getRelay().then((v) => PHONE_TEXT[v.phone]), relayOn);
+  const reliefOn = useFeature('relief');
+  const hires = useValue(() => api.reliefView().then((v) => hireText(v.rules)), reliefOn);
   const folder = useValue(() => api.projectFolder().then(folderRowText));
   // the line of the row follows a change made in it (the value above was asked once, when the page opened)
   const [folderNow, setFolderNow] = useState<string | null>(null);
@@ -237,6 +250,11 @@ export function FlightRules(): ReactElement {
   const keys = useValue(() => api.roomKeys().then((k) => `${k.keys.length} keys`));
   const off = useStore((s) => s.features);
   const current = useMarks();
+  const phone = usePhone();
+  const go = (id: string): void => {
+    setOpenGroup(id);
+    requestAnimationFrame(() => document.getElementById(`${titleId}-g-${id}`)?.scrollIntoView({ block: 'start' }));
+  };
   const liveryBlock = (
     <section className="module rules-block" aria-labelledby={`${titleId}-look`}>
       <h2 className="label" id={`${titleId}-look`}>
@@ -294,20 +312,29 @@ export function FlightRules(): ReactElement {
         <BackToRoom />
       </header>
       <nav className="lay-group-nav" aria-label="Groups of settings">
-        {GROUPS.map(([id, title]) => (
-          <Button asChild key={id}><a
-            data-kind={openGroup === id ? 'primary' : 'quiet'}
-            aria-current={openGroup === id ? 'true' : undefined}
-            href={`#${titleId}-g-${id}`}
-            onClick={(e) => {
-              e.preventDefault();
-              setOpenGroup(id);
-              requestAnimationFrame(() => document.getElementById(`${titleId}-g-${id}`)?.scrollIntoView({ block: 'start' }));
-            }}
-          >
-            {title}
-          </a></Button>
-        ))}
+        {phone ? (
+          <NativeSelect aria-label="Group of settings" value={openGroup} onChange={(e) => go(e.target.value)}>
+            {GROUPS.map(([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : (
+          GROUPS.map(([id, title]) => (
+            <Button asChild key={id}><a
+              data-kind={openGroup === id ? 'primary' : 'quiet'}
+              aria-current={openGroup === id ? 'true' : undefined}
+              href={`#${titleId}-g-${id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                go(id);
+              }}
+            >
+              {title}
+            </a></Button>
+          ))
+        )}
       </nav>
       <Group id="room" title="Room">
         <Row name="Theme" now={currentEntry(livery).name}>{liveryBlock}</Row>
@@ -324,7 +351,7 @@ export function FlightRules(): ReactElement {
         <Row name="Tools and skills" now={payload}><PayloadDefaultsBlock /></Row>
         <Row name="Global MCP servers" now={globalNow}><GlobalMcpBlock /></Row>
         <Row name="Auto-review" now={reviewNow}><AutoReviewBlock /></Row>
-        <Row name="Skills registry" now="see Edit"><SkillsBlock /></Row>
+        <Row name="Skills registry" now={skills}><SkillsBlock /></Row>
         <Row name="Subagents" now={sub}><SubagentsBlock /></Row>
         <Row name="Co-author and PR footer" now={coauthor}><CoauthorBlock /></Row>
         <Row name="Sandbox API key" now={egress}><EgressBlock /></Row>
@@ -342,14 +369,14 @@ export function FlightRules(): ReactElement {
       </Group>
       <Group id="knowledge" title="Knowledge">
         <Row name="Switch and repositories" now={know}><KnowledgeBlock /></Row>
-        <Row name="Semantic search" now="see Edit"><SemanticBlock /></Row>
+        <Row name="Semantic search" now={semantic}><SemanticBlock /></Row>
       </Group>
       <Group id="security" title="Security">
-        <Row name="Login, sessions, API keys, second factor" now="see Edit"><AccountBlock /></Row>
+        <Row name="Login, sessions, API keys, second factor" now={login}><AccountBlock /></Row>
         <Row name="Room keys" now={keys}><RoomKeysBlock /></Row>
-        <Row name="Phone approvals" now="see Edit"><PhoneApprovals /></Row>
+        <Row name="Phone approvals" now={relayOn ? phoneNow : 'Chat integrations is off'}><PhoneApprovals /></Row>
         <Row name="Hold all agents" now="one key"><AllStopBlock /></Row>
-        <Row name="Hire requests" now="see Edit"><ReliefRulesBlock /></Row>
+        <Row name="Hire requests" now={hires}>{reliefOn ? <ReliefRulesBlock /> : <p className="hint">Off. Turn on “Hire requests” in the Features block of this page to let FLIGHT ask for a hire.</p>}</Row>
       </Group>
       <Group id="system" title="System and update">
         <Row name="Version and update check" now={version === '' ? null : `${version}`}><VersionCheckBlock /></Row>
@@ -494,7 +521,7 @@ export function Commissioning(): ReactElement | null {
                   <Button asChild><summary data-kind="plain">
                     Show the note
                   </summary></Button>
-                  <p>The address with #token= is the password of this room, and the server runs shells as you. Keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
+                  <p>Until you set up a login, the address with #token= is the password of this room. Once a login exists that address stops working, and your name and password open the room. The server runs shells as you: keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
                   <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Link only with people you trust: their agents can write to yours.</p>
                 </details>
               ) : (

@@ -2,7 +2,7 @@ import type { ActivityItem } from '../shared/protocol.js';
 import { subjectOf } from './loop.js';
 import { plainPrefix } from './wording.js';
 
-// What Party Line shows: the messages of the room as conversations. Kept out of PartyLine.tsx so that it can be tested without a DOM.
+// What Threads shows: the messages of the room as conversations. Kept out of PartyLine.tsx so that it can be tested without a DOM.
 
 /**
  * A conversation. The messages carry no thread id; two things say which belong together:

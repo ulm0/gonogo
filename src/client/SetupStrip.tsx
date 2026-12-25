@@ -24,7 +24,7 @@ export function SetupStrip(): ReactElement | null {
   return (
     <aside className="setup-strip flood" data-tone="amber" aria-label="Set up your login">
       <p>
-        <strong>Step one: set up your login.</strong> There is none yet, so anyone who has this address can use gonogo. The setup asks for the setup token: it was printed where gonogo started, and it is in the file <code>setup-token</code> in gonogo&apos;s home folder.
+        <strong>Step one: set up your login.</strong> There is none yet, so anyone who has this address can use gonogo. The setup asks for the setup token: it was printed where gonogo started, and it is in the file <code>setup-token</code> in gonogo&apos;s home folder. Agents ask you before they change a file or run a command, until you change that.
       </p>
       <Button asChild><a data-kind="primary" href="/setup">
         Set up your login

@@ -461,6 +461,14 @@ describe('API keys (R7)', () => {
   it('scopes: read reads, act adds messages, answers, hold and resume, full does the rest but never the account', () => {
     expect(keyMayDo('read', 'GET', '/api/state')).toBe(true);
     expect(keyMayDo('read', 'GET', '/api/terminal/x')).toBe(false);
+    // an agent's last answer is what its terminal shows, so it goes with the terminal; the messages are in the state a read key gets
+    for (const scope of ['read', 'act'] as const) {
+      expect(keyMayDo(scope, 'GET', '/api/agents/ana/said'), scope).toBe(false);
+      expect(keyMayDo(scope, 'HEAD', '/api/agents/ana/said'), scope).toBe(false);
+    }
+    expect(keyMayDo('full', 'GET', '/api/agents/ana/said')).toBe(true);
+    expect(keyMayDo('read', 'GET', '/api/agents/said/files')).toBe(true);
+    expect(keyMayDo('read', 'GET', '/api/messages/m1')).toBe(true);
     expect(keyMayDo('read', 'POST', '/api/messages')).toBe(false);
     expect(keyMayDo('act', 'POST', '/api/messages')).toBe(true);
     expect(keyMayDo('act', 'POST', '/api/agents/ana/answer')).toBe(true);

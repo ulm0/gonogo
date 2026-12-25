@@ -54,7 +54,6 @@ const worn = ref('instrument');
 
 .mk-row[data-current] {
   border-color: var(--go);
-  box-shadow: inset 3px 0 0 var(--go);
 }
 
 .mk-swatch {

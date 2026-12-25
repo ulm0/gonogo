@@ -7,7 +7,7 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import type { Claim, ClaimResult, KnowledgeRepo, KnowledgeView, Proposal } from '../shared/protocol.js';
 import * as api from './api.js';
-import { useStore } from './store.js';
+import { useFeature, useStore } from './store.js';
 import { ShareMarks } from './ShareMarks.js';
 import './knowledge.css';
 import { anchorsText, atText, countsOf, folderOf, legText, plain, proposalsOrder, resultsOf, retryText, severityOf, shortId, sourceBadge, STATE_WORDS } from './knowledgeModel.js';
@@ -419,7 +419,10 @@ export function KnowledgeBlock(): ReactElement {
   const [problem, setProblem] = useState<string | null>(null);
   // a `knowledge` frame (a check finished, a proposal came, a claim changed in another tab) means the answer is stale: ask again, keep what is open
   const rev = useStore((s) => s.knowledgeRev);
+  // the page asks only when the feature is on: the route of a feature that is off answers 404
+  const on = useFeature('knowledge-anchors');
   useEffect(() => {
+    if (!on) return;
     let live = true;
     api.knowledge().then(
       (found) => live && (setProblem(null), setView(found)),
@@ -428,8 +431,9 @@ export function KnowledgeBlock(): ReactElement {
     return () => {
       live = false;
     };
-  }, [rev]);
+  }, [on, rev]);
   const put = (next: KnowledgeRepo): void => setView((v) => (v === null ? v : { ...v, repos: v.repos.map((r) => (r.repoId === next.repoId ? next : r)) }));
+  const off = !on || view?.enabled === false;
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
@@ -439,14 +443,14 @@ export function KnowledgeBlock(): ReactElement {
         What you want to stay true about a repository, checked read-only against each checkout an agent works in. &ldquo;Not confirmed&rdquo; means the check did not find it on that branch: it is a prompt to look, never a verdict, and nothing is ever blocked by it. Claims are yours; an agent can only
         propose one, and a proposal does nothing until you accept it. What a repository&apos;s own files say is shown here and never handed to an agent.
       </p>
-      {problem !== null && (
+      {!off && problem !== null && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-      {view !== null && !view.enabled && <p className="hint">Off. Turn on “Knowledge anchors” in the Features block of this page to check claims.</p>}
-      {view !== null && view.enabled && view.repos.length === 0 && <p className="hint">No repository yet. One appears here once an agent of this room works in a git folder.</p>}
-      {view !== null && view.enabled && view.repos.map((repo) => <RepoCard key={repo.repoId} repo={repo} onSaved={put} />)}
+      {off && <p className="hint">Off. Turn on “Knowledge anchors” in the Features block of this page to check claims.</p>}
+      {!off && view !== null && view.repos.length === 0 && <p className="hint">No repository yet. One appears here once an agent of this room works in a git folder.</p>}
+      {!off && view !== null && view.repos.map((repo) => <RepoCard key={repo.repoId} repo={repo} onSaved={put} />)}
     </section>
   );
 }

@@ -49,6 +49,7 @@ export interface RelayOptions {
 }
 
 import type { TelegramInbound } from '../shared/protocol.js';
+import { plainPrefix } from '../shared/wire-words.js';
 
 export interface Relay extends Inbound {
   load(): Promise<void>;
@@ -381,11 +382,13 @@ export function createRelay(options: RelayOptions): Relay {
     observe(event) {
       if (event.t !== 'activity' || event.item.to !== 'user' || !forwarded.has('message')) return;
       const m = event.item;
-      send(`${LABEL.message} from ${m.from}${m.subject === '' ? '' : `: ${m.subject}`}\n\n${m.body}`, { id: m.id, agent: m.from, subject: m.subject });
+      send(`${LABEL.message} from ${m.from}${m.subject === '' ? '' : `: ${plainPrefix(m.subject)}`}\n\n${m.body}`, { id: m.id, agent: m.from, subject: m.subject });
     },
 
     event(kind, text) {
-      if (isForward(kind) && forwarded.has(kind)) send(`${LABEL[kind]}: ${text}`, null);
+      // an alert of the login goes with the switch of the auto-stop: it did before it had a kind of its own, and nobody loses it
+      const as = kind === 'security' ? 'redline' : kind;
+      if (isForward(as) && forwarded.has(as)) send(`${kind === 'security' ? 'Security' : LABEL[as]}: ${plainPrefix(text)}`, null);
     },
 
     find: (key) => threads.get(key),

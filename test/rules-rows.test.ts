@@ -1,7 +1,13 @@
 /** Flight Rules in groups: every block of the page is in exactly one group, so nothing was lost in the move to rows. */
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { KnowledgeBlock } from '../src/client/Knowledge.js';
+import { BreakdownFold } from '../src/client/Propellant.js';
+import { SemanticBlock } from '../src/client/Semantic.js';
 import { STARTUP_TEXT } from '../src/client/StartupRules.js';
+import { emptyState, store } from '../src/client/store.js';
 
 const source = readFileSync('src/client/Rules.tsx', 'utf8');
 const grouped = source.slice(source.indexOf('<Group id="room"'), source.indexOf('</section>', source.indexOf('<Group id="system"')));
@@ -25,6 +31,36 @@ describe('Flight Rules groups', () => {
     for (const block of ['TabNameBlock', 'ModelDefaultsBlock', 'RoomRulesBlock', 'RitualTemplateBlock', 'KnowledgeBlock', 'SemanticBlock', 'PermissionDefaultsBlock', 'PayloadDefaultsBlock', 'SkillsBlock', 'RoomKeysBlock', 'StartupBlock', 'VersionCheckBlock', 'AutoUpdateBlock', 'SubagentsBlock', 'CoauthorBlock', 'AccountBlock', 'AllStopBlock', 'FeaturesBlock', 'PhoneApprovals', 'ReloadBlock', 'MaxQ', 'Propellant']) {
       expect(grouped, block).toContain(`<${block}`);
     }
+  });
+});
+
+describe('a closed row says a value', () => {
+  it('never "see Edit"', () => expect(source).not.toMatch(/see edit/i));
+
+  it('does not ask for a feature that is off (its route answers 404), and says that it is off', () => {
+    expect(readFileSync('src/client/Row.tsx', 'utf8')).toContain("return on ? value : 'off';");
+    expect(source).toMatch(/const know = useValue\(.*, useFeature\('knowledge-anchors'\)\);/);
+    expect(source).toMatch(/const semantic = useValue\(.*, useFeature\('semantic-search'\)\);/);
+    expect(source).toMatch(/const phoneNow = useValue\(.*, relayOn\);/);
+    expect(source).toMatch(/const hires = useValue\(.*, reliefOn\);/);
+  });
+
+  it('opens to a line that says how to turn the feature on, not to an error or an empty row', () => {
+    store.setState({ ...emptyState(), features: ['knowledge-anchors', 'semantic-search'] });
+    expect(renderToString(createElement(KnowledgeBlock))).toContain('Off. Turn on “Knowledge anchors” in the Features block of this page');
+    expect(renderToString(createElement(SemanticBlock))).toContain('Off. Turn on “Search by meaning” in the Features block of this page');
+    store.setState(emptyState());
+  });
+});
+
+describe('the keys of the settings have names of their own', () => {
+  it('a session is revoked by its number, its address and when it was used', () => {
+    expect(readFileSync('src/client/AccountBlock.tsx', 'utf8')).toContain('aria-label={`Revoke session ${i + 1} from ${s.address}, last used ${when(s.last)}`}');
+  });
+
+  it('the windows of the breakdown say what they are the windows of, with the word that is drawn', () => {
+    const html = renderToString(createElement(BreakdownFold, { breakdown: undefined }));
+    for (const word of ['5 H', 'DAY', 'WEEK', 'MONTH']) expect(html).toContain(`aria-label="By engine and model: ${word}"`);
   });
 });
 

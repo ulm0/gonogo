@@ -2,7 +2,6 @@ import { takesCleanRoom, takesPermissions, AGENT_NAME_PATTERN, DIR_MAX_CHARS, EF
 import type { AgentView, CleanRoom, PayloadDefaults, GlobalMcpView, PayloadOff, Effort, EditRequest, EngineCheck, HireRequest, CleanRoomFlavor, McpServer, ModelDefaults, Payload, PermissionMode, Provider, RemoteControl, Worktree } from '../shared/protocol.js';
 import { parseRulesText, rulesOf, rulesToText } from './permissions.js';
 import { positionById } from '../shared/positions.js';
-import type { Position } from '../shared/positions.js';
 
 // The rules and request bodies of the hire form, kept out of HireForm.tsx so that they can be tested without a DOM.
 
@@ -161,9 +160,9 @@ export interface EngineOption {
   text: string;
 }
 
-/** The engines of the hire form (every provider but the custom command): installed ones first, each saying what is not known about it. */
-export function engineOptions(installed: readonly Provider[]): EngineOption[] {
-  const engines = PROVIDERS.filter((p) => p !== 'custom');
+/** The engines of the hire form (every provider but the custom command): installed ones first, each saying what is not known about it. With `picked`, only the installed ones and the picked one. */
+export function engineOptions(installed: readonly Provider[], picked?: Provider): EngineOption[] {
+  const engines = PROVIDERS.filter((p) => p !== 'custom' && (picked === undefined || p === picked || installed.includes(p)));
   const sorted = [...engines.filter((p) => installed.includes(p)), ...engines.filter((p) => !installed.includes(p))];
   return sorted.map((provider) => {
     const info = providerInfo(provider);
@@ -233,8 +232,7 @@ export const differsFromDefault = (v: Values, keyCount: number): boolean =>
 export const positionShort = (summary: string): string => summary.split(/[:,]/)[0]?.trim() ?? summary;
 
 /** The tag under a position tile. */
-export function positionTag(position: Position, picked: boolean, seated: boolean): string {
-  if (position.id === BOSS_POSITION) return 'FLIGHT HOLDS IT';
+export function positionTag(picked: boolean, seated: boolean): string {
   if (picked) return 'PICKED';
   return seated ? 'HIRED · ADD ANOTHER' : 'OPEN';
 }

@@ -790,6 +790,58 @@ describe('4.5 transition table', () => {
     expect(h.hook('ana', 'StopFailure')).toStrictEqual({});
   });
 
+  it('a Stop keeps the last thing the agent said: the time in the view, the text only on request', async () => {
+    const h = await withAna();
+    expect(h.view('ana').answeredAt).toBeNull();
+    expect(h.hub.lastSaid('ana')).toBeNull();
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: '  The page is ready.\n' });
+    const at = h.view('ana').answeredAt;
+    expect(at).toBeTypeOf('number');
+    expect(h.hub.lastSaid('ana')).toStrictEqual({ at, text: 'The page is ready.', truncated: false });
+    expect(JSON.stringify(h.view('ana'))).not.toContain('The page is ready.');
+    // an error is no answer: the last one stays, and so does its time
+    await h.advance(1000);
+    h.work('ana');
+    h.hook('ana', 'StopFailure', { last_assistant_message: 'API Error: x' });
+    expect(h.hub.lastSaid('ana')).toMatchObject({ at, text: 'The page is ready.' });
+    expect(h.view('ana').answeredAt).toBe(at);
+    // a turn that ends with no text: it ended, and an old answer must not look new
+    for (const none of [{}, { last_assistant_message: ' \n ' }, { last_assistant_message: 7 as unknown as string }]) {
+      h.work('ana');
+      h.hook('ana', 'Stop', { last_assistant_message: 'old' });
+      await h.advance(1000);
+      h.work('ana');
+      h.hook('ana', 'Stop', none);
+      expect(h.hub.lastSaid('ana')).toBeNull();
+      expect(h.view('ana').answeredAt).toBeGreaterThan(at as number);
+    }
+    expect(() => h.hub.lastSaid('nobody')).toThrow(/unknown agent/);
+  });
+
+  it('cuts a very long answer and says so, and a new start forgets the answer', async () => {
+    const h = await withAna();
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: 'x'.repeat(BODY_MAX_CHARS) });
+    expect(h.hub.lastSaid('ana')?.truncated).toBe(false);
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: 'x'.repeat(BODY_MAX_CHARS + 1) });
+    expect(h.hub.lastSaid('ana')?.text).toHaveLength(BODY_MAX_CHARS);
+    expect(h.hub.lastSaid('ana')?.truncated).toBe(true);
+    await h.hub.restart('ana');
+    expect(h.hub.lastSaid('ana')).toBeNull();
+    expect(h.view('ana').answeredAt).toBeNull();
+  });
+
+  it('message() gives the whole record that the activity list cuts, and undefined for an id it does not have', async () => {
+    const h = await withAna();
+    const body = 'y'.repeat(5000);
+    const { id } = h.send('user', 'ana', body);
+    expect(h.hub.activity().find((i) => i.id === id)?.truncated).toBe(true);
+    expect(h.hub.message(id)).toMatchObject({ id, from: 'user', to: 'ana', body });
+    expect(h.hub.message('m999')).toBeUndefined();
+  });
+
   it('a StopFailure of opencode with no model it may use (provider.no-route) asks the Director, with what to do', async () => {
     const h = await withAna();
     h.work('ana');
@@ -3248,6 +3300,7 @@ describe('hire (4.9)', () => {
       subagents: { running: 0, started: 0, types: {} },
       history: [{ state: 'starting', at: T0 }],
       pendingEngine: null,
+      answeredAt: null,
     });
     expect(h.saves).toHaveLength(saves + 1);
     const saved = h.saves[h.saves.length - 1]?.agents ?? [];

@@ -255,6 +255,8 @@ function makeHub(over: Partial<Hub> = {}): { hub: Hub; calls: Call[] } {
     saveHoldsNow: () => undefined,
     views: () => [agentView('flight'), agentView('ana'), agentView('ben')],
     activity: () => [],
+    lastSaid: () => null,
+    message: () => undefined,
     hire: async (req) => {
       rec('hire', req);
       return agentView(req.name, { state: 'starting' });

@@ -117,7 +117,7 @@ function key(e: KeyboardEvent): void {
 
 .mk-option[aria-selected='true'] {
   background: var(--key);
-  box-shadow: inset 3px 0 0 var(--work), 0 0 0 1px var(--edge);
+  box-shadow: inset 0 0 0 2px var(--work);
 }
 
 .mk-group {

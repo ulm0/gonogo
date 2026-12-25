@@ -9,6 +9,7 @@ import { DOCS_URL, STATE_LABELS, tabTitle } from '../shared/protocol.js';
 import type { AgentView, DownlinkItem } from '../shared/protocol.js';
 import { lengths } from './tui-keys.js';
 import type { Ui } from './tui-keys.js';
+import { plainPrefix } from '../shared/wire-words.js';
 import { clean, inboxOf, isOnHold, isUnread, itemLine, kindWord, needsOf } from './tui-state.js';
 import type { TuiState } from './tui-state.js';
 
@@ -90,7 +91,7 @@ function roomPane(state: TuiState, ui: Ui, width: number, height: number, active
   for (let i = from; i < to; i += 1) {
     const a = state.agents[i] as AgentView;
     const here = active && i === ui.room;
-    const extra = a.state === 'needs_you' && !isOnHold(a) ? clean(a.needsReason ?? '', 120) : a.held !== null ? clean(a.held.text, 120) : a.queued > 0 ? `${a.queued} waiting` : '';
+    const extra = a.state === 'needs_you' && !isOnHold(a) ? clean(plainPrefix(a.needsReason ?? ''), 120) : a.held !== null ? clean(a.held.text, 120) : a.queued > 0 ? `${a.queued} waiting` : '';
     const segs: Seg[] = [
       [here ? '> ' : '  ', here ? 'bold' : undefined],
       [`${GLYPH[a.state]} `, STATE_STYLE[a.state]],
@@ -111,9 +112,9 @@ function inboxPane(state: TuiState, ui: Ui, width: number, height: number, activ
   if (items.length === 0) return pad(out.concat(fit(width, [['Nothing in the inbox.', 'dim']], color)), width, height, color);
   if (active && ui.detail) {
     const item = items[Math.min(ui.inbox, items.length - 1)] as DownlinkItem;
-    const head = item.type === 'message' ? `From ${clean(item.from, 40)}: ${clean(item.subject, 120)}` : `Event: ${kindWord(item.kind)}`;
+    const head = item.type === 'message' ? `From ${clean(item.from, 40)}: ${clean(plainPrefix(item.subject), 120)}` : `Event: ${kindWord(item.kind)}`;
     out.push(fit(width, [[head, 'bold']], color));
-    const text = item.type === 'message' ? item.body + (item.truncated ? '\n[cut: the rest is in the log]' : '') : item.text;
+    const text = item.type === 'message' ? item.body + (item.truncated ? '\n[cut: the rest is in the log]' : '') : plainPrefix(item.text);
     for (const l of wrap(text, Math.max(10, width))) out.push(fit(width, [[l]], color));
     return pad(out, width, height, color);
   }

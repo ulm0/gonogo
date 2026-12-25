@@ -60,3 +60,9 @@ describe('the controls of the page', () => {
     for (const m of text.matchAll(/className="([^"]*)"/g)) expect(m[1].split(/\s+/), file).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(btn|chip)$/)]));
   });
 });
+
+describe('no side stripe', () => {
+  it.each(page)('%s marks a row on all its sides, not with a coloured bar on the left', (file) => {
+    expect(readFileSync(file, 'utf8')).not.toMatch(/inset[ _]\d+px[ _]0[ _]0|border-left:\s*[2-9]px/);
+  });
+});

@@ -48,7 +48,7 @@ export function PermissionsEditor({ id, value, onChange, error, inheritedDeny = 
         onChange={(event) => onChange(event.target.value)}
       />
       {error !== undefined && (
-        <p className="error" id={`${id}-error`}>
+        <p className="error" id={`${id}-error`} role="alert">
           {error}
         </p>
       )}
