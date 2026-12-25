@@ -6,7 +6,7 @@ import { cutText, parseMarkdown } from '../src/client/markdown.js';
 import { MarkdownText } from '../src/client/MarkdownText.js';
 
 const html = (text: string): string => renderToString(createElement(MarkdownText, { text })).replaceAll('<!-- -->', '').replace(/ (?:class|role|tabindex|tabIndex|aria-label)="[^"]*"/g, '');
-const words = (text: string): string => html(text).replace(/<[^>]*>/g, '');
+const words = (text: string): string => html(text).split(/<[^>]*>/).join('');
 
 describe('what is drawn', () => {
   it('bold, italics and code, also inside each other', () => {

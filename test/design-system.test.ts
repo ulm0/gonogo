@@ -68,7 +68,7 @@ describe('the size of the letters', () => {
     expect(sizes.map((m) => m[0])).toEqual([]);
   });
 
-  const rule = (selector: string): string => new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, '\\$&')} \\{([^}]*)\\}`).exec(primitives)?.[1] ?? '';
+  const rule = (selector: string): string => `\n${primitives}`.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
   it.each(['.label', '.field > label,\n.field > legend', '.hint'])('%s is reading text: 13 px, as it is written', (selector) => {
     expect(rule(selector)).toMatch(/font-size: 13px;/);
     expect(rule(selector)).not.toMatch(/text-transform|letter-spacing|--font-mono/);
