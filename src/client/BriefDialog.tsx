@@ -3,10 +3,10 @@
  * the boss of this room without changing the page. After a send it stays open and shows the sent note, so the Director sees it went;
  * Esc or Close shuts it and the keyboard goes back to where it was. A text not sent is kept for the next open.
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type { ReactElement } from 'react';
-import { Brief } from './Brief.js';
+import { Brief, useBriefDraft } from './Brief.js';
 import { useAgentList } from './RoomView.js';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog.js';
 import './patch.css';
@@ -16,7 +16,7 @@ export function BriefDialog({ open, onClose }: { open: boolean; onClose(): void 
   const back = useRef<HTMLElement | null>(null);
   const left = useRef(false);
   // the draft lives here, not in the box: Radix drops the box on close, and Esc must not lose what was typed (a send clears it)
-  const draft = useState('');
+  const draft = useBriefDraft('dialog');
   const boss = useAgentList().find((a) => a.boss) ?? null;
 
   // a layout effect: it runs before the dialog takes the focus, so it still sees the opener

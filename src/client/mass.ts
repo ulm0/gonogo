@@ -23,9 +23,14 @@ export function sizeLine(view: MemoryView): string {
   return [view.lines === null ? null : `${view.lines} ${view.lines === 1 ? 'line' : 'lines'}`, sizeText(view.bytes)].filter(Boolean).join(' · ');
 }
 
-/** The warning, or null under the soft limit. */
+/** The warning starts at this part of a soft limit. */
+const NEAR = 0.8;
+
+/** The warning over the soft limit and close to it, or null. */
 export function overText(view: MemoryView): string | null {
-  return view.over ? `Over the soft limit of ${view.softLines} lines or ${sizeText(view.softBytes)}` : null;
+  const limit = `the soft limit of ${view.softLines} lines or ${sizeText(view.softBytes)}`;
+  if (view.over) return `Over ${limit}`;
+  return (view.lines ?? 0) >= view.softLines * NEAR || view.bytes >= view.softBytes * NEAR ? `Near ${limit}` : null;
 }
 
 /** What is known of the last request, from the copy and the file: null when none was made. The copy's time is when it was asked. */

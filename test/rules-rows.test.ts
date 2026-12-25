@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { KnowledgeBlock } from '../src/client/Knowledge.js';
 import { BreakdownFold } from '../src/client/Propellant.js';
+import { BUDGET_ROW, LOGIN_ROW } from '../src/client/rulesTarget.js';
 import { SemanticBlock } from '../src/client/Semantic.js';
 import { STARTUP_TEXT } from '../src/client/StartupRules.js';
 import { emptyState, store } from '../src/client/store.js';
@@ -30,6 +31,15 @@ describe('Flight Rules groups', () => {
   it('keeps the blocks the old page had', () => {
     for (const block of ['TabNameBlock', 'ModelDefaultsBlock', 'RoomRulesBlock', 'RitualTemplateBlock', 'KnowledgeBlock', 'SemanticBlock', 'PermissionDefaultsBlock', 'PayloadDefaultsBlock', 'SkillsBlock', 'RoomKeysBlock', 'StartupBlock', 'VersionCheckBlock', 'AutoUpdateBlock', 'SubagentsBlock', 'CoauthorBlock', 'AccountBlock', 'AllStopBlock', 'FeaturesBlock', 'PhoneApprovals', 'ReloadBlock', 'MaxQ', 'Propellant']) {
       expect(grouped, block).toContain(`<${block}`);
+    }
+  });
+});
+
+describe('a key elsewhere that opens one row', () => {
+  it('and the row itself take the name from one constant, in the group it says', () => {
+    for (const [name, target] of [['LOGIN_ROW', LOGIN_ROW], ['BUDGET_ROW', BUDGET_ROW]] as const) {
+      const group = grouped.slice(grouped.indexOf(`<Group id="${target.group}"`));
+      expect(group.slice(0, group.indexOf('</Group>'))).toContain(`<Row name={${name}.row}`);
     }
   });
 });

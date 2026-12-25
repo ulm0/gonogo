@@ -37,7 +37,6 @@ const c = computed(() => CASES[at.value]!);
       <span class="tile-head">
         <span class="led" data-kind="idle" data-on="true"></span>
         <span class="tile-legend">FIDO · lab</span>
-        <span class="tile-num">02</span>
       </span>
       <span class="tile-lcd"><span class="tile-sub">{{ c.lines[0] }}</span><span class="tile-sub">{{ c.lines[1] }}</span></span>
       <span class="tile-foot"><span class="tile-state">Idle</span></span>

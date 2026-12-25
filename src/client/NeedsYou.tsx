@@ -74,12 +74,14 @@ export function useNeeds(): { consoles: AgentView[]; asks: DownlinkMessage[]; re
   return { consoles, asks, relief, handoffs, n: needsCount(consoles.length, asks.length, relief.length, handoffs.length) };
 }
 
-/** `room`: drawn in the room, under the Brief box, with no gutter of its own (the room has one). */
-export function NeedsYou({ room = false }: { room?: boolean }): ReactElement | null {
+/** `room`: drawn in the room, under the Brief box, with no gutter of its own (the room has one). `except`: the agent whose own card on the page already asks (Simple). */
+export function NeedsYou({ room = false, except }: { room?: boolean; except?: string }): ReactElement | null {
   const agents = useStore((s) => s.agents);
   const { legends } = useSeats();
   const phone = usePhone();
-  const { consoles, asks, relief, handoffs, n } = useNeeds();
+  const { consoles: all, asks, relief, handoffs } = useNeeds();
+  const consoles = all.filter((a) => a.name !== except);
+  const n = needsCount(consoles.length, asks.length, relief.length, handoffs.length);
   const [failed, setFailed] = useState<string | null>(null);
   if (n === 0 && failed === null) return null;
   return (

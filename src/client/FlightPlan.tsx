@@ -289,7 +289,7 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
               </Button>
               <Button
                 type="button"
-                data-kind="primary"
+                data-kind="danger"
                 aria-disabled={busy || undefined}
                 onClick={() => {
                   setConfirming(false);

@@ -1,8 +1,8 @@
 /** The first screens of a new install (docs/first-run-audit.md, points 3, 4 and 11): the setup step, the old address after the setup, the glossary. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GLOSSARY_URL } from '../src/client/wording.js';
 import { goesToLogin } from '../src/client/base.js';
+import { glossaryOf } from '../src/client/help.js';
 
 const read = (file: string): string => readFileSync(file, 'utf8');
 
@@ -54,9 +54,10 @@ describe('a tab that is not signed in', () => {
 });
 
 describe('the glossary', () => {
-  it('is linked from the Commissioning card, to the docs page of the words', () => {
-    expect(GLOSSARY_URL).toBe('https://gonogo.ulm0.com/guide/glossary');
-    expect(read('src/client/Rules.tsx')).toMatch(/href=\{GLOSSARY_URL\}[^>]*>\s*What do these words mean\?/);
+  it('is opened from the Commissioning card, in the app, and has the words of the first screens', () => {
+    expect(read('src/client/Rules.tsx')).toMatch(/onClick=\{showHelp\}>\s*What do these words mean\?/);
+    const first = glossaryOf(read('docs/guide/glossary.md'))[0]?.words.map((w) => w.word);
+    expect(first).toEqual(expect.arrayContaining(['Room', 'Agent', 'Console', 'FLIGHT', 'Brief', 'Inbox', 'Settings', 'Budget', 'Theme']));
   });
 });
 
@@ -69,10 +70,18 @@ describe('the Commissioning card, as a newcomer meets it', () => {
     expect(rules).toContain("document.querySelector<HTMLElement>('.brief-input')?.focus()");
   });
 
-  it('on a phone shows one line once FLIGHT is staffed, and a key opens the steps', () => {
-    expect(rules).toContain('const open = asked ?? !(phone && steps[0]?.done === true);');
+  it('shows one line, the next step, on every width, and a key opens the steps', () => {
+    expect(rules).toContain('const open = asked ?? false;');
+    expect(rules).toContain('const next = nextStep(steps);');
+    expect(rules).toContain("{first ? 'NEXT STEP' : 'WHEN YOU HAVE TIME'}");
+    expect(rules).toContain('All steps done.');
     expect(rules).toMatch(/aria-expanded=\{open\} onClick=\{\(\) => setAsked\(!open\)\}/);
     expect(rules).toContain('<ol className="commission-steps" hidden={!open}>');
+  });
+
+  it('waits behind the login strip until FLIGHT has its first brief: one thing to do at a time', () => {
+    expect(rules).toContain('data-first={first || undefined}');
+    expect(read('src/client/rules.css')).toMatch(/\.setup-strip ~ \* \.commission\[data-first\] \{\s*display: none;/);
   });
 
   it('says that the address of the first setup is a password only until there is a login', () => {

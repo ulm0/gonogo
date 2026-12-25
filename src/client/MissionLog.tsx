@@ -254,7 +254,7 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
             </Button>
             <Button
               type="button"
-              data-kind="primary"
+              data-kind="danger"
               aria-disabled={busy || undefined}
               onClick={() => {
                 setConfirming(false);

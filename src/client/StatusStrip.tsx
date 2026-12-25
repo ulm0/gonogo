@@ -7,18 +7,19 @@ import type { ReactElement } from 'react';
 import { dockChipName, dockChipText } from './dockChip.js';
 import { Pop } from './Pop.js';
 import { DOCKING_ROW, openRules } from './rulesTarget.js';
-import { clockText, currentMission, fuelValue, pollWord } from './wall.js';
+import { needingYou } from './room.js';
+import { activityText, chipHasState, currentMission, fuelValue, missionText, pollWord } from './wall.js';
 import { GLOSS } from './wording.js';
 import { PANELS, useRoomPrefs } from './roomPrefs.js';
 import type { PanelId } from './roomPrefs.js';
-import { showRules, useFeature, useNow, useStore } from './store.js';
+import { showRules, useFeature, useNow, useSimple, useStore } from './store.js';
 import { MaxQ, Mission, Propellant, Sequence, TMinus } from './WallView.js';
 import { Button } from '@/ui/button.js';
 
 const BLOCK: Readonly<Record<PanelId, () => ReactElement>> = { mission: Mission, sequence: Sequence, tminus: TMinus, maxq: MaxQ, propellant: Propellant };
 
-/** What each chip says: one value. */
-function useValues(): Record<PanelId, string> {
+/** What each chip says: one value; and whether it has something to say, which decides if Simple shows it. */
+function useValues(): { values: Record<PanelId, string>; says: (id: PanelId) => boolean } {
   const activity = useStore((s) => s.activity);
   const missions = useStore((s) => s.missions);
   const agents = useStore((s) => s.agents);
@@ -29,13 +30,14 @@ function useValues(): Record<PanelId, string> {
   const now = useNow();
   const boss = order.find((name) => Object.hasOwn(agents, name) && agents[name].boss) ?? null;
   const mission = useMemo(() => currentMission(missions, activity, boss), [missions, activity, boss]);
-  return {
-    mission: mission === null ? 'No mission' : `Mission ${clockText(now - mission.at)}`,
-    sequence: `Activity: ${governor.working} working`,
+  const values = {
+    mission: missionText(mission, now),
+    sequence: activityText(needingYou(Object.values(agents)).length, governor.working),
     tminus: `Poll: ${pollWord(poll).word}`,
     maxq: `Working limit: ${governor.limit === null ? 'off' : `${governor.working}/${governor.limit}`}`,
     propellant: `Budget: ${fuelValue(fuel)}`,
   };
+  return { values, says: (id) => chipHasState(id, { mission, agents: order.length, poll, governor, fuel }) };
 }
 
 /** The plain meaning of each codename on the strip, on hover and as the key's description. */
@@ -58,19 +60,21 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
   const tminus = useFeature('tminus');
   const maxq = useFeature('maxq');
   const poll = useStore((s) => s.poll);
-  const values = useValues();
+  const { values, says } = useValues();
+  const simple = useSimple();
   const docks = useStore((s) => s.docking.docks);
   const dockText = dockChipText(docks, phone);
   const allowed = (id: PanelId): boolean => !(id === 'tminus' && !tminus) && !(id === 'maxq' && !maxq);
   // a poll or a static fire that is open is shown whatever the layout says: it asks for an answer
   const live = !pollWord(poll).ghost;
-  const chips = PANELS.filter((p) => (panels[p.id] === 'strip' || (p.id === 'tminus' && panels[p.id] === 'hidden' && live)) && allowed(p.id));
-  const boxes = PANELS.filter((p) => panels[p.id] === 'panel' && allowed(p.id));
+  // Simple has no boxes and does not ask the layout: a chip comes when it has something to say
+  const chips = PANELS.filter((p) => (simple ? says(p.id) : panels[p.id] === 'strip' || (p.id === 'tminus' && panels[p.id] === 'hidden' && live)) && allowed(p.id));
+  const boxes = simple ? [] : PANELS.filter((p) => panels[p.id] === 'panel' && allowed(p.id));
   if (chips.length === 0 && boxes.length === 0 && dockText === null) return null;
   return (
     <section className="mx-6 mt-3 flex flex-col gap-3 max-[700px]:mx-4" aria-label="Status of the room" data-phone={phone || undefined}>
       {(chips.length > 0 || dockText !== null) && (
-        <div className="flex flex-wrap gap-2 max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:pb-0.5 max-[700px]:[scrollbar-width:none] max-[700px]:[&::-webkit-scrollbar]:hidden max-[700px]:[&_.lay-anchor]:flex-none">
+        <div className="flex flex-wrap gap-2">
           {chips.map((p) => {
             const Block = BLOCK[p.id];
             return (

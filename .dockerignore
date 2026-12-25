@@ -8,6 +8,8 @@ dist
 docs
 # the app imports its logo from here
 !docs/brand
+# and the words of its Help panel
+!docs/guide/glossary.md
 test
 scratch
 .DS_Store

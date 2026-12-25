@@ -87,12 +87,35 @@
   margin: 0;
 }
 
-.commission-head [data-slot=button] {
+.commission-head [data-slot=button]:first-of-type {
   margin-left: auto;
 }
 
 .commission [hidden] {
   display: none;
+}
+
+/* one thing to do at a time: while the login strip asks for the first step, the next two wait (someone who never sets up a login still gets the rest) */
+.setup-strip ~ * .commission[data-first] {
+  display: none;
+}
+
+.commission-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.commission-next > .commission-text {
+  flex: 1 1 260px;
+}
+
+.rules-roomview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .commission-steps {

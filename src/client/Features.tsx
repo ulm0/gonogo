@@ -7,7 +7,8 @@ import type { ReactElement } from 'react';
 import { FEATURE_GROUPS, FEATURES, featureById } from '../shared/features.js';
 import type { Feature, FeaturePlan } from '../shared/features.js';
 import * as api from './api.js';
-import { useStore } from './store.js';
+import { openRules, ROOM_VIEW_ROW } from './rulesTarget.js';
+import { showRules, useStore } from './store.js';
 import { Switch } from '@/ui/checkbox.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { LockIcon } from '@hugeicons/core-free-icons';
@@ -66,6 +67,16 @@ export function FeaturesBlock(): ReactElement {
       <p className="hint">
         Switch off what you do not use. It is off everywhere: the keys, Jump to, the agents&apos; tools and the server. Nothing is deleted; turning it on again brings the data back.
       </p>
+      <Button
+        type="button"
+        data-kind="plain"
+        onClick={() => {
+          openRules(ROOM_VIEW_ROW.group, ROOM_VIEW_ROW.row);
+          showRules(ROOM_VIEW_ROW.group);
+        }}
+      >
+        To see less without switching anything off, use Room view.
+      </Button>
       {FEATURE_GROUPS.map((group) => (
         <div key={group} className="feat-group">
           <h3 className="label">{group.toUpperCase()}</h3>

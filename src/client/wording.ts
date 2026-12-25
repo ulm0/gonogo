@@ -1,5 +1,5 @@
-import { DOCS_URL, STATE_LABELS } from '../shared/protocol.js';
-import type { ExitSummary } from '../shared/protocol.js';
+import { STATE_LABELS } from '../shared/protocol.js';
+import type { ActivityItem, AgentView, ExitSummary } from '../shared/protocol.js';
 
 // Words the owner reads, kept out of the components so that they can be tested without a DOM.
 
@@ -44,6 +44,20 @@ function plainNote(note: string, boss: string, shown: string): string {
   }
 }
 
+/** The same line while the message goes its way: the hub changes its status and note, and the page holds it live. */
+export function briefLiveText(item: Pick<ActivityItem, 'status' | 'note'>, agent: Pick<AgentView, 'name' | 'state'>, shown: string): string {
+  switch (item.status) {
+    case 'undelivered':
+      return item.note ?? 'The message could not be delivered.';
+    case 'delivered':
+    case 'read':
+      if (agent.state === 'working') return `Sent. ${shown} is working on it.`;
+      return item.status === 'read' ? `Sent. ${shown} read it.` : `Sent. ${shown} has it.`;
+    default:
+      return briefSentText(item.note, agent.name, shown);
+  }
+}
+
 /** What the stopped card adds under "<name> is stopped": the exit text, unless it only repeats that (a stop the owner asked for is just "stopped"). */
 export function stoppedCardDetail(exit: ExitSummary | null): string | null {
   if (exit === null || exit.text === '' || exit.text === STATE_LABELS.stopped) return null;
@@ -75,7 +89,7 @@ export function plainActivityNote(note: string): string {
 
 /**
  * What a word of the room means and what it was called before 0.29, for the title of the key or chip that shows it (a pointer's hover, and the description a screen reader
- * reads after the name). The glossary below has the long form.
+ * reads after the name). Help has the long form (docs/guide/glossary.md).
  */
 export const GLOSS = {
   maxq: 'Working limit: the most Claude agents that may work at the same time (was Max Q)',
@@ -87,6 +101,3 @@ export const GLOSS = {
   massBudget: 'Memory: the size of this agent’s memory file (was Mass Budget)',
   staticFire: 'Stress test: the tester agents try to break what you name, before it ships (was Static fire)',
 } as const;
-
-/** The glossary of the words the first screens use (room, console, FLIGHT, brief, Inbox); a page of the docs. */
-export const GLOSSARY_URL = `${DOCS_URL}guide/glossary`;

@@ -17,6 +17,11 @@
   gap: 4px 10px;
 }
 
+/* the fold it stands in says MEMORY already */
+.panel-fuel .mass h3 {
+  display: none;
+}
+
 .mass-size {
   flex: 1 1 auto;
   min-width: 0;

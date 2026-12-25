@@ -1,4 +1,4 @@
-import type { AgentState, AgentView, PollView } from '../shared/protocol.js';
+import type { AgentState, AgentView, PollView, Task } from '../shared/protocol.js';
 import { CLEAN_ROOM_DIR, cleanRoomBranch, WORKTREE_DIR, isHoldReason, MAX_AGENTS, providerInfo, STATE_LABELS } from '../shared/protocol.js';
 import type { DeskOrder } from '../shared/layout.js';
 import { POSITIONS, positionById } from '../shared/positions.js';
@@ -105,9 +105,6 @@ export function ledOf(kind: TileKind): { on: boolean; blink: boolean } {
   return { on: lit, blink: lit || kind === 'starting' };
 }
 
-/** The cell number as printed on the panel: `01` to `24`. */
-export const cellNumber = (n: number): string => String(n).padStart(2, '0');
-
 const TRANSITION_WORDS ={ stopping: 'STOPPING', restarting: 'RESTARTING', removing: 'REMOVING' } as const;
 
 /** `WORKING 38 S`, `NEEDS YOU 3 M`, `PRINTING` for a custom command that prints, `STOPPING` while a transition runs. */
@@ -130,12 +127,18 @@ export function reasonText(agent: AgentView): string | null {
 
 const waitingText = (n: number): string => `${n} waiting`;
 
-/** The first of: what it needs, what holds its mail, how it ended, how many messages wait, what its position does. */
-export function secondLine(agent: AgentView, position: Position | null): string {
-  if (agent.state === 'needs_you' && reasonText(agent) !== null) return reasonText(agent) ?? '';
+/** The first of: what it needs, what holds its mail, how it ended, how many messages wait; null when there is nothing to tell. */
+function noticeLine(agent: AgentView): string | null {
+  if (agent.state === 'needs_you' && reasonText(agent) !== null) return reasonText(agent);
   if (agent.held !== null) return agent.held.text;
   if (agent.exit !== null && agent.exit.text !== '') return agent.exit.text;
-  if (agent.queued > 0) return waitingText(agent.queued);
+  return agent.queued > 0 ? waitingText(agent.queued) : null;
+}
+
+/** Its notice, else what its position does. */
+export function secondLine(agent: AgentView, position: Position | null): string {
+  const notice = noticeLine(agent);
+  if (notice !== null) return notice;
   if (agent.provider === 'custom') return agent.command ?? '';
   return position?.summary ?? agent.role.split('\n')[0] ?? '';
 }
@@ -145,15 +148,23 @@ export function toolText(doing: string): string {
   return doing.replace(/^mcp__gonogo__/, '').replace(/^mcp__([^_:\s]+(?:_[^_:\s]+)*)__/, '$1: ');
 }
 
-/** Two lines of a tile: what it does, then why it matters. An agent that has not used a tool yet puts the second line first, so the tile has no hole. */
-export function tileLines(agent: AgentView, position: Position | null): [string, string] {
-  const second = secondLine(agent, position);
+/** The title of the task the agent has in progress (the one that changed last when there are several), or null. */
+export function taskOf(tasks: readonly Task[], name: string): string | null {
+  let found: Task | null = null;
+  for (const task of tasks) if (task.assignee === name && task.status === 'doing' && (found === null || task.updatedAt > found.updatedAt)) found = task;
+  return found?.title ?? null;
+}
+
+/** Two lines of a tile: its task, then its notice or its last tool. With no task: its notice or what it is for, then its last tool. */
+export function tileLines(agent: AgentView, position: Position | null, task: string | null = null): [string, string] {
   // The server keeps `doing` until the next spawn; on a stopped console it is stale.
   const doing = agent.provider === 'custom' || agent.state === 'stopped' ? null : agent.doing;
-  if (doing === null || doing === '') return [second, ''];
-  const shown = toolText(doing);
-  // A permission prompt names the same tool call as `doing`: say it once.
-  return shown === second || doing === second ? [shown, ''] : [shown, second];
+  const tool = doing === null || doing === '' ? null : toolText(doing);
+  // A permission prompt names the same tool call as `doing`: say it once, in the short form.
+  const notice = noticeLine(agent) === doing ? tool : noticeLine(agent);
+  const main = task ?? notice ?? (secondLine(agent, position) || (tool ?? ''));
+  const rest = task === null ? tool : (notice ?? tool ?? secondLine(agent, position));
+  return [main, rest === null || rest === main ? '' : rest];
 }
 
 export type Vote = 'GO' | 'NO-GO' | 'WAIT';
@@ -167,7 +178,7 @@ export function voteOf(poll: PollView | null, name: string): Vote | null {
 }
 
 /** The accessible name of a tile: who, which position, what state, what it needs. The time in state is left out: a screen reader would not hear it tick. */
-export function tileLabel(cell: Cell, vote: Vote | null): string {
+export function tileLabel(cell: Cell, vote: Vote | null, task: string | null = null): string {
   if (cell.type === 'open') return `Hire an agent: ${cell.position.callSign}, ${cell.position.title}`;
   if (cell.type === 'spare') return 'Hire an agent with no position';
   const { agent, position } = cell;
@@ -176,6 +187,7 @@ export function tileLabel(cell: Cell, vote: Vote | null): string {
   let label = `${agent.name}${agent.boss && agent.name !== 'flight' ? ' (FLIGHT)' : ''}${position === null ? '' : `, ${position.title}`}${engine}, ${state}`;
   const reason = reasonText(agent);
   if (reason !== null) label += `: ${reason}`;
+  if (task !== null) label += `, task: ${task}`;
   if (agent.cleanRoom) label += ', sandbox';
   else if (agent.worktree) label += ', own worktree';
   if (subagentChip(agent) !== '') label += `, ${subagentChip(agent).toLowerCase()}`;

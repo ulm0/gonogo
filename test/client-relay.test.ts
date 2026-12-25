@@ -60,6 +60,8 @@ describe('the services and their steps', () => {
 describe('what is forwarded', () => {
   it('has a label for each kind', () => {
     expect(Object.keys(FORWARD_LABELS)).toEqual([...RELAY_FORWARD_KINDS]);
+    // the login alerts go out with this kind too (relaykinds.test.ts)
+    expect(FORWARD_LABELS.redline).toBe('Auto-stop trips and login alerts');
   });
 
   it('keeps the order of the list when one is switched on or off', () => {

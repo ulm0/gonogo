@@ -290,7 +290,7 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
           </Button>
           <Button
             type="button"
-            data-kind="primary"
+            data-kind="danger"
             aria-disabled={busy || undefined}
             onClick={() => {
               setConfirming(false);

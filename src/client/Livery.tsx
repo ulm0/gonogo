@@ -91,7 +91,7 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
               </Button>
               <Button
                 type="button"
-                data-kind="primary"
+                data-kind="danger"
                 aria-disabled={busy || undefined}
                 onClick={() => {
                   setConfirming(false);

@@ -399,7 +399,7 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
             </Button>
             <Button
               type="button"
-              data-kind="primary"
+              data-kind="danger"
               data-size="big"
               aria-disabled={busy || undefined}
               onClick={() =>

@@ -22,13 +22,16 @@ export interface Mission {
 
 const firstLine = (text: string): string => text.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
 
+/** Your own message: a T-minus poll and the word to FLIGHT about a hire go out in your name, and you did not write them. */
+export const typedByYou = (i: ActivityItem): boolean => i.from === 'user' && !i.subject.startsWith('T-minus:') && !i.subject.startsWith('Relief:');
+
 /**
  * The latest message from the Director to the boss that is not a T-minus poll or a Relief answer. Its subject, or the first line of its body
  * when the subject says nothing ("Brief" is what the brief box sends). `activity` is newest first.
  */
 export function missionOf(activity: readonly ActivityItem[], boss: string | null): Mission | null {
   if (boss === null) return null;
-  const item = activity.find((i) => i.from === 'user' && i.to === boss && !i.subject.startsWith('T-minus:') && !i.subject.startsWith('Relief:'));
+  const item = activity.find((i) => i.to === boss && typedByYou(i));
   if (item === undefined) return null;
   const subject = item.subject.trim();
   const fromBody = firstLine(item.body);
@@ -52,6 +55,18 @@ export function clockText(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const two = (n: number): string => String(n).padStart(2, '0');
   return `${two(Math.floor(total / 3600))}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
+}
+
+/** The mission chip: only a named mission is called one, so a clock that starts again with each brief says why. */
+export function missionText(mission: Mission | null, now: number): string {
+  if (mission === null) return 'No mission';
+  return `${mission.id === undefined ? 'Last brief' : 'Mission'} ${clockText(now - mission.at)}`;
+}
+
+/** The activity chip: who needs the Director comes first. `working` is the governor's count, which leaves those agents out. */
+export function activityText(needs: number, working: number): string {
+  if (needs === 0) return `Activity: ${working} working`;
+  return `Activity: ${needs} ${needs === 1 ? 'needs' : 'need'} you${working > 0 ? `, ${working} working` : ''}`;
 }
 
 /** `22:31`, local time. */
@@ -248,6 +263,28 @@ export function budgetLevel(cost: CostGauge, window: FuelWindow): FuelLevel {
 export function fuelValue(gauge: FuelGauge): string {
   const shares = FUEL_WINDOWS.flatMap((w) => (gauge.limits[w] === undefined || gauge.limits[w] <= 0 ? [] : [gauge.used[w] / gauge.limits[w]]));
   return shares.length === 0 ? `${tokenText(gauge.used.day)} today` : `${Math.floor(Math.max(...shares) * 100)}%`;
+}
+
+/** What `chipHasState` looks at. */
+export interface ChipState {
+  mission: Mission | null;
+  agents: number;
+  poll: PollView | null;
+  governor: GovernorView;
+  fuel: FuelGauge;
+}
+
+/**
+ * Whether a panel has something to say, for the strip in Simple. With FLIGHT alone its own card tells what it does and the spending line
+ * what it may cost, so the clock of a brief, the activity and the tokens of today only come with a second agent.
+ */
+export function chipHasState(id: 'mission' | 'sequence' | 'tminus' | 'maxq' | 'propellant', s: ChipState): boolean {
+  const several = s.agents > 1;
+  if (id === 'mission') return s.mission !== null && (several || s.mission.id !== undefined);
+  if (id === 'sequence') return several;
+  if (id === 'tminus') return !pollWord(s.poll).ghost;
+  if (id === 'maxq') return s.governor.limit !== null || s.governor.holding > 0;
+  return Object.keys(s.fuel.limits).length > 0 || (several && s.fuel.used.day > 0);
 }
 
 /** The budget with this window set to `usd`, or removed for null. */

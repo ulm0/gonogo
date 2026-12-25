@@ -3,7 +3,7 @@ import { isHoldReason } from '../shared/protocol.js';
 import { CATALOGUE } from '../shared/layout.js';
 import { COMMS_NAMES } from './inbox.js';
 import type { BlockId } from '../shared/layout.js';
-import type { AgentView, LiveryView, PollView, PropellantView, RoomView } from '../shared/protocol.js';
+import type { ActivityItem, AgentView, LiveryView, PollView, PropellantView, RoomView } from '../shared/protocol.js';
 import type { ClientState, CommsTab } from './store.js';
 import { readStored, writeStored } from './store.js';
 import { pollButtons, pollTargets } from './wall.js';
@@ -22,6 +22,7 @@ export type Act =
   | { kind: 'hire' }
   | { kind: 'new-mission' }
   | { kind: 'docs' }
+  | { kind: 'help' }
   | { kind: 'rooms' }
   | { kind: 'edit-room' }
   | { kind: 'reset-room' }
@@ -81,7 +82,7 @@ const OLD_WORDS: Partial<Record<View, string>> = {
   window: 'launch window cron',
   plan: 'flight plan board',
   log: 'mission log memory star chart graph',
-  livery: 'livery look',
+  livery: 'livery look theme colours',
   rules: 'flight rules redline max q payload uplink relay docking station relief clean room clearance commissioning mass budget reflect telemetry',
 };
 
@@ -118,6 +119,7 @@ export function commands({ agents, legends, poll, unread, livery, room, off = []
   }
   out.push({ id: 'propellant:prices', label: 'Budget: prices', group: 'Action', also: 'propellant: prices cost model dollars', act: { kind: 'propellant', part: 'prices' } });
   out.push({ id: 'propellant:budget', label: 'Budget: limits', group: 'Action', also: 'propellant: budget cost dollars spend', act: { kind: 'propellant', part: 'budget' } });
+  out.push({ id: 'help', label: 'Help: what the words mean', group: 'Action', also: 'documentation glossary guide how to start', act: { kind: 'help' } });
   out.push({ id: 'docs', label: 'Docs', group: 'Action', also: 'documentation help manual website online', act: { kind: 'docs' } });
   if (inRoom) out.push({ id: 'rooms', label: 'Rooms', group: 'Action', also: 'switch list other room supervisor', act: { kind: 'rooms' } });
   out.push({ id: 'edit-room', label: 'Edit room', group: 'Action', also: 'layout blocks move resize arrange agents desks', act: { kind: 'edit-room' } });
@@ -160,9 +162,9 @@ export function fuzzyCost(query: string, text: string): number | null {
   return cost;
 }
 
-/** The lines that match, best first; equal ones keep the panel's order. A match in the hidden words costs 3 more than the same in the label. */
+/** The lines that match, best first; equal ones keep the panel's order. A match in the hidden words costs 3 more than the same in the label. With nothing typed the themes are left out: a line for each is most of the list. */
 export function matchCommands(list: readonly Command[], query: string): Command[] {
-  if (query.trim() === '') return [...list];
+  if (query.trim() === '') return list.filter((c) => c.act.kind !== 'livery');
   const scored: { c: Command; cost: number; i: number }[] = [];
   list.forEach((c, i) => {
     const costs = [fuzzyCost(query, c.label), c.also === '' ? null : fuzzyCost(query, c.also)].map((x, k) => (x === null ? Infinity : x + k * 3));
@@ -218,13 +220,19 @@ export const saveMarks = (marks: ReadonlySet<Mark>): void => writeStored(COMMISS
 /** Shown on an empty room (FLIGHT is created at the first start, so empty means nobody else), until it is put away. */
 export const showCommissioning = (agents: readonly AgentView[], marks: ReadonlySet<Mark>): boolean => !marks.has('away') && agents.every((a) => a.boss);
 
+/** You sent FLIGHT a message: its first brief. */
+export const briefedBoss = (agents: readonly AgentView[], activity: readonly Pick<ActivityItem, 'from' | 'to'>[]): boolean => {
+  const boss = agents.find((a) => a.boss);
+  return boss !== undefined && activity.some((m) => m.from === 'user' && m.to === boss.name);
+};
+
 export interface Step {
   id: 'flight' | 'brief' | 'propellant' | 'livery' | 'note';
   done: boolean;
 }
 
 /**
- * The five steps, in order. FLIGHT is staffed once it is up and ready: idle or working. One that needs you (a startup question, a sign-in that is missing) is not,
+ * The five steps, in order: security before decoration. FLIGHT is staffed once it is up and ready: idle or working. One that needs you (a startup question, a sign-in that is missing) is not,
  * and nor is one that is still starting. FLIGHT is briefed once the Director has sent it a message (`briefed`).
  */
 export function commissioningSteps(agents: readonly AgentView[], propellant: PropellantView, livery: LiveryView, marks: ReadonlySet<Mark>, briefed = false): Step[] {
@@ -232,8 +240,11 @@ export function commissioningSteps(agents: readonly AgentView[], propellant: Pro
   return [
     { id: 'flight', done: boss !== undefined && (boss.state === 'idle' || boss.state === 'working') },
     { id: 'brief', done: briefed },
-    { id: 'propellant', done: Object.keys(propellant.room.limits).length > 0 },
-    { id: 'livery', done: livery.current !== DEFAULT_LIVERY || marks.has('livery') },
     { id: 'note', done: marks.has('note') },
+    { id: 'propellant', done: Object.keys(propellant.room.limits).length > 0 || Object.keys(propellant.cost.room.budget).length > 0 },
+    { id: 'livery', done: livery.current !== DEFAULT_LIVERY || marks.has('livery') },
   ];
 }
+
+/** The one step to show: the first that is not done, or null when all are. */
+export const nextStep = (steps: readonly Step[]): Step | null => steps.find((s) => !s.done) ?? null;

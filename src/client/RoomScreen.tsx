@@ -1,12 +1,13 @@
-/** The room view: the status strip, then the Brief box, the consoles and the selected console's terminal; or, expanded, the terminal with a rail of names. */
+/** The room view: the status strip, then the Brief box, the consoles and the selected console's terminal; or, expanded, the terminal with a rail of names. Simple has a room of its own (SimpleRoom.tsx). */
 import type { ReactElement } from 'react';
 import { Commissioning } from './Rules.js';
 import { TerminalBar } from './TerminalBar.js';
 import { TerminalPane } from './TerminalPane.js';
-import { openConsole, useStore } from './store.js';
+import { openConsole, useSimple, useStore } from './store.js';
 import './layout.css';
 import { NeedsYou } from './NeedsYou.js';
 import { Consoles, ConsoleRail, SelectedConsole, YourConsole } from './RoomView.js';
+import { SimpleRoom } from './SimpleRoom.js';
 import { StatusStrip } from './StatusStrip.js';
 import { useRoomPrefs } from './roomPrefs.js';
 import { Button } from '@/ui/button.js';
@@ -36,6 +37,8 @@ function PhoneTerminal(): ReactElement | null {
 
 export function RoomScreen({ phone }: { phone: boolean }): ReactElement {
   const expanded = useRoomPrefs((s) => s.expanded);
+  const simple = useSimple();
+  if (simple) return <SimpleRoom phone={phone} />;
   if (phone) {
     return (
       <main className="room room-phone lay-room" data-phone="true">

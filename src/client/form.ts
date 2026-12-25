@@ -228,9 +228,6 @@ export function initialValues(
 export const differsFromDefault = (v: Values, keyCount: number): boolean =>
   (positionById(v.position) !== null && v.role !== positionById(v.position)?.role) || v.model !== '' || v.effort !== '' || v.cleanRoom || v.worktree || v.remoteControl || !v.autostart || !v.coauthor || v.rules !== '' || v.mode !== 'default' || v.servers !== '' || v.skills !== '' || v.offServers.length > 0 || v.offSkills.length > 0 || keyCount > 0;
 
-/** The short form of a position's summary for a tile: the words before the first colon or comma. */
-export const positionShort = (summary: string): string => summary.split(/[:,]/)[0]?.trim() ?? summary;
-
 /** The tag under a position tile. */
 export function positionTag(picked: boolean, seated: boolean): string {
   if (picked) return 'PICKED';

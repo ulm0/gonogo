@@ -10,7 +10,7 @@ import { actionsOf, draftFromBrief, emptyMissionValues, missionOptions, nameOf, 
 import { requestOf } from '../src/client/plan.js';
 import { commands } from '../src/client/shell.js';
 import { applyServerFrame, emptyState, openNewMission, selectMission, showMissions, store } from '../src/client/store.js';
-import { currentMission, missionOf } from '../src/client/wall.js';
+import { currentMission, missionOf, missionText } from '../src/client/wall.js';
 
 const mission = (id: string, patch: Partial<Mission> = {}): Mission => ({
   id, name: `Mission ${id}`, goal: '', status: 'planned', lead: 'flight', createdBy: 'user', createdAt: 1, updatedAt: 1, startedAt: null, endedAt: null, history: [], ...patch,
@@ -89,6 +89,12 @@ describe('the mission on the wall', () => {
     expect(currentMission([a], [brief('m1', 5)], 'flight')).toEqual({ text: 'First', at: 100, id: 'ms1' });
     expect(currentMission([a, b], [], 'flight')).toEqual({ text: 'Second', at: 200, id: 'ms2' });
     expect(currentMission([a, { ...b, status: 'paused' }], [], 'flight')).toMatchObject({ id: 'ms1' });
+  });
+
+  it('names what its clock counts from: a named mission, or only the last brief', () => {
+    expect(missionText(null, 9000)).toBe('No mission');
+    expect(missionText({ text: 'Add CSV export', at: 4000 }, 9000)).toBe('Last brief 00:00:05');
+    expect(missionText({ text: 'First', at: 4000, id: 'ms1' }, 9000)).toBe('Mission 00:00:05');
   });
 });
 

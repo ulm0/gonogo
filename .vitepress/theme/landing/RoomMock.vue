@@ -13,7 +13,7 @@ const FRAMES: Frame[] = [
 ];
 const CONSOLES = ['FLIGHT', 'FIDO', 'GUIDO', 'EECOM', 'RETRO', 'INCO'];
 const at = ref([1, 2, 0, 1, 3, 0]);
-const tiles = computed(() => CONSOLES.map((name, i) => ({ name, n: `0${i + 1}`, ...FRAMES[at.value[i] as number]! })));
+const tiles = computed(() => CONSOLES.map((name, i) => ({ name, ...FRAMES[at.value[i] as number]! })));
 
 const seconds = ref(41 * 60 + 7);
 const clock = computed(() => [seconds.value / 3600, (seconds.value / 60) % 60, seconds.value % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':'));
@@ -71,7 +71,6 @@ onBeforeUnmount(() => clearInterval(tick));
         <span class="tile-head">
           <span class="led" :data-kind="t.kind" :data-on="t.kind !== 'idle'"></span>
           <span class="tile-legend">{{ t.name }}</span>
-          <span class="tile-num">{{ t.n }}</span>
         </span>
         <span class="tile-lcd"><span class="tile-sub">{{ t.lines[0] }}</span><span class="tile-sub">{{ t.lines[1] }}</span></span>
         <span class="tile-foot">

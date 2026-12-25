@@ -40,7 +40,7 @@ import {
   writeStored,
 } from '../src/client/store.js';
 import type { ClientState } from '../src/client/store.js';
-import { briefSentText, plainActivityNote, stoppedCardDetail } from '../src/client/wording.js';
+import { briefLiveText, briefSentText, plainActivityNote, stoppedCardDetail } from '../src/client/wording.js';
 import { choosePosition, editRequest, hireRequest, suggestName, validate } from '../src/client/form.js';
 import type { Values } from '../src/client/form.js';
 import { POSITION_IDS, positionById } from '../src/shared/positions.js';
@@ -591,6 +591,26 @@ describe('briefSentText', () => {
     expect(briefSentText('waiting: something the server learned later', 'flight')).toBe('Sent. flight will see it as soon as it can.');
     // A note about another agent than the one the box briefs is not one it knows either.
     expect(briefSentText('waiting: ben is working', 'flight')).toBe('Sent. flight will see it as soon as it can.');
+  });
+});
+
+describe('briefLiveText', () => {
+  const sent = (status: ActivityItem['status'], note: string | null = null): ActivityItem => ({ ...item('m1', 'user', 'flight', 10), status, note });
+  const idle = agent('flight', 0);
+  const working = agent('flight', 0, { state: 'working' });
+
+  it('follows the message: waiting with its note, then taken, then worked on', () => {
+    expect(briefLiveText(sent('queued', 'waiting: about to type the pointer'), idle, 'FLIGHT')).toBe('Sent. FLIGHT will see it in a moment.');
+    expect(briefLiveText(sent('held', "held: text in flight's input"), working, 'FLIGHT')).toBe("Sent. It waits until the text typed in FLIGHT's terminal is sent or cleared.");
+    expect(briefLiveText(sent('delivered', 'pointer typed'), working, 'FLIGHT')).toBe('Sent. FLIGHT is working on it.');
+    expect(briefLiveText(sent('read'), working, 'FLIGHT')).toBe('Sent. FLIGHT is working on it.');
+    expect(briefLiveText(sent('delivered', 'pointer typed'), idle, 'FLIGHT')).toBe('Sent. FLIGHT has it.');
+    expect(briefLiveText(sent('read'), idle, 'FLIGHT')).toBe('Sent. FLIGHT read it.');
+  });
+
+  it('gives the reason of a message that could not be delivered', () => {
+    expect(briefLiveText(sent('undelivered', 'flight is stopped'), idle, 'FLIGHT')).toBe('flight is stopped');
+    expect(briefLiveText(sent('undelivered'), idle, 'FLIGHT')).toBe('The message could not be delivered.');
   });
 });
 

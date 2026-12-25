@@ -69,6 +69,8 @@ async function phone(browser: Browser, width: number, height: number): Promise<P
     // with one room the list is not shown: "/" goes straight into main. Wait for the room, or a goto now is cut off by that move
     await page.waitForURL((url) => url.pathname === '/r/main/');
   }
+  // a new home opens in the Simple room (simple.spec.ts walks it on a phone too); these tests are about the full one
+  expect((await page.request.put(`${base}/api/page-mode`, { headers: { origin: base }, data: { mode: 'full' } })).ok()).toBe(true);
   return page;
 }
 
@@ -143,8 +145,17 @@ for (const [width, height] of [
     const room = await crossings(page);
     expect(room.crossing, 'keys over each other in the bar of a room').toEqual([]);
     expect(room.sideways, 'the page scrolls sideways').toBe(false);
+    const strip = page.locator('section[aria-label="Status of the room"] > div').first();
+    expect(await strip.evaluate((row) => row.scrollWidth <= row.clientWidth), 'a chip of the status strip is cut at the edge').toBe(true);
     const rooms = page.locator('.topbar a[aria-label="Rooms"]');
     expect((await rooms.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    // in words, not a drawing: the key and the light
+    expect((await rooms.innerText()).trim().toLowerCase()).toBe('rooms');
+    expect(await page.locator('.lamp').innerText()).toContain('LINK');
+    // the keys over the agents say what they do in words
+    for (const [name, words] of [['Hire agent', '+ Hire'], ['Layout of the room', 'Layout']] as const) {
+      expect((await page.getByRole('button', { name, exact: true }).first().innerText()).trim().toLowerCase()).toBe(words.toLowerCase());
+    }
     // the Rooms key goes back to the list, and a tap on the card (its name) opens the room again
     await rooms.tap();
     await page.waitForURL(`${base}/`);
@@ -153,6 +164,27 @@ for (const [width, height] of [
     await page.context().close();
   });
 }
+
+test('390 px: Back leaves an open console for the room, and closes Help and nothing else', async ({ browser }) => {
+  const page = await phone(browser, 390, 844);
+  await page.getByRole('button', { name: 'Open console', exact: true }).tap();
+  await expect(page).toHaveURL(`${base}/r/main/#/console/flight`);
+  await expect(page.locator('.topbar')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(`${base}/r/main/`);
+  await expect(page.locator('.topbar')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /^messages/i }).tap();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'More', exact: true }).tap();
+  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Help', exact: true }).tap();
+  const help = page.getByRole('dialog', { name: 'Help' });
+  await expect(help.getByText('A message you type in the Brief box; it goes to FLIGHT.')).toBeVisible();
+  expect(await help.evaluate((el) => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth), 'Help fits the phone').toBe(true);
+  await page.evaluate(() => history.back());
+  await expect(help).toHaveCount(0);
+  await expect(page).toHaveURL(`${base}/r/main/#/comms/inbox`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Messages']);
+  await page.context().close();
+});
 
 test('390 px: a finger beside a check box of the hire form still ticks it (44 px), and No position is the first tile', async ({ browser }) => {
   const page = await phone(browser, 390, 844);

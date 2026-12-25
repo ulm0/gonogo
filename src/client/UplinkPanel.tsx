@@ -322,7 +322,7 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
           </Button>
           <Button
             type="button"
-            data-kind="primary"
+            data-kind="danger"
             aria-disabled={busy || undefined}
             onClick={() => {
               const what = confirming;

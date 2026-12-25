@@ -22,7 +22,7 @@
 .lay-rail { display: flex; flex-direction: column; gap: 6px; flex: 0 0 160px; padding: 12px; align-self: flex-start; }
 .lay-rail-key { justify-content: flex-start; width: 100%; }
 
-/* a phone: the strip is one row that scrolls, a popover is a sheet above the bottom bar, header keys are symbols, a card fits its text */
+/* a phone: a popover is a sheet above the bottom bar, a card fits its text */
 @media (max-width: 700px) {
   /* Radix places the panel with inline styles on its wrapper; on a phone it is a sheet above the bottom bar instead */
   [data-radix-popper-content-wrapper]:has(> .lay-pop) { position: fixed !important; inset: auto 16px 72px 16px !important; transform: none !important; min-width: 0 !important; }

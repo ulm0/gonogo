@@ -23,7 +23,6 @@ const s = computed(() => STATES[at.value]!);
       <span class="tile-head">
         <span class="led" :data-kind="s.kind" :data-on="s.kind !== 'stopped'"></span>
         <span class="tile-legend">FIDO</span>
-        <span class="tile-num">03</span>
       </span>
       <span class="tile-lcd"><span class="tile-sub">{{ s.lines[0] }}</span><span class="tile-sub">{{ s.lines[1] }}</span></span>
       <span class="tile-foot"><span class="tile-state">{{ s.key }}</span></span>

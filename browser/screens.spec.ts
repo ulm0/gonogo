@@ -13,7 +13,7 @@ import { LINKS, OUTBOUND, TRAILS } from './linkFixtures.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplicates, geometry, OVERLAP_KINDS, overlaps } from './geometry.js';
-import { type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test';
+import { type Browser, type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test';
 
 test.skip(process.env.SCREENS !== '1', 'screenshots are taken by hand (SCREENS=1)');
 
@@ -284,6 +284,29 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   }, true);
 }
 
+/** The Simple room, as a new home opens it, light and dark at every size. Leaves the room in Full, as every other view here needs it. */
+async function simpleRoom(browser: Browser, state: Awaited<ReturnType<BrowserContext['storageState']>>, stage: string): Promise<void> {
+  const setup = await browser.newContext({ storageState: state });
+  await api(setup, 'PUT', '/api/page-mode', { mode: 'simple' });
+  for (const scheme of SCHEMES) {
+    await api(setup, 'PUT', '/api/livery', { slug: scheme.slug });
+    for (const size of SIZES) {
+      const context = await browser.newContext({ storageState: state, viewport: { width: size.width, height: size.height } });
+      const page = await context.newPage();
+      const group = `simple-${scheme.name}-${size.name}`;
+      await page.goto(`${base}/r/main/`);
+      await view(page, group, `simple room, ${stage}`, () => page.getByRole('heading', { level: 2, name: 'FLIGHT' }).waitFor({ timeout: 30_000 }), true);
+      await measure(page, group, `simple room, ${stage}`);
+      await view(page, group, `simple room, ${stage}: the terminal open`, () => page.getByRole('button', { name: 'Open terminal', exact: true }).click({ timeout: 5000 }), true);
+      await view(page, group, `simple room, ${stage}: a limit on spending`, () => page.getByRole('button', { name: /limit on spending$/ }).click({ timeout: 5000 }));
+      await context.close();
+    }
+  }
+  await api(setup, 'PUT', '/api/livery', { slug: SCHEMES[0].slug });
+  await api(setup, 'PUT', '/api/page-mode', { mode: 'full' });
+  await setup.close();
+}
+
 /** The docked chip of the status strip: the stand-in install has no second station, so the state frame is given two docks (the same shape as the server's), then one that does not answer. */
 async function dockedChip(page: Page, group: string): Promise<void> {
   const dock = (id: string, name: string, status: string): Record<string, unknown> => ({ id, name, url: `https://${name}.example.org`, since: Date.now() - 86_400_000, status, seenAt: status === 'new' ? null : Date.now() - 60_000, error: status === 'down' ? 'connection refused' : null, agents: [] });
@@ -537,7 +560,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await shoot(page, group, t('room main'), true);
   if (full) await measure(page, group, 'room main');
   if (full) {
-    await view(page, group, 'status strip: the clock open', () => page.getByRole('button', { name: /^(No mission|Mission )/ }).click({ timeout: 3000 }));
+    await view(page, group, 'status strip: the clock open', () => page.getByRole('button', { name: /^(No mission|Mission |Last brief )/ }).click({ timeout: 3000 }));
     await measure(page, group, 'the clock open');
     await page.keyboard.press('Escape');
     for (const [title, name] of [['layout', 'Layout of the room'], ['version key', /^\d+\.\d+\.\d+/], ['work menu', 'Work'], ['more menu', 'More']] as const) {
@@ -567,7 +590,8 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
         await pasteInto(brief, '2026-11-24 18:30:01 INFO a line of a very long log\n'.repeat(20_000));
         await page.locator('.brief-long.error').waitFor({ timeout: 3000 });
       }, true);
-      await brief.fill('', { timeout: 5000 }).catch(() => undefined);
+      // not fill(): Chrome's own delete of a text this long, on a page with a closed <details>, holds the tab for tens of seconds
+      await pasteInto(brief, '');
     }
     await toolbarProofs(page, group);
     await page.reload();
@@ -829,6 +853,8 @@ test('screens of the app and the docs', async ({ browser }) => {
   await shoot(loginPage, 'before-account', 'login page');
   await fresh.close();
 
+  await simpleRoom(browser, state, 'new home').catch((error: Error) => void missed.push(`simple room: ${error.message.split('\n')[0]}`));
+
   // the empty states first (no agents but the boss, no messages, tasks or log), at the first livery, desktop and phone
   for (const size of SIZES) {
     const context = await browser.newContext({ storageState: state, viewport: { width: size.width, height: size.height } });
@@ -867,6 +893,8 @@ test('screens of the app and the docs', async ({ browser }) => {
   const states = ((roster as { agents?: Array<{ name: string; state: string }> }).agents ?? []).map((agent) => `${agent.name}=${agent.state}`);
   missed.push(`info: agents after the seed: ${states.join(', ')}${states.some((x) => x.endsWith('=stopped')) ? '; server output: ' + output.slice(-600).replace(/\s+/g, ' ') : ''}`);
   await setupContext.close();
+
+  await simpleRoom(browser, state, 'with agents').catch((error: Error) => void missed.push(`simple room: ${error.message.split('\n')[0]}`));
 
   await seed('second room', async () => {
     const maker = await browser.newContext({ storageState: state });

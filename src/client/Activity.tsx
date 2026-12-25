@@ -255,7 +255,7 @@ export function Loop({
         </div>
       )}
       <div className="loop-foot module">
-        <Brief boss={boss} />
+        <Brief boss={boss} slot="comms" />
       </div>
     </div>
   );

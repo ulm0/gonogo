@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { defaultView } from '../src/shared/livery.js';
 import type { AgentView, PollView } from '../src/shared/protocol.js';
-import { commands, commissioningSteps, fuzzyCost, isBriefKey, isPanelKey, matchCommands, readMarks, showCommissioning, stepIndex, VIEW_NAMES } from '../src/client/shell.js';
+import { briefedBoss, commands, commissioningSteps, fuzzyCost, isBriefKey, isPanelKey, matchCommands, nextStep, readMarks, showCommissioning, stepIndex, VIEW_NAMES } from '../src/client/shell.js';
 import type { CommandInput } from '../src/client/shell.js';
 import { COMMS_NAMES, commsName } from '../src/client/inbox.js';
 import { plainError, plainPrefix } from '../src/client/wording.js';
@@ -39,6 +39,13 @@ describe('Jump panel lines', () => {
     expect(commands(input()).find((x) => x.id === 'docs')).toMatchObject({ label: 'Docs', group: 'Action', act: { kind: 'docs' } });
   });
 
+  it('has a Help line, in the app, which the old word for the page of the words finds first', () => {
+    const list = commands(input());
+    expect(list.find((x) => x.id === 'help')).toMatchObject({ group: 'Action', act: { kind: 'help' } });
+    expect(matchCommands(list, 'glossary')[0]?.id).toBe('help');
+    expect(matchCommands(list, 'help')[0]?.id).toBe('help');
+  });
+
   it('offers a poll only when one can start and somebody can answer it', () => {
     expect(ids({ agents: [flight] })).not.toContain('poll');
     expect(ids({ agents: [flight, agent('ana', { state: 'stopped' })] })).not.toContain('poll');
@@ -64,7 +71,10 @@ describe('fuzzy match', () => {
     expect(matchCommands(list, 'loop')[0]?.label).toBe('All messages');
     expect(matchCommands(list, 'settings')[0]?.label).toBe('Settings');
     expect(matchCommands(list, 'ana')[0]?.label).toBe('Open FIDO');
-    expect(matchCommands(list, '').length).toBe(list.length);
+    // with nothing typed: every line but the themes, which are most of the list and come with a letter or two
+    expect(matchCommands(list, ' ')).toEqual(list.filter((c) => !c.id.startsWith('livery:')));
+    expect(list.length - matchCommands(list, '').length).toBe(5);
+    expect(matchCommands(list, 'night')[0]?.label).toBe('Apply theme Night Shift');
     expect(matchCommands(list, 'zzzz')).toEqual([]);
   });
 
@@ -217,10 +227,30 @@ describe('Get started', () => {
     const done = (s: ReturnType<typeof commissioningSteps>): string[] => s.filter((x) => x.done).map((x) => x.id);
     expect(done(commissioningSteps([agent('flight', { boss: true, state: 'needs_you' })], NO_PROPELLANT, defaultView(), new Set()))).toEqual([]);
     const limited = { ...NO_PROPELLANT, room: { ...NO_PROPELLANT.room, limits: { day: 1_000_000 } } };
-    expect(done(commissioningSteps([flight], limited, { ...defaultView(), current: 'night-shift' }, new Set(['note']), true))).toEqual(['flight', 'brief', 'propellant', 'livery', 'note']);
-    expect(done(commissioningSteps([flight], limited, { ...defaultView(), current: 'night-shift' }, new Set(['note'])))).toEqual(['flight', 'propellant', 'livery', 'note']);
+    expect(done(commissioningSteps([flight], limited, { ...defaultView(), current: 'night-shift' }, new Set(['note']), true))).toEqual(['flight', 'brief', 'note', 'propellant', 'livery']);
+    expect(done(commissioningSteps([flight], limited, { ...defaultView(), current: 'night-shift' }, new Set(['note'])))).toEqual(['flight', 'note', 'propellant', 'livery']);
+    // a budget in dollars is a budget too
+    const dollars = { ...NO_PROPELLANT, cost: { ...NO_PROPELLANT.cost, room: { ...NO_PROPELLANT.cost.room, budget: { day: 10 } } } };
+    expect(done(commissioningSteps([flight], dollars, defaultView(), new Set()))).toEqual(['flight', 'propellant']);
     // a FLIGHT that is still starting, or that needs you (a startup question, a sign-in that is missing), is not staffed
     expect(done(commissioningSteps([agent('flight', { boss: true, state: 'starting' })], NO_PROPELLANT, defaultView(), new Set()))).toEqual([]);
     expect(done(commissioningSteps([flight], NO_PROPELLANT, defaultView(), new Set(['livery'])))).toEqual(['flight', 'livery']);
+  });
+
+  it('has one next step: FLIGHT, the brief, the note, then the two that can wait, then none', () => {
+    const next = (briefed: boolean, marks: ('note' | 'livery')[], boss = flight): string | null => nextStep(commissioningSteps([boss], NO_PROPELLANT, defaultView(), new Set(marks), briefed))?.id ?? null;
+    expect(next(false, [], agent('flight', { boss: true, state: 'starting' }))).toBe('flight');
+    expect(next(false, [])).toBe('brief');
+    expect(next(true, [])).toBe('note');
+    expect(next(true, ['note'])).toBe('propellant');
+    expect(nextStep([{ id: 'flight', done: true }, { id: 'note', done: true }])).toBeNull();
+  });
+
+  it('counts FLIGHT as briefed once you sent it a message, not when somebody else did', () => {
+    const sent = (from: string, to: string) => ({ from, to }) as never;
+    expect(briefedBoss([flight, ana], [])).toBe(false);
+    expect(briefedBoss([flight, ana], [sent('ana', 'flight'), sent('user', 'ana')])).toBe(false);
+    expect(briefedBoss([flight, ana], [sent('user', 'flight')])).toBe(true);
+    expect(briefedBoss([], [sent('user', 'flight')])).toBe(false);
   });
 });

@@ -62,9 +62,9 @@ const sane = (cols: number, rows: number): boolean =>
   cols <= MAX_SANE_DIMENSION &&
   rows <= MAX_SANE_DIMENSION;
 
-/** xterm swallows Tab, so this is the keyboard way out of the terminal: back to the tile of the console. */
+/** xterm swallows Tab, so this is the keyboard way out of the terminal: back to the tile of the console, its name in the rail or its line in Simple. A page with none of them (a layout without the agents, a phone's console, FLIGHT alone in Simple) still lets go: to the first key of the panel. */
 function focusSelectedTile(): void {
-  document.querySelector<HTMLElement>('.room-tile[data-selected="true"]')?.focus();
+  (document.querySelector<HTMLElement>('.room-tile[data-selected="true"], .lay-rail-key[aria-current="true"], .simple-agent[aria-current="true"]') ?? document.querySelector<HTMLElement>('.phone-back, .simple-console [aria-expanded], .panel-actions [data-slot=button]'))?.focus();
 }
 
 /** The LCD of the livery that is on (--lcd, --lcd-text): the screen of the terminal. */
@@ -513,12 +513,17 @@ export function TerminalPane({ agent }: { agent: AgentView | null }): ReactEleme
           className="term-host"
           role="region"
           aria-label={agent !== null ? `Terminal of ${agent.name}` : 'Terminal'}
+          aria-describedby={agent !== null ? 'terminal-keys' : undefined}
           data-dim={frozen || stopped}
           data-scroll={sizeHint || stopped}
         />
         {agent === null && connection !== 'connecting' && <p className="pane-empty">Pick an agent in the room</p>}
       </div>
-      {agent !== null && <p className="pane-hint">Alt+Shift+T returns to the room</p>}
+      {agent !== null && (
+        <p id="terminal-keys" className="pane-hint">
+          While you are in the terminal, every key goes to the agent, Ctrl+K and Ctrl+B too. Alt+Shift+T takes you back to the room.
+        </p>
+      )}
     </div>
   );
 }

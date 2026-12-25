@@ -20,7 +20,6 @@ import {
   payloadOf,
   payloadOffOf,
   payloadRows,
-  positionShort,
   positionTag,
   submitLabel,
   validate,
@@ -180,24 +179,24 @@ describe('the engine (Engine Bay)', () => {
 });
 
 describe('position tiles', () => {
-  it('shortens every summary to the words before the first colon or comma', () => {
-    expect(POSITIONS.map((p) => positionShort(p.summary))).toEqual([
-      'Leads the room',
+  it('gives every position a job name in plain words', () => {
+    expect(POSITIONS.map((p) => p.job)).toEqual([
+      'Lead',
       'Planner',
       'Architect',
-      'Backend and core logic',
+      'Backend',
       'Frontend',
       'Data',
       'Integrations',
       'Infrastructure',
       'Build and release',
-      'Tests and debugging',
-      'Adversarial tester',
-      'Code reviewer',
-      'Keeps the repository and the workspace clean',
-      'Security reviewer',
+      'Tests',
+      'Stress tests',
+      'Code review',
+      'Cleanup',
+      'Security',
       'Docs',
-      'Reporter',
+      'Reports',
     ]);
   });
 

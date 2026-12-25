@@ -6,18 +6,20 @@ import type { Position } from '../shared/positions.js';
 import { ConsoleTraffic } from './Activity.js';
 import { AgentFuel } from './Propellant.js';
 import { Brief } from './Brief.js';
-import { MassBudget } from './MassBudget.js';
+import { AnswerPanel } from './AnswerPanel.js';
+import { MassBudget, useMemoryFile } from './MassBudget.js';
 import * as api from './api.js';
+import { hasBudget, overText } from './mass.js';
 import {
   askDetail,
   askTitle,
   asksForGo,
-  cellNumber,
   chipText,
   chipTone,
   cleanRoomPlace,
   subagentChip,
   subagentTypes,
+  taskOf,
   worktreePlace,
   consoleMode,
   consoleSubtitle,
@@ -39,7 +41,9 @@ import {
 } from './room.js';
 import type { Cell, TileKind } from './room.js';
 import { reliefFailure, reliefRows, reliefTitle, roleLabel } from './relief.js';
-import { closeConsole, openConsole, openEdit, openHangar, openHire, openRecorder, showTraffic, useFeature, useNow, useStore } from './store.js';
+import { briefedBoss } from './shell.js';
+import { needsTerminal } from './simple.js';
+import { closeConsole, openConsole, openEdit, openHangar, openHire, openRecorder, showTraffic, useFeature, useNow, useSimple, useStore } from './store.js';
 import { TerminalPane } from './TerminalPane.js';
 import { useRun } from './WallView.js';
 import { DetailChips } from './DetailChips.js';
@@ -99,7 +103,7 @@ function pick(name: string, phone: boolean): void {
 /* ---- the matrix ---- */
 
 /** The status light of a console: it takes its colour from the kind (or the tile it sits in). */
-function Led({ kind }: { kind: TileKind }): ReactElement {
+export function Led({ kind }: { kind: TileKind }): ReactElement {
   const { on, blink } = ledOf(kind);
   return <span className="led" data-kind={kind} data-on={on} data-blink={blink} aria-hidden="true" />;
 }
@@ -107,6 +111,8 @@ function Led({ kind }: { kind: TileKind }): ReactElement {
 function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone: boolean }): ReactElement {
   const now = useNow();
   const poll = useStore((s) => s.poll);
+  const planOn = useFeature('flight-plan');
+  const task = useStore((s) => (planOn && cell.type === 'agent' ? taskOf(s.tasks, cell.agent.name) : null));
   if (cell.type !== 'agent') {
     const open = cell.type === 'open';
     return (
@@ -120,9 +126,6 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
         <span className="tile-head">
           <Led kind="open" />
           <span className="tile-legend" title={open ? cell.position.title : undefined}>{open ? cell.position.callSign : 'SPARE'}</span>
-          <span className="tile-num" aria-hidden="true">
-            {cellNumber(cell.n)}
-          </span>
         </span>
         <span className="tile-lcd">
           <span className="tile-sub">{open ? cell.position.summary : 'Any agent or command'}</span>
@@ -135,7 +138,7 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
   }
   const { agent, position } = cell;
   const vote = voteOf(poll, agent.name);
-  const [first, second] = tileLines(agent, position);
+  const [first, second] = tileLines(agent, position, task);
   const right = vote ?? (agent.provider === 'custom' ? 'CUSTOM' : agent.held !== null ? `${agent.queued} HELD` : onHold(agent) ? 'ON HOLD' : '');
   return (
     <button
@@ -144,15 +147,12 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
       data-kind={tileKind(agent)}
       data-selected={selected || undefined}
       aria-current={selected ? 'true' : undefined}
-      aria-label={tileLabel(cell, vote)}
+      aria-label={tileLabel(cell, vote, task)}
       onClick={() => pick(agent.name, phone)}
     >
       <span className="tile-head">
         <Led kind={tileKind(agent)} />
         <span className="tile-legend" title={cell.seated && position !== null ? position.title : undefined}>{cell.seated && position !== null ? position.callSign : agent.name.toUpperCase()}</span>
-        <span className="tile-num" aria-hidden="true">
-          {cellNumber(cell.n)}
-        </span>
       </span>
       <span className="tile-lcd" aria-hidden="true">
         <span className="tile-sub">{first}</span>
@@ -191,12 +191,7 @@ export function Operations({ phone }: { phone: boolean }): ReactElement {
   return (
     <section className="operations module" aria-label="Agents">
       <div className="operations-head">
-        <h2 className="label">
-          <span className="label-letter" aria-hidden="true">
-            E ·{' '}
-          </span>
-          AGENTS
-        </h2>
+        <h2 className="label">AGENTS</h2>
         <span className="hint">{staffedText(staffed)}</span>
         {!phone && <EditRoomKey />}
       </div>
@@ -322,12 +317,27 @@ export function ReliefNeed({ request, legend, onFail }: { request: ReliefRequest
   );
 }
 
-export function YourConsole(): ReactElement {
+/** Once for each load of the page: a second look at the room does not take the keyboard again. */
+let greeted = false;
+
+/** `label`: the question over the box, in place of its name (Simple). */
+export function YourConsole({ label }: { label?: string }): ReactElement {
   const list = useAgentList();
   const boss = list.find((a) => a.boss) ?? null;
+  const phone = usePhone();
+  const fresh = useStore((s) => list.length === 1 && boss !== null && !briefedBoss(list, s.activity));
+  const state = boss?.state;
+  // a new room has one thing to do, so the keyboard starts in the box; never on a phone (it would open the keys over the page), and never away from what somebody chose
+  useEffect(() => {
+    if (greeted || phone || !fresh || document.activeElement !== document.body) return;
+    const box = document.querySelector<HTMLElement>('.your-console .brief-input:not(:disabled)');
+    if (box === null) return;
+    greeted = true;
+    box.focus();
+  }, [phone, fresh, state]);
   return (
     <section className="your-console" id="brief" aria-label="Brief FLIGHT">
-      <Brief boss={boss} />
+      <Brief boss={boss} label={label} />
     </section>
   );
 }
@@ -337,8 +347,9 @@ export function YourConsole(): ReactElement {
 /**
  * The row of actions of a console: what only opens something first, flat; then, apart, what changes the console, as keys, the two that end
  * its work last and in red (Stop and Remove ask first). START is a button of the foot of a stopped console, not of this row.
+ * `stop` false: the Stop key stands beside the row already (Simple).
  */
-function Actions({ agent, onRemove, removeRef, onStop, stopRef, locked, run }: { agent: AgentView; onRemove(): void; removeRef: RefObject<HTMLButtonElement | null>; onStop(): void; stopRef: RefObject<HTMLButtonElement | null>; locked: boolean; run(action: () => Promise<unknown>): void }): ReactElement {
+function Actions({ agent, onRemove, removeRef, onStop, stopRef, locked, run, stop = true }: { agent: AgentView; onRemove(): void; removeRef: RefObject<HTMLButtonElement | null>; onStop(): void; stopRef: RefObject<HTMLButtonElement | null>; locked: boolean; run(action: () => Promise<unknown>): void; stop?: boolean }): ReactElement {
   const mode = consoleMode(agent);
   const hangarOn = useFeature('hangar');
   const recorderOn = useFeature('recorder');
@@ -368,7 +379,7 @@ function Actions({ agent, onRemove, removeRef, onStop, stopRef, locked, run }: {
             Restart
           </Button>
         )}
-        {mode !== 'stopped' && mode !== 'starting' && (
+        {stop && mode !== 'stopped' && mode !== 'starting' && (
           <Button type="button" data-kind="danger" ref={stopRef} aria-disabled={locked || undefined} onClick={() => !locked && onStop()}>
             Stop
           </Button>
@@ -406,8 +417,8 @@ function StopConfirm({ agent, legend, onKeep, onStop, busy }: { agent: AgentView
   );
 }
 
-/** The foot under the terminal: what this state of the console asks of the Director. */
-function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Promise<unknown>): void; locked: boolean }): ReactElement | null {
+/** The foot under the terminal: what this state of the console asks of the Director. `over`: it stands over the terminal (Simple). */
+function Foot({ agent, run, locked, over = false }: { agent: AgentView; run(action: () => Promise<unknown>): void; locked: boolean; over?: boolean }): ReactElement | null {
   const now = useNow();
   const mode = consoleMode(agent);
   if (mode === 'ask') {
@@ -431,7 +442,7 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
           {onHold(agent) ? 'ON HOLD' : tripped(agent) ? 'HIT AUTO-STOP' : 'NEEDS YOU'}
         </h3>
         <p className="need-detail">{askDetail(agent, now)}</p>
-        {tripped(agent) ? <RedlineButtons agent={agent} size="row" /> : <p className="need-detail">Answer it in the terminal above.</p>}
+        {tripped(agent) ? <RedlineButtons agent={agent} size="row" /> : <p className="need-detail">Answer it in the terminal {over ? 'below' : 'above'}.</p>}
       </div>
     );
   }
@@ -454,7 +465,7 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
   if (mode === 'starting') {
     return (
       <div className="foot">
-        <p className="hint">Messages wait until {agent.name} is idle. If Claude Code asks to trust the folder, it shows here as a go or no-go.</p>
+        <p className="hint">Messages wait until {agent.name} is idle. If it asks to trust the folder first, answer that in the terminal.</p>
         <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
           Stop
         </Button>
@@ -490,7 +501,7 @@ function Remove({ agent, legend, onKeep, onRemove, busy }: { agent: AgentView; l
         <Button type="button" data-size="big" autoFocus onClick={onKeep}>
           KEEP {legend}
         </Button>
-        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => onRemove(deleteTree)}>
+        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => onRemove(deleteTree)}>
           REMOVE
         </Button>
       </div>
@@ -551,7 +562,25 @@ function WorktreeLine({ agent }: { agent: AgentView }): ReactElement | null {
   );
 }
 
-function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: string; position: Position | null }): ReactElement {
+/** The agent's last answer as text, over its terminal: open in Simple. A plain command answers nothing. */
+function AnswerFold({ agent }: { agent: AgentView }): ReactElement | null {
+  const simple = useSimple();
+  if (agent.provider === 'custom') return null;
+  return (
+    <details className="panel-fuel" open={simple || undefined}>
+      <summary className="label">Last answer</summary>
+      <AnswerPanel agent={agent} compact />
+    </details>
+  );
+}
+
+/**
+ * `simple`: the same console for the Simple room, and for a phone's too. What the agent answered comes first; the terminal waits behind its key, unless
+ * something waits in it (needsTerminal), and everything else about the agent waits behind More.
+ */
+function ConsolePanel({ agent, legend, position, simple = false, phone = false }: { agent: AgentView; legend: string; position: Position | null; simple?: boolean; phone?: boolean }): ReactElement {
+  const [terminal, setTerminal] = useState(false);
+  const [more, setMore] = useState(false);
   const massOn = useFeature('mass-budget');
   const telemetryOn = useFeature('telemetry');
   const now = useNow();
@@ -564,36 +593,37 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
   const flooded = mode === 'ask' || mode === 'needs';
   const locked = busy || agent.transition !== null;
   const details = panelDetails(agent);
+  const memory = useMemoryFile(agent, massOn && (!simple || more));
+  // over the terminal only while it asks for something: the file is close to its limit
+  const memoryNear = memory.view !== null && overText(memory.view) !== null;
   const keep = (): void => {
     (confirming === 'stop' ? stopRef : removeRef).current?.focus();
     setConfirming(null);
   };
-  return (
-    <aside className="panel module" aria-label="Selected agent" data-mode={mode}>
-      <header className="panel-head">
-        <div className="panel-id">
-          <div className="panel-title">
-            <Led kind={tileKind(agent)} />
-            <h2 className="panel-legend">{legend}</h2>
-            <Badge data-tone={chipTone(agent.state, flooded)}>
-              {chipText(agent, now)}
-            </Badge>
-          </div>
-          <span className="panel-sub">{consoleSubtitle(agent, position)}</span>
-          <DetailChips agent={agent} />
-        </div>
-        <Actions agent={agent} onRemove={() => setConfirming('remove')} removeRef={removeRef} onStop={() => setConfirming('stop')} stopRef={stopRef} locked={locked} run={run} />
-      </header>
-      {error !== null && (
-        <p className="error panel-error" role="alert">
-          {error}
-        </p>
-      )}
-      {details.length > 0 && <p className="panel-details">{details.join(' · ')}</p>}
+  // Simple: a terminal that goes because nothing waits in it any more leaves the keyboard on the key that opens it again
+  const forced = needsTerminal(agent);
+  const terminalOn = forced || terminal;
+  const held = useRef(false);
+  const consoleRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (terminalOn || !held.current) return;
+    held.current = false;
+    consoleRef.current?.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+  }, [terminalOn]);
+  const failed = error !== null && (
+    <p className="error panel-error" role="alert">
+      {error}
+    </p>
+  );
+  const places = (
+    <>
       <CleanRoomLine agent={agent} />
       <WorktreeLine agent={agent} />
       <SubagentsLine agent={agent} />
-      {massOn && <MassBudget agent={agent} />}
+    </>
+  );
+  const asks = (
+    <>
       {confirming === 'remove' && (
         <Remove
           agent={agent}
@@ -618,19 +648,111 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
           }}
         />
       )}
-      <TerminalBar />
-      <TerminalPane agent={agent} />
-      <Foot agent={agent} run={run} locked={locked} />
+    </>
+  );
+  const rest = (
+    <>
       {reportsSpend(agent.provider) && (
         <details className="panel-fuel">
           <summary className="label" title={GLOSS.propellant}>BUDGET</summary>
           <AgentFuel name={agent.name} />
         </details>
       )}
+      {massOn && !memoryNear && hasBudget(agent) && (
+        <details className="panel-fuel">
+          <summary className="label" title={GLOSS.massBudget}>MEMORY</summary>
+          <MassBudget agent={agent} memory={memory} />
+        </details>
+      )}
       {telemetryOn && <AgentTelemetry name={agent.name} />}
       <ConsoleTraffic items={activity} name={agent.name} onOpenLoop={() => showTraffic(agent.name)} />
+    </>
+  );
+  const actions = (stop: boolean): ReactElement => (
+    <Actions agent={agent} stop={stop} onRemove={() => setConfirming('remove')} removeRef={removeRef} onStop={() => setConfirming('stop')} stopRef={stopRef} locked={locked} run={run} />
+  );
+  if (simple) {
+    // what the agent asks and its Start key come before the terminal, so that they are seen without scrolling
+    const over = flooded || mode === 'stopped';
+    const foot = <Foot agent={agent} run={run} locked={locked} over={over} />;
+    return (
+      <section ref={consoleRef} className="simple-console module" aria-label="Selected agent" data-mode={mode}>
+        <AnswerPanel agent={agent} terminalOpen={terminal} onOpenTerminal={forced ? undefined : () => setTerminal(!terminal)} />
+        {failed}
+        {terminalOn && (
+          <div className="simple-terminal" onFocus={() => (held.current = true)} onBlur={() => (held.current = false)}>
+            {over && foot}
+            {details.length > 0 && <p className="panel-details">{details.join(' · ')}</p>}
+            <div className="simple-screen">
+              <TerminalBar phone={phone} expand={false} />
+              <TerminalPane agent={agent} />
+            </div>
+            {!over && foot}
+            {phone && <PhoneType agent={agent} legend={legend} />}
+            <div className="simple-keys">
+              {mode !== 'stopped' && mode !== 'starting' && (
+                <Button type="button" data-kind="quiet" ref={stopRef} aria-disabled={locked || undefined} onClick={() => !locked && setConfirming('stop')}>
+                  Stop {legend}
+                </Button>
+              )}
+              {phone && (
+                <Button type="button" data-kind="quiet" onClick={() => openConsole(agent.name)}>
+                  Full screen
+                </Button>
+              )}
+              <Button type="button" data-kind="quiet" aria-expanded={more} onClick={() => setMore(!more)}>
+                {more ? 'Less' : 'More'}
+              </Button>
+            </div>
+            {asks}
+            {more && (
+              <div className="simple-rest">
+                {actions(false)}
+                <span className="panel-sub">{consoleSubtitle(agent, position)}</span>
+                <DetailChips agent={agent} />
+                {places}
+                {massOn && memoryNear && <MassBudget agent={agent} memory={memory} />}
+                {rest}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
+  return (
+    <aside className="panel module" aria-label="Selected agent" data-mode={mode}>
+      <header className="panel-head">
+        <div className="panel-id">
+          <div className="panel-title">
+            <Led kind={tileKind(agent)} />
+            <h2 className="panel-legend">{legend}</h2>
+            <Badge data-tone={chipTone(agent.state, flooded)}>
+              {chipText(agent, now)}
+            </Badge>
+          </div>
+          <span className="panel-sub">{consoleSubtitle(agent, position)}</span>
+          <DetailChips agent={agent} />
+        </div>
+        {actions(true)}
+      </header>
+      {failed}
+      {details.length > 0 && <p className="panel-details">{details.join(' · ')}</p>}
+      {places}
+      {massOn && memoryNear && <MassBudget agent={agent} memory={memory} />}
+      {asks}
+      <AnswerFold agent={agent} />
+      <TerminalBar />
+      <TerminalPane agent={agent} />
+      <Foot agent={agent} run={run} locked={locked} />
+      {rest}
     </aside>
   );
+}
+
+/** The console of the Simple room: the picked agent's; on a phone always FLIGHT's, for a press on another opens that one full screen. */
+export function SimpleConsole({ cell, legend, phone }: { cell: Extract<Cell, { type: 'agent' }>; legend: string; phone: boolean }): ReactElement {
+  return <ConsolePanel key={cell.agent.name} agent={cell.agent} legend={legend} position={cell.position} simple phone={phone} />;
 }
 
 /** The right column of a wide page: the console that is selected. */
@@ -660,7 +782,47 @@ const KEYS: ReadonlyArray<{ label: string; name: string | null; data: string; lo
   { label: '⏎', name: 'Enter', data: '\r', look: 'primary' },
 ];
 
-function PhoneGo({ agent, legend, n, onTerminal }: { agent: AgentView; legend: string; n: number; onTerminal(): void }): ReactElement {
+/** What a phone's keyboard lacks for a terminal: the keys, and a field that sends what is typed as it stands. */
+function PhoneType({ agent, legend }: { agent: AgentView; legend: string }): ReactElement {
+  const [text, setText] = useState('');
+  const live = agent.state !== 'stopped';
+  const type = (event: FormEvent): void => {
+    event.preventDefault();
+    if (text === '' || !live) return;
+    api.input(agent.name, text);
+    setText('');
+  };
+  return (
+    <>
+      <div className="phone-keys" role="group" aria-label="Terminal keys">
+        {KEYS.map((key) => (
+          <Button
+            key={key.label}
+            type="button"
+            className="phone-key"
+            data-kind={key.look}
+            aria-label={key.name ?? undefined}
+            disabled={!live}
+            onClick={() => api.input(agent.name, key.data)}
+          >
+            {key.label}
+          </Button>
+        ))}
+      </div>
+      <form className="phone-type" onSubmit={type}>
+        <label className="sr-only" htmlFor="phone-type">
+          Type into the terminal of {legend}
+        </label>
+        <Input id="phone-type" type="text" value={text} placeholder={`Type into ${legend}'s terminal`} disabled={!live} autoComplete="off" autoCapitalize="off" onChange={(e) => setText(e.target.value)} />
+        <Button type="submit" data-kind="quiet" disabled={!live}>
+          Type
+        </Button>
+      </form>
+    </>
+  );
+}
+
+function PhoneGo({ agent, legend, onTerminal }: { agent: AgentView; legend: string; onTerminal(): void }): ReactElement {
   const now = useNow();
   const { tool, detail } = splitReason(reasonText(agent));
   const { busy, error, run } = useRun();
@@ -673,7 +835,7 @@ function PhoneGo({ agent, legend, n, onTerminal }: { agent: AgentView; legend: s
       <section className="phone-go-card module" aria-label={`${legend} asks for a go`}>
         <p className="phone-go-call">
           <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
-          <span className="legend">{`${cellNumber(n)} · ${legend}`}</span>
+          <span className="legend">{legend}</span>
         </p>
         <h1 className="disp phone-go-title">Asks for a go</h1>
         <div className="phone-go-what lcd">
@@ -709,7 +871,7 @@ function PhoneGo({ agent, legend, n, onTerminal }: { agent: AgentView; legend: s
   );
 }
 
-function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend: string; position: Position | null; n: number }): ReactElement {
+function PhoneConsole({ agent, legend, position }: { agent: AgentView; legend: string; position: Position | null }): ReactElement {
   const massOn = useFeature('mass-budget');
   const telemetryOn = useFeature('telemetry');
   const now = useNow();
@@ -718,21 +880,14 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
   const [terminalFor, setTerminalFor] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [confirming, setConfirming] = useState<'remove' | 'stop' | null>(null);
-  const [text, setText] = useState('');
   const removeRef = useRef<HTMLButtonElement | null>(null);
   const stopRef = useRef<HTMLButtonElement | null>(null);
   const promptKey = `${agent.name}:${agent.stateSince}`;
-  const live = agent.state !== 'stopped';
   const locked = busy || agent.transition !== null;
+  const memory = useMemoryFile(agent, massOn && more);
 
-  if (asksForGo(agent) && terminalFor !== promptKey) return <PhoneGo agent={agent} legend={legend} n={n} onTerminal={() => setTerminalFor(promptKey)} />;
+  if (asksForGo(agent) && terminalFor !== promptKey) return <PhoneGo agent={agent} legend={legend} onTerminal={() => setTerminalFor(promptKey)} />;
 
-  const type = (event: FormEvent): void => {
-    event.preventDefault();
-    if (text === '' || !live) return;
-    api.input(agent.name, text);
-    setText('');
-  };
   return (
     <div className="phone-console" data-mode={consoleMode(agent)}>
       <header className="phone-head">
@@ -754,7 +909,7 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
         </Button>
       </div>
       {more && <Actions agent={agent} onRemove={() => setConfirming('remove')} removeRef={removeRef} onStop={() => setConfirming('stop')} stopRef={stopRef} locked={locked} run={run} />}
-      {more && massOn && <MassBudget agent={agent} />}
+      {more && massOn && <MassBudget agent={agent} memory={memory} />}
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -790,36 +945,14 @@ function PhoneConsole({ agent, legend, position, n }: { agent: AgentView; legend
           }}
         />
       )}
+      <AnswerFold agent={agent} />
       <TerminalPane agent={agent} />
       <Foot agent={agent} run={run} locked={locked} />
       <div className="phone-traffic">
         {telemetryOn && <AgentTelemetry name={agent.name} />}
         <ConsoleTraffic items={activity} name={agent.name} onOpenLoop={() => showTraffic(agent.name)} />
       </div>
-      <div className="phone-keys" role="group" aria-label="Terminal keys">
-        {KEYS.map((key) => (
-          <Button
-            key={key.label}
-            type="button"
-            className="phone-key"
-            data-kind={key.look}
-            aria-label={key.name ?? undefined}
-            disabled={!live}
-            onClick={() => api.input(agent.name, key.data)}
-          >
-            {key.label}
-          </Button>
-        ))}
-      </div>
-      <form className="phone-type" onSubmit={type}>
-        <label className="sr-only" htmlFor="phone-type">
-          Type into the terminal of {legend}
-        </label>
-        <Input id="phone-type" type="text" value={text} placeholder={`Type into ${legend}'s terminal`} disabled={!live} autoComplete="off" autoCapitalize="off" onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" data-kind="quiet" disabled={!live}>
-          Type
-        </Button>
-      </form>
+      <PhoneType agent={agent} legend={legend} />
     </div>
   );
 }
@@ -833,20 +966,20 @@ export function PhoneConsoleScreen(): ReactElement | null {
     if (cell === undefined) closeConsole();
   }, [cell]);
   if (cell === undefined || cell.type !== 'agent') return null;
-  return <PhoneConsole key={cell.agent.name} agent={cell.agent} legend={legendOf(legends, cell.agent.name)} position={cell.position} n={cell.n} />;
+  return <PhoneConsole key={cell.agent.name} agent={cell.agent} legend={legendOf(legends, cell.agent.name)} position={cell.position} />;
 }
 
 /* ---- the agents, hired first (the room view of docs/ui-semantic.md) ---- */
 
-/** The seats nobody holds: one row of names (and a way to staff one), or on a phone one key. */
+/** The seats nobody holds: one row of jobs (and a way to staff one), or on a phone one key. */
 function OpenSeats({ cells, phone }: { cells: Cell[]; phone: boolean }): ReactElement {
   const shown = phone ? [] : cells.slice(0, 6);
   return (
     <div className="lay-open-seats" role="group" aria-label="Open positions">
       <span className="hint">{cells.length} open {cells.length === 1 ? 'position' : 'positions'}</span>
       {shown.map((cell) => (cell.type === 'open' ? (
-        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Hire an agent: ${cell.position.callSign}, ${cell.position.title}`} title={cell.position.title} onClick={() => openHire(cell.position.id)}>
-          {cell.position.callSign}
+        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Hire an agent: ${cell.position.job} (${cell.position.callSign}, ${cell.position.title})`} title={`${cell.position.callSign}, ${cell.position.title}`} onClick={() => openHire(cell.position.id)}>
+          {cell.position.job}
         </Button>
       ) : null))}
       {!phone && cells.length > shown.length && <span className="hint">+{cells.length - shown.length} more</span>}
@@ -857,7 +990,7 @@ function OpenSeats({ cells, phone }: { cells: Cell[]; phone: boolean }): ReactEl
   );
 }
 
-/** AGENTS: the hired ones come first and big; an open position is a name in a row, unless Layout asks for a tile each. */
+/** AGENTS: the hired ones come first and big; an open position is a job in a row, unless Layout asks for a tile each. */
 export function Consoles({ phone }: { phone: boolean }): ReactElement {
   const { cells } = useSeats();
   const selected = useStore((s) => s.selected);
@@ -874,7 +1007,7 @@ export function Consoles({ phone }: { phone: boolean }): ReactElement {
         <Button type="button" data-kind="primary" aria-label="Hire agent" onClick={() => openHire()}>
           {phone ? '+ Hire' : '+ Hire agent'}
         </Button>
-        <LayoutPop icon={phone} />
+        <LayoutPop phone={phone} />
       </div>
       <div className="matrix lay-matrix">
         {tiles.map((cell) => (

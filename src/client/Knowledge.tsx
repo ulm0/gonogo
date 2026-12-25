@@ -182,7 +182,7 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
             <Button type="button" onClick={() => setConfirming(false)}>
               Keep it
             </Button>
-            <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.deleteClaim(repo.repoId, claim.id)))}>
+            <Button type="button" data-kind="danger" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.deleteClaim(repo.repoId, claim.id)))}>
               Delete
             </Button>
           </div>

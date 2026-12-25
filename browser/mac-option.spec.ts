@@ -66,6 +66,8 @@ async function macRoom(page: Page): Promise<void> {
     await page.locator('form button[type=submit], form input[type=submit]').first().click();
   }
   await page.waitForURL((url) => url.pathname === '/r/main/');
+  // a new home opens in the Simple room, where the terminal is behind a key
+  expect((await page.request.put(`${base}/api/page-mode`, { headers: { origin: base }, data: { mode: 'full' } })).ok()).toBe(true);
   await expect(async () => expect((await page.locator('.xterm-rows').first().innerText()).trim().length).toBeGreaterThan(0)).toPass({ timeout: 30_000 });
   await page.locator('.xterm-helper-textarea').first().focus();
 }

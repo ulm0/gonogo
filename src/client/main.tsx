@@ -15,9 +15,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { start } from './api.js';
 import { startLivery } from './look.js';
+import { startRoutes } from './route.js';
 
 // The token is read (and its fragment removed) before anything renders, so that no later code sees it in the address bar.
 start();
+// the view of the address, before the first render: a reload never shows the room first
+startRoutes();
 // the look of the last visit is on the page before the first render, so that a dark livery never flashes light
 startLivery();
 

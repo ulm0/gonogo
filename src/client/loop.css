@@ -108,6 +108,36 @@
   display: none;
 }
 
+/* The line about the brief that was sent; once the turn ended, with the key to what was made beside it. */
+.brief-end {
+  display: contents;
+}
+
+.brief-end[data-done] {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.brief-end[data-done] .brief-note {
+  flex: 0 1 auto;
+}
+
+.brief-to {
+  flex: none;
+  width: auto;
+  max-width: 180px;
+}
+
+/* A shade at the foot of a conversation that goes on below: the first layer moves with the text and covers it at the end. */
+.answer-scroll {
+  background:
+    linear-gradient(transparent, var(--panel) 60%) bottom / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--edge)) bottom / 100% 12px no-repeat scroll;
+}
+
 /* ---- phone ---- */
 
 @media (max-width: 699px) {
@@ -172,5 +202,9 @@
   [data-slot=button].brief-send {
     flex: none;
     padding: 0 16px;
+  }
+
+  .brief-to {
+    max-width: 112px;
   }
 }

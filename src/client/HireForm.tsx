@@ -28,7 +28,6 @@ import {
   differsFromDefault,
   initialValues,
   needsBypassConfirm,
-  positionShort,
   payloadRows,
   positionTag,
   submitLabel,
@@ -126,7 +125,7 @@ function PositionTile({
       className="tile staff-pos"
       data-kind={picked ? 'working' : seated ? undefined : 'open'}
       aria-pressed={picked}
-      aria-label={`${position.callSign}, ${position.title}, ${tag.toLowerCase()}`}
+      aria-label={`${position.callSign}, ${position.job}, ${position.title}, ${tag.toLowerCase()}`}
       onClick={() => onPick(position.id)}
     >
       <span className="staff-tile-head">
@@ -134,7 +133,7 @@ function PositionTile({
         <span className="tile-legend">{position.callSign}</span>
       </span>
       <span className="tile-sub staff-pos-short">
-        {positionShort(position.summary)}
+        {position.job}
       </span>
       <span className="tile-state staff-pos-tag">{tag}</span>
     </button>

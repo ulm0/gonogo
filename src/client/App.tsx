@@ -21,8 +21,10 @@ import { Recorder } from './Recorder.js';
 import { PlotBoard } from './PlotBoard.js';
 import { PatchPanel } from './PatchPanel.js';
 import { BriefDialog } from './BriefDialog.js';
+import { HelpDialog } from './HelpDialog.js';
+import { HELP_SHOW } from './help.js';
 import { FlightRules } from './Rules.js';
-import { isBriefKey, isPanelKey, VIEW_FEATURE } from './shell.js';
+import { isBriefKey, isPanelKey, VIEW_FEATURE, VIEW_NAMES } from './shell.js';
 import { PhoneConsoleScreen, useAgentList, usePhone, useSeats } from './RoomView.js';
 import { createAnnouncer } from './room.js';
 import { useFeature, useStore } from './store.js';
@@ -421,8 +423,13 @@ function Screen({ phone }: { phone: boolean }): ReactElement {
   if (view === 'blackbox') return <BlackBox />;
   if (view === 'rules') return <FlightRules />;
   if (view === 'missions') return <Missions />;
-  if (phone) return <RoomScreen phone />;
-  return <RoomDesktop />;
+  return (
+    <>
+      {/* every other view shows its name as its title; the room shows none */}
+      <h1 className="sr-only">{VIEW_NAMES.room}</h1>
+      {phone ? <RoomScreen phone /> : <RoomDesktop />}
+    </>
+  );
 }
 
 /** The room's Brief box (YourConsole), when it is on the page and can be typed in. */
@@ -433,8 +440,8 @@ function Office(): ReactElement {
   const form = useStore((s) => s.form);
   const consoleOpen = useStore((s) => s.consoleOpen);
   const view = useStore((s) => s.view);
-  // one dialog at a time: a key pressed while any dialog is open (these two, step-up, Select text) does nothing (the Patch Panel has a Brief FLIGHT line)
-  const [modal, setModal] = useState<'panel' | 'brief' | null>(null);
+  // one dialog at a time: a key pressed while any dialog is open (these three, step-up, Select text) does nothing (the Patch Panel has a Brief FLIGHT line)
+  const [modal, setModal] = useState<'panel' | 'brief' | 'help' | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const want = isPanelKey(e) ? 'panel' : isBriefKey(e) ? 'brief' : null;
@@ -449,14 +456,22 @@ function Office(): ReactElement {
       if (box !== null) box.focus();
       else setModal(want);
     };
+    const onHelp = (): void => {
+      if (document.querySelector('[data-slot="dialog-content"]') === null) setModal('help');
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(HELP_SHOW, onHelp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(HELP_SHOW, onHelp);
+    };
   }, []);
   const close = (): void => setModal(null);
   const patch = (
     <>
       <PatchPanel open={modal === 'panel'} onClose={close} onBrief={() => setModal('brief')} />
       <BriefDialog open={modal === 'brief'} onClose={close} />
+      <HelpDialog open={modal === 'help'} onClose={close} />
     </>
   );
   // A console open on a phone is a full screen with its own header and no bottom bar.
@@ -491,7 +506,7 @@ function Office(): ReactElement {
       <OtherRoomStrip />
       <EngineStrip />
       <Screen phone={phone} />
-      {phone && form === null && <PhoneBar />}
+      {phone && form === null && <PhoneBar onPanel={() => setModal('panel')} />}
       <LiveRegion />
       {patch}
     </>

@@ -3,7 +3,7 @@
  * are the wall's own modules; a setting that lives in its own feature (the livery, a console, the schedules and webhooks) is a
  * key that opens it. Commissioning, the checklist of an empty room, is here too: it uses the same keys.
  */
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import * as api from './api.js';
 import { DOCS_URL } from '../shared/protocol.js';
@@ -34,20 +34,21 @@ import { TabNameBlock } from './TabName.js';
 import { PHONE_MODES } from '../shared/protocol.js';
 import type { PhoneMode, RelayView } from '../shared/protocol.js';
 import { useAgentList, usePhone, useSeats } from './RoomView.js';
-import { commissioningSteps, loadMarks, saveMarks, showCommissioning, VIEW_NAMES } from './shell.js';
+import { briefedBoss, commissioningSteps, loadMarks, nextStep, saveMarks, showCommissioning, VIEW_NAMES } from './shell.js';
 import type { Mark, Step } from './shell.js';
-import { openConsole, openEdit, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
+import { openConsole, openEdit, setRulesGroup, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
 import { legendOf } from './wall.js';
 import { MaxQ, Propellant } from './WallView.js';
 import { Row, useValue } from './Row.js';
+import { RoomViewKeys } from './RoomViewKeys.js';
 import { DockingPanel } from './DockingPanel.js';
 import { SchedulesBlock } from './LaunchWindow.js';
 import { RelayPanel } from './RelayPanel.js';
 import { UplinkPanel } from './UplinkPanel.js';
-import { GLOSSARY_URL } from './wording.js';
 import { ProjectFolderBlock } from './ProjectFolder.js';
 import { rowText as folderRowText } from './projectFolderModel.js';
-import { DOCKING_ROW, takeRulesTarget } from './rulesTarget.js';
+import { BUDGET_ROW, DOCKING_ROW, LOGIN_ROW, openRules, ROOM_VIEW_ROW, takeRulesTarget } from './rulesTarget.js';
+import { showHelp } from './help.js';
 import { RuntimeSettingsBlock } from './RuntimeSettings.js';
 import { summary as runtimeSummary } from './runtimeSettingsModel.js';
 import { hireText, loginText, semanticText, skillsText } from './settingsRows.js';
@@ -202,21 +203,24 @@ export function FlightRules(): ReactElement {
   const { legends } = useSeats();
   const livery = useStore((s) => s.livery);
   const heading = useRef<HTMLHeadingElement | null>(null);
-  // a key elsewhere (the docked chip) can ask for one row: its group opens and so does the row
-  const wanted = useRef(takeRulesTarget());
-  const [openGroup, setOpenGroup] = useState(wanted.current?.group ?? 'room');
-  useEffect(() => {
-    const row = wanted.current?.row;
-    wanted.current = null;
-    if (row === undefined) return;
+  // in the store, so that it is in the address: a reload opens the same group
+  const asked = useStore((s) => s.rulesGroup);
+  const openGroup = GROUPS.some(([id]) => id === asked) ? asked : 'room';
+  const setOpenGroup = setRulesGroup;
+  // a key elsewhere (the docked chip, Account in the ⋯ menu) can ask for one row, from here too: its group opens and so does the row
+  const asks = useStore((s) => s.rulesAsked);
+  useLayoutEffect(() => {
+    const wanted = takeRulesTarget();
+    if (wanted === null) return;
+    setRulesGroup(wanted.group);
     requestAnimationFrame(() => {
-      const name = [...document.querySelectorAll('.lay-row-name')].find((el) => el.textContent === row);
+      const name = [...document.querySelectorAll('.lay-row-name')].find((el) => el.textContent === wanted.row);
       const details = name?.closest('details');
       if (details instanceof HTMLDetailsElement) details.open = true;
       details?.querySelector('summary')?.focus();
       details?.scrollIntoView({ block: 'nearest' });
     });
-  }, []);
+  }, [asks]);
   const model = useValue(() => api.modelDefaults().then((m) => `${m.engine ?? 'claude'}${m.effort ? `, effort ${m.effort}` : ''}`));
   const perms = useValue(() => api.permissionDefaults().then((p) => `${Object.values(p.permissions as Record<string, unknown>).flat().length} rules`));
   const payload = useValue(() => api.payloadDefaults().then((p) => `${p.mcpServers.length} servers, ${p.skills.length} skills`));
@@ -228,6 +232,7 @@ export function FlightRules(): ReactElement {
   const auto = useValue(() => api.autoUpdate().then((a) => (a.enabled ? 'on' : 'off')));
   const version = useStore((s) => s.info?.version ?? '');
   const tabName = useStore((s) => s.tabName);
+  const pageMode = useStore((s) => s.pageMode);
   const governor = useStore((s) => s.governor);
   const schedules = useStore((s) => s.schedules.length);
   const uplinks = useStore((s) => s.uplinks.length);
@@ -325,7 +330,7 @@ export function FlightRules(): ReactElement {
             <Button asChild key={id}><a
               data-kind={openGroup === id ? 'primary' : 'quiet'}
               aria-current={openGroup === id ? 'true' : undefined}
-              href={`#${titleId}-g-${id}`}
+              href={`#/rules/${id}`}
               onClick={(e) => {
                 e.preventDefault();
                 go(id);
@@ -337,6 +342,12 @@ export function FlightRules(): ReactElement {
         )}
       </nav>
       <Group id="room" title="Room">
+        <Row name={ROOM_VIEW_ROW.row} now={pageMode === 'simple' ? 'Simple' : 'Full'}>
+          <div className="rules-roomview">
+            <RoomViewKeys />
+            <p className="hint">Simple shows the brief, the answer and what needs you. Full shows every panel. Nothing is switched off: agents keep every tool.</p>
+          </div>
+        </Row>
         <Row name="Theme" now={currentEntry(livery).name}>{liveryBlock}</Row>
         <Row name="Project folder" now={folderNow ?? folder}><ProjectFolderBlock onChanged={(next) => setFolderNow(folderRowText(next))} /></Row>
         <Row name="Tab name" now={tabName.name ?? tabName.fallback ?? 'not set'}><TabNameBlock /></Row>
@@ -358,7 +369,7 @@ export function FlightRules(): ReactElement {
       </Group>
       <Group id="budget" title="Budget and limits">
         {maxqOn && <Row name="Working limit" now={governor.limit === null ? 'no limit' : `at most ${governor.limit}`}><MaxQ /></Row>}
-        <Row name="Budget: tokens and dollars" now="limits per window"><Propellant /></Row>
+        <Row name={BUDGET_ROW.row} now="limits per window"><Propellant /></Row>
       </Group>
       <Group id="auto" title="Automation and connections">
         {!off.includes('launch-window') && <Row name="Schedules" now={`${schedules} ${schedules === 1 ? 'schedule' : 'schedules'}`}><SchedulesBlock /></Row>}
@@ -372,7 +383,7 @@ export function FlightRules(): ReactElement {
         <Row name="Semantic search" now={semantic}><SemanticBlock /></Row>
       </Group>
       <Group id="security" title="Security">
-        <Row name="Login, sessions, API keys, second factor" now={login}><AccountBlock /></Row>
+        <Row name={LOGIN_ROW.row} now={login}><AccountBlock /></Row>
         <Row name="Room keys" now={keys}><RoomKeysBlock /></Row>
         <Row name="Phone approvals" now={relayOn ? phoneNow : 'Chat integrations is off'}><PhoneApprovals /></Row>
         <Row name="Hold all agents" now="one key"><AllStopBlock /></Row>
@@ -423,25 +434,47 @@ const STEP_TEXT: Record<Step['id'], { title: string; detail: string }> = {
   brief: { title: 'Brief FLIGHT', detail: 'Type what you want done in the Brief box at the top of the room (\u2318B or Ctrl+B goes there). The answer shows in FLIGHT\u2019s console.' },
   propellant: { title: 'Set a budget', detail: 'A token budget for the room. Over it, Auto-stop stops the agents.' },
   livery: { title: 'Pick a theme', detail: 'The look every device shows.' },
-  note: { title: 'Read the security note', detail: '' },
+  note: { title: 'Read the security note', detail: 'What opens this room, and what an agent can read.' },
 };
 
-/** The first-run checklist, on an empty room. */
-export function Commissioning(): ReactElement | null {
+const SECURITY_NOTE = (
+  <>
+      <p>Until you set up a login, the address with #token= is the password of this room. Once a login exists that address stops working, and your name and password open the room. The server runs shells as you: keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
+      <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Link only with people you trust: their agents can write to yours.</p>
+  </>
+);
+
+/** The first-run checklist, on an empty room: one line, the next step, over the list that a key opens. `simple`: only what the Simple room does not show already. */
+export function Commissioning({ simple = false }: { simple?: boolean } = {}): ReactElement | null {
   const id = useId();
   const list = useAgentList();
   const propellant = useStore((s) => s.propellant);
   const livery = useStore((s) => s.livery);
   const current = useMarks();
   const activity = useStore((s) => s.activity);
-  const phone = usePhone();
-  /** null: as it comes (a phone shows one line once FLIGHT is staffed, so the console is not pushed below the fold); a press of the key decides. */
   const [asked, setAsked] = useState<boolean | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   if (!showCommissioning(list, current)) return null;
   const boss = list.find((a) => a.boss);
-  const briefed = boss !== undefined && activity.some((m) => m.from === 'user' && m.to === boss.name);
-  const steps = commissioningSteps(list, propellant, livery, current, briefed);
-  const open = asked ?? !(phone && steps[0]?.done === true);
+  // the Simple room has the spending on a line of its own
+  const steps = commissioningSteps(list, propellant, livery, current, briefedBoss(list, activity)).filter((s) => !(simple && s.id === 'propellant'));
+  const next = nextStep(steps);
+  // the two that make the room work; the others can wait
+  const first = steps.some((s) => (s.id === 'flight' || s.id === 'brief') && !s.done);
+  const open = asked ?? false;
+  const putAway = (
+    <Button
+      type="button"
+      data-kind="plain"
+      onClick={() => {
+        addMark('away');
+        // the checklist and this key are gone: the keyboard goes to the first agent of the room, or to the Brief box where there is no list, not to the body of the page
+        (document.querySelector<HTMLElement>('.matrix button') ?? document.querySelector<HTMLElement>('.brief-input'))?.focus();
+      }}
+    >
+      Put away
+    </Button>
+  );
   const action: Record<Step['id'], ReactElement | null> = {
     flight: boss === undefined ? null : (
       <Button type="button" data-kind="plain" onClick={() => openConsole(boss.name)}>
@@ -462,7 +495,7 @@ export function Commissioning(): ReactElement | null {
       </Button>
     ),
     propellant: (
-      <Button type="button" data-kind="plain" aria-label="Settings, to set the budget" onClick={showRules}>
+      <Button type="button" data-kind="plain" aria-label="Settings, to set the budget" onClick={() => { openRules(BUDGET_ROW.group, BUDGET_ROW.row); showRules(BUDGET_ROW.group); }}>
         {VIEW_NAMES.rules}
       </Button>
     ),
@@ -478,35 +511,82 @@ export function Commissioning(): ReactElement | null {
         {VIEW_NAMES.livery}
       </Button>
     ),
-    note: null,
+    note: (
+      <Button
+        type="button"
+        data-kind="plain"
+        onClick={() => {
+          setAsked(true);
+          setNoteOpen(true);
+          // this key goes with its line: the keyboard goes on at the note
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('.commission-note > summary')?.focus());
+        }}
+      >
+        Show the note
+      </Button>
+    ),
   };
+  if (simple) {
+    // the question and FLIGHT's own card say the first two already; the note stays while it is read, although opening it was the step
+    const step = noteOpen ? 'note' : first || next === null ? null : next.id;
+    if (step === null) return null;
+    const { title, detail } = STEP_TEXT[step];
+    return (
+      <section className="simple-later" aria-labelledby={`${id}-title`}>
+        <div className="simple-later-row">
+          <div>
+            <h2 id={`${id}-title`}>When you have time: {title.charAt(0).toLowerCase() + title.slice(1)}</h2>
+            <p className="hint">{detail}</p>
+          </div>
+          {step === 'note' ? (
+            <Button
+              type="button"
+              data-kind="plain"
+              aria-expanded={noteOpen}
+              onClick={() => {
+                if (!noteOpen) addMark('note');
+                setNoteOpen(!noteOpen);
+              }}
+            >
+              {noteOpen ? 'Hide the note' : 'Show the note'}
+            </Button>
+          ) : (
+            action[step]
+          )}
+          {putAway}
+        </div>
+        {noteOpen && SECURITY_NOTE}
+      </section>
+    );
+  }
   return (
-    <section className="module commission" aria-labelledby={`${id}-title`}>
+    <section className="module commission" data-first={first || undefined} aria-labelledby={`${id}-title`}>
       <div className="commission-head">
         <h2 className="label" id={`${id}-title`}>
-          GET STARTED
+          {first ? 'NEXT STEP' : 'WHEN YOU HAVE TIME'}
         </h2>
         <span className="hint">{`${steps.filter((s) => s.done).length} of ${steps.length} done`}</span>
-        <Button asChild><a data-kind="plain" href={GLOSSARY_URL} target="_blank" rel="noreferrer noopener">
+        <Button type="button" data-kind="plain" onClick={showHelp}>
           What do these words mean?
-        </a></Button>
-        {phone && (
-          <Button type="button" data-kind="plain" aria-expanded={open} onClick={() => setAsked(!open)}>
-            {open ? 'Hide the steps' : 'Show the steps'}
-          </Button>
-        )}
-        <Button
-          type="button"
-          data-kind="plain"
-          onClick={() => {
-            addMark('away');
-            // the checklist and this key are gone: the keyboard goes to the first console of the room, not to the body of the page
-            document.querySelector<HTMLElement>('.matrix button')?.focus();
-          }}
-        >
-          Put away
         </Button>
+        <Button type="button" data-kind="plain" aria-expanded={open} onClick={() => setAsked(!open)}>
+          {open ? 'Hide the steps' : 'Show the steps'}
+        </Button>
+        {putAway}
       </div>
+      {next === null ? (
+        <p className="hint">All steps done.</p>
+      ) : (
+        !open && (
+          <div className="commission-next">
+            <div className="commission-text">
+              <h3 className="commission-title">{STEP_TEXT[next.id].title}</h3>
+              <p className="hint">{STEP_TEXT[next.id].detail}</p>
+            </div>
+            {action[next.id]}
+          </div>
+        )
+      )}
       <ol className="commission-steps" hidden={!open}>
         {steps.map((step) => (
           <li key={step.id} data-done={step.done || undefined}>
@@ -517,18 +597,24 @@ export function Commissioning(): ReactElement | null {
                 <span className="sr-only">{step.done ? ', done' : ', to do'}</span>
               </h3>
               {step.id === 'note' ? (
-                <details className="commission-note" onToggle={(e) => e.currentTarget.open && addMark('note')}>
+                <details
+                  className="commission-note"
+                  open={noteOpen}
+                  onToggle={(e) => {
+                    setNoteOpen(e.currentTarget.open);
+                    if (e.currentTarget.open) addMark('note');
+                  }}
+                >
                   <Button asChild><summary data-kind="plain">
                     Show the note
                   </summary></Button>
-                  <p>Until you set up a login, the address with #token= is the password of this room. Once a login exists that address stops working, and your name and password open the room. The server runs shells as you: keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
-                  <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Link only with people you trust: their agents can write to yours.</p>
+                  {SECURITY_NOTE}
                 </details>
               ) : (
                 <p className="hint">{STEP_TEXT[step.id].detail}</p>
               )}
             </div>
-            {action[step.id]}
+            {step.id === 'note' ? null : action[step.id]}
           </li>
         ))}
       </ol>

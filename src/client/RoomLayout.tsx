@@ -266,7 +266,7 @@ function RoomEditor(): ReactElement {
               <Button type="button" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('desks')}>
                 ONLY THE ORDER OF THE AGENTS
               </Button>
-              <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
+              <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
                 RESET EVERYTHING
               </Button>
             </div>

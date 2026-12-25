@@ -119,9 +119,11 @@ export function startWorker(): () => void {
   // a window opened by a tap: ?open= names the ask; it is taken off the address
   const url = new URL(window.location.href);
   if (url.searchParams.has('open')) {
-    go(url.searchParams.get('open'));
+    const ask = url.searchParams.get('open');
     url.searchParams.delete('open');
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    // first the address, with its place in the history kept, then the view, which writes its own part of the address (route.ts)
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    go(ask);
   }
   const onMessage = (event: MessageEvent): void => {
     // the worker focuses a window of the room the push came from; a window of another room leaves it alone

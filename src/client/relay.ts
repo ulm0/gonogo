@@ -76,7 +76,7 @@ export const SERVICES: readonly ServiceInfo[] = [
 
 export const FORWARD_LABELS: Record<RelayForwardKind, string> = {
   message: 'Messages to you',
-  redline: 'Auto-stop trips',
+  redline: 'Auto-stop trips and login alerts',
   tminus: 'Poll results',
   'flight-plan': 'Tasks blocked or in review',
 };

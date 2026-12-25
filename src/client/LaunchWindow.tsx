@@ -288,7 +288,7 @@ function Row({ schedule, now, onEdit, onNotice }: { schedule: ScheduleView; now:
           </Button>
           <Button
             type="button"
-            data-kind="primary"
+            data-kind="danger"
             aria-disabled={busy || undefined}
             onClick={() => {
               setConfirming(false);
