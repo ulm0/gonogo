@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
+import type { Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 import { chmodSync } from 'node:fs';
 import type { Logger } from '../shared/protocol.js';
@@ -250,11 +251,15 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   }
   let auth: AuthStore;
   let madeSetupToken: string | null = null;
+  let hadToken = false;
   try {
     auth = openAuth({ home: options.home, alert: tell, notice, log: log.child('auth'), ...(options.authCosts === undefined ? {} : { costs: options.authCosts }), ...(options.tamperEveryMs === undefined ? {} : { tamperEveryMs: options.tamperEveryMs }), ...(options.now === undefined ? {} : { now: options.now }) });
     // once an account has existed no browser token comes back, and an old home's token file is gone (R1)
-    if (auth.tokenAllowed()) directorToken = directorTokenOf(options.home, loadRooms(options.home).filter((r) => r.id !== MAIN_ROOM).map((r) => r.id));
-    else {
+    if (auth.tokenAllowed()) {
+      // a new install gets a browser token here that nobody has seen: only one that was there before is an old one its owner may know
+      hadToken = existsSync(join(options.home, DIRECTOR_TOKEN_FILE));
+      directorToken = directorTokenOf(options.home, loadRooms(options.home).filter((r) => r.id !== MAIN_ROOM).map((r) => r.id));
+    } else {
       rmSync(join(options.home, DIRECTOR_TOKEN_FILE), { force: true });
       rmSync(join(options.home, 'rooms-token'), { force: true });
     }
@@ -498,13 +503,13 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       try {
         const body = (await askRoom(other, '/api/state', 2000)) as { poll?: { status?: string } | null; agents?: Array<{ name?: string; state?: string; queued?: number }> };
         if (body.poll?.status === 'open') {
-          busy = `a T-minus poll or Static fire is open in room "${other.entry.name}": wait for its answer, then update`;
+          busy = `a poll or stress test is open in room "${other.entry.name}": wait for its answer, then update`;
           room = other.entry.id;
           break;
         }
         const active = strict ? (body.agents ?? []).find((a) => a.state === 'working' || a.state === 'needs_you' || a.state === 'starting' || (a.queued ?? 0) > 0) : undefined;
         if (active !== undefined) {
-          busy = `room "${other.entry.name}" is not idle (an agent is ${active.state === 'needs_you' ? 'waiting for you' : active.state === 'working' ? 'working' : 'starting or has mail queued'})`;
+          busy = `room "${other.entry.name}" is not idle (an agent is ${active.state === 'needs_you' ? 'waiting for you' : active.state === 'working' ? 'working' : 'starting or has messages waiting'})`;
           room = other.entry.id;
           break;
         }
@@ -615,6 +620,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   const authHttp = createAuthHttp({
     auth,
     legacyToken: currentToken,
+    oldToken: hadToken,
     hostOk,
     stylesheet,
     local: localReqs,
@@ -623,7 +629,6 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     ...(options.trustedProxies === undefined ? {} : { trustedProxies: options.trustedProxies }),
     ...(options.clientIpHeader === undefined ? {} : { clientIpHeader: options.clientIpHeader }),
     ...(natGateway === null ? {} : { natGateway, natPublic: publicUrl !== null }),
-    note: notice,
     exposure: { pages: [...split.pages], hooks: [...split.hooks], publicUrl: publicUrl === null ? null : publicUrl.origin },
     log: log.child('login'),
   });
@@ -796,13 +801,13 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       if (!dismissing) {
         if (method !== 'GET') return sendApiError(res, 405, 'method not allowed', 'bad_request', undefined, { Allow: 'GET' });
         // the list is a map of the weak spots: the Director's own login and this machine's socket, never a key (read scope included) or a terminal login
-        if (grant.kind === 'key' || grant.kind === 'tui') return sendApiError(res, 403, "the findings are for the Director's own login", 'forbidden');
+        if (grant.kind === 'key' || grant.kind === 'tui') return sendApiError(res, 403, "the findings are for your own login", 'forbidden');
         const hidden = new Set(readDismissed(options.home));
         return sendJson(res, 200, { findings: (await currentFindings(req)).filter((f) => !hidden.has(f.id)).map(({ kind: _kind, ...f }) => f) }, { 'Cache-Control': 'no-store' });
       }
       if (method !== 'POST') return sendApiError(res, 405, 'method not allowed', 'bad_request', undefined, { Allow: 'POST' });
       if (!originOk(req)) return sendApiError(res, 403, 'forbidden origin', 'forbidden');
-      if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "a warning is dismissed from the Director's own login", 'forbidden');
+      if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "a warning is dismissed from your own login", 'forbidden');
       const body = await readBody(req);
       const id = typeof body.id === 'string' ? body.id : '';
       if (!(await currentFindings(req)).some((f) => f.id === id)) return sendApiError(res, 400, 'that is not a finding of this gonogo now', 'bad_request', 'id');
@@ -876,9 +881,9 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     if (child.port === null) return null;
     try {
       const body = (await askRoom(child, '/api/state', 4000)) as { poll?: { status?: string } | null; relief?: { requests?: Array<{ id?: string }> } };
-      if (body.poll?.status === 'open') return `a T-minus poll or Static fire is open in room "${id}": wait for its answer`;
+      if (body.poll?.status === 'open') return `a poll or stress test is open in room "${id}": wait for its answer`;
       const waiting = body.relief?.requests ?? [];
-      if (waiting.length > 0) return `a Relief request waits in room "${id}" (${waiting.map((r) => String(r.id)).join(', ')}): answer it first`;
+      if (waiting.length > 0) return `a hire request waits in room "${id}" (${waiting.map((r) => String(r.id)).join(', ')}): answer it first`;
       if (id === MAIN_ROOM) {
         const update = (await askRoom(child, '/api/update', 4000)) as { state?: string };
         if (update.state === 'running' || update.state === 'reloading' || update.state === 'handed-off') return 'an update is running in room main: wait for it to finish';
@@ -952,7 +957,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       // {"force":true} stops a room that does not answer the question whether it is busy; no body is no force
       const force = ((await readBody(req).catch(() => ({}))) as { force?: unknown }).force === true;
       const byKey = grant.kind === 'key';
-      const actor = byKey ? `key "${auth.keys().find((k) => k.id === grant.keyId)?.name ?? 'unknown'}"` : grant.kind === 'session' ? 'the Director (browser session)' : `the Director (${grant.kind})`;
+      const actor = byKey ? `key "${auth.keys().find((k) => k.id === grant.keyId)?.name ?? 'unknown'}"` : grant.kind === 'session' ? 'you (browser session)' : `you (${grant.kind})`;
       // the supervisor writes the audit, before and after, so a page cannot skip it
       const audit = (text: string): void => {
         log.warn(`rooms: ${actor}: ${text}`);
@@ -1023,7 +1028,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
         // a folder that is not one adds no room; and a room that starts its agents in a folder is the Director's own doing: a session (asked for the password again), not a key or a terminal
         let folder: string | null = null;
         if (body.dir !== undefined && body.dir !== null) {
-          if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "a project folder is set from the Director's own login: agents start in it", 'forbidden');
+          if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "a project folder is set from your own login: agents start in it", 'forbidden');
           const reason = authHttp.stepUpNeeded(grant, 'POST', '/api/rooms', body);
           if (reason !== null) return authHttp.stepUpDenied(req, res, reason, false);
           try {
@@ -1070,7 +1075,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     if (options.exposureCheck === false || localReqs.has(req) || publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled, bindHost: options.host, inContainer: options.inContainer === true }) === null) return false;
     return authHttp.whoOf(req).cls === 'public';
   };
-  const NOT_READY_TEXT = (port: number): string => `not ready\n\nThis gonogo is not set up for its public address yet. On the computer it runs on, open http://127.0.0.1:${port}/ and finish the setup: make the account and turn on the second factor (Flight Rules, LOGIN). This page goes away by itself when that is done.`;
+  const NOT_READY_TEXT = (port: number): string => `not ready\n\nThis gonogo is not set up for its public address yet. On the computer it runs on, open http://127.0.0.1:${port}/ and finish the setup: make the account and turn on the second factor (Settings, LOGIN). This page goes away by itself when that is done.`;
   const onRequest = (req: http.IncomingMessage, res: http.ServerResponse): void => {
     // a hooks-only host (`--allow-host name:hooks`) has no login, no list and no page: the proxy serves its webhooks, everything else is 404
     const asked = req.headers.host === undefined ? null : hostName(req.headers.host);
@@ -1148,7 +1153,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       if (grant.kind === 'key' && !keyMayDo(grant.scope ?? 'read', req.method ?? 'GET', path)) return sendApiError(res, 403, 'this key may not do that', 'forbidden');
       if (rooms[1] === 'check-folder' && rooms[2] === undefined && req.method === 'GET') {
         // the dry run of a folder for the new-room form: the same answer as the room's own check, nothing written, and the same askers: the Director's own login
-        if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "the folders of this computer are asked from the Director's own login", 'forbidden');
+        if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "the folders of this computer are asked from your own login", 'forbidden');
         sendJson(res, 200, checkWithWarning(new URL(req.url ?? '/', 'http://x').searchParams.get('dir') ?? '', [options.home], options.env));
       } else if (rooms[2] === 'migrate') void (rooms[1] === 'main' ? migrateApi(req, res, grant) : sendApiError(res, 404, 'not found', 'not_found'));
       else if (rooms[2] === 'stop' || rooms[2] === 'start' || rooms[1] === 'stop-all' || rooms[1] === 'start-all') void powerApi(req, res, grant, rooms[2] ?? (rooms[1] as string), rooms[2] === undefined ? undefined : rooms[1]);
@@ -1182,6 +1187,14 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     localReqs.add(req);
     onUpgrade(req, socket, head);
   });
+  // every connection of the two doors: closeAllConnections() no longer knows one that was upgraded (the WebSocket of an open page), and close() waits for it for as long as the page stays open
+  const connections = new Set<Socket>();
+  for (const door of [server, socketServer]) {
+    door.on('connection', (socket: Socket) => {
+      connections.add(socket);
+      socket.once('close', () => connections.delete(socket));
+    });
+  }
 
   try {
     reconcile();
@@ -1255,10 +1268,10 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       stopping = true;
       clearInterval(poll);
       removeSupervisorFile(options.home);
-      server.closeAllConnections?.();
-      socketServer.closeAllConnections?.();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-      await new Promise<void>((resolve) => socketServer.close(() => resolve()));
+      const closed = [server, socketServer].map((door) => new Promise<void>((resolve) => door.close(() => resolve())));
+      // the pages hear at once that the link is down, before the rooms take their time to stop
+      for (const socket of connections) socket.destroy();
+      await Promise.all(closed);
       rmSync(socketPath, { force: true });
       auth.close();
       proxy.close();

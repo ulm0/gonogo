@@ -30,7 +30,7 @@ describe('addressProblem', () => {
   it('takes a web address with no path, and tells the rest what is wanted', () => {
     for (const ok of ['https://gonogo.example.com', 'http://192.168.1.5:7777', ' http://localhost:7777/ ', 'https://[::1]:8443', 'http://192.168.86.173:7777/r/umbral', 'http://h:7777/r/umbral/']) expect(addressProblem(ok), ok).toBeUndefined();
     for (const bad of ['', 'gonogo', 'ftp://x.test', 'http://x.test/path', 'http://x.test/r/', 'http://x.test/r/Umbral', 'http://x.test/r/a/dock', 'http://u:p@x.test', 'http://x.test/?a=1', 'http://x.test/#a', 'localhost:7777']) {
-      expect(addressProblem(bad), bad).toBe('Type a web address such as https://gonogo.example.com, with /r/<room> after it when the dock is in another room of that station.');
+      expect(addressProblem(bad), bad).toBe('Type a web address such as https://gonogo.example.com, with /r/<room> after it when the link is in another room of that server.');
     }
   });
 });
@@ -53,7 +53,7 @@ describe('localNote', () => {
 
 describe('what a dock says', () => {
   it('the word, the tone and the line of each of the three states', () => {
-    expect([wordOf(dock()), toneOf(dock())]).toEqual(['DOCKED', 'go']);
+    expect([wordOf(dock()), toneOf(dock())]).toEqual(['LINKED', 'go']);
     expect([wordOf(dock({ status: 'down' })), toneOf(dock({ status: 'down' }))]).toEqual(['NO ANSWER', 'nogo']);
     expect([wordOf(dock({ status: 'new' })), toneOf(dock({ status: 'new' }))]).toEqual(['WAITING', 'quiet']);
     expect(statusText(dock(), now)).toBe('Answered at 15:29.');
@@ -64,23 +64,25 @@ describe('what a dock says', () => {
 
   it('a code says until when it works, and an undock says whether the other side was told', () => {
     expect(expiresText(at(2026, 11, 17, 15, 45), now)).toBe('It works once, until 15:45.');
-    expect(undockedText('lab', true)).toBe('Undocked from lab.');
-    expect(undockedText('lab', false)).toMatch(/^Undocked from lab\. It could not be reached/);
+    expect(undockedText('lab', true)).toBe('Unlinked from lab.');
+    expect(undockedText('lab', false)).toMatch(/^Unlinked from lab\. It could not be reached/);
   });
 });
 
 describe('handing a task off', () => {
-  it('offers nobody first, then the agents of the station, the boss marked', () => {
+  it('offers nobody first, then the agents of the station, FLIGHT marked', () => {
     expect(handoffChoices(dock())).toEqual([{ value: '', label: 'Nobody yet' }]);
     const agents = [
-      { name: 'flight', role: 'boss', state: 'idle' as const, boss: true },
+      { name: 'lead', role: 'boss', state: 'idle' as const, boss: true },
       { name: 'bob', role: 'tests', state: 'working' as const, boss: false },
     ];
     expect(handoffChoices(dock({ agents }))).toEqual([
       { value: '', label: 'Nobody yet' },
-      { value: 'flight', label: 'flight (boss)' },
+      { value: 'lead', label: 'lead (FLIGHT)' },
       { value: 'bob', label: 'bob' },
     ]);
+    // an agent called flight needs no mark
+    expect(handoffChoices(dock({ agents: [{ ...agents[0]!, name: 'flight' }] })).at(-1)).toEqual({ value: 'flight', label: 'flight' });
   });
 
   it('only a task that is open here and was not handed off can go, and only when a station is docked', () => {

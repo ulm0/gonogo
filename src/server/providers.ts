@@ -85,6 +85,8 @@ export const HOOK_SHIM = [
   'let d="";process.stdin.on("data",c=>d+=c).on("end",async()=>{try{',
   'const i=JSON.parse(d||"{}"),b={};',
   'for(const k of ["prompt","tool_name","tool_input","notification_type","message"])if(i[k]!==undefined)b[k]=i[k];',
+  // AfterAgent: what the agent said, under the name Claude Code's Stop has for it
+  'if(typeof i.prompt_response==="string")b.last_assistant_message=i.prompt_response;',
   'const t=require("fs").readFileSync(process.argv[2],"utf8").trim();',
   'const r=await fetch(process.argv[1],{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},',
   `body:JSON.stringify(b),signal:AbortSignal.timeout(${HOOK_TIMEOUT_S * 1000})});`,
@@ -394,7 +396,7 @@ export function formatDoctor(checks: readonly EngineCheck[], agentCmd: string | 
     }
     if (check.path !== null) {
       lines.push(`ok  ${check.label} (${check.bin})  ${check.version ?? 'no version printed'}  ${check.path}`);
-      if (check.effort === false) lines.push('    this claude does not list --effort: a console with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
+      if (check.effort === false) lines.push('    this claude does not list --effort: an agent with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
       continue;
     }
     lines.push(`--  ${check.label} (${check.bin})  not found`);

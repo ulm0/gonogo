@@ -145,7 +145,7 @@ export function createRoots(deps: HangarDeps): Roots {
       return { root: await realpath(wanted), home: await realpath(deps.home) };
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
-        throw new HubError('not_found', place.cleanRoom ? 'the Clean Room has no worktree yet: start the agent once' : place.worktree === true ? 'the worktree is not made yet: start the agent once' : 'the agent\'s folder is gone');
+        throw new HubError('not_found', place.cleanRoom ? 'the sandbox has no worktree yet: start the agent once' : place.worktree === true ? 'the worktree is not made yet: start the agent once' : 'the agent\'s folder is gone');
       }
       throw e;
     }

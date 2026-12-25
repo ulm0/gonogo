@@ -234,14 +234,14 @@ describe('the controller', () => {
     let refuse = true;
     const r = await rig({
       start: () => {
-        if (refuse) throw new Error('a T-minus poll or Static fire is running');
+        if (refuse) throw new Error('a poll or stress test is running');
       },
     });
     await r.auto.tick();
     r.advance(AUTO_LEAD_MS);
     await r.auto.tick();
     expect(r.store.state()).toMatchObject({ enabled: true, tried: [], pending: null });
-    expect(r.notes.at(-1)).toMatch(/did not start: a T-minus poll or Static fire is running\. Nothing was changed; it will try again/);
+    expect(r.notes.at(-1)).toMatch(/did not start: a poll or stress test is running\. Nothing was changed; it will try again/);
     await r.auto.tick();
     r.advance(AUTO_LEAD_MS);
     await r.auto.tick();

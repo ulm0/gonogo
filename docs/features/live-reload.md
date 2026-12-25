@@ -8,7 +8,7 @@ With **`--pty-host`** (or `GONOGO_PTY_HOST=1`) agents' terminals live in a small
 
 1. Start with `gonogo --pty-host` (the host starts on the first agent).
 2. Update gonogo the way you installed it (`gonogo update` prints the command).
-3. Run `gonogo reload [--home <dir>]`, or press **Reload gonogo** in Flight Rules. It signals the server of that home (SIGUSR2). The old server lets go of the port and home; the new one starts with the same arguments (same file as the old, or `gonogo` on the PATH if gone) and takes over the agents. The page reconnects in a second or two.
+3. Run `gonogo reload [--home <dir>]`, or press **Reload gonogo** in [Settings](./flight-rules.md) > **System and update** > **Reload after an update**. It signals the server of that home (SIGUSR2). The old server lets go of the port and home; the new one starts with the same arguments (same file as the old, or `gonogo` on the PATH if gone) and takes over the agents. The page reconnects in a second or two.
 
 Without `--pty-host`, reload still hands over, but the agents stop and start again (Claude agents resume).
 
@@ -19,12 +19,12 @@ Without `--pty-host`, reload still hands over, but the agents stop and start aga
 | Agent processes, turn in progress, tools, background jobs | yes | the host owns the ptys |
 | Screen, scrollback | yes | host mirrors; an open terminal repaints |
 | Hook and MCP calls of running agents | yes | token hashes in `run/tokens.json` (never the token); port stays the same |
-| A Hold or Redline trip | **yes** | `run/hub-state.json`; a reload never releases a held agent, mail waits behind it |
-| Roster, mail, tasks, ledgers | yes | files |
+| A Hold or an Auto-stop | **yes** | `run/hub-state.json`; a reload never releases a held agent, its messages keep waiting |
+| The agents, messages, tasks, ledgers | yes | files |
 | Browser WebSockets | no | the page reconnects |
-| Open T-minus poll, Relief requests, Static fire in progress, held-mail counters | **no** | in memory |
+| An open poll or stress test, hire requests, counters of held messages | **no** | in memory |
 
-An agent in the host that is not in the roster is stopped.
+An agent in the host that is not in the list of agents is stopped.
 
 ## The host
 

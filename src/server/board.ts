@@ -116,7 +116,7 @@ export function createBoard(options: BoardOptions): Board {
         if (text.includes('\0')) throw bad('text must not hold a NUL character', 'text');
         if (typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision) || input.revision < 0) throw bad('revision must be a whole number, the one you read', 'revision');
         if (input.revision !== current.revision) {
-          throw new HubError('conflict', `the Plot Board is at revision ${current.revision}, not ${input.revision}: read it again, then write`, 'revision');
+          throw new HubError('conflict', `the plan is at revision ${current.revision}, not ${input.revision}: read it again, then write`, 'revision');
         }
         // the same text again changes nothing: no new revision, no new file
         if (text === current.text) return { ...current };

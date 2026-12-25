@@ -47,6 +47,7 @@ import type {
   HubIo,
   HubOptions,
   InputEffect,
+  LastSaid,
   MessageRecord,
   NeedsKind,
   Payload,
@@ -101,6 +102,7 @@ import {
   ACTIVITY_HUB_MAX,
   ACTIVITY_WIRE_BODY_CHARS,
   AGENT_NAME_PATTERN,
+  ANSWERS_KEPT,
   BODY_MAX_CHARS,
   BOSS_DEFAULT_NAME,
   BOSS_ROLE,
@@ -167,6 +169,7 @@ import {
   TITLE_IDLE_RECONCILE_MS,
   TITLE_WORKING_CONFIRM_MS,
 } from './constants.js';
+import { keptAnswer } from './answers.js';
 import { parseCleanRoom } from './cleanroom.js';
 import { parseWorktree } from './worktree.js';
 import { parseRemoteControl } from './remotecontrol.js';
@@ -467,6 +470,9 @@ interface Rt {
   history: StateChange[];
   /** The tool call of the last PreToolUse hook of this process (AgentView.doing). */
   doing: string | null;
+  /** When the last Stop came (AgentView.answeredAt), and what the agent said, newest first: the first one is of that Stop only when its time is `answeredAt`, so an old answer never looks new. */
+  answeredAt: number | null;
+  said: LastSaid[];
   needsKind: NeedsKind | null;
   needsReason: string | null;
   /** How many PermissionRequest hooks this agent has made (the dialog that is open is the last one). */
@@ -611,6 +617,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
   }
 
+  function saveAnswers(): void {
+    io.answers?.save([...agents.values()].filter((rt) => rt.answeredAt !== null).map((rt) => ({ name: rt.record.name, answeredAt: rt.answeredAt, said: rt.said })));
+  }
+
   /** Live reload fails closed: with the holds not on disk, a new hub would release held agents. Saves again and throws when it cannot. */
   function saveHoldsNow(): void {
     if (!io.saveHolds) return;
@@ -711,6 +721,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       stateSince: now,
       history: [{ state: 'stopped', at: now }],
       doing: null,
+      answeredAt: null,
+      said: [],
       needsKind: null,
       needsReason: null,
       needSeq: 0,
@@ -794,6 +806,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       desk: record.desk,
       boss: record.boss,
       ...(record.hiredBy === 'boss' ? { hiredBy: 'boss' as const, hiredAt: record.createdAt } : {}),
+      createdAt: record.createdAt,
       ...(record.protected === true ? { protected: true } : {}),
       state: rt.state,
       stateSince: rt.stateSince,
@@ -838,6 +851,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       subagents: subagentsOf(rt),
       history: trimHistory(rt.history, io.now()),
       pendingEngine: rt.pendingEdit?.provider ?? null,
+      answeredAt: rt.answeredAt,
     };
   }
 
@@ -1059,7 +1073,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   }
 
   function redlineNote(rt: Rt): string {
-    return isHoldReason(rt.redline) ? `held: ${rt.record.name} is on hold` : `held: redline on ${rt.record.name}`;
+    return isHoldReason(rt.redline) ? `held: ${rt.record.name} is on hold` : `held: auto-stop on ${rt.record.name}`;
   }
 
   function holdNote(rt: Rt): string | null {
@@ -1172,6 +1186,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       const record = messages.get(id);
       if (index < 0 || !record) continue;
       rt.queue.splice(index, 1);
+      // a second pointer to the same unread message is no new message
+      if (record.from === 'user' && !rt.pointed.has(id)) newRequest(rt);
       rt.pointed.set(id, (rt.pointed.get(id) ?? 0) + 1);
       directorTurns.delete(id); // typed once
       directorDeferred.delete(id);
@@ -1317,6 +1333,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     return { running: rt.subagents.size, started: rt.subagentsStarted, types };
   }
 
+  /** A new message of the person: what the agent does for it is a new piece of work, not the next round of a loop. Mail of agents never comes here: two that ping each other must still trip. */
+  function newRequest(rt: Rt): void {
+    rt.repeat.delete('main');
+  }
+
   function repeatReason(rt: Rt, payload: Record<string, unknown>): string | null {
     let input = '';
     try {
@@ -1345,7 +1366,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const rt = lookup(name);
     const who = rt.record.name;
     if (!hooked(rt)) throw new HubError('conflict', `${who} reports no hooks, so gonogo cannot hold it`);
-    if (rt.redline !== null) throw new HubError('conflict', isHoldReason(rt.redline) ? `${who} is already on hold` : `${who} has tripped the redline: resume or stop it`);
+    if (rt.redline !== null) throw new HubError('conflict', isHoldReason(rt.redline) ? `${who} is already on hold` : `${who} was auto-stopped: resume or stop it`);
     if (rt.state === 'needs_you' && rt.transition === null) throw new HubError('conflict', `${who} needs you: answer it first`);
     if ((rt.state !== 'idle' && rt.state !== 'working') || rt.transition !== null) throw new HubError('conflict', `${who} is not running`);
     tripRt(rt, HOLD_REASON, true, reason);
@@ -1356,7 +1377,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   function resume(name: string): AgentView {
     assertOpen();
     const rt = lookup(name);
-    if (rt.redline === null) throw new HubError('conflict', `${rt.record.name} has not tripped the redline`);
+    if (rt.redline === null) throw new HubError('conflict', `${rt.record.name} is not on hold`);
     clearRedline(rt);
     // Escape left claude at its prompt; the hooks and the sweep correct this if it is not.
     setState(rt, 'idle');
@@ -1650,6 +1671,12 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         meter(rt, payload, true);
         break;
       case 'Stop':
+        {
+          const text = typeof payload.last_assistant_message === 'string' ? payload.last_assistant_message.trim() : '';
+          rt.answeredAt = io.now();
+          if (text !== '') rt.said = [keptAnswer(rt.answeredAt, text), ...rt.said].slice(0, ANSWERS_KEPT);
+          saveAnswers();
+        }
         reply = onStop(rt);
         meter(rt, payload, true);
         try {
@@ -1678,6 +1705,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     return reply;
   }
 
+  /** A turn Claude Code started by itself: a wake-up or a job the agent set, or background work that ended. Nobody typed it. */
+  const selfStarted = (payload: Record<string, unknown>, prompt: string): boolean => payload.source === 'loop_wakeup' || payload.source === 'schedule_wakeup' || prompt.startsWith('<task-notification>');
+
   function onPromptSubmit(rt: Rt, payload: Record<string, unknown>): void {
     const prompt = (typeof payload.prompt === 'string' ? payload.prompt : '').replace(/\r\n?/g, '\n').trim();
     let ours = false;
@@ -1690,10 +1720,13 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       confirmPointer(rt, rt.unconfirmed.ids);
       ours = true;
     }
-    if (!ours) {
+    if (!ours && !selfStarted(payload, prompt)) {
       // The Director typed into the terminal of a tripped agent: they took over, so the trip is over.
       if (rt.redline !== null) clearRedline(rt);
-      // A person submitted something else: the old trigger no longer says what this turn is about, and a pointer
+      newRequest(rt);
+    }
+    if (!ours) {
+      // Something else was submitted: the old trigger no longer says what this turn is about, and a pointer
       // that sat in the box was either submitted with it or is gone.
       rt.trigger = null;
       rt.unconfirmed = null;
@@ -2272,6 +2305,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     rt.removed = true;
     markRun(rt);
     agents.delete(rt.record.name);
+    saveAnswers();
     emit({ t: 'agent-removed', name: rt.record.name });
     publishGovernor();
     if (pollState !== null) {
@@ -2513,7 +2547,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   function checkPayloadOff(provider: Provider, value: unknown): PayloadOff | undefined {
     const checked = parsePayloadOff(value);
     if (!checked.ok) throw new HubError('bad_request', checked.error, 'payloadOff');
-    if (checked.off && providerInfo(provider).payload === null) throw new HubError('bad_request', `${providerInfo(provider).label} takes no payload`, 'payloadOff');
+    if (checked.off && providerInfo(provider).payload === null) throw new HubError('bad_request', `${providerInfo(provider).label} takes no MCP servers or skills`, 'payloadOff');
     return checked.off;
   }
 
@@ -2536,7 +2570,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   async function checkWorktree(value: unknown, dir: string, cleanRoom: unknown): Promise<Worktree> {
     const checked = parseWorktree(value);
     if (!checked.ok) throw new HubError('bad_request', checked.error, 'worktree');
-    if (cleanRoom !== undefined && cleanRoom !== null) throw new HubError('bad_request', 'a Clean Room agent has a worktree already: use one of the two', 'worktree');
+    if (cleanRoom !== undefined && cleanRoom !== null) throw new HubError('bad_request', 'an agent in a sandbox has a worktree already: use one of the two', 'worktree');
     let problem: string | null;
     try {
       problem = (await io.checkWorktree?.(dir)) ?? null;
@@ -2611,7 +2645,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       throw new HubError('conflict', `an agent named "${name}" already exists`, 'name');
     }
     if (agents.size + hiring.size >= MAX_AGENTS) {
-      throw new HubError('conflict', `the operations room is full (${MAX_AGENTS} agents)`);
+      throw new HubError('conflict', `the room is full (${MAX_AGENTS} agents)`);
     }
     const role = checkRole(req.role);
     const provider = checkProvider(req.provider);
@@ -2737,10 +2771,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         const name = checkName(req.name);
         if (name !== current.name) {
           if (current.cleanRoom !== undefined && req.cleanRoom !== null) {
-            throw new HubError('conflict', 'a Clean Room console cannot be renamed: its worktree and branch carry its name (turn Clean Room off to rename it)', 'name');
+            throw new HubError('conflict', 'an agent in a sandbox cannot be renamed: its worktree and branch carry its name (turn Sandbox off to rename it)', 'name');
           }
           if (current.worktree !== undefined && req.worktree !== null) {
-            throw new HubError('conflict', 'a console with a worktree cannot be renamed: its worktree and branch carry its name (turn the worktree off to rename it)', 'name');
+            throw new HubError('conflict', 'an agent with a worktree cannot be renamed: its worktree and branch carry its name (turn the worktree off to rename it)', 'name');
           }
           if (agents.has(name) || claimedNames.has(name)) {
             throw new HubError('conflict', `an agent named "${name}" already exists`, 'name');
@@ -2800,7 +2834,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         if (req.remoteControl === null) delete next.remoteControl;
         else next.remoteControl = checkRemoteControl(engine, req.remoteControl, next.cleanRoom !== undefined);
       } else if (next.remoteControl !== undefined && next.cleanRoom !== undefined && req.cleanRoom !== undefined) {
-        throw new HubError('bad_request', 'a Clean Room agent cannot use Remote Control: turn Remote Control off first', 'cleanRoom');
+        throw new HubError('bad_request', 'an agent in a sandbox cannot use Remote Control: turn Remote Control off first', 'cleanRoom');
       }
       if (req.permissions !== undefined) {
         const rules = req.permissions === null ? undefined : checkPermissions(engine, req.permissions);
@@ -2906,6 +2940,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         throw error;
       }
       if (newName !== null) {
+        saveAnswers();
         emit({ t: 'agent-removed', name: oldName });
       }
       if (switching) {
@@ -3063,7 +3098,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const name = to.slice(0, at);
     const station = to.slice(at + 1);
     if (sender.kind === 'station') throw new HubError('bad_request', 'a message from another station cannot be passed on to a third one', 'to');
-    if (sender.kind === 'user') throw new HubError('bad_request', 'only an agent writes to another station: ask one to', 'to');
+    if (sender.kind === 'user') throw new HubError('bad_request', 'only an agent writes to another server: ask one to', 'to');
     if (!io.dock) throw new HubError('bad_request', 'docking is not available', 'to');
     if (!(name === 'boss' || NAME_RE.test(name)) || !STATION_RE.test(station)) {
       throw new HubError('bad_request', 'to must be name@station, the name of an agent or "boss" and a docked station', 'to');
@@ -3306,6 +3341,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const returned = unread.slice(0, result.length);
     const left = unread.slice(result.length);
     for (const record of returned) {
+      // read in the middle of a turn, before any pointer to it
+      if (record.from === 'user' && !rt.pointed.has(record.id)) newRequest(rt);
       setMessage(record, 'read', null);
       rt.pointed.delete(record.id);
     }
@@ -3359,10 +3396,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       case 'go':
         return 'all go';
       case 'aborted':
-        return 'aborted by the Director';
+        return 'aborted by you';
       case 'hold': {
         const refusing = poll.entries.filter((entry) => entry.vote === 'no-go').map((entry) => entry.agent);
-        return holdBy === 'vote' && refusing.length > 0 ? `no-go: ${refusing.join(', ')}` : 'held by the Director';
+        return holdBy === 'vote' && refusing.length > 0 ? `no-go: ${refusing.join(', ')}` : 'held by you';
       }
     }
   }
@@ -3380,7 +3417,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       const line = `${pollState.status.toUpperCase()}: ${pollState.note}`;
       // A static fire is about the answers: they go to the inbox with the result.
       const answers = pollState.entries.flatMap((entry) => (entry.reason !== '' ? [`${entry.agent}: ${entry.reason}`] : []));
-      io.notify?.('tminus', pollState.subject === undefined ? line : [`Static fire on ${pollState.subject}: ${line}`, ...answers].join(' · '));
+      io.notify?.('tminus', pollState.subject === undefined ? line : [`Stress test on ${pollState.subject}: ${line}`, ...answers].join(' · '));
     }
     pollResult = result;
   }
@@ -3453,7 +3490,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const req = asObject(request, 'the request');
     if (pollState !== null) throw new HubError('conflict', 'clear the poll first');
     const subject = staticFireSubject(req);
-    if (subject !== undefined && io.featureOn?.('static-fire') === false) throw new HubError('feature_off', 'Static fire is off', 'subject');
+    if (subject !== undefined && io.featureOn?.('static-fire') === false) throw new HubError('feature_off', 'Stress test is off', 'subject');
     const targets =
       subject === undefined
         ? pollTargets(req.agents)
@@ -3496,7 +3533,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   /** The subject of a static fire, one clean line; undefined for a T-minus poll. */
   function staticFireSubject(req: Record<string, unknown>): string | undefined {
     if (req.subject === undefined) return undefined;
-    if (req.agents !== undefined) throw new HubError('bad_request', 'a static fire picks SIMSUP and RETRO itself', 'agents');
+    if (req.agents !== undefined) throw new HubError('bad_request', 'a stress test picks SIMSUP and RETRO itself', 'agents');
     const max = SUBJECT_MAX_CHARS - 'Static fire: '.length;
     const subject = typeof req.subject === 'string' ? collapseWhitespace(req.subject.replace(UNSAFE_IN_REASON, ' ')) : '';
     if (subject === '' || subject.length > max) throw new HubError('bad_request', `subject must be text of 1 to ${max} characters`, 'subject');
@@ -3611,6 +3648,13 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       };
       await saveRecords([...rosterRecords(), boss]);
       agents.set(boss.name, makeRt(boss));
+    }
+    for (const saved of io.answers?.saved() ?? []) {
+      const rt = agents.get(saved.name);
+      if (!rt) continue;
+      // by name: what is older than the agent was said by a removed one with the same name
+      const own = (at: number): boolean => at >= rt.record.createdAt;
+      Object.assign(rt, { answeredAt: saved.answeredAt !== null && own(saved.answeredAt) ? saved.answeredAt : null, said: saved.said.filter((s) => own(s.at)) });
     }
     let history: MessageRecord[] = [];
     try {
@@ -3791,6 +3835,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       }
       return items;
     },
+    lastSaid: (name) => {
+      const { answeredAt, said } = lookup(name);
+      return said[0]?.at === answeredAt ? { said: said[0] ?? null, earlier: said.slice(1) } : { said: null, earlier: [...said] };
+    },
+    message: (id) => messages.get(id),
     hire,
     edit: async (name, request) => {
       assertOpen();
@@ -3810,7 +3859,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       }
       // its process may still be alive in the pty host, held: only the Director's start or resume lets it go
       if (lostHolds.has(rt.record.name)) throw new HubError('conflict', `${rt.record.name} is on hold: the Director resumes it`);
-      if (io.startup?.().bossMayStart === false) throw new HubError('forbidden', 'the Director turned off "FLIGHT may start agents" in Flight Rules');
+      if (io.startup?.().bossMayStart === false) throw new HubError('forbidden', 'the Director turned off "FLIGHT may start agents" in Settings');
       if (rt.record.stoppedBy === 'director') throw new HubError('forbidden', `the Director stopped ${rt.record.name}: only he starts it again`);
       log.info(`${by} starts ${rt.record.name}`);
       return enqueue(rt, 'restart', () => restartOp(rt), true);
@@ -3850,7 +3899,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     remove: async (name) => {
       assertOpen();
       const rt = lookup(name);
-      if (rt.record.boss) throw new HubError('conflict', 'the boss cannot be removed');
+      if (rt.record.boss) throw new HubError('conflict', 'FLIGHT cannot be removed');
       await enqueue(rt, 'remove', () => removeOp(rt), true);
     },
     sendFromUser,

@@ -229,7 +229,7 @@ describe('the Gemini hook shim', () => {
       const input = JSON.stringify({ hook_event_name: 'AfterAgent', prompt: 'p', prompt_response: 'long', transcript_path: '/t.json', session_id: SID });
       const out = await runShim(`http://127.0.0.1:${port}/hook/ana/Stop`, tokenFile, input);
       expect(JSON.parse(out)).toStrictEqual({ decision: 'block', reason: 'gonogo: 1 new message from user. Call read_messages.' });
-      expect(seen).toStrictEqual([{ url: '/hook/ana/Stop', auth: 'Bearer abc123', body: { prompt: 'p' } }]);
+      expect(seen).toStrictEqual([{ url: '/hook/ana/Stop', auth: 'Bearer abc123', body: { prompt: 'p', last_assistant_message: 'long' } }]);
     } finally {
       server.close();
     }

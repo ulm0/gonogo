@@ -1,5 +1,7 @@
 # Spec: Rollout
 
+> On the page this is **Update notice** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Backlog section 9, "Auto-update", without the auto: gonogo tells the Director when a newer
 `@ulm0/gonogo` exists and says which command updates it. It never updates itself without a click (see `docs/features/update.md`).
 

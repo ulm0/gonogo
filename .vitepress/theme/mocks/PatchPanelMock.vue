@@ -1,23 +1,23 @@
 <script setup lang="ts">
-// The Patch Panel at the top of docs/features/patch-panel.md, as a local preview: type to filter, arrows choose. Nothing runs.
+// Jump to at the top of docs/features/patch-panel.md, as a local preview: type to filter, arrows choose. Nothing runs.
 // The lines and the match are those of src/client/shell.ts for a room with FLIGHT and FIDO (a letter skipped costs more).
 import { computed, ref } from 'vue';
 
 const LINES = [
-  ['Open FLIGHT', 'Console'],
-  ['Open FIDO', 'Console'],
+  ['Open FLIGHT', 'Agent'],
+  ['Open FIDO', 'Agent'],
   ['Room', 'View'],
-  ['Loop', 'View'],
-  ['Downlink', 'View'],
-  ['Launch Window', 'View'],
-  ['Flight Plan', 'View'],
-  ['Mission Log', 'View'],
-  ['Livery', 'View'],
-  ['Flight Rules', 'View'],
-  ['Staff a console', 'Action'],
+  ['All messages', 'View'],
+  ['Inbox', 'View'],
+  ['Schedules', 'View'],
+  ['Tasks', 'View'],
+  ['Shared notes', 'View'],
+  ['Theme', 'View'],
+  ['Settings', 'View'],
+  ['Hire agent', 'Action'],
   ['Brief FLIGHT', 'Action'],
-  ['Start a T-minus poll', 'Action'],
-  ['Apply livery Night Shift', 'Action'],
+  ['Start a go/no-go poll', 'Action'],
+  ['Apply theme Night Shift', 'Action'],
 ] as const;
 
 function cost(query: string, text: string): number | null {
@@ -53,7 +53,7 @@ function key(e: KeyboardEvent): void {
 <template>
   <div class="mk">
     <div class="module mk-panel">
-      <span class="label">Patch Panel</span>
+      <span class="label">Jump to</span>
       <input
         v-model="query"
         class="input" :class="$ui.input"
@@ -63,7 +63,7 @@ function key(e: KeyboardEvent): void {
         aria-expanded="true"
         aria-controls="mk-patch-list"
         :aria-activedescendant="at >= 0 ? `mk-patch-${at}` : undefined"
-        placeholder="Type a console, a view or an action"
+        placeholder="Type an agent, a view or an action"
         @input="active = 0"
         @keydown="key"
       />
@@ -117,7 +117,7 @@ function key(e: KeyboardEvent): void {
 
 .mk-option[aria-selected='true'] {
   background: var(--key);
-  box-shadow: inset 3px 0 0 var(--work), 0 0 0 1px var(--edge);
+  box-shadow: inset 0 0 0 2px var(--work);
 }
 
 .mk-group {

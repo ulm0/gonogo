@@ -62,7 +62,7 @@ export function ReliefRulesBlock(): ReactElement {
     }, (e: unknown) => setProblem(text(e))).finally(() => setBusy(false));
   };
   const rules = view?.rules;
-  if (view === null || rules === undefined) return <section className="module rules-block" aria-labelledby={`${id}-title`}><h2 className="label" id={`${id}-title`}>HIRE ON DEMAND</h2>{problem !== null ? <p className="error" role="alert">{problem}</p> : <p className="hint">Loading…</p>}</section>;
+  if (view === null || rules === undefined) return <section className="module rules-block" aria-labelledby={`${id}-title`}><h2 className="label" id={`${id}-title`}>Hire requests</h2>{problem !== null ? <p className="error" role="alert">{problem}</p> : <p className="hint">Loading…</p>}</section>;
   const crew = view.crew ?? [];
   const set = (patch: Partial<ReliefRules>): void => setDraft({ ...draft, ...patch });
   const num = (value: string, fallback: number): number => (Number.isFinite(Number(value)) && value.trim() !== '' ? Number(value) : fallback);
@@ -70,27 +70,27 @@ export function ReliefRulesBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        HIRE ON DEMAND
+        Hire requests
       </h2>
       <label className="staff-check">
         <Switch role="switch" checked={draft.autoApprove} onChange={(event) => set({ autoApprove: event.target.checked })} />
         FLIGHT may hire by rule, without asking you each time
       </label>
-      <p className="hint">Off (the default): every hire waits for your GO. On: a request that fits every rule below is hired at once and its tile says "hired by flight"; any other becomes a request that names the rule. A role the boss writes itself, a custom command, keys, a payload, permissions and a folder outside its own always ask you.</p>
+      <p className="hint">Off (the default): every hire waits for your GO. On: a request that fits every rule below is hired at once and its tile says "hired by flight"; any other becomes a request that names the rule. A role FLIGHT writes itself, a custom command, keys, tools and skills, permissions and a folder outside its own always ask you.</p>
       <div className="rules-grid">
-        <label>Crew at most <Input type="number" min={1} max={24} value={draft.maxCrew} onChange={(event) => set({ maxCrew: num(event.target.value, draft.maxCrew) })} /></label>
+        <label>Agents hired by rule, at most <Input type="number" min={1} max={24} value={draft.maxCrew} onChange={(event) => set({ maxCrew: num(event.target.value, draft.maxCrew) })} /></label>
         <label>Hires per hour <Input type="number" min={1} max={60} value={draft.ratePerHour} onChange={(event) => set({ ratePerHour: num(event.target.value, draft.ratePerHour) })} /></label>
-        <label>Crew budget, USD per day (optional) <Input type="number" min={0.01} step={0.01} value={draft.crewBudgetUsd ?? ''} onChange={(event) => set({ crewBudgetUsd: event.target.value.trim() === '' ? null : num(event.target.value, draft.crewBudgetUsd ?? 1) })} /></label>
+        <label>Budget for them, USD per day (optional) <Input type="number" min={0.01} step={0.01} value={draft.crewBudgetUsd ?? ''} onChange={(event) => set({ crewBudgetUsd: event.target.value.trim() === '' ? null : num(event.target.value, draft.crewBudgetUsd ?? 1) })} /></label>
         <label>Highest mode <NativeSelect value={draft.maxMode} onChange={(event) => set({ maxMode: event.target.value as ReliefRules['maxMode'] })}>{RELIEF_MODES.map((m) => <option key={m} value={m}>{m}</option>)}</NativeSelect></label>
       </div>
-      <p className="hint">Crew budget: empty = no daily ceiling; room budgets/Redline still apply if set.</p>
+      <p className="hint">Budget empty: no daily ceiling; the budget of the room and Auto-stop still apply if set.</p>
       <fieldset className="rules-set"><legend>Positions it may hire</legend>
         {POSITION_IDS.map((p) => <label key={p} className="staff-check"><Checkbox checked={draft.positions.includes(p)} onChange={(event) => set({ positions: toggle(draft.positions, p, event.target.checked) })} />{p.toUpperCase()}</label>)}
       </fieldset>
       <fieldset className="rules-set"><legend>Engines (none checked: the room's default engine)</legend>
         {ENGINES.map((p) => <label key={p} className="staff-check"><Checkbox checked={draft.engines.includes(p)} onChange={(event) => set({ engines: toggle(draft.engines, p, event.target.checked) })} />{p}</label>)}
       </fieldset>
-      <fieldset className="rules-set"><legend>Autoscale (the crew follows the Flight Plan; needs automatic hires on)</legend>
+      <fieldset className="rules-set"><legend>Autoscale (the agents follow Tasks; needs automatic hires on)</legend>
         <label>Mode <NativeSelect value={draft.autoscale} onChange={(event) => set({ autoscale: event.target.value as ReliefRules['autoscale'] })}><option value="off">off</option><option value="dry-run">dry run: only says what it would do</option><option value="on">on</option></NativeSelect></label>
         <label>Hire when unassigned todo tasks for a position reach <Input type="number" min={1} max={50} value={draft.scaleUpTodo} onChange={(event) => set({ scaleUpTodo: num(event.target.value, draft.scaleUpTodo) })} /></label>
         <label>Stop an agent idle with no task for (minutes, empty: never) <Input type="number" min={5} max={1440} value={draft.idleStopMinutes ?? ''} onChange={(event) => set({ idleStopMinutes: event.target.value.trim() === '' ? null : num(event.target.value, draft.idleStopMinutes ?? 60) })} /></label>
@@ -101,7 +101,7 @@ export function ReliefRulesBlock(): ReactElement {
       </label>
       <label className="staff-check">
         <Checkbox checked={draft.mayStop} onChange={(event) => set({ mayStop: event.target.checked })} />
-        FLIGHT may stop agents with fire_agent (not itself, and not the ones you protect). Protect the consoles that gate your work, a reviewer for one, in their Edit form.
+        FLIGHT may stop agents with fire_agent (not itself, and not the ones you protect). Protect the agents that gate your work, a reviewer for one, in their Edit form.
       </label>
       <label className="staff-check">
         <Checkbox checked={draft.mayRemove} onChange={(event) => set({ mayRemove: event.target.checked })} />
@@ -109,24 +109,24 @@ export function ReliefRulesBlock(): ReactElement {
       </label>
       <label className="staff-check">
         <Checkbox checked={draft.bypassInCleanRoom} onChange={(event) => set({ bypassInCleanRoom: event.target.checked })} />
-        Allow bypassPermissions by rule in a Clean Room (egress on, no global MCP; the agent runs every tool without asking). In the Docker setup (GONOGO_CLEANROOM_NETWORK=container:*) a Clean Room shares gonogo's network and reaches every loopback service there, the managed Ollama among them.
+        Allow bypassPermissions by rule in a sandbox (egress on, no global MCP; the agent runs every tool without asking). In the Docker setup (GONOGO_CLEANROOM_NETWORK=container:*) a sandbox shares gonogo's network and reaches every loopback service there, the managed Ollama among them.
       </label>
       <label className="staff-check">
         <Checkbox checked={draft.autoOnHost} onChange={(event) => set({ autoOnHost: event.target.checked })} />
-        Allow auto mode outside a Clean Room (agents the boss hires can then change anything your user can, without asking)
+        Allow auto mode outside a sandbox (agents FLIGHT hires can then change anything your user can, without asking)
       </label>
       <div className="rules-buttons">
         <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(() => api.setReliefRules(draft), 'Saved.')}>
           SAVE RULES
         </Button>
-        <Button type="button" data-kind="danger" aria-disabled={busy || undefined} onClick={() => run(() => api.stopCrew(), 'Crew stopped, automatic hires are off.')}>
-          STOP CREW
+        <Button type="button" data-kind="danger" aria-disabled={busy || undefined} onClick={() => run(() => api.stopCrew(), 'Hired agents stopped, automatic hires are off.')}>
+          STOP HIRED AGENTS
         </Button>
       </div>
-      <p className="hint">STOP CREW stops every agent the boss hired by rule and turns automatic hires off. It asks for no password.</p>
+      <p className="hint">STOP HIRED AGENTS stops every agent FLIGHT hired by rule and turns automatic hires off. It asks for no password.</p>
       {crew.length > 0 && (
         <div className="rules-crew">
-          <h3 className="label">Boss-hired agents</h3>
+          <h3 className="label">Agents hired by FLIGHT</h3>
           <ul>{crew.map((name) => <li key={name}>{name}</li>)}</ul>
           <p className="hint">Hired by FLIGHT by rule. Any agent but FLIGHT can be stopped by it unless you protect it in its Edit form.</p>
         </div>

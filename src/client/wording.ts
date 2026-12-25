@@ -1,5 +1,5 @@
-import { DOCS_URL, STATE_LABELS } from '../shared/protocol.js';
-import type { ExitSummary } from '../shared/protocol.js';
+import { STATE_LABELS } from '../shared/protocol.js';
+import type { ActivityItem, AgentView, ExitSummary } from '../shared/protocol.js';
 
 // Words the owner reads, kept out of the components so that they can be tested without a DOM.
 
@@ -44,40 +44,60 @@ function plainNote(note: string, boss: string, shown: string): string {
   }
 }
 
+/** The same line while the message goes its way: the hub changes its status and note, and the page holds it live. */
+export function briefLiveText(item: Pick<ActivityItem, 'status' | 'note'>, agent: Pick<AgentView, 'name' | 'state'>, shown: string): string {
+  switch (item.status) {
+    case 'undelivered':
+      return item.note ?? 'The message could not be delivered.';
+    case 'delivered':
+    case 'read':
+      if (agent.state === 'working') return `Sent. ${shown} is working on it.`;
+      return item.status === 'read' ? `Sent. ${shown} read it.` : `Sent. ${shown} has it.`;
+    default:
+      return briefSentText(item.note, agent.name, shown);
+  }
+}
+
 /** What the stopped card adds under "<name> is stopped": the exit text, unless it only repeats that (a stop the owner asked for is just "stopped"). */
 export function stoppedCardDetail(exit: ExitSummary | null): string | null {
   if (exit === null || exit.text === '' || exit.text === STATE_LABELS.stopped) return null;
   return exit.text;
 }
 
-/** The wire says "user"; the room says Director. Every name shown on the page goes through here. */
-export function displayName(name: string): string {
-  return name === 'user' ? 'Director' : name;
-}
+export { plainPrefix } from '../shared/wire-words.js';
+
+/** The short answers of the server that are not a sentence, in one that says what to do. */
+const SHORT_ANSWERS: ReadonlyMap<string, string> = new Map([
+  ['internal error', 'gonogo hit an error. The reason is in its log. Try again.'],
+  ['unauthorized', 'This tab is not signed in. Log in again.'],
+  ['not found', 'This gonogo does not have that. Reload the page: it may be older than the server.'],
+  ['method not allowed', 'This gonogo does not have that. Reload the page: it may be older than the server.'],
+  ['starting', 'gonogo is starting. Try again in a moment.'],
+]);
+
+/** What a refused request says on the page: the server's own sentence, or a sentence in place of a short answer. */
+export const plainError = (message: string): string => SHORT_ANSWERS.get(message) ?? message;
 
 const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working(?:, (\d+) with no hook for (\d+) min: stale)?\)$/;
 
 /** A note of the hub in the room's words; a note that is not listed is shown as it came. */
 export function plainActivityNote(note: string): string {
   const load = LOAD_LIMIT_NOTE.exec(note);
-  if (load !== null) return `waiting for Max Q: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
+  if (load !== null) return `waiting for a free place: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
   return note;
 }
 
 /**
- * The plain words of a codename, for the title of the key or chip that shows it (a pointer's hover, and the description a screen reader
- * reads after the name). The glossary below has the long form.
+ * What a word of the room means and what it was called before 0.29, for the title of the key or chip that shows it (a pointer's hover, and the description a screen reader
+ * reads after the name). Help has the long form (docs/guide/glossary.md).
  */
 export const GLOSS = {
-  maxq: 'Max Q: the most Claude agents that may work at the same time',
-  poll: 'T-minus poll: the agents vote go or no-go before you go ahead',
-  propellant: 'Propellant: the token budget of the room and its agents',
-  redline: 'Redline: the circuit breaker that stops an agent (a loop, an error storm, a Propellant limit)',
-  relief: 'Relief: FLIGHT asks to hire an agent; your GO hires it',
-  reflect: 'Reflect: asks the agent to condense its memory file',
-  massBudget: 'Mass budget: the size of this agent’s memory file',
-  staticFire: 'Static fire: the tester agents try to break what you name, before it ships',
+  maxq: 'Agents at once: the most agents that may work at the same time (was Max Q)',
+  poll: 'Poll: the agents vote go or no-go before you go ahead (was T-minus)',
+  propellant: 'Budget: how many tokens or dollars the room and its agents may use (was Propellant)',
+  redline: 'Auto-stop: stops an agent by itself after a loop, an error storm or a budget that is used up (was Redline)',
+  relief: 'Hire request: FLIGHT asks to hire an agent; your GO hires it (was Relief)',
+  reflect: 'Condense: asks the agent to make its memory file shorter (was Reflect)',
+  massBudget: 'Memory: the size of this agent’s memory file (was Mass Budget)',
+  staticFire: 'Stress test: the tester agents try to break what you name, before it ships (was Static fire)',
 } as const;
-
-/** The glossary of the words the first screens use (room, console, FLIGHT, brief, Downlink); a page of the docs. */
-export const GLOSSARY_URL = `${DOCS_URL}guide/glossary`;

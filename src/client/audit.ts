@@ -4,14 +4,14 @@ import type { AuditGitState, AuditKind, AuditView } from '../shared/protocol.js'
 
 /** The chip of an event: the part of the room it comes from, and how loud it is. */
 export const KIND_CHIPS: Readonly<Record<AuditKind, { text: string; tone: 'amber' | 'nogo' | 'quiet' }>> = {
-  crew: { text: 'CREW', tone: 'quiet' },
-  redline: { text: 'REDLINE', tone: 'nogo' },
-  poll: { text: 'T-MINUS', tone: 'amber' },
+  crew: { text: 'AGENTS', tone: 'quiet' },
+  redline: { text: 'AUTO-STOP', tone: 'nogo' },
+  poll: { text: 'POLL', tone: 'amber' },
   answer: { text: 'ANSWER', tone: 'amber' },
   plan: { text: 'PLAN', tone: 'quiet' },
-  uplink: { text: 'UPLINK', tone: 'amber' },
+  uplink: { text: 'WEBHOOK', tone: 'amber' },
   config: { text: 'CONFIG', tone: 'quiet' },
-  audit: { text: 'BLACK BOX', tone: 'quiet' },
+  audit: { text: 'AUDIT LOG', tone: 'quiet' },
 };
 
 /** One line on the state of git, for the head of the page. */

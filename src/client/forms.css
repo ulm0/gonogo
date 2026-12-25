@@ -1,7 +1,7 @@
 /*
- * The staffing screen (hire, edit, custom command) in the Instrument look: two modules (A position, B console), keys, LEDs.
+ * The staffing screen (hire, edit, custom command) in the Instrument look: two modules (position, console), keys, LEDs.
  * Built on primitives.css; the layout is that of docs/design/annunciator/{Hire,Edit,PhoneHire}.dc.html. Every class starts with staff-.
- * Under 700 px wide the matrix has 3 columns and the big key sticks to the foot of the console module.
+ * Under 700 px wide the matrix has 2 columns. The big key sticks to the foot of the console module.
  */
 
 .staff {
@@ -79,20 +79,13 @@
   max-width: 640px;
 }
 
-/* ---- tile heads: LED, call sign, cell number ---- */
+/* ---- tile heads: LED, job ---- */
 
 .staff-tile-head {
   display: flex;
   align-items: center;
   gap: 7px;
   min-width: 0;
-}
-
-.staff-tile-num {
-  margin-left: auto;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
 }
 
 /* ---- the position matrix ---- */
@@ -111,35 +104,22 @@
 
 .staff .tile.staff-pos {
   gap: 6px;
-  min-height: 96px;
+  min-height: 72px;
 }
 
-.staff .tile.staff-pos:disabled {
-  cursor: not-allowed;
+/* The job is what a new user knows: large, whole, in the words of the room's keys. The call sign is small under it. */
+.staff .tile.staff-pos .tile-legend {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-/* The summary sits on a light strip, like the two lines of a console in the room. */
-.staff-pos-short {
-  display: block;
-  min-height: 30px;
-  padding: 5px 7px;
-  border-radius: 5px;
-  background: var(--well);
+.staff-pos-sign {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.45;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.staff .tile.staff-pos[data-kind='open'] .staff-pos-short,
-.staff .tile.staff-pos[data-kind='stopped'] .staff-pos-short {
-  padding-left: 0;
-  background: transparent;
-}
-
-.staff-pos-tag {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .staff-wide-row {
@@ -172,7 +152,7 @@
 }
 
 .staff .tile.staff-wide .tile-sub {
-  font-size: 11px;
+  font-size: 12px;
   white-space: normal;
 }
 
@@ -250,6 +230,10 @@
 .staff [data-slot=native-select].staff-engine {
   background-color: var(--key);
   color: var(--text);
+}
+
+.staff-engines-more {
+  align-self: flex-start;
 }
 
 .staff-role {
@@ -434,7 +418,7 @@
 }
 
 .staff-mode-hint {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
   white-space: normal;
 }
@@ -502,7 +486,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: auto;
+  /* The big key stays in view at the foot of the console module. */
+  position: sticky;
+  bottom: 0;
+  margin: auto -14px -14px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--edge);
+  border-radius: 0 0 var(--radius-module) var(--radius-module);
+  background: var(--panel);
 }
 
 .staff [data-slot=button].staff-go {
@@ -598,7 +589,7 @@
   }
 
   .staff-matrix {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
     min-width: 0;
     padding: 3px 3px 0;
@@ -611,21 +602,10 @@
   }
 
   .staff .tile-legend {
-    font-size: 10.5px;
     letter-spacing: 0.02em;
   }
 
-  .staff-pos-short {
-    min-height: 0;
-    padding: 2px 5px;
-    overflow: hidden;
-    font-size: 10.5px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  /* The tag stays for a screen reader; a staffed seat is a solid tile, an open one a dashed tile. */
-  .staff-pos-tag,
+  /* the tile of a mode is short on a phone: its line stays for a screen reader */
   .staff-mode-hint {
     position: absolute;
     width: 1px;
@@ -645,17 +625,6 @@
     padding: 6px 8px;
   }
 
-  .staff .tile.staff-wide .tile-legend {
-    font-size: 10.5px;
-  }
-
-  .staff .tile.staff-wide .tile-sub {
-    overflow: hidden;
-    font-size: 10.5px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
   .staff-picked {
     gap: 2px 8px;
     margin-top: 0;
@@ -673,7 +642,7 @@
   .staff-picked-text {
     flex: 1 1 0;
     min-width: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 1.4;
   }
@@ -700,7 +669,6 @@
   }
 
   .staff-mode .tile-legend {
-    font-size: 10.5px;
     letter-spacing: 0.04em;
   }
 
@@ -712,15 +680,9 @@
     padding: 12px;
   }
 
-  /* The big key stays in view at the foot of the console module. */
   .staff-foot {
-    position: sticky;
-    bottom: 0;
     margin: 0 -12px -12px;
     padding: 8px 12px 12px;
-    border-top: 1px solid var(--edge);
-    border-radius: 0 0 var(--radius-module) var(--radius-module);
-    background: var(--panel);
   }
 }
 

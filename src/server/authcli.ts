@@ -29,7 +29,7 @@ export const AUTH_USAGE = `Usage: gonogo auth reset [--home <dir>]
   setup     makes the first account over the local socket, with the setup token read from <home>/setup-token (the file permissions are the credential). Use it when the page does not offer
             setup (a public URL or a public Host: setup is never offered on a public address) or when no browser can reach the page
   key add   prints a key once; the default scope is read and the default life 90 days; --remote lets it be used from a public name
-  confirm   after "auth.json changed outside gonogo", remote logins stay refused until the Director confirms with the password
+  confirm   after "auth.json changed outside gonogo", remote logins stay refused until you confirm with the password
 `;
 
 export interface AuthIo {

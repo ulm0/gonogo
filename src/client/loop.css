@@ -51,7 +51,6 @@
 [data-slot=button].loop-link {
   min-height: 44px;
   padding: 0 12px;
-  font-size: 10.5px;
 }
 
 /* ---- the brief box ---- */
@@ -64,11 +63,11 @@
   margin: 0;
 }
 
-.brief-label {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.brief-label,
+.brief-whom > label {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 13px;
   color: var(--text-2);
 }
 
@@ -82,6 +81,13 @@
   line-height: 1.5;
   resize: none;
   field-sizing: content;
+}
+
+/* Chrome takes over a minute to clear a text of 1,000,000 characters in many lines while anything on the page is content-visibility: hidden, as the inside of a
+   closed <details> is. With display: none it takes a moment; the price is that Find in page does not open these folds while a brief box shows. */
+:root:has(.brief-input) details:not([open])::details-content {
+  display: none;
+  content-visibility: visible;
 }
 
 .brief-input:disabled {
@@ -106,6 +112,40 @@
 
 .brief-note:empty {
   display: none;
+}
+
+/* The line about the brief that was sent; once the turn ended, with the key to what was made beside it. */
+.brief-end {
+  display: contents;
+}
+
+.brief-end[data-done] {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.brief-end[data-done] .brief-note {
+  flex: 0 1 auto;
+}
+
+.brief-whom {
+  display: contents;
+}
+
+.brief-to {
+  flex: none;
+  width: auto;
+  max-width: 180px;
+}
+
+/* A shade at the foot of a conversation that goes on below: the first layer moves with the text and covers it at the end. --answer-ground: what the text stands on where that is not a panel. */
+.answer-scroll {
+  background:
+    linear-gradient(transparent, var(--answer-ground, var(--panel)) 60%) bottom / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--edge)) bottom / 100% 12px no-repeat scroll;
 }
 
 /* ---- phone ---- */
@@ -155,7 +195,8 @@
     gap: 6px;
   }
 
-  .brief-label {
+  .brief-label,
+  .brief-whom > label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -172,5 +213,9 @@
   [data-slot=button].brief-send {
     flex: none;
     padding: 0 16px;
+  }
+
+  .brief-to {
+    max-width: 112px;
   }
 }

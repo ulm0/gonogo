@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The Livery list at the top of docs/features/livery.md, as a local preview: APPLY repaints only this box (the tokens of
-// tokens.css work on any element with data-livery), never the site; the round key of the top bar does that. Rows as in
+// The list of themes at the top of docs/features/livery.md, as a local preview: APPLY repaints only this box (the tokens of
+// tokens.css work on any element with data-livery), never the site; the key in the top bar of this site does that. Rows as in
 // src/client/Livery.tsx: the swatch of the app's eight tokens (src/client/look.ts), the name, what it is, and the keys.
 import { ref } from 'vue';
 import { BUILTIN_LIVERIES } from '../../../src/shared/livery';
@@ -54,7 +54,6 @@ const worn = ref('instrument');
 
 .mk-row[data-current] {
   border-color: var(--go);
-  box-shadow: inset 3px 0 0 var(--go);
 }
 
 .mk-swatch {

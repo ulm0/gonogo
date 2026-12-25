@@ -1,17 +1,17 @@
 <script setup lang="ts">
-// What a public name forwards (docs/https.md: the table and the Caddy files of "Webhooks and docking" and "The page behind a proxy").
+// What a public name forwards (docs/https.md: the table and the Caddy files of "Webhooks and linked servers" and "The page behind a proxy").
 import { computed, ref } from 'vue';
 import '../landing/landing.css';
 
 const PATHS = [
-  { path: 'POST /uplink/<id>', who: 'Uplink and the inbound side of Relay', page: true, hooks: true },
-  { path: '/dock/*', who: 'Another gonogo you docked with', page: true, hooks: true },
+  { path: 'POST /uplink/<id>', who: 'Webhooks and the inbound side of Chat integrations', page: true, hooks: true },
+  { path: '/dock/*', who: 'Another gonogo you linked', page: true, hooks: true },
   { path: '/, /assets/*, /api/*, /ws', who: 'Your browser', page: true, hooks: false },
   { path: '/hook/*, /mcp', who: 'Your agents', page: false, hooks: false },
 ];
 const NAMES = [
-  { name: 'hooks.example.com', note: 'A name for webhooks and docking alone is safer than one name for everything.' },
-  { name: 'gonogo.example.com', note: 'The browser token is then the only gate on a name anyone on the internet can try, so guard the name too.' },
+  { name: 'hooks.example.com', note: 'A name for webhooks and linked servers alone is safer than one name for everything.' },
+  { name: 'gonogo.example.com', note: 'gonogo answers 503 on a public name until your login has a second factor. Anyone on the internet can still try the name, so guard it too.' },
 ];
 const at = ref(0);
 const rows = computed(() => PATHS.map((p) => ({ ...p, on: at.value === 0 ? p.hooks : p.page })));

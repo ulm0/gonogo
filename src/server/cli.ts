@@ -9,6 +9,7 @@ import { DOCS_URL, PROTOCOL_VERSION } from '../shared/protocol.js';
 import { MAX_AGENTS, providerInfo, reportsSpend } from '../shared/protocol.js';
 import type { AuditRecord, DownlinkNotify, Hub, HubIo, InstallKind, Logger, ServerInfo, Task, TerminalHost } from '../shared/protocol.js';
 import {
+  AGENTS_FILE,
   CLAUDE_BIN,
   DEFAULT_HOME_DIRNAME,
   DEFAULT_HOST,
@@ -36,7 +37,7 @@ import { createSettings, globalSetting } from './settings.js';
 import { checkFolder, createProjectFolder, writeFolder } from './projectfolder.js';
 import type { SettingKey } from './settings.js';
 import { createRitualTemplate } from './ritual.js';
-import { audited, RITUAL_TEMPLATE_AUDIT, AUTOUPDATE_AUDIT, ENGINE_UPDATES_AUDIT, FEATURES_AUDIT, COAUTHOR_AUDIT, EGRESS_AUDIT, AUTO_REVIEW_AUDIT, GLOBAL_MCP_AUDIT, RULES_AUDIT, SUBAGENTS_AUDIT, STARTUP_AUDIT, PERMISSIONS_AUDIT, PAYLOAD_DEFAULTS_AUDIT, ROOM_KEYS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, MISSIONS_AUDIT, pollText, PRICES_AUDIT, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, ROOM_AUDIT, SCHEDULES_AUDIT, TABNAME_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from './audited.js';
+import { audited, RITUAL_TEMPLATE_AUDIT, AUTOUPDATE_AUDIT, ENGINE_UPDATES_AUDIT, FEATURES_AUDIT, COAUTHOR_AUDIT, EGRESS_AUDIT, AUTO_REVIEW_AUDIT, GLOBAL_MCP_AUDIT, RULES_AUDIT, SUBAGENTS_AUDIT, STARTUP_AUDIT, PERMISSIONS_AUDIT, PAYLOAD_DEFAULTS_AUDIT, ROOM_KEYS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, MISSIONS_AUDIT, pollText, PRICES_AUDIT, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, ROOM_AUDIT, SCHEDULES_AUDIT, PAGE_MODE_AUDIT, TABNAME_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from './audited.js';
 import { createBlackBox } from './blackbox.js';
 import { createBoard } from './board.js';
 import { createDocking, lanAddresses, pinStationName, stationName } from './docking.js';
@@ -90,6 +91,7 @@ import { createMissionLog } from './missionlog.js';
 import { createMissions } from './missions.js';
 import { createReview } from './review.js';
 import { createRoomLayout } from './roomlayout.js';
+import { createPageMode } from './pagemode.js';
 import { createTabName } from './tabname.js';
 import { createTasks } from './tasks.js';
 import { createTriggers } from './triggers.js';
@@ -105,6 +107,7 @@ import { createModelDefaults } from './models.js';
 import { createPayloadDefaults } from './payloaddefaults.js';
 import { createPermissionDefaults } from './permissions.js';
 import { createRunState } from './runstate.js';
+import { createAnswers } from './answers.js';
 import { createStartupStore } from './startup.js';
 import { createSubagentStore } from './subagents.js';
 import { createCoauthorStore, doctorLine, gitVersion } from './coauthor.js';
@@ -130,6 +133,7 @@ import type { AutoUpdater } from './autoupdate.js';
 import { createUpdater } from './updater.js';
 import { migrate, planMigration } from './mainmigrate.js';
 import { addRoom, updateRoom, loadRooms, mainLayout, MAIN_ROOM, recordedMainHome, NO_SUPERVISOR_HINT, removeRoom, roomHome, supervisorRunning } from './rooms.js';
+import { hostClass, isLocalClass, takenAsRead } from './auth.js';
 import { authCommand } from './authcli.js';
 import { exposeCommand } from './exposecli.js';
 import { startSupervisor } from './supervisor.js';
@@ -205,7 +209,7 @@ export interface Running {
   port: number;
   browserToken: string;
   home: string;
-  /** A login alert of the supervisor (docs/login-spec.md R4): the Director's inbox and Relay, as a `redline` event. */
+  /** A login alert of the supervisor (docs/login-spec.md R4): the Director's inbox, the phone and Relay, as a `security` event. */
   alert(text: string): void;
   /** The open pages hear it (the room's Downlink), and nothing else: no Relay, no phone, no Black Box. */
   notice(text: string): void;
@@ -226,7 +230,7 @@ export const USAGE = `Usage: gonogo [options]
        gonogo rooms add <id> [--name <text>] [--dir <project folder>] | list | remove <id> [--home <dir>]
       gonogo rooms migrate-main [--dry-run | --undo] [--home <dir>]
        gonogo token rotate [--home <dir>]
-       gonogo knowledge list | export | import <file> | alias | move | keep  (the Director's claims: docs/features/knowledge.md)
+       gonogo knowledge list | export | import <file> | alias | move | keep  (your claims about a repository: docs/features/knowledge.md)
        gonogo auth reset | status | key add|list|revoke | confirm [--home <dir>]
        gonogo expose <tailscale|cloudflare|caddy|funnel|ngrok> --public-url https://<name> [--write]  |  gonogo expose check
 
@@ -251,7 +255,7 @@ Options:
   --seed-claude         record Claude's folder trust and skip its startup dialogs (env GONOGO_SEED_CLAUDE=1)
   --trusted-proxy <ip>  believe X-Forwarded-For from this reverse proxy's address; repeatable (env GONOGO_TRUSTED_PROXY, comma list)
   --allow-host <name>   accept this Host name too, for a reverse proxy; repeatable (env GONOGO_ALLOWED_HOSTS, comma list).
-                        "name:hooks" serves only the webhooks (/uplink, /dock) there: no page, no login
+                        "name:hooks" serves only the webhooks and linked servers (/uplink, /dock) there: no page, no login
   --public-url <url>    the address other machines reach this gonogo by: its page, or for a name:hooks host its webhooks; https for a public name (env GONOGO_PUBLIC_URL)
   --client-ip-header <h>  x-forwarded-for (default) or cf-connecting-ip: the header a trusted proxy puts the client address in (env GONOGO_CLIENT_IP_HEADER)
   --no-update-check     do not ask the npm registry once a day whether a newer gonogo exists (env GONOGO_UPDATE_CHECK=0)
@@ -262,10 +266,10 @@ Docs: ${DOCS_URL}
 
 Environment:
   GONOGO_MAX_HOPS         hop cap for messages between agents (default ${DEFAULT_MAX_HOPS})
-  GONOGO_MAX_WORKING      Max Q: at most this many Claude agents work at once, 1 to ${MAX_AGENTS} (default off)
-  GONOGO_STATION          this station's name for Docking (default: the host name)
+  GONOGO_MAX_WORKING      agents at once: at most this many agents work at the same time, 1 to ${MAX_AGENTS} (default off)
+  GONOGO_STATION          this server's name for linked servers (default: the host name)
   GONOGO_AGENT_CMD        command that replaces claude
-  GONOGO_CLEANROOM_IMAGE  Docker image of a Clean Room console (default ghcr.io/ulm0/gonogo)
+  GONOGO_CLEANROOM_IMAGE  Docker image of an agent in a sandbox (default ghcr.io/ulm0/gonogo)
   GONOGO_LOG_LEVEL        debug, info, warn or error (default info)
   GONOGO_SCRUB_ENV        extra variables to keep out of the agents (comma list; a name ending in _ is a prefix)
   GONOGO_UPDATE_CHECK     0, off, false or no: do not check for a newer gonogo (default on)
@@ -803,6 +807,8 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     await permissionDefaults.load();
     const runState = createRunState({ dir: home.dir, now: () => Date.now(), log: log.child('run state') });
     await runState.load();
+    const answers = createAnswers({ dir: home.dir, log: log.child('answers') });
+    await answers.load();
     const startupStore = createStartupStore({ dir: home.dir, log: log.child('startup') });
     await startupStore.load();
     const coauthorStore = createCoauthorStore({ dir: home.dir, log: log.child('coauthor') });
@@ -975,13 +981,15 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     /** What the parts of the server tell the Director's inbox goes to the targets of Relay too; a trip and a poll result go to the Black Box. */
     let phone: Phone | null = null;
     const tell: DownlinkNotify = (kind, text, ref) => {
-      downlink.post(kind, text);
+      downlink.post(kind, text, kind === 'security' && takenAsRead(kind, text));
       if (features.isOn('relay')) relay.event(kind, text);
       const pushKind = pushKindOf(kind, text);
       if (pushKind !== null) push.send({ kind: pushKind, text });
       if (ref !== undefined) phone?.approval(ref, text);
       if (kind === 'redline') audit('redline', tripText(text));
       else if (kind === 'tminus') audit('poll', pollText(text));
+      // the text can hold an address or a name somebody typed: the record says only that there was one
+      else if (kind === 'security') audit('config', 'Security alert: its text is in the Inbox');
     };
 
     /** Stops what Propellant says is over its limit or budget: a room limit every Claude agent, a mission's budget the agents working on it, an agent's own only that agent. */
@@ -1003,7 +1011,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         }
         if (over.link !== undefined && !linkCapTold.has(over.link)) {
           linkCapTold.add(over.link);
-          tell('flight-plan', `${over.reason}: its agents are held; raise or clear the cap in Propellant, or return the task`);
+          tell('flight-plan', `${over.reason}: its agents are held; raise or clear the cap in Budget, or return the task`);
         }
         return;
       }
@@ -1020,7 +1028,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         const holdKey = `${(over.names ?? []).join(',')}|${reliefRules.view().crewBudgetUsd ?? ''}`;
         if (!crewCapTold.has(holdKey)) {
           crewCapTold.add(holdKey);
-          tell('redline', `${over.reason}: the crew is held and no hire by rule is made; raise the ceiling in Flight Rules or resume the agents`);
+          tell('redline', `${over.reason}: the agents FLIGHT hired are held and no hire by rule is made; raise their budget in Settings or resume the agents`);
         }
         return;
       }
@@ -1059,6 +1067,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       startup: () => startupStore.view(),
       runSet: () => runState.previous(),
       markRun: (name, running, working) => runState.mark(name, running, working),
+      answers,
       featureOn: (id) => features.isOn(id),
       saveRoster: (r) => home.saveRoster(r),
       loadHistory: async (n) => home.loadRecentMessages(n),
@@ -1396,6 +1405,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     }), blackBox.record, REVIEW_AUDIT);
     const room = audited(createRoomLayout({ dir: home.dir, emit: (view) => web?.broadcast({ t: 'room', room: view }), log: log.child('room') }), blackBox.record, ROOM_AUDIT);
     const tabName = audited(createTabName({ dir: home.dir, fallback: (runtime.get('station') ?? env[STATION_ENV] ?? '').trim() === '' ? null : stationName(runtime.get('station') ?? env[STATION_ENV], hostname()), emit: (view) => web?.broadcast({ t: 'tabname', tabName: view }), log: log.child('tabname') }), blackBox.record, TABNAME_AUDIT);
+    const pageMode = audited(createPageMode({ dir: home.dir, emit: (view) => web?.broadcast({ t: 'page-mode', pageMode: view }), log: log.child('page mode') }), blackBox.record, PAGE_MODE_AUDIT);
     // the rules of the boss's hires (docs/hire-fire-spec.md): off by default; the file is checked against the last change this process wrote, on every decision and on a timer
     const reliefRules = createReliefRules({ dir: home.dir, log: log.child('relief rules'), budgetEnforced: true, alarm: (text) => tell('relief', text) });
     await reliefRules.load();
@@ -1404,7 +1414,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     // the rules come back from disk: when they say automatic hires are ON, the Director is told at once (a file nobody of ours wrote would otherwise switch it on silently)
     if (reliefRules.view().autoApprove) {
       const r = reliefRules.view();
-      tell('relief', `Relief rules loaded from disk: automatic hires ON, maxMode ${r.maxMode}, autoOnHost ${r.autoOnHost ? 'ON' : 'off'}, mayRemove ${r.mayRemove ? 'ON' : 'off'}, bypassInCleanRoom ${r.bypassInCleanRoom ? 'ON' : 'off'}, autoscale ${r.autoscale}`);
+      tell('relief', `Hire rules loaded from disk: automatic hires ON, maxMode ${r.maxMode}, autoOnHost ${r.autoOnHost ? 'ON' : 'off'}, mayRemove ${r.mayRemove ? 'ON' : 'off'}, bypassInCleanRoom ${r.bypassInCleanRoom ? 'ON' : 'off'}, autoscale ${r.autoscale}`);
     }
     // Propellant holds the boss-hired crew at its daily ceiling (relief.json crewBudgetUsd); with the budget empty there is no ceiling
     crewBudget = () => {
@@ -1435,7 +1445,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         return poll !== null && poll.status === 'open' && poll.entries.some((e) => e.agent === name && e.vote === null);
       },
       // a hire by rule in `auto` runs every tool without a check: the API key must stay out of its container and no global MCP server may reach it (the room's keys marked for the Clean Room are all it gets)
-      cleanRoomUnsafe: () => (!egressSettings.view().anthropic ? 'egress is off: the API key would enter the container' : globalMcp.enabled(true) ? 'the global MCP servers reach Clean Room agents' : null),
+      cleanRoomUnsafe: () => (!egressSettings.view().anthropic ? 'egress is off: the API key would enter the container' : globalMcp.enabled(true) ? 'the global MCP servers reach agents in a sandbox' : null),
       defaultEngine: () => modelDefaults.engine(),
       defaultMode: () => modelDefaults.mode(),
       defaultSandbox: () => modelDefaults.sandbox(),
@@ -1578,7 +1588,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       reload: triggerReload,
       keepsAgents: remote !== null,
       notify: (text) => tell('update', text),
-      ...(dockerCall === null || dockerStatus?.ready !== true ? {} : { docker: { call: dockerCall, hostname: hostname(), home: home.dir, mainInRooms: mainLivesInRooms(home.dir), ready: true, verify: (prepared, target) => verifyImage(prepared.repo, prepared.repoDigests, { version: target, fetch: (url, init) => fetch(url, init), ...(existsSync(join(home.dir, 'gh')) ? { configDir: join(home.dir, 'gh') } : {}) }), busy: async () => (hubInstance.poll()?.status === 'open' ? 'a T-minus poll or Static fire is running: wait for its answer, then update' : supervised && options.askBusy !== undefined ? (await options.askBusy()).busy : null) } }),
+      ...(dockerCall === null || dockerStatus?.ready !== true ? {} : { docker: { call: dockerCall, hostname: hostname(), home: home.dir, mainInRooms: mainLivesInRooms(home.dir), ready: true, verify: (prepared, target) => verifyImage(prepared.repo, prepared.repoDigests, { version: target, fetch: (url, init) => fetch(url, init), ...(existsSync(join(home.dir, 'gh')) ? { configDir: join(home.dir, 'gh') } : {}) }), busy: async () => (hubInstance.poll()?.status === 'open' ? 'a poll or stress test is running: wait for its answer, then update' : supervised && options.askBusy !== undefined ? (await options.askBusy()).busy : null) } }),
       hook: /^https?:\/\//.test(hookUrl) ? { url: hookUrl, token: (env.GONOGO_UPDATE_HOOK_TOKEN ?? '').trim() || null } : null,
       fetch: options.fetch ?? ((url, init) => fetch(url, init)),
       log: log.child('update'),
@@ -1587,9 +1597,9 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     const autoStore = createAutoUpdateStore({ dir: home.dir, env, log: log.child('autoupdate') });
     await autoStore.load();
     const hubBusy = (): string | null => {
-      if (hubInstance.poll()?.status === 'open') return 'a T-minus poll or Static fire is open';
+      if (hubInstance.poll()?.status === 'open') return 'a poll or stress test is open';
       const active = hubInstance.views().find((v) => v.state === 'working' || v.state === 'needs_you' || v.state === 'starting' || v.transition !== null || v.queued > 0);
-      return active === undefined ? null : `${active.name} is ${active.state === 'needs_you' ? 'waiting for you' : active.state === 'working' ? 'working' : 'starting or has mail queued'}`;
+      return active === undefined ? null : `${active.name} is ${active.state === 'needs_you' ? 'waiting for you' : active.state === 'working' ? 'working' : 'starting or has messages waiting'}`;
     };
     const autoUpdater: AutoUpdater = createAutoUpdater({
       store: autoStore,
@@ -1709,6 +1719,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       missions,
       room,
       tabName,
+      pageMode,
       downlink,
       missionLog,
       knowledgeAgents: async () => {
@@ -1806,6 +1817,8 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     await missions.load();
     await room.load();
     await tabName.load();
+    // the hub's first start writes the roster, so until then a home without one is a new installation (its folders and lock are there already)
+    await pageMode.load({ fresh: isMain && !existsSync(join(home.dir, AGENTS_FILE)) });
     // the open count of each active mission is seeded here, so the last task done after a restart is announced
     missions.observe(tasks.list());
     await missionLog.load();
@@ -1856,6 +1869,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       await step('missions close', () => missions.close());
       await step('room close', () => room.close());
       await step('tab name close', () => tabName.close());
+      await step('page mode close', () => pageMode.close());
       await step('semantic stop', () => semantic.stop());
       await step('mission log close', () => missionLog.close());
       await step('board close', () => board.close());
@@ -1884,6 +1898,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       await step('startup close', async () => {
         await startupStore.close();
         await runState.close();
+        await answers.close();
       });
       await step('downlink close', () => downlink.close());
       await step('propellant close', () => propellant.close());
@@ -1941,8 +1956,8 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       port: addr.port,
       browserToken: home.browserToken,
       home: home.dir,
-      alert: (text) => tell('redline', text.slice(0, 300)),
-      notice: (text) => downlink.post('notice', text.slice(0, 300)),
+      alert: (text) => tell('security', text.slice(0, 300)),
+      notice: (text) => downlink.post('notice', text.slice(0, 300), takenAsRead('notice', text)),
       stop,
       release,
     };
@@ -2086,6 +2101,19 @@ export function readyUrl(url: string, publicUrl: string | null): string {
 }
 
 /**
+ * What a start prints on stdout. The first start of an install has a setup token: then there is one link to open, the setup link, with the token after the # (a browser does not send that
+ * part, the page puts it in its field), and the ready line has no key in it. Later starts print the address that opens the room, as long as no login exists.
+ * Setup is refused on a public address, so its link is never that one: it is the address gonogo listens on.
+ */
+export function firstLines(url: string, publicUrl: string | null, setupToken: string | null): string {
+  const shown = readyUrl(url, publicUrl);
+  if (setupToken === null) return `gonogo ready: ${shown}\n`;
+  const here = publicUrl !== null && isLocalClass(hostClass(new URL(publicUrl).host)) ? shown : url;
+  const base = (address: string): string => address.split('#')[0] as string;
+  return `gonogo ready: ${base(shown)}\ngonogo setup: open this link first, it makes your login (it works once, for one hour): ${base(here)}setup#token=${setupToken}\n`;
+}
+
+/**
  * In a container the listening address is the container's own: what to do to reach it from another device. One line, on stderr (stdout keeps its one `gonogo ready:` line for
  * scripts). The container cannot see the LAN address of the host (only its own 172.x, which would not work), so the address is a placeholder; the port is the one the HOST
  * publishes (GONOGO_PUBLISHED_PORT, set by compose), else the one gonogo listens on.
@@ -2178,6 +2206,7 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
         });
       return;
     }
+    process.stdout.write('Stopping...\n');
     void running.stop().finally(() => exit(0));
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, stop);
@@ -2203,13 +2232,9 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
   // announced when main answers (or after 30 s): scripts that read this line and call /api at once must find the room there
   await running.whenReady(30_000);
   // the address people are given: the public one when the Director named it, not the loopback address the server listens on (in a container that one is misleading)
-  const shown = readyUrl(running.url, settings.publicUrl);
-  process.stdout.write(`gonogo ready: ${shown}\n`);
+  // the setup token is printed once, when it is made: single use, one hour, answered on this machine or the local network only (docs/login-spec.md R1, R3)
+  process.stdout.write(firstLines(running.url, settings.publicUrl, running.setupToken));
   if (installInfo(env).docker) process.stderr.write(containerHint(running.port, settings.publicUrl, env));
-  if (running.setupToken !== null) {
-    // printed once, when it is made: single use, one hour, answered on this machine or the local network only (docs/login-spec.md R1, R3)
-    process.stdout.write(`gonogo setup: open ${shown.split('#')[0]?.replace(/\/$/, '')}/setup and give this setup token (one use, one hour; it is also in ${join(settings.home, 'setup-token')}): ${running.setupToken}\n`);
-  }
   log.info(`docs: ${DOCS_URL}`);
 }
 
@@ -2217,6 +2242,8 @@ function installProcessHandlers(running: Running, log: Logger, argv: string[] = 
   let signalled = false;
   const onSignal = (signal: NodeJS.Signals): void => {
     if (signalled) {
+      // Ctrl+C reaches every process of the terminal, and then the supervisor asks its rooms to stop as well: that is one stop, and leaving in the middle of it would skip the agents
+      if (supervised && signal === 'SIGTERM') return;
       exit(130);
       return;
     }

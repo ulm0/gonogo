@@ -40,6 +40,6 @@ describe('the draft of a review', () => {
     expect(hostile).toContain('&lt;img');
   });
   it('the block renders its heading before it has read anything', () => {
-    expect(renderToString(createElement(AutoReviewBlock))).toContain('AUTO-REVIEW');
+    expect(renderToString(createElement(AutoReviewBlock))).toContain('Auto-review');
   });
 });

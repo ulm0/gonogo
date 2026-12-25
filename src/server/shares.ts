@@ -66,11 +66,11 @@ export function createShares(options: { dir: string; write(file: string, text: s
 
     async set(kind, key, docks, known) {
       if (kind !== 'log' && kind !== 'claim') throw bad('kind is log or claim', 'kind');
-      if (typeof key !== 'string' || !(kind === 'log' ? LOG_KEY_RE : CLAIM_KEY_RE).test(key)) throw bad(kind === 'log' ? 'id is the id of a Mission Log entry' : 'id is <repository id>/<claim id>', 'id');
+      if (typeof key !== 'string' || !(kind === 'log' ? LOG_KEY_RE : CLAIM_KEY_RE).test(key)) throw bad(kind === 'log' ? 'id is the id of a shared note' : 'id is <repository id>/<claim id>', 'id');
       if (!Array.isArray(docks) || docks.length > 20) throw bad('docks is a list of up to 20 dock ids', 'docks');
       const list: string[] = [];
       for (const d of docks) {
-        if (typeof d !== 'string' || !DOCK_ID_RE.test(d) || !known(d)) throw bad('docks names a station that is not docked', 'docks');
+        if (typeof d !== 'string' || !DOCK_ID_RE.test(d) || !known(d)) throw bad('docks names a server that is not linked', 'docks');
         if (!list.includes(d)) list.push(d);
       }
       if (list.length === 0) marks[kind].delete(key);

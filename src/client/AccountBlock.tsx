@@ -99,10 +99,10 @@ export function AccountBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        LOGIN
+        Login
       </h2>
       <p className="hint">
-        A signed-in session can run anything on this machine: it can type into every agent&apos;s terminal, including one that is allowed to do anything. Use a long password, keep the page off the internet unless you need it there, and run agents in a Clean Room when it is.
+        A signed-in session can run anything on this machine: it can type into every agent&apos;s terminal, including one that is allowed to do anything. Use a long password, keep the page off the internet unless you need it there, and run agents in a sandbox when it is.
       </p>
       {mode === 'fresh' && (
         <p>
@@ -131,15 +131,15 @@ export function AccountBlock(): ReactElement {
             {account.host === 'public' ? '' : account.host === 'private' ? ' (plain http on your network: not encrypted)' : ' (this machine)'}.
           </p>
           <ExposureLine exposure={account.exposure} login={account.state} mfa={account.mfa.enabled} />
-          <h3 className="label">SESSIONS</h3>
+          <h3 className="label">Sessions</h3>
           <ul className="rules-list">
-            {account.sessions.map((s) => (
+            {account.sessions.map((s, i) => (
               <li key={s.id}>
                 <span>
                   {s.type === 'tui' ? `TERMINAL ${s.label === '' ? '(no name)' : s.label}` : s.agent === '' ? 'unknown browser' : s.agent.slice(0, 60)} · {s.address} · last used {when(s.last)}
                   {s.id === account.current ? ' · this one' : ''}
                 </span>
-                <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`Revoke the session from ${s.address}`}>
+                <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`Revoke session ${i + 1} from ${s.address}, last used ${when(s.last)}`}>
                   REVOKE
                 </Button>
               </li>
@@ -161,7 +161,7 @@ export function AccountBlock(): ReactElement {
               LOG OUT
             </Button>
           </div>
-          <h3 className="label">API KEYS</h3>
+          <h3 className="label">API keys</h3>
           <ul className="rules-list">
             {account.keys.length === 0 && <li className="hint">No keys.</li>}
             {account.keys.map((k) => (
@@ -179,7 +179,7 @@ export function AccountBlock(): ReactElement {
             ))}
           </ul>
           <form className="rules-row" onSubmit={submitKey}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name" aria-label="Key name" maxLength={60} required />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name" aria-label="API key name" maxLength={60} required />
             <NativeSelect value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Key scope">
               <option value="read">read</option>
               <option value="act">act (messages, answers, hold, resume)</option>
@@ -203,7 +203,7 @@ export function AccountBlock(): ReactElement {
               </Button>
             </div>
           )}
-          <h3 className="label">SECOND FACTOR (TOTP)</h3>
+          <h3 className="label">Second factor (TOTP)</h3>
           {!account.mfa.enabled && secret === null && (
             <>
               <p className="hint">An authenticator app makes a six-digit code every 30 seconds. With it on, signing in and the changes that matter ask for a code. A public address cannot be signed in to without it.</p>
@@ -277,7 +277,7 @@ export function AccountBlock(): ReactElement {
               </form>
             </>
           )}
-          <h3 className="label">PASSKEYS</h3>
+          <h3 className="label">Passkeys</h3>
           <ul className="rules-list">
             {account.passkeys.length === 0 && <li className="hint">No passkeys.</li>}
             {account.passkeys.map((p) => (
@@ -314,7 +314,7 @@ export function AccountBlock(): ReactElement {
           ) : (
             <p className="hint">A passkey is made on a public name opened over https, in a browser that has them: this page is neither, or not both. A passkey works only at the name it was made for, and is the password and the second factor in one step.</p>
           )}
-          <h3 className="label">PASSWORD</h3>
+          <h3 className="label">Password</h3>
           <form className="rules-row rules-row-stack" onSubmit={submitPassword}>
             <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" aria-label="Current password" required />
             <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="New password" aria-label="New password, 12 characters or more" minLength={12} required />

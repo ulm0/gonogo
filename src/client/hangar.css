@@ -19,8 +19,10 @@
 }
 
 .hg-agent {
-  flex: 0 1 220px;
-  min-width: 160px;
+  flex-direction: row;
+  align-items: center;
+  flex: 0 1 280px;
+  min-width: 200px;
 }
 
 .hg-tabs {
@@ -31,6 +33,23 @@
 .hg-empty {
   margin: 0;
   padding: 12px 2px;
+}
+
+.hg-nogit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 62ch;
+  padding: 12px 2px;
+}
+
+.hg-nogit > :is(h2, p) {
+  margin: 0;
+}
+
+.hg-nogit h2 {
+  font-size: 16px;
 }
 
 .hg-cols {
@@ -102,7 +121,6 @@
 
 .hg-item[aria-current='true'] {
   background: var(--well);
-  box-shadow: inset 3px 0 0 var(--work);
   font-weight: 600;
 }
 
@@ -131,7 +149,7 @@
   flex: none;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .hg-note {

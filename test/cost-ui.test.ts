@@ -70,16 +70,19 @@ describe('the cost screens', () => {
     expect(html).toContain('not a bill');
   });
 
-  it('starts the meter on tokens with a switch to dollars', () => {
-    const html = renderToString(createElement(FuelMeter, { gauge: { used: { ...W }, limits: {} }, cost: cost.room, who: 'the room', save: async () => {}, saveBudget: async () => {} }));
+  it('starts the meter on tokens with a switch to dollars, and on dollars when only a dollar limit is set', () => {
+    const meter = (budget: object): string => renderToString(createElement(FuelMeter, { gauge: { used: { ...W }, limits: {} }, cost: { ...cost.room, budget }, who: 'the room', save: async () => {}, saveBudget: async () => {} }));
+    const html = meter({});
     expect(html).toContain('TOKENS');
     expect(html).toContain('DOLLARS');
     expect(html).toContain('NO LIMIT');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>TOKENS</);
+    expect(meter(cost.room.budget)).toMatch(/aria-pressed="true"[^>]*>DOLLARS</);
   });
 
-  it('puts two Propellant lines in the Patch Panel', () => {
+  it('puts two Budget lines in the Jump panel', () => {
     const lines = commands({ agents: [], legends: {}, poll: null, unread: 0, livery: { current: '', liveries: [] } as never });
-    expect(lines.filter((c) => c.label.startsWith('Propellant:')).map((c) => c.label)).toEqual(['Propellant: prices', 'Propellant: budget']);
+    expect(lines.filter((c) => c.label.startsWith('Budget:')).map((c) => c.label)).toEqual(['Budget: prices', 'Budget: limits']);
   });
 });
 
@@ -120,7 +123,7 @@ describe('a model with no price: estimated (unpriced), counted only when confirm
   });
   it('lists each estimated model with its dollars and a key to count it against the budgets', () => {
     const html = renderToString(createElement(UnpricedList, { estimates: [{ model: 'mystery-1', usd: 1.5, confirmed: false }, { model: 'mystery-2', usd: 2, confirmed: true }] }));
-    expect(html).toContain('ESTIMATED (UNPRICED)');
+    expect(html).toContain('Estimated (unpriced)');
     expect(html).toContain('mystery-1');
     expect(html).toContain('Confirm: count it at the reported total');
     expect(html).toContain('Confirmed: counted at the reported total (undo)');

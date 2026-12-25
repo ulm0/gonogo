@@ -61,7 +61,7 @@ export function Chart({ chart, openId, onOpen }: Props): ReactElement {
 
   return (
     <div className="chart module">
-      <svg className="chart-svg" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="group" aria-label="Star chart of the Mission Log: entries, tags and authors" onKeyDown={walk}>
+      <svg className="chart-svg" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="group" aria-label="Graph of the Shared notes: entries, tags and authors" onKeyDown={walk}>
         <defs>
           <marker id="chart-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path className="chart-arrow" d="M0 0 L8 4 L0 8 z" />
@@ -162,7 +162,7 @@ export function Links({ chart, openId, onOpen }: Props): ReactElement {
       <p className="hint">{chartText(chart)}</p>
       <section aria-labelledby={`${id}-entries`}>
         <h2 className="label" id={`${id}-entries`}>
-          ENTRIES
+          Entries
         </h2>
         <ul className="chart-list">
           {found.entries.map((e) => (

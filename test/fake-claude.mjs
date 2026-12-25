@@ -871,6 +871,11 @@ async function directive(name, rest) {
       return 'abort'; // not reached: SIGKILL ends the process
     case 'say':
       say(rest);
+      if (turn !== null) turn.said = rest;
+      return 'ok';
+    // `@fake mute`: the turn ends with no text, as one that ends on a tool call does: its Stop has no last_assistant_message
+    case 'mute':
+      if (turn !== null) turn.said = undefined;
       return 'ok';
     case 'notify': {
       const type = rest.split(/\s+/)[0] ?? '';
@@ -922,7 +927,7 @@ async function instruct(text) {
 }
 
 async function runTurn(text) {
-  turn = { aborted: false, wake: null };
+  turn = { aborted: false, wake: null, said: 'ok' };
   promptId = randomUUID();
   stopBlocksInRow = 0;
   startWorking();
@@ -934,7 +939,7 @@ async function runTurn(text) {
   while (outcome === 'ok') {
     const reply = await hook('Stop', {
       stop_hook_active: stopActive,
-      last_assistant_message: 'ok',
+      last_assistant_message: turn?.said,
       background_tasks: [],
       session_crons: [],
       effort,

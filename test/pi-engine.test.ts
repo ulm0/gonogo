@@ -140,6 +140,21 @@ describe('the extension against a hook server', () => {
       const blocked = await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'completed' });
       expect(blocked).toStrictEqual({ entries: [{ type: 'custom_message', customType: 'gonogo', content: 'You have 1 new message: call read_messages.', display: true }], continue: true });
       stopReply = {};
+      // the last assistant message of the run goes with Stop, its text blocks only; a new prompt forgets it
+      const speech = posts.length;
+      await pi.fire('message_end', { message: { role: 'assistant', content: [{ type: 'text', text: 'let me look' }] } });
+      await pi.fire('message_end', { message: { role: 'user', content: [{ type: 'text', text: 'not mine' }] } });
+      await pi.fire('message_end', { message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'hm' }, { type: 'text', text: 'Done.' }, { type: 'text', text: 'Two files.' }] } });
+      await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'completed' });
+      await pi.fire('before_agent_start', { messageType: 'custom' });
+      await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'completed' });
+      await pi.fire('message_end', { message: { role: 'assistant', content: [{ type: 'toolCall' }] } });
+      await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'completed' });
+      expect(posts.splice(speech).map((post) => [post.url, post.body])).toStrictEqual([
+        ['/hook/ana/Stop', { last_assistant_message: 'Done.\nTwo files.' }],
+        ['/hook/ana/Stop', {}],
+        ['/hook/ana/Stop', {}],
+      ]);
       expect(await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'completed' })).toBeUndefined();
       expect(await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'aborted' })).toBeUndefined();
       // the gate, in default mode: a command asks (no console here, so it is refused), a deny rule refuses at once, gonogo's own tools run

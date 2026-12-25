@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Party Line at the top of docs/features/party-line.md: a handful of messages grouped by the app's own rules
-// (src/client/threads.ts). Answering adds a message from the Director to the thread's newest message, as the app does. Nothing leaves the page.
+// Threads at the top of docs/features/party-line.md: a handful of messages grouped by the app's own rules
+// (src/client/threads.ts). Answering adds a message from you to the thread's newest message, as the app does. Nothing leaves the page.
 import { computed, ref } from 'vue';
 import { chipOf, legendOf } from '../../../src/client/loop';
 import { groupThreads, repliers } from '../../../src/client/threads';
@@ -113,13 +113,14 @@ function send(thread: (typeof threads.value)[number]): void {
   display: grid;
   gap: 2px;
   margin: 0;
-  padding-left: 10px;
-  border-left: 3px solid var(--edge);
+  padding: 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
   font-size: 13.5px;
 }
 
 .mk-msg[data-from-you] {
-  border-left-color: var(--work);
+  border-color: var(--work);
 }
 
 .mk-reply {

@@ -62,7 +62,7 @@ export function StepUpDialog(): ReactElement {
     <Dialog open={asking !== null} onOpenChange={(open) => !open && finish(null)}>
       <DialogContent className="stepup module block w-[min(92vw,380px)] p-4 text-inherit sm:max-w-none" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
         <form onSubmit={submit} className="grid gap-2.5 [&_p]:m-0">
-          <DialogTitle className="label leading-normal">CONFIRM IT IS YOU</DialogTitle>
+          <DialogTitle className="label leading-normal">Confirm it is you</DialogTitle>
           <p>{asking?.message ?? ''}</p>
           {asking?.passkey === true && (
             <Button type="button" onClick={usePasskey}>

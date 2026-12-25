@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Clean Room nesting of the landing at the top of docs/features/clean-room.md: what the container holds, and nothing else.
+// The sandbox nesting of the landing at the top of docs/features/clean-room.md: what the container holds, and nothing else.
 import '../landing/landing.css';
 </script>
 

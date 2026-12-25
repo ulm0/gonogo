@@ -13,7 +13,7 @@ describe('the engine notice', () => {
     expect(rowText(row())).toBe('Claude Code 2.1.356 is out (this is 2.1.325). 3 agents use it.');
     expect(rowText(row({ usedBy: 1 }))).toContain('1 agent uses it.');
     expect(rowText(row({ state: 'installing', target: '2.1.356' }))).toBe('Installing Claude Code 2.1.356...');
-    expect(rowText(row({ state: 'done', target: '2.1.356', previous: '2.1.325' }))).toBe('Claude Code 2.1.356 installed. Running consoles keep 2.1.325 until relaunched.');
+    expect(rowText(row({ state: 'done', target: '2.1.356', previous: '2.1.325' }))).toBe('Claude Code 2.1.356 installed. Running agents keep 2.1.325 until relaunched.');
     expect(rowText(row({ state: 'failed', target: '2.1.356', previous: '2.1.325', reason: 'no space left' }))).toBe('Claude Code 2.1.356 did not install: no space left. 2.1.325 stays.');
   });
 

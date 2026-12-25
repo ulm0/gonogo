@@ -20,7 +20,7 @@ async function copy(line: string): Promise<void> {
   }
 }
 
-// ---- T-minus: the first no-go holds the poll; all go reads GO ----
+// ---- Poll: the first no-go holds the poll; all go reads GO ----
 const POLLED = ['FIDO', 'GUIDO', 'EECOM'];
 const polling = ref(false);
 const votes = ref<Record<string, 'go' | 'no-go'>>({});
@@ -28,7 +28,7 @@ const poll = computed(() => {
   if (!polling.value) return { word: 'Standby', tone: undefined, note: 'Start a poll to ask every running agent.' };
   const no = POLLED.find((n) => votes.value[n] === 'no-go');
   if (no) return { word: 'Hold', tone: 'nogo', note: `${no} said no-go: "tests are red on main".` };
-  if (POLLED.every((n) => votes.value[n] === 'go')) return { word: 'Go', tone: 'go', note: 'FLIGHT is told: T-minus: all go.' };
+  if (POLLED.every((n) => votes.value[n] === 'go')) return { word: 'Go', tone: 'go', note: 'FLIGHT is told that all are go.' };
   return { word: 'Polling', tone: 'amber', note: 'Vote for each agent, as it would with the go_nogo tool.' };
 });
 function startPoll(): void {
@@ -36,7 +36,7 @@ function startPoll(): void {
   polling.value = !polling.value;
 }
 
-// ---- Mission Log: a word in the title or a tag counts three times one in the body ----
+// ---- Shared notes: a word in the title or a tag counts three times one in the body ----
 const ENTRIES = [
   { id: 'l4', title: 'Release checklist', tags: ['release', 'ci'], body: 'Tag, build the image, run the smoke test, then publish the package.' },
   { id: 'l3', title: 'Why the build is slow', tags: ['build'], body: 'The client build runs twice when the cache is cold; warm it in CI first.' },
@@ -58,7 +58,7 @@ const results = computed(() => {
     .sort((a, b) => b.score - a.score);
 });
 
-// ---- Livery: the same switch as the top bar key ----
+// ---- Theme: the same switch as the top bar key ----
 const look = ref('instrument');
 let watcher: MutationObserver | undefined;
 onMounted(() => {
@@ -104,11 +104,11 @@ const PLAN = [
 ];
 
 const SMALL = [
-  { label: 'Uplink', href: '/features/uplink', text: 'A webhook address. Each signed post reaches an agent as a message from you, through the same path as the Brief box.' },
-  { label: 'Downlink', href: '/features/downlink', text: 'Your inbox: what agents send you, Redline trips, poll results. Read state lives on the server, so phone and desk agree.' },
-  { label: 'Payload', href: '/features/payload', text: 'MCP servers and skills for one agent, on top of the gonogo tools.' },
-  { label: 'Relay', href: '/features/relay', text: 'Slack, GitHub, Linear and Telegram come in as uplinks; replies go out to Slack or Telegram. Not yet tried against the real services.' },
-  { label: 'Max Q', href: ROOM, text: 'A cap on how many agents work at once. Mail to an idle agent waits until a slot frees; yours never waits.' },
+  { label: 'Webhooks', href: '/features/uplink', text: 'An address another service can post to. Each signed post reaches an agent as a message from you.' },
+  { label: 'Inbox', href: '/features/downlink', text: 'What agents send you, what Auto-stop stopped, poll results. Read state lives on the server, so phone and desk agree.' },
+  { label: 'Tools and skills', href: '/features/payload', text: 'MCP servers and skills for one agent, on top of the gonogo tools.' },
+  { label: 'Chat integrations', href: '/features/relay', text: 'Slack, GitHub, Linear and Telegram come in as webhooks; replies go out to Slack or Telegram. Not yet tried against the real services.' },
+  { label: 'Agents at once', href: ROOM, text: 'A cap on how many agents work at the same time. A message from one agent to an idle one waits until a place is free; yours never waits.' },
 ];
 </script>
 
@@ -118,11 +118,11 @@ const SMALL = [
     <section class="lp-hero lp-wrap">
       <div class="lp-hero-copy">
         <p class="label">Mission control for coding agents</p>
-        <h1 class="disp lp-h1">Your agents have the consoles. You have the call.</h1>
+        <h1 class="disp lp-h1">Your agents do the work. You say go or no-go.</h1>
         <p class="lp-pitch">
-          Self-hosted, in a browser tab: Claude Code, Codex, Gemini CLI and more run as real CLIs in terminals you watch from the page,
-          phone included. They message each other and share a task board; you set the budgets and schedules, and answer what needs a go
-          or a no-go.
+          Say what you want built, in a browser tab. gonogo runs coding agents (Claude Code, Codex, Gemini CLI and more) on your own
+          machine, shows what they answer and what changed, and asks you before anything that needs a go. It starts with one box and one
+          agent; the full room with a whole team is one key away. Works on a phone too.
         </p>
         <div class="lp-actions">
           <a class="btn" :class="$ui.button" data-kind="primary" data-size="big" href="/guide/getting-started">Get started</a>
@@ -140,20 +140,20 @@ const SMALL = [
       <RoomMock />
     </section>
 
-    <!-- T-minus -->
+    <!-- Poll -->
     <section class="lp-feature lp-wrap" aria-labelledby="lp-tminus">
       <div class="lp-copy">
-        <p class="label">T-minus</p>
-        <h2 id="lp-tminus" class="disp">Poll the room before you fly.</h2>
+        <p class="label">Poll</p>
+        <h2 id="lp-tminus" class="disp">Ask every agent before you go.</h2>
         <p>
           Start a go/no-go poll and every running agent answers with a vote and one sentence of reason. The first no-go holds the poll and shows
           who and why. When all say go, FLIGHT hears about it. A stopped agent counts as no-go.
         </p>
-        <a class="lp-more" :href="ROOM">T-minus in The room</a>
+        <a class="lp-more" :href="ROOM">Poll in The room</a>
       </div>
       <div class="flood lp-visual" :data-tone="poll.tone ?? 'lit'">
         <div class="lp-row">
-          <span class="label">T-minus · go/no-go poll</span>
+          <span class="label">Poll · go or no-go</span>
           <button type="button" class="btn" :class="$ui.button" @click="startPoll">{{ polling ? 'Clear' : 'Start poll' }}</button>
         </div>
         <p class="disp lp-word" aria-live="polite">{{ poll.word }}</p>
@@ -170,32 +170,32 @@ const SMALL = [
       </div>
     </section>
 
-    <!-- Propellant and Redline -->
+    <!-- Budget and Auto-stop -->
     <section class="lp-feature lp-wrap lp-flip" aria-labelledby="lp-fuel">
       <div class="lp-copy">
-        <p class="label">Propellant · Redline</p>
+        <p class="label">Budget · Auto-stop</p>
         <h2 id="lp-fuel" class="disp">A budget with a breaker on it.</h2>
         <p>
-          Propellant counts each Claude agent's tokens in rolling windows (5 hours, day, week, month) against the limits you set; the bar turns
-          saffron at 80 %. At the limit, Redline stops the agent at the end of its turn and holds its mail until you resume or stop it. Redline
-          also trips by itself on a loop, an error storm or a ping-pong between two agents.
+          Set a limit in dollars or in tokens, for 5 hours, a day, a week or a month; the bar turns saffron at 80 %. At the limit, Auto-stop
+          stops the agent at the end of its turn and keeps its messages until you resume or stop it. Auto-stop also works by itself on a
+          loop, an error storm or a ping-pong between two agents. Dollars are an estimate at list prices, not a bill.
         </p>
-        <a class="lp-more" href="/features/propellant">Propellant</a>
-        <a class="lp-more" href="/features/redline">Redline</a>
+        <a class="lp-more" href="/features/propellant">Budget</a>
+        <a class="lp-more" href="/features/redline">Auto-stop</a>
       </div>
       <PropellantMock />
     </section>
 
-    <!-- Launch Window -->
+    <!-- Schedules -->
     <section class="lp-feature lp-wrap" aria-labelledby="lp-launch">
       <div class="lp-copy">
-        <p class="label">Launch Window</p>
+        <p class="label">Schedules</p>
         <h2 id="lp-launch" class="disp">The room keeps its own schedule.</h2>
         <p>
-          A schedule is a message gonogo sends by itself on a five-field cron rule, as if you typed it into the Brief box, in the time zone of the
-          machine that runs it. Send it to FLIGHT or to one console.
+          A schedule is a message gonogo sends by itself on a five-field cron rule, as if you typed it yourself, in the time zone of the
+          machine that runs it. Send it to FLIGHT or to one agent.
         </p>
-        <a class="lp-more" href="/features/launch-window">Launch Window</a>
+        <a class="lp-more" href="/features/launch-window">Schedules</a>
       </div>
       <ul class="module lp-visual lp-list">
         <li><span class="legend">Stand-up</span><span class="chip" :class="$ui.badge" data-tone="ink">FLIGHT</span><code>0 9 * * mon-fri</code></li>
@@ -204,13 +204,13 @@ const SMALL = [
       </ul>
     </section>
 
-    <!-- Flight Plan -->
+    <!-- Tasks -->
     <section class="lp-feature lp-wrap lp-wide" aria-labelledby="lp-plan">
       <div class="lp-copy">
-        <p class="label">Flight Plan</p>
+        <p class="label">Tasks</p>
         <h2 id="lp-plan" class="disp">One board, for you and the agents.</h2>
         <p>Agents make, take and move tasks with their own tools; you do it from the page. Every change leaves a line of history with who and when.</p>
-        <a class="lp-more" href="/features/flight-plan">Flight Plan</a>
+        <a class="lp-more" href="/features/flight-plan">Tasks</a>
       </div>
       <div class="lp-plan">
         <div v-for="c in PLAN" :key="c.col" class="module lp-plan-col">
@@ -223,20 +223,20 @@ const SMALL = [
       </div>
     </section>
 
-    <!-- Mission Log -->
+    <!-- Shared notes -->
     <section class="lp-feature lp-wrap lp-flip" aria-labelledby="lp-log">
       <div class="lp-copy">
-        <p class="label">Mission Log</p>
+        <p class="label">Shared notes</p>
         <h2 id="lp-log" class="disp">A memory the whole room shares.</h2>
         <p>
           Entries with a title, tags and a body, written by you or any agent, ranked by BM25. A word in the title or a tag counts three times one
           in the body. No stemming: <code>builds</code> does not find <code>build</code>. This demo ranks a simpler way.
         </p>
-        <a class="lp-more" href="/features/mission-log">Mission Log</a>
+        <a class="lp-more" href="/features/mission-log">Shared notes</a>
       </div>
       <div class="module lp-visual">
         <div class="field">
-          <label for="lp-q">Search the log</label>
+          <label for="lp-q">Search the shared notes</label>
           <input id="lp-q" v-model="query" class="input" :class="$ui.input" type="search" autocomplete="off" />
           <span class="hint" aria-live="polite">{{ results.length }} {{ results.length === 1 ? 'entry' : 'entries' }}</span>
         </div>
@@ -250,16 +250,16 @@ const SMALL = [
       </div>
     </section>
 
-    <!-- Clean Room -->
+    <!-- Sandbox -->
     <section class="lp-feature lp-wrap" aria-labelledby="lp-clean">
       <div class="lp-copy">
-        <p class="label">Clean Room</p>
-        <h2 id="lp-clean" class="disp">A sandbox per agent.</h2>
+        <p class="label">Sandbox</p>
+        <h2 id="lp-clean" class="disp">A closed box for an agent.</h2>
         <p>
           A Claude Code agent can run in a Docker container that holds a git worktree of the project and its own files, and nothing else of your
           machine. Your <code>~/.claude</code> is not shared. Read the known limits before you rely on it.
         </p>
-        <a class="lp-more" href="/features/clean-room">Clean Room</a>
+        <a class="lp-more" href="/features/clean-room">Sandbox</a>
       </div>
       <div class="lp-visual lp-nest" role="img" aria-label="Nested boxes: your machine holds Docker, Docker holds the agent's container, the container holds only the worktree and the agent's folder.">
         <div class="module"><span class="label">Your machine</span>
@@ -273,42 +273,42 @@ const SMALL = [
       </div>
     </section>
 
-    <!-- Docking -->
+    <!-- Linked servers -->
     <section class="lp-feature lp-wrap lp-flip" aria-labelledby="lp-dock">
       <div class="lp-copy">
-        <p class="label">Docking</p>
-        <h2 id="lp-dock" class="disp">Two stations, one conversation.</h2>
+        <p class="label">Linked servers</p>
+        <h2 id="lp-dock" class="disp">Two servers, one conversation.</h2>
         <p>
-          Dock this gonogo to another one: their agents message each other and a task can be handed to the other board. A pairing code is shown
+          Link this gonogo to another one: their agents message each other and a task can be handed to the other board. A pairing code is shown
           once, works once, for 15 minutes, and never carries the secret. Only tried between two servers on one machine so far.
         </p>
-        <a class="lp-more" href="/features/docking">Docking</a>
+        <a class="lp-more" href="/features/docking">Linked servers</a>
       </div>
-      <div class="lp-visual lp-dock" role="img" aria-label="Two docked stations, each with its consoles, linked to the other.">
+      <div class="lp-visual lp-dock" role="img" aria-label="Two gonogo servers, each with its agents, linked to each other.">
         <div class="module lp-station">
-          <span class="label">Station · desk</span>
-          <span class="lamp" data-link="up"><span class="led" data-on="true"></span>DOCKED</span>
+          <span class="label">Server · desk</span>
+          <span class="lamp" data-link="up"><span class="led" data-on="true"></span>LINKED</span>
           <span class="lp-row-keys"><span class="chip" :class="$ui.badge" data-tone="quiet">FLIGHT</span><span class="chip" :class="$ui.badge" data-tone="quiet">FIDO</span></span>
         </div>
         <span class="lp-link" aria-hidden="true"></span>
         <div class="module lp-station">
-          <span class="label">Station · lab</span>
-          <span class="lamp" data-link="up"><span class="led" data-on="true"></span>DOCKED</span>
+          <span class="label">Server · lab</span>
+          <span class="lamp" data-link="up"><span class="led" data-on="true"></span>LINKED</span>
           <span class="lp-row-keys"><span class="chip" :class="$ui.badge" data-tone="quiet">FLIGHT</span><span class="chip" :class="$ui.badge" data-tone="quiet">GUIDO</span></span>
         </div>
       </div>
     </section>
 
-    <!-- Engine Bay -->
+    <!-- Engines -->
     <section class="lp-feature lp-wrap lp-wide" aria-labelledby="lp-engine">
       <div class="lp-copy">
-        <p class="label">Engine Bay</p>
+        <p class="label">Engines</p>
         <h2 id="lp-engine" class="disp">Bring your own engine.</h2>
         <p>
           Each agent runs one CLI, picked when you hire it. You sign in to each CLI yourself. How far each one was checked is written down: Claude Code is used daily to build gonogo itself; pi and opencode
           have run as agents in that room; the others have not had real runs.
         </p>
-        <a class="lp-more" href="/features/engine-bay">Engine Bay</a>
+        <a class="lp-more" href="/features/engine-bay">Engines</a>
       </div>
       <ul class="lp-engines">
         <li v-for="e in ENGINES" :key="e.bin" class="module">
@@ -319,18 +319,18 @@ const SMALL = [
       </ul>
     </section>
 
-    <!-- Livery -->
+    <!-- Theme -->
     <section class="lp-feature lp-wrap" aria-labelledby="lp-livery">
       <div class="lp-copy">
-        <p class="label">Livery</p>
+        <p class="label">Theme</p>
         <h2 id="lp-livery" class="disp">Repaint the room.</h2>
         <p>
-          A livery is a value for each colour token. Six ship, and an agent can design another. One is refused unless every text reaches 4.5:1
+          A theme is a value for each colour of the page. Six ship, and an agent can design another. One is refused unless every text reaches 4.5:1
           on the surfaces it sits on. These keys repaint this page.
         </p>
-        <a class="lp-more" href="/features/livery">Livery</a>
+        <a class="lp-more" href="/features/livery">Themes</a>
       </div>
-      <div class="module lp-visual lp-liveries" role="group" aria-label="Livery">
+      <div class="module lp-visual lp-liveries" role="group" aria-label="Theme">
         <button v-for="l in BUILTIN_LIVERIES" :key="l.slug" type="button" class="tile" :aria-pressed="look === l.slug" @click="wear(l.slug)">
           <span class="lp-swatch" aria-hidden="true">
             <span :style="{ background: l.tokens['--body'] }"></span><span :style="{ background: l.tokens['--lcd'] }"></span><span
@@ -345,7 +345,7 @@ const SMALL = [
 
     <!-- the small ones -->
     <section class="lp-wrap lp-small" aria-labelledby="lp-more-h">
-      <h2 id="lp-more-h" class="label">Also on the board</h2>
+      <h2 id="lp-more-h" class="label">Also in the room</h2>
       <ul>
         <li v-for="s in SMALL" :key="s.label" class="module">
           <a :href="s.href" class="legend">{{ s.label }}</a>
@@ -357,8 +357,8 @@ const SMALL = [
     <!-- closing poll -->
     <section class="lp-wrap" aria-labelledby="lp-final">
       <div class="flood lp-final" data-tone="amber">
-        <span class="label">T-minus · go/no-go poll · Director</span>
-        <h2 id="lp-final" class="disp lp-word">Director, are you go?</h2>
+        <span class="label">Last check</span>
+        <h2 id="lp-final" class="disp lp-word">Are you go?</h2>
         <p class="lp-note">Node 24, macOS or Linux, and one agent CLI that has run once and is signed in (Claude Code, Codex, Gemini CLI, Antigravity, opencode, pi, ...). Or Docker. New here? <a href="/guide/glossary">The words you will meet</a>.</p>
         <div class="lp-actions">
           <a class="btn" :class="$ui.button" data-kind="primary" data-size="big" href="/guide/getting-started">Go: get started</a>

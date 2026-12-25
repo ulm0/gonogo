@@ -1,5 +1,7 @@
 # What was not verified
 
+This page is a dated record. A row keeps the names that a feature had when it was written, for example Propellant for the budget and Clean Room for the sandbox; the [glossary](../guide/glossary.md) has the old and the new names.
+
 Update this list when these are run. gonogo is built in a room of its own: on 2026-11-18 (0.1.2, then 0.2.0 and 0.3.0) 15 Claude Code agents (2.1.325, all in `auto` mode) worked on it in a Docker container on linux/amd64, and what that exercised is under **Verified in this room**. Everything else was tested with unit tests, a fake clock and a real server driving the stand-in agent (`test/fake-claude.mjs`), and is under **Not run**. Earlier real runs: `scripts/smoke-real.mjs` (claude 2.1.325 and 2.1.326, haiku, macOS arm64; numbers in [`docs/contract.md`](https://github.com/ulm0/gonogo/blob/main/docs/contract.md) section 15). Brought up to 0.11.0 on 2026-11-21, and checked row by row against main, CI runs and the Mission Log on 2026-11-29 (0.23.1, plus what became 0.24.0). Items marked "FLIGHT's report" are not logs this page's author read.
 
 ## Verified in this room
@@ -33,6 +35,7 @@ Used by nobody in this room, so still **not run**: Hold on a console and ALL STO
 
 ## Not run
 
+- **Simple room, readable answers and plain words (after 0.28.0):** tested with unit tests and in Chromium, on a desk and at 390 px, with the stand-in agent only. Not run: a real engine CLI, so what Claude Code, pi, Codex or Gemini CLI report as their answer was not seen on the page; Firefox and WebKit; a real phone and its keyboard; Docker, so the setup link in a container's log was not opened; real push notifications, and real Slack and Telegram messages with the new words; a screen reader; another operating system than Linux. Known: Find in page does not open closed folds on a page with the message box; a stopped agent's line does not say who stopped it; in a folder without git the browser's console shows a failed request for each check of the git status.
 - **Browsers:** every view was driven by script in Chrome (1440, 1280, 1024 px, a 500 px window, 390 px phone emulation); never by hand, on a real phone, in Firefox or Safari, or with a screen reader.
 - **Alpine (musl): not supported natively.** On the Director's Alpine arm64 install with gcompat (2026-12-01), gonogo started, but `require('@lydell/node-pty').spawn('/bin/sh', ...)` ended in a segmentation fault, so every agent spawn took the pty host down ("the pty host connection closed"). The terminal library has no musl build upstream. `gonogo doctor` on musl now runs a spawn test in a child process and reports PASS or FAIL. The test was run with fakes and with a real spawn on glibc, not on musl. Use the Docker image there.
 - **Linux as a host, Windows and macOS on amd64:** the npm install itself runs on Linux and macOS (arm64) runners in CI (see Verified). Not run: a gonogo on a Linux host running real agents, macOS amd64, and Windows forced-colours mode.

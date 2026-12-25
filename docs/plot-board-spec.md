@@ -1,5 +1,7 @@
 # Spec: Plot Board
 
+> On the page this is **Plan** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Backlog section 2, "Blackboard: a shared plan (`board.md`) with the boss as its only writer". The name is
 gonogo's own: the plot boards of a control room show the course in plain sight.
 
@@ -58,7 +60,7 @@ kept in it.
   visible. A box nobody typed in follows the board. A box with typing in it keeps the typing; when the board moved on under it the
   page says who wrote which revision, SAVE stays off, and the second key reads LOAD THE LATEST. A refused save (409) shows the same
   and keeps the typing.
-- **No key.** The top bar (nine keys at 1280 px) and the phone bar (eight keys in 390 px) are full, so the Patch Panel opens this page (the line "Plot Board"), as it does the Black Box and Party Line.
+- **Where to find it.** In the view Missions it is the closed fold "The room's plan". Jump to has the line Plan, which opens it on a page of its own.
 - **The record.** Each write that changes the board tells the Black Box: `<who> wrote the Plot Board: revision N, M characters`
   (see `docs/black-box-spec.md`). The text is not recorded.
 

@@ -361,7 +361,7 @@ describe('stopping and starting rooms', () => {
     await settle();
     cardOf(byId, 'docs').querySelector('[data-f="stop:docs"]')?.fire('click');
     const box = cardOf(byId, 'docs').querySelector('[data-f="keep-running:docs"]');
-    expect(text(cardOf(byId, 'docs'))).toContain('Its agents stop with it, and mail waiting for them is kept. It starts again when gonogo starts.');
+    expect(text(cardOf(byId, 'docs'))).toContain('Its agents stop with it, and the messages waiting for them are kept. It starts again when gonogo starts.');
     box?.fire('click');
     expect(cardOf(byId, 'docs').querySelector('[data-f="stop-go:docs"]')).toBeNull();
     expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
@@ -535,7 +535,7 @@ describe('the new-room form and its project folder', () => {
 
   it('has an optional folder field, with its hint, in the form', () => {
     const html = roomsPage(null, '1.2.3');
-    expect(html).toContain('PROJECT FOLDER (OPTIONAL)');
+    expect(html).toContain('Project folder (optional)');
     expect(html).toContain('name="dir"');
     expect(html).toContain('A folder asks for your password.');
   });

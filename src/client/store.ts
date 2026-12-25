@@ -20,6 +20,7 @@ import type {
   StateSnapshot,
   Mission,
   RoomView,
+  PageMode,
   TabNameView,
   Task,
   UplinkView,
@@ -75,8 +76,13 @@ export interface ClientState {
   room: RoomView;
   /** Tab name: what the title of the tab says of this room. */
   tabName: TabNameView;
+  /** Room view, Simple or Full: how much of it the page shows. */
+  pageMode: PageMode;
   /** Room editor: the Director is editing a draft of the layout. */
   editingRoom: boolean;
+  /** Settings: the group that is open, and a count of the asks to open it (a key that leads to one row works while Settings is open too). */
+  rulesGroup: string;
+  rulesAsked: number;
   /** The mission whose detail the Missions view shows, or null for the list. */
   selectedMission: string | null;
   /** Launch Window: the schedules and webhooks, or the history of triggers, and what the history is filtered by. */
@@ -213,7 +219,10 @@ export function emptyState(): ClientState {
     missions: [],
     room: NO_ROOM,
     tabName: { name: null, fallback: null },
+    pageMode: 'full',
     editingRoom: false,
+    rulesGroup: 'room',
+    rulesAsked: 0,
     selectedMission: null,
     launchTab: 'triggers',
     historyFilter: NO_FILTER,
@@ -247,15 +256,20 @@ store.subscribe(() => {
   }
 });
 
-/* ---- navigation: every way the page changes what it shows goes through here ---- */
+/* ---- navigation: every way the page changes what it shows goes through here. The hire form is drawn over any view, so opening a view closes it ---- */
+
+/** Room view Simple shows: a saved arrangement of the room is somebody's own choice and wins, and so does the editor. */
+export const isSimple = (s: ClientState): boolean => s.pageMode === 'simple' && s.room.layout === null && !s.editingRoom;
+export const useSimple = (): boolean => useStore(isSimple);
 
 export const selectAgent = (name: string): void => store.setState((s) => (s.selected === name ? s : { ...s, selected: name }));
-export const openConsole = (name: string): void => store.setState((s) => ({ ...s, selected: name, consoleOpen: true, view: 'room' }));
+export const openConsole = (name: string): void => store.setState((s) => ({ ...s, selected: name, consoleOpen: true, form: null, view: 'room' }));
 export const closeConsole = (): void => store.setState((s) => (s.consoleOpen ? { ...s, consoleOpen: false } : s));
-export const showRoom = (): void => store.setState((s) => ({ ...s, view: 'room', consoleOpen: false }));
-/** COMMS: one view with three tabs. With no tab it opens the one the Director used last (kept in this browser). A tab chosen in the bar is remembered; the shortcuts below only open it. */
+export const showRoom = (): void => store.setState((s) => ({ ...s, form: null, view: 'room', consoleOpen: false }));
+/** Messages: one view, two tabs. 'inbox' is Inbox, 'traffic' is All messages and 'threads' is All messages with Threads on. With no tab it opens the one the Director used last (kept in this browser). A tab chosen in the bar is remembered; the shortcuts below only open it. */
 export const showComms = (tab?: CommsTab, agent: string | null = null): void => store.setState((s) => ({
     ...s,
+    form: null,
     view: 'comms',
     // asked for no tab (the top bar, the phone bar): what waits for the Director first, else the tab used last, and no agent filter left over
     commsTab: tab ?? (s.downlink.unread > 0 ? 'inbox' : s.commsTab),
@@ -267,35 +281,36 @@ export const chooseCommsTab = (tab: CommsTab): void => {
   store.setState((s) => ({ ...s, commsTab: tab }));
 };
 export const setCommsAgent = (agent: string | null): void => store.setState((s) => ({ ...s, commsAgent: agent }));
-/** The old views, now tabs of COMMS: they keep their names so that the callers do not change. */
+/** The old views, now parts of Messages: they keep their names so that the callers do not change. */
 export const showLoop = (): void => showComms('traffic');
-/** The console's "Comm loop" link: TRAFFIC filtered to that agent. */
+/** The console's "All messages" link: the list filtered to that agent. */
 export const showTraffic = (agent: string): void => showComms('traffic', agent);
 export const showDownlink = (): void => showComms('inbox');
 export const showParty = (): void => showComms('threads');
-export const showWindow = (): void => store.setState((s) => ({ ...s, view: 'window', consoleOpen: false }));
+export const showWindow = (): void => store.setState((s) => ({ ...s, form: null, view: 'window', consoleOpen: false }));
 /** The history of triggers in Launch Window, optionally of one source (a link on an uplink's or a schedule's card). */
-export const showHistory = (patch: Partial<HistoryFilter> = {}): void => store.setState((s) => ({ ...s, view: 'window', consoleOpen: false, launchTab: 'history', historyFilter: filterOf(patch) }));
+export const showHistory = (patch: Partial<HistoryFilter> = {}): void => store.setState((s) => ({ ...s, form: null, view: 'window', consoleOpen: false, launchTab: 'history', historyFilter: filterOf(patch) }));
 export const setLaunchTab = (tab: 'triggers' | 'history'): void => store.setState((s) => ({ ...s, launchTab: tab }));
 export const setHistoryFilter = (patch: Partial<HistoryFilter>): void => store.setState((s) => ({ ...s, historyFilter: filterOf({ ...s.historyFilter, ...patch }) }));
-export const showPlan = (): void => store.setState((s) => ({ ...s, view: 'plan', consoleOpen: false }));
-export const showLog = (): void => store.setState((s) => ({ ...s, view: 'log', consoleOpen: false }));
-export const showLivery = (): void => store.setState((s) => ({ ...s, view: 'livery', consoleOpen: false }));
-export const showRules = (): void => store.setState((s) => ({ ...s, view: 'rules', consoleOpen: false }));
+export const showPlan = (): void => store.setState((s) => ({ ...s, form: null, view: 'plan', consoleOpen: false }));
+export const showLog = (): void => store.setState((s) => ({ ...s, form: null, view: 'log', consoleOpen: false }));
+export const showLivery = (): void => store.setState((s) => ({ ...s, form: null, view: 'livery', consoleOpen: false }));
+export const showRules = (group = 'room'): void => store.setState((s) => ({ ...s, form: null, view: 'rules', consoleOpen: false, rulesGroup: group, rulesAsked: s.rulesAsked + 1 }));
+export const setRulesGroup = (group: string): void => store.setState((s) => (s.rulesGroup === group ? s : { ...s, rulesGroup: group }));
 /** Starts or ends editing the room: the draft itself lives in the editor. */
-export const setEditingRoom = (editing: boolean): void => store.setState((s) => (s.editingRoom === editing ? s : { ...s, editingRoom: editing, view: editing ? 'room' : s.view, consoleOpen: false }));
-export const showMissions = (): void => store.setState((s) => ({ ...s, view: 'missions', consoleOpen: false, missionDraft: null }));
+export const setEditingRoom = (editing: boolean): void => store.setState((s) => (s.editingRoom === editing ? s : { ...s, editingRoom: editing, form: editing ? null : s.form, view: editing ? 'room' : s.view, consoleOpen: false }));
+export const showMissions = (): void => store.setState((s) => ({ ...s, form: null, view: 'missions', consoleOpen: false, missionDraft: null }));
 /** Opens the Missions view on its New mission form; `draft` fills it (the brief box does). */
 export const openNewMission = (draft: { name: string; goal: string } = { name: '', goal: '' }): void =>
-  store.setState((s) => ({ ...s, view: 'missions', consoleOpen: false, selectedMission: null, missionDraft: draft }));
+  store.setState((s) => ({ ...s, form: null, view: 'missions', consoleOpen: false, selectedMission: null, missionDraft: draft }));
 export const selectMission = (id: string | null): void => store.setState((s) => ({ ...s, selectedMission: id, missionDraft: null }));
-export const showBoard = (): void => store.setState((s) => ({ ...s, view: 'board', consoleOpen: false }));
-export const showBlackBox = (): void => store.setState((s) => ({ ...s, view: 'blackbox', consoleOpen: false }));
+export const showBoard = (): void => store.setState((s) => ({ ...s, form: null, view: 'board', consoleOpen: false }));
+export const showBlackBox = (): void => store.setState((s) => ({ ...s, form: null, view: 'blackbox', consoleOpen: false }));
 /** Hangar and Recorder work on the selected console; opened from it, they follow `selected`. */
-export const showHangar = (): void => store.setState((s) => ({ ...s, view: 'hangar', consoleOpen: false }));
-export const showRecorder = (): void => store.setState((s) => ({ ...s, view: 'recorder', consoleOpen: false }));
-export const openHangar = (name: string): void => store.setState((s) => ({ ...s, selected: name, view: 'hangar', consoleOpen: false }));
-export const openRecorder = (name: string): void => store.setState((s) => ({ ...s, selected: name, view: 'recorder', consoleOpen: false }));
+export const showHangar = (): void => store.setState((s) => ({ ...s, form: null, view: 'hangar', consoleOpen: false }));
+export const showRecorder = (): void => store.setState((s) => ({ ...s, form: null, view: 'recorder', consoleOpen: false }));
+export const openHangar = (name: string): void => store.setState((s) => ({ ...s, selected: name, form: null, view: 'hangar', consoleOpen: false }));
+export const openRecorder = (name: string): void => store.setState((s) => ({ ...s, selected: name, form: null, view: 'recorder', consoleOpen: false }));
 export const selectConsole = (name: string): void => store.setState((s) => (s.selected === name ? s : { ...s, selected: name }));
 /** An open seat passes its position; the spare seat passes none. */
 export const openHire = (position: string | null = null): void => store.setState((s) => ({ ...s, form: { mode: 'hire', position } }));
@@ -421,6 +436,7 @@ function applyState(s: ClientState, snapshot: StateSnapshot, now: number): Clien
     // an older server sends no room
     room: snapshot.room ?? NO_ROOM,
     tabName: snapshot.tabName ?? { name: null, fallback: null },
+    pageMode: snapshot.pageMode?.mode ?? 'full',
     downlink: snapshot.downlink ?? NO_DOWNLINK,
     // an older server sends no livery: the page then shows the default look
     livery: snapshot.livery ?? defaultView(),
@@ -521,6 +537,8 @@ export function applyServerFrame(s: ClientState, frame: ServerFrame, now: number
       return { ...s, room: frame.room };
     case 'tabname':
       return { ...s, tabName: frame.tabName };
+    case 'page-mode':
+      return { ...s, pageMode: frame.pageMode.mode };
     case 'info':
       return { ...s, info: frame.info };
     case 'links':

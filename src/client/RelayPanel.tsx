@@ -122,6 +122,7 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
         <label htmlFor={`${id}-token`}>Bot token</label>
         <Input
           id={`${id}-token`}
+          aria-label={`Bot token of ${label}`}
           type="password"
           value={token}
           placeholder={saved === null ? '' : 'Saved. Leave empty to keep it.'}
@@ -277,8 +278,8 @@ function Card({ info, ...shared }: Shared & { info: ServiceInfo }): ReactElement
         />
       )}
       {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(() => setShown(null))} onNotice={onNotice} />}
-      <Button type="button" ref={add} className="rl-make" aria-label={`Make a ${info.label} uplink`} onClick={() => setMaking(true)}>
-        Make uplink
+      <Button type="button" ref={add} className="rl-make" aria-label={`Make a ${info.label} webhook`} onClick={() => setMaking(true)}>
+        Make webhook
       </Button>
     </article>
   );
@@ -306,11 +307,11 @@ export function RelayPanel(): ReactElement {
     <section className="rl" aria-labelledby={titleId}>
       <header className="loop-head">
         <h2 id={titleId} className="disp loop-title up-title">
-          RELAY
+          CHAT INTEGRATIONS
         </h2>
       </header>
       <p className="hint">
-        Slack, GitHub, Linear and Telegram. They reach gonogo from the internet, so the address of an uplink needs a public HTTPS name that is on the allow-list; see Reverse proxy in the reference.
+        Slack, GitHub, Linear and Telegram. They reach gonogo from the internet, so the address of a webhook needs a public HTTPS name that is on the allow-list; see Reverse proxy in the reference.
       </p>
       {problem !== null && (
         <p className="error" role="alert">

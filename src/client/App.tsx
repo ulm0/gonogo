@@ -20,14 +20,17 @@ import { MissionLog } from './MissionLog.js';
 import { Recorder } from './Recorder.js';
 import { PlotBoard } from './PlotBoard.js';
 import { PatchPanel } from './PatchPanel.js';
+import { BRIEF_SHOW } from './Brief.js';
 import { BriefDialog } from './BriefDialog.js';
+import { HelpDialog } from './HelpDialog.js';
+import { HELP_SHOW } from './help.js';
 import { FlightRules } from './Rules.js';
-import { isBriefKey, isPanelKey, VIEW_FEATURE } from './shell.js';
+import { isBriefKey, isPanelKey, VIEW_FEATURE, VIEW_NAMES } from './shell.js';
 import { PhoneConsoleScreen, useAgentList, usePhone, useSeats } from './RoomView.js';
 import { createAnnouncer } from './room.js';
 import { useFeature, useStore } from './store.js';
 import { agentCounts, stripHidden, UPDATE_TRUST_TEXT, updateDialogText, verifyPanel } from './selfupdate.js';
-import { goesToLogin, LOGIN_PATH, LOGIN_TRIED_KEY, MAIN_PATH } from './base.js';
+import { BASE, goesToLogin, LOGIN_TRIED_KEY, loginAddress, MAIN_PATH } from './base.js';
 import { copyText } from './uplink.js';
 import { SERVER_GONE_TEXT } from './wording.js';
 import { EngineStrip } from './EngineUpdates.js';
@@ -53,14 +56,14 @@ function Unauthorized(): ReactElement {
       // no session storage: the key below is the way
       return;
     }
-    location.replace(LOGIN_PATH);
+    location.replace(loginAddress(BASE, location.hash));
   }, [oldLink]);
   return (
     <main className="system">
       <section className="system-slab module" aria-label="Not signed in">
         <p className="label system-label">
           <span className="led" aria-hidden="true" />
-          LOGIN
+          Login
         </p>
         <h1 className="disp system-word" data-ghost="true">
           SIGNED OUT
@@ -70,7 +73,7 @@ function Unauthorized(): ReactElement {
           {oldLink ? 'A login exists now: sign in with your name and password. The address with # in it opens gonogo only until the login is set up.' : 'Log in with your account. Before an account is set up, open the address gonogo printed when it started: the part after # is the key.'}
         </p>
         <p className="system-actions">
-          <Button asChild><a data-kind="primary" href={LOGIN_PATH}>
+          <Button asChild><a data-kind="primary" href={loginAddress(BASE, location.hash)}>
             {oldLink ? 'SIGN IN' : 'LOG IN'}
           </a></Button>
         </p>
@@ -83,7 +86,7 @@ function Standby(): ReactElement {
   return (
     <main className="system">
       <section className="system-slab module" aria-label="Loading">
-        <p className="label system-label">LOADING</p>
+        <p className="label system-label">Loading</p>
         <h1 className="disp system-word" data-ghost="true">
           STANDBY
         </h1>
@@ -95,7 +98,7 @@ function Standby(): ReactElement {
         <p className="system-lead" role="status">
           Bringing up the room.
         </p>
-        <p className="system-text muted">No consoles are drawn until the server says who is staffed.</p>
+        <p className="system-text muted">No agents are drawn until the server says who is hired.</p>
       </section>
     </main>
   );
@@ -110,7 +113,7 @@ function ServerGone(): ReactElement {
       <section className="system-slab module flood" data-tone="amber" aria-label="Server gone">
         <p className="label system-label">
           <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
-          LOSS OF SIGNAL
+          Loss of signal
         </p>
         <h1 className="disp system-word">LOS</h1>
         <p className="system-lead" role="status">
@@ -135,7 +138,7 @@ function ClientError({ error }: { error: { message: string; details: string } })
       <section className="system-slab module flood" data-tone="nogo" aria-label="Client error">
         <p className="label system-label">
           <span className="led" data-on="true" aria-hidden="true" />
-          CLIENT ERROR
+          Client error
         </p>
         <h1 className="disp system-word">NO-GO</h1>
         <p className="system-lead" role="alert">{`CLIENT ERROR: ${error.message}`}</p>
@@ -421,20 +424,25 @@ function Screen({ phone }: { phone: boolean }): ReactElement {
   if (view === 'blackbox') return <BlackBox />;
   if (view === 'rules') return <FlightRules />;
   if (view === 'missions') return <Missions />;
-  if (phone) return <RoomScreen phone />;
-  return <RoomDesktop />;
+  return (
+    <>
+      {/* every other view shows its name as its title; the room shows none */}
+      <h1 className="sr-only">{VIEW_NAMES.room}</h1>
+      {phone ? <RoomScreen phone /> : <RoomDesktop />}
+    </>
+  );
 }
 
-/** The room's Brief box (YourConsole), when it is on the page and can be typed in. */
-const roomBrief = (): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>('.your-console .brief-input:not(:disabled)');
+/** The room's Brief box (YourConsole), when it is on the page and can be typed in; `flight`: and only while it writes to FLIGHT. */
+const roomBrief = (flight = false): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>(`.your-console ${flight ? '[data-flight] ' : ''}.brief-input:not(:disabled)`);
 
 function Office(): ReactElement {
   const phone = usePhone();
   const form = useStore((s) => s.form);
   const consoleOpen = useStore((s) => s.consoleOpen);
   const view = useStore((s) => s.view);
-  // one dialog at a time: a key pressed while any dialog is open (these two, step-up, Select text) does nothing (the Patch Panel has a Brief FLIGHT line)
-  const [modal, setModal] = useState<'panel' | 'brief' | null>(null);
+  // one dialog at a time: a key pressed while any dialog is open (these three, step-up, Select text) does nothing (the Patch Panel has a Brief FLIGHT line)
+  const [modal, setModal] = useState<'panel' | 'brief' | 'help' | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const want = isPanelKey(e) ? 'panel' : isBriefKey(e) ? 'brief' : null;
@@ -444,19 +452,34 @@ function Office(): ReactElement {
       e.preventDefault();
       // every house Dialog marks its content so; a Popover is role=dialog too, so that role is not asked
       if (document.querySelector('[data-slot="dialog-content"]') !== null) return;
-      // in the room the Brief box is on the page: the key goes to it instead of opening the same box in a dialog
-      const box = want === 'brief' ? roomBrief() : null;
-      if (box !== null) box.focus();
+      if (want === 'brief') brief(false);
       else setModal(want);
     };
+    // in the room the Brief box is on the page: the key goes to it instead of opening the same box in a dialog; a box that writes to another agent is not the one asked for
+    const brief = (dialog: boolean): void => {
+      const box = dialog ? null : roomBrief(true);
+      if (box !== null) box.focus();
+      else setModal('brief');
+    };
+    const onBrief = (e: Event): void => brief((e as CustomEvent).detail !== null);
+    const onHelp = (): void => {
+      if (document.querySelector('[data-slot="dialog-content"]') === null) setModal('help');
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(HELP_SHOW, onHelp);
+    window.addEventListener(BRIEF_SHOW, onBrief);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(HELP_SHOW, onHelp);
+      window.removeEventListener(BRIEF_SHOW, onBrief);
+    };
   }, []);
   const close = (): void => setModal(null);
   const patch = (
     <>
       <PatchPanel open={modal === 'panel'} onClose={close} onBrief={() => setModal('brief')} />
       <BriefDialog open={modal === 'brief'} onClose={close} />
+      <HelpDialog open={modal === 'help'} onClose={close} />
     </>
   );
   // A console open on a phone is a full screen with its own header and no bottom bar.
@@ -491,7 +514,7 @@ function Office(): ReactElement {
       <OtherRoomStrip />
       <EngineStrip />
       <Screen phone={phone} />
-      {phone && form === null && <PhoneBar />}
+      {phone && form === null && <PhoneBar onPanel={() => setModal('panel')} />}
       <LiveRegion />
       {patch}
     </>

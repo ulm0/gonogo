@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Telemetry at the top of docs/features/telemetry.md: the TELEMETRY fold of a console panel, newest call first, with start time,
+// Tool calls at the top of docs/features/telemetry.md: the TOOL CALLS fold of an agent's panel, newest call first, with start time,
 // tool, duration (a failure says so), a bar scaled to the longest call and the one-line summary (src/client/TelemetryPanel.tsx).
 import '../landing/landing.css';
 
@@ -16,9 +16,9 @@ const CALLS = [
   <div
     class="module lp-visual"
     role="img"
-    aria-label="The Telemetry fold of a console: five tool calls, newest first, each with its start time, tool, duration and what it ran. One Bash call is still running; one failed after 18.4 seconds."
+    aria-label="The Tool calls fold of an agent: five tool calls, newest first, each with its start time, tool, duration and what it ran. One Bash call is still running; one failed after 18.4 seconds."
   >
-    <span class="label">Telemetry · FIDO</span>
+    <span class="label">Tool calls · FIDO</span>
     <ol class="lcd tm-list">
       <li v-for="c in CALLS" :key="c.time" class="tm-row">
         <span class="tm-dim">{{ c.time }}</span>

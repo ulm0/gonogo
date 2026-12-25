@@ -7,8 +7,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, sym
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
+import net from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX } from '../src/shared/protocol.js';
 import { createPipeAnswers, startGonogo } from '../src/server/cli.js';
 import { acquireSupervisorLock } from '../src/server/home.js';
 import { addRoom, loadRooms, ROOMS_FILE, RoomsError, RESERVED_ROOT_NAMES } from '../src/server/rooms.js';
@@ -344,7 +346,7 @@ describe('PR 2: update under the supervisor', () => {
     const body = JSON.parse(match?.[1] ?? '{}') as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(['busy', 'room']);
     expect(body.room).toBe('team');
-    expect(body.busy).toMatch(/poll or Static fire is open in room "Team B"/);
+    expect(body.busy).toMatch(/poll or stress test is open in room "Team B"/);
   }, 40_000);
 
   it('nothing is busy: the answer says null; the asker\'s own poll is not counted', async () => {
@@ -459,6 +461,8 @@ describe('PR 2: the room side of the question, and Update from main only', () =>
     const seen = await rolloutOf(team);
     expect(seen.canUpdate).toBe(false);
     expect(seen.installNote).toMatch(/update from the main room/);
+    // a room made beside main is made by someone who knows the page: only a new main room starts in Simple
+    expect(existsSync(join(home, 'page-mode.json'))).toBe(false);
     await team.stop();
     const main = await start('main');
     expect((await rolloutOf(main)).installNote ?? '').not.toMatch(/main room/);
@@ -467,9 +471,10 @@ describe('PR 2: the room side of the question, and Update from main only', () =>
 
   it('the update asks the supervisor whether another room is busy, and names it; the question is put once per click', async () => {
     const asked: number[] = [];
-    const running = await start('main', { askBusy: async () => (asked.push(1), { busy: 'a T-minus poll or Static fire is open in room "Team B": wait for its answer, then update', room: 'team' }) });
+    const running = await start('main', { askBusy: async () => (asked.push(1), { busy: 'a poll or stress test is open in room "Team B": wait for its answer, then update', room: 'team' }) });
     // not the docker socket here: the room still builds its update from the install kind (docker without a socket: the hook or the commands)
     expect(asked).toEqual([]);
+    expect(JSON.parse(readFileSync(join(home, 'page-mode.json'), 'utf8'))).toMatchObject({ mode: 'simple' });
     await running.stop();
   }, 60_000);
 });
@@ -545,5 +550,40 @@ describe('PR 2: an update that asks first', () => {
     release('room "x" is busy');
     await expect(first).rejects.toThrow(/room "x" is busy/);
     expect(seen).toEqual([]);
+  });
+});
+
+describe('stopping while pages are open', () => {
+  const opened = async (url: string): Promise<{ ws: WebSocket; closed: Promise<void> }> => {
+    const ws = new WebSocket(url, [WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX + (sup?.directorToken ?? '')]);
+    const closed = new Promise<void>((resolve) => ws.once('close', () => resolve()));
+    ws.on('error', () => undefined);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('unexpected-response', (_req, res) => reject(new Error(`status ${res.statusCode}`)));
+    });
+    return { ws, closed };
+  };
+
+  it('one stop is enough: the socket of a page, of the TUI and of a caller that was refused and never hangs up are ended at once, then the rooms stop', async () => {
+    // a room that takes two seconds to stop: the page must not wait for it to learn that the link is down
+    const s = await supervise({ FAKE_ROOM_STOP_MS: '2000' });
+    await s.whenReady(15_000);
+    const page = await opened(`ws://127.0.0.1:${s.port}/ws`);
+    const tui = await opened(`ws+unix://${s.socketPath}:/ws`);
+    const stuck = net.connect({ port: s.port, host: '127.0.0.1', allowHalfOpen: true });
+    stuck.on('error', () => undefined);
+    stuck.write(`GET /r/nobody/ws HTTP/1.1\r\nHost: 127.0.0.1:${s.port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`);
+    await new Promise((resolve) => stuck.once('data', resolve));
+
+    const began = Date.now();
+    const stopped = s.stop();
+    await Promise.all([page.closed, tui.closed]);
+    expect(Date.now() - began).toBeLessThan(1000);
+    await stopped;
+    sup = null;
+    expect(Date.now() - began).toBeLessThan(8000);
+    expect(existsSync(join(home, 'run', 'supervisor.lock'))).toBe(false);
+    stuck.destroy();
   });
 });

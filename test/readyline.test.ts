@@ -1,6 +1,7 @@
 // The `gonogo ready:` line tells the address people are given, and in a container what to do about it.
 import { describe, expect, it } from 'vitest';
-import { containerHint, readyUrl } from '../src/server/cli.js';
+import { containerHint, firstLines, readyUrl } from '../src/server/cli.js';
+import { redact } from '../src/server/dockerupdate.js';
 
 describe('readyUrl', () => {
   it('is the address gonogo listens on, or the public one when it was named, with the token fragment kept', () => {
@@ -10,6 +11,39 @@ describe('readyUrl', () => {
     expect(readyUrl('http://127.0.0.1:7777/', 'http://192.168.1.5:7777')).toBe('http://192.168.1.5:7777/');
     // the setup line takes the part before the fragment
     expect(readyUrl('http://127.0.0.1:7777/', 'https://g.example.com').split('#')[0]?.replace(/\/$/, '')).toBe('https://g.example.com');
+  });
+});
+
+describe('the lines of a start', () => {
+  const url = `http://127.0.0.1:7777/#token=${'a'.repeat(64)}`;
+  const setup = 'b'.repeat(64);
+
+  it('the first start: one link to open, with the setup token after the #, and a ready line with no key in it', () => {
+    const lines = firstLines(url, null, setup).split('\n');
+    expect(lines).toEqual([
+      'gonogo ready: http://127.0.0.1:7777/',
+      `gonogo setup: open this link first, it makes your login (it works once, for one hour): http://127.0.0.1:7777/setup#token=${setup}`,
+      '',
+    ]);
+    // the one shape scripts read (scripts/check-pack.mjs): an address and nothing after it
+    expect(/^gonogo ready: (\S+)$/m.exec(lines.join('\n'))?.[1]).toBe('http://127.0.0.1:7777/');
+    expect(new URL((lines[1] as string).split(' ').at(-1) as string).pathname + new URL((lines[1] as string).split(' ').at(-1) as string).search).toBe('/setup');
+  });
+
+  it('a later start: no setup token was made, so the address is the one that opens the room, as before', () => {
+    expect(firstLines(url, null, null)).toBe(`gonogo ready: ${url}\n`);
+    expect(firstLines('http://127.0.0.1:7777/', 'https://g.example.com', null)).toBe('gonogo ready: https://g.example.com/\n');
+  });
+
+  it('a public address never gets the setup token: setup is refused there, so the link is the address of this machine', () => {
+    const lines = firstLines(url, 'https://gonogo.example.com', setup);
+    expect(lines).toContain('gonogo ready: https://gonogo.example.com/\n');
+    expect(lines).toContain(`: http://127.0.0.1:7777/setup#token=${setup}\n`);
+    expect(firstLines(url, 'http://nas.local:8080/', setup)).toContain(`: http://nas.local:8080/setup#token=${setup}\n`);
+  });
+
+  it('is hidden by what hides a key in a log', () => {
+    expect(redact(firstLines(url, null, setup))).not.toContain(setup);
   });
 });
 

@@ -173,7 +173,7 @@ function agentsInside(from: string): { problems: string[]; names: { worktree: Se
     if (agent.cleanRoom !== undefined && agent.cleanRoom !== null && agent.cleanRoom !== false) names.cleanRoom.add(name);
     if (typeof agent.dir === 'string' && inside(from, agent.dir)) problems.push(`agent ${name} works in ${text(agent.dir, 200)}, inside the folder that would move (its Claude session history is keyed by that folder)`);
     else if (agent.worktree !== undefined && agent.worktree !== null && agent.worktree !== false) problems.push(`agent ${name} has a worktree in ${join(from, 'worktrees', name)}: its working folder would move and its Claude session history is keyed by it`);
-    else if (agent.cleanRoom !== undefined && agent.cleanRoom !== null && agent.cleanRoom !== false) problems.push(`agent ${name} has a Clean Room in ${join(from, 'cleanroom', name)}: its working folder would move and its Claude session history is keyed by it`);
+    else if (agent.cleanRoom !== undefined && agent.cleanRoom !== null && agent.cleanRoom !== false) problems.push(`agent ${name} has a sandbox in ${join(from, 'cleanroom', name)}: its working folder would move and its Claude session history is keyed by it`);
   }
   return { problems, names };
 }

@@ -103,6 +103,11 @@ export const TABNAME_AUDIT: Table = {
   set: ['config', (args) => (args[0] === null || args[0] === '' || args[0] === undefined ? 'Director cleared the tab name' : 'Director set the tab name')],
 };
 
+/** Room view: which of the two was chosen. */
+export const PAGE_MODE_AUDIT: Table = {
+  set: ['config', (_args, result) => `Director set the Room view to ${isRecord(result) ? (plain(result.mode) ?? '?') : '?'}`],
+};
+
 /** Missions: who made or changed a mission, and what kind of change (the status, never a name, goal or note). */
 export const MISSIONS_AUDIT: Table = {
   create: ['plan', (args, result) => `${actorName(args[0])} created mission ${isRecord(result) ? (plain(result.id) ?? '?') : '?'}`],
@@ -269,4 +274,6 @@ export function tripText(text: string): string {
 }
 
 /** A T-minus result is "<STATUS>: <note>", and the note is made of agent names and fixed words (hub.ts pollNote), never of a vote's reason. */
-export const pollText = (text: string): string => `T-minus poll ${text}`;
+export const pollText = (text: string): string =>
+  // the inbox reads "held by you" and "Stress test"; the record keeps the sentences it always had
+  `T-minus poll ${text.replace(/^Stress test on /, 'Static fire on ').replace(/: (held|aborted) by you(?= · |$)/, ': $1 by the Director')}`;

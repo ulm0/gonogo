@@ -1,8 +1,8 @@
 # Search by meaning
 
-**Off until you turn it on** (Flight Rules -> FEATURES -> Search by meaning, and then the block of the same name: the mode, the model, and the endpoint or the managed Ollama). Design and the security rules: [`docs/semantic-search-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/semantic-search-spec.md).
+**Off until you turn it on** ([Settings](./flight-rules.md) > **System and update** > **Features** > **Search by meaning**, and then **Knowledge** > **Semantic search**: the mode, the model, and the endpoint or the managed Ollama). Design and the security rules: [`docs/semantic-search-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/semantic-search-spec.md).
 
-The [Mission Log](./mission-log.md) search matches words (with light stemming: `builds` finds `build`). With this on it also searches by what an entry means: "compiling the code" finds the entry titled "Build steps". The two rankings are fused by reciprocal rank (no score tuning), and a result list says which search it was: **"Word search."** or **"Meaning + word search."**. If meaning has no answer (off, no endpoint, nothing indexed yet, over the budget, or too slow) the search is the word search, byte for byte, with no error.
+The [Shared notes](./mission-log.md) search matches words (with light stemming: `builds` finds `build`). With this on it also searches by what an entry means: "compiling the code" finds the entry titled "Build steps". The two rankings are fused by reciprocal rank (no score tuning), and a result list says which search it was: **"Word search."** or **"Meaning + word search."**. If meaning has no answer (off, no endpoint, nothing indexed yet, over the budget, or too slow) the search is the word search, byte for byte, with no error.
 
 ## What you need
 
@@ -22,7 +22,7 @@ What gonogo does, and nothing else:
 - **Indexing on a CPU is slow** (the block says so): about half a second to three quarters of a second for a piece of an entry of about 800 characters, on 8 cores (measured: 50 pieces in 25 to 36 seconds; more threads did not help). The 4 pieces a second of the loop never bind, so indexing 2,000 pieces takes about 20 minutes in the background, and search by words works meanwhile. A GPU is not used.
 - **Memory**: about 40 MB idle and about 350 MB with `nomic-embed-text` loaded (it is unloaded after the keep-alive).
 
-**Clean Rooms.** Where the Clean Rooms of this gonogo join its network (`GONOGO_CLEANROOM_NETWORK=container:self`, which is what `compose.yaml` sets), an agent in a Clean Room shares `127.0.0.1` with gonogo and can reach the Ollama that gonogo runs. Ollama has no login: such an agent could pull or delete models, chat with it and fill the disk, and a flaw in Ollama (it has had path-traversal ones) would be a way out of the Clean Room, since the server runs as gonogo's own user in the container that has the Docker client. **So on those setups managed mode is not the default** (a new setup starts on Remote) and **saving it needs your word**: the block shows the warning and a box ("I understand, and I want the managed Ollama anyway"), the API needs `acknowledge: true`, and a managed setup that was never acknowledged does not start. Remote (an Ollama outside the container, or the official `ollama/ollama` container) has no such problem, and neither has a gonogo outside Docker or with Clean Rooms on their own network. Ollama 0.40 cannot listen on a unix socket (`OLLAMA_HOST=unix://...` is ignored), so there is no socket to keep it out of their reach.
+**Sandboxes.** Where the sandboxes of this gonogo join its network (`GONOGO_CLEANROOM_NETWORK=container:self`, which is what `compose.yaml` sets), an agent in a sandbox shares `127.0.0.1` with gonogo and can reach the Ollama that gonogo runs. Ollama has no login: such an agent could pull or delete models, chat with it and fill the disk, and a flaw in Ollama (it has had path-traversal ones) would be a way out of the sandbox, since the server runs as gonogo's own user in the container that has the Docker client. **So on those setups managed mode is not the default** (a new setup starts on Remote) and **saving it needs your word**: the block shows the warning and a box ("I understand, and I want the managed Ollama anyway"), the API needs `acknowledge: true`, and a managed setup that was never acknowledged does not start. Remote (an Ollama outside the container, or the official `ollama/ollama` container) has no such problem, and neither has a gonogo outside Docker or with sandboxes on their own network. Ollama 0.40 cannot listen on a unix socket (`OLLAMA_HOST=unix://...` is ignored), so there is no socket to keep it out of their reach.
 
 Gonogo runs the pinned version only: the copy in the image (`/opt/ollama`) and the downloaded one must say `ollama version is 0.40.18` or they are not used (a different Ollama someone put in `/opt/ollama` is ignored, and the pinned one is downloaded). `GONOGO_OLLAMA_BIN` is trusted as it is, because you named it. The log below the block is shown as plain text.
 
@@ -32,7 +32,7 @@ Models to try (any name from Ollama's library works): `nomic-embed-text` (274 MB
 
 ## Where your notes go
 
-The text of every Mission Log entry (the title in front of each piece of about 800 characters) is sent to the endpoint you name, and nothing else is: not messages, not `memory.md`, not repository files. Only you can set it, **behind your password again**, never an agent or an API key below `full`.
+The text of every entry of the Shared notes (the title in front of each piece of about 800 characters) is sent to the endpoint you name, and nothing else is: not messages, not `memory.md`, not repository files. Only you can set it, **behind your password again**, never an agent or an API key below `full`.
 
 - **Managed mode** is on this machine by construction (the port is gonogo's own, on 127.0.0.1); the rules below are for **Remote**.
 - **A host and a port only.** No user name, password, path, query or fragment; the path is always `/api/embed`.
@@ -49,7 +49,7 @@ It is filled in the background: an entry you write or change is queued, at most 
 
 ## Budget
 
-At most **20,000 chunks a day** for the room, and **one writer (or one asker) at most half of it**. An edit is embedded again and counts again, a search counts one (so a loop of `log_write` or `log_search` by one agent cannot spend the day, or your endpoint). Searches closer than a quarter of a second are word searches. **The page** asks for words alone while you type (`GET /api/log?q=...&meaning=0`) and embeds the query only once it has settled: 600 ms without a key, or Enter. Past the cap nothing is embedded until tomorrow, you get one note in the Downlink with counts only, and word search goes on.
+At most **20,000 chunks a day** for the room, and **one writer (or one asker) at most half of it**. An edit is embedded again and counts again, a search counts one (so a loop of `log_write` or `log_search` by one agent cannot spend the day, or your endpoint). Searches closer than a quarter of a second are word searches. **The page** asks for words alone while you type (`GET /api/log?q=...&meaning=0`) and embeds the query only once it has settled: 600 ms without a key, or Enter. Past the cap nothing is embedded until tomorrow, you get one note in the Inbox with counts only, and word search goes on.
 
 ## For agents
 
@@ -57,7 +57,7 @@ With the feature on, `log_search` answers `{ note, mode, count, results }` (with
 
 ## API
 
-- `GET /api/semantic` -> `{ enabled, configured, mode, apiKeySet, acknowledged, managed, endpoint, model, confirmed, state, reason, indexed, total, dimension, used, cap }` (`state`: off, idle, indexing, error, cap; `reason` is fixed words; `apiKeySet` says a key is saved, its value never comes back; `managed` is `null` where there is no managed Ollama, else `{ state, reason, version, port, progress, rssMb, restarts, settings }` with `state` off, unsupported, downloading, starting, pulling, ready or error, and `shared` true where the Clean Rooms share gonogo's network).
+- `GET /api/semantic` -> `{ enabled, configured, mode, apiKeySet, acknowledged, managed, endpoint, model, confirmed, state, reason, indexed, total, dimension, used, cap }` (`state`: off, idle, indexing, error, cap; `reason` is fixed words; `apiKeySet` says a key is saved, its value never comes back; `managed` is `null` where there is no managed Ollama, else `{ state, reason, version, port, progress, rssMb, restarts, settings }` with `state` off, unsupported, downloading, starting, pulling, ready or error, and `shared` true where the sandboxes share gonogo's network).
 - `PUT /api/semantic` `{ mode?, acknowledge?, endpoint?, model?, confirm?, apiKey?, keepAlive?, idleMinutes?, threads?, memoryMb? }` (step-up, scope `full`): `mode` is `managed` or `remote` (`managed` where `managed.shared` needs `acknowledge: true` once, else 400 with `field: "acknowledge"`); `endpoint`, `confirm` and `apiKey` are for `remote` (`apiKey: null` removes the key), the last four for `managed`. 400 with `field` for what is refused. An **API key** (any scope) cannot choose `mode: "managed"` or send `acknowledge: true` (403: keys carry no step-up, and these are security decisions); it can still read, change a remote setup and the managed settings.
 - `POST /api/semantic/managed` `{ action: "start" | "stop" }` (step-up for start; stop is always allowed): answers the status at once; the download and the pull are in `managed.progress`.
 - `GET /api/semantic/managed/logs` -> `{ lines }`, the last 200 lines the managed Ollama wrote.
@@ -66,4 +66,4 @@ With the feature on, `log_search` answers `{ note, mode, count, results }` (with
 
 ## Not in this phase
 
-`memory.md` (never to an endpoint that is not this machine), an in-process model, an OpenAI-style endpoint and API keys, and pausing while Max Q holds work back.
+`memory.md` (never to an endpoint that is not this machine), an in-process model, an OpenAI-style endpoint and API keys, and pausing while the limit "Agents at once" holds work back.

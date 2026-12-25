@@ -9,7 +9,8 @@ import { DOCS_URL, STATE_LABELS, tabTitle } from '../shared/protocol.js';
 import type { AgentView, DownlinkItem } from '../shared/protocol.js';
 import { lengths } from './tui-keys.js';
 import type { Ui } from './tui-keys.js';
-import { clean, inboxOf, isOnHold, isUnread, itemLine, needsOf } from './tui-state.js';
+import { plainPrefix } from '../shared/wire-words.js';
+import { clean, inboxOf, isOnHold, isUnread, itemLine, kindWord, needsOf } from './tui-state.js';
 import type { TuiState } from './tui-state.js';
 
 export interface Size {
@@ -85,12 +86,12 @@ function windowOf(count: number, cursor: number, height: number): { from: number
 function roomPane(state: TuiState, ui: Ui, width: number, height: number, active: boolean, color: boolean): string[] {
   const out: string[] = [fit(width, [['ROOM', 'bold']], color)];
   if (!state.loaded) return pad(out.concat(fit(width, [[state.link === 'unauthorized' ? 'The server refused the token.' : 'Waiting for the server…', 'dim']], color)), width, height, color);
-  if (state.agents.length === 0) return pad(out.concat(fit(width, [['No consoles yet. Staff one from the page.', 'dim']], color)), width, height, color);
+  if (state.agents.length === 0) return pad(out.concat(fit(width, [['No agents yet. Hire one from the page.', 'dim']], color)), width, height, color);
   const { from, to } = windowOf(state.agents.length, ui.room, height - 1);
   for (let i = from; i < to; i += 1) {
     const a = state.agents[i] as AgentView;
     const here = active && i === ui.room;
-    const extra = a.state === 'needs_you' && !isOnHold(a) ? clean(a.needsReason ?? '', 120) : a.held !== null ? clean(a.held.text, 120) : a.queued > 0 ? `${a.queued} waiting` : '';
+    const extra = a.state === 'needs_you' && !isOnHold(a) ? clean(plainPrefix(a.needsReason ?? ''), 120) : a.held !== null ? clean(a.held.text, 120) : a.queued > 0 ? `${a.queued} waiting` : '';
     const segs: Seg[] = [
       [here ? '> ' : '  ', here ? 'bold' : undefined],
       [`${GLYPH[a.state]} `, STATE_STYLE[a.state]],
@@ -108,12 +109,12 @@ function roomPane(state: TuiState, ui: Ui, width: number, height: number, active
 function inboxPane(state: TuiState, ui: Ui, width: number, height: number, active: boolean, color: boolean): string[] {
   const items = inboxOf(state);
   const out: string[] = [fit(width, [['INBOX', 'bold'], [`  ${state.downlink.unread} unread`, 'dim']], color)];
-  if (items.length === 0) return pad(out.concat(fit(width, [['Nothing in the Downlink.', 'dim']], color)), width, height, color);
+  if (items.length === 0) return pad(out.concat(fit(width, [['Nothing in the inbox.', 'dim']], color)), width, height, color);
   if (active && ui.detail) {
     const item = items[Math.min(ui.inbox, items.length - 1)] as DownlinkItem;
-    const head = item.type === 'message' ? `From ${clean(item.from, 40)}: ${clean(item.subject, 120)}` : `Event ${item.kind}`;
+    const head = item.type === 'message' ? `From ${clean(item.from, 40)}: ${clean(plainPrefix(item.subject), 120)}` : `Event: ${kindWord(item.kind)}`;
     out.push(fit(width, [[head, 'bold']], color));
-    const text = item.type === 'message' ? item.body + (item.truncated ? '\n[cut: the rest is in the log]' : '') : item.text;
+    const text = item.type === 'message' ? item.body + (item.truncated ? '\n[cut: the rest is in the log]' : '') : plainPrefix(item.text);
     for (const l of wrap(text, Math.max(10, width))) out.push(fit(width, [[l]], color));
     return pad(out, width, height, color);
   }
@@ -150,9 +151,9 @@ function needsPane(state: TuiState, ui: Ui, width: number, height: number, activ
 function pollPane(state: TuiState, width: number, height: number, color: boolean): string[] {
   const out: string[] = [fit(width, [['POLL', 'bold']], color)];
   const poll = state.poll;
-  if (poll === null) return pad(out.concat(fit(width, [['No poll is open. Press t to call a T-minus poll.', 'dim']], color)), width, height, color);
+  if (poll === null) return pad(out.concat(fit(width, [['No poll is open. Press t to start a go/no-go poll.', 'dim']], color)), width, height, color);
   const style: Style = poll.status === 'go' ? 'go' : poll.status === 'hold' ? 'warn' : poll.status === 'aborted' ? 'bad' : 'info';
-  out.push(fit(width, [[`${poll.subject === undefined ? 'T-minus' : `Static fire: ${clean(poll.subject, 60)}`}: `, undefined], [poll.status.toUpperCase(), style]], color));
+  out.push(fit(width, [[`${poll.subject === undefined ? 'Poll' : `Stress test: ${clean(poll.subject, 60)}`}: `, undefined], [poll.status.toUpperCase(), style]], color));
   out.push(fit(width, [[clean(poll.note, 200), 'dim']], color));
   for (const e of poll.entries.slice(0, Math.max(0, height - 4))) {
     out.push(fit(width, [['  ', undefined], [clean(e.agent, 16).padEnd(14), undefined], [(e.vote ?? 'waiting').padEnd(9), e.vote === 'go' ? 'go' : e.vote === 'no-go' ? 'bad' : 'dim'], [clean(e.reason, 200), 'dim']], color));
@@ -177,7 +178,7 @@ const HELP: readonly string[] = [
   '  ROOM    Enter attach to the console   n message   h hold   r resume',
   '  INBOX   Enter read the message   r reply   a archive',
   '  NEEDS   g GO   x NO-GO   (a permission dialog, or a hire request)',
-  '  POLL    t call a T-minus poll',
+  '  POLL    t start a go/no-go poll',
   '  ?       this help      q, Ctrl-C   leave',
   'In a console: everything you type goes to it. Ctrl-] then q leaves it, Ctrl-] then ? lists the keys, Ctrl-] twice sends Ctrl-].',
   'A console has one size: attaching resizes it to this terminal, and the page follows.',

@@ -9,11 +9,12 @@ import { Input } from '@/ui/input.js';
 import { Checkbox, Switch } from '@/ui/checkbox.js';
 import { Button } from '@/ui/button.js';
 
-const TEXT: Record<StartupPolicy, string> = { boss: 'The boss only', running: 'Every console that was running', off: 'Nobody' };
+/** Who starts again after a restart, in words: the choices of the block, and the line of its row. */
+export const STARTUP_TEXT: Record<StartupPolicy, string> = { boss: 'FLIGHT only', running: 'Every agent that was running', off: 'Nobody' };
 const HINT: Record<StartupPolicy, string> = {
-  boss: 'After a restart only the boss starts; you start the others (the default, as before).',
-  running: 'After a restart the consoles that were running start again, the boss first and then three at a time. A console you stopped, held, or that tripped the Redline stays stopped. A console can opt out in its Edit form.',
-  off: 'After a restart nothing starts, the boss included.',
+  boss: 'After a restart only FLIGHT starts; you start the others (the default, as before).',
+  running: 'After a restart the agents that were running start again, FLIGHT first and then three at a time. An agent you stopped, held, or that tripped Auto-stop stays stopped. An agent can opt out in its Edit form.',
+  off: 'After a restart nothing starts, FLIGHT included.',
 };
 
 /** ALL STOP and ALL RESUME: the Hold of every console at once. */
@@ -29,9 +30,9 @@ export function AllStopBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        ALL STOP
+        All stop
       </h2>
-      <p className="hint">Holds every console that can be held: its turn is interrupted and its mail waits, as with the Hold key. A console at a dialog, without hooks or stopped is left as it is. ALL RESUME lets the held ones go on; a console that tripped the Redline is resumed by its own key.</p>
+      <p className="hint">Holds every agent that can be held: its turn is interrupted and its messages wait, as with the Hold key. An agent at a dialog, without hooks or stopped is left as it is. ALL RESUME lets the held ones go on; an agent that tripped Auto-stop is resumed by its own key.</p>
       <div className="rules-buttons">
         <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(async () => { const r = await api.holdAll(); return `${r.held.length} held${r.skipped.length > 0 ? `; left alone: ${r.skipped.join(', ')}` : ''}.`; })}>
           ALL STOP
@@ -66,7 +67,7 @@ export function SubagentsBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        SUBAGENTS
+        Subagents
       </h2>
       {settings !== null && (
         <>
@@ -81,7 +82,7 @@ export function SubagentsBlock(): ReactElement {
             <Input data-fit aria-label="Most subagents at once" type="number" min={1} max={SUBAGENT_LIMIT_MAX} value={settings.limit} onChange={(event) => change({ limit: Number(event.target.value) })} />
           )}
           <p className="hint">
-            What a Claude Code console may do with the helpers it starts. A limit is Claude Code's own, and it does not apply while a session runs ultracode. None denies the Agent tool. A helper still uses the console's gonogo tools, as the console. Applies at each console's next start.
+            What a Claude Code agent may do with the helpers it starts. A limit is Claude Code's own, and it does not apply while a session runs ultracode. None denies the Agent tool. A helper still uses the agent's gonogo tools, as the agent. Applies at each agent's next start.
           </p>
         </>
       )}
@@ -114,7 +115,7 @@ export function CoauthorBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        CO-AUTHOR LINE AND PR FOOTER
+        Co-author line and PR footer
       </h2>
       {enabled !== null && (
         <label className="staff-check">
@@ -143,7 +144,7 @@ export function CoauthorBlock(): ReactElement {
         </label>
       )}
       <p className="hint">
-        A commit an agent makes ends with Co-Authored-By: its name (gonogo) and an address that is never a real account. It is added by a git hook gonogo sets for the agent alone: your repository and your git config are not written. Commits you make through Recorder get none. A console can opt out in its form. The switch and the opt-out apply at each console&apos;s next restart: one that is running keeps what it started with. The PR footer is Claude Code&apos;s own pull-request attribution, set to a link to gonogo in place of its default; it applies to Claude Code consoles at their next restart, and commits keep the attribution they have.
+        A commit an agent makes ends with Co-Authored-By: its name (gonogo) and an address that is never a real account. It is added by a git hook gonogo sets for the agent alone: your repository and your git config are not written. Commits you make through Git get none. An agent can opt out in its form. The switch and the opt-out apply at each agent&apos;s next restart: one that is running keeps what it started with. The PR footer is Claude Code&apos;s own pull-request attribution, set to a link to gonogo in place of its default; it applies to Claude Code agents at their next restart, and commits keep the attribution they have.
       </p>
       {problem !== null && (
         <p className="error" role="alert">
@@ -175,25 +176,25 @@ export function StartupBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        START AGAIN AFTER A RESTART
+        Start again after a restart
       </h2>
       {settings !== null && (
         <>
           <NativeSelect data-fit aria-label="Start again after a restart" value={settings.policy} onChange={(event) => change({ policy: event.target.value as StartupPolicy })}>
             {STARTUP_POLICIES.map((policy) => (
               <option key={policy} value={policy}>
-                {TEXT[policy]}
+                {STARTUP_TEXT[policy]}
               </option>
             ))}
           </NativeSelect>
           <p className="hint">{HINT[settings.policy]}</p>
           <label className="staff-check">
             <Checkbox checked={settings.bossMayStart} onChange={(event) => change({ bossMayStart: event.target.checked })} />
-            FLIGHT may start agents (the start_agent tool, for a console that is stopped; never one on hold)
+            FLIGHT may start agents (the start_agent tool, for an agent that is stopped; never one on hold)
           </label>
           <label className="staff-check">
             <Checkbox checked={settings.carryOn} onChange={(event) => change({ carryOn: event.target.checked })} />
-            Tell a console that was in the middle of a turn to carry on
+            Tell an agent that was in the middle of a turn to carry on
           </label>
         </>
       )}

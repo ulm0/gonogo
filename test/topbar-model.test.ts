@@ -7,6 +7,11 @@ describe('versionLabel', () => {
     expect(versionLabel('0.11.1', null)).toEqual({ text: '0.11.1 ✓', name: '0.11.1 ✓: gonogo 0.11.1, up to date' });
   });
 
+  it('claims nothing while nobody has looked: no tick, and the name says it', () => {
+    expect(versionLabel('0.11.1', null, false, false)).toEqual({ text: '0.11.1', name: '0.11.1: gonogo 0.11.1, not checked' });
+    expect(versionLabel('0.11.1', '0.12.0', false, false).text).toBe('0.11.1 → 0.12.0');
+  });
+
   it('keeps the words the key shows at the start of its name', () => {
     for (const newer of [null, '0.12.0']) {
       const { text, name } = versionLabel('0.11.1', newer);

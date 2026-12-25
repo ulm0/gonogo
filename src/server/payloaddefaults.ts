@@ -45,7 +45,7 @@ export function createPayloadDefaults(options: { dir: string; log?: Logger }): P
     } catch (error) {
       payload = was;
       await rm(temp, { force: true }).catch(() => undefined);
-      throw new Error(`could not save the payload defaults: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`could not save the default tools and skills: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 

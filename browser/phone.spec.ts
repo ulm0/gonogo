@@ -69,8 +69,33 @@ async function phone(browser: Browser, width: number, height: number): Promise<P
     // with one room the list is not shown: "/" goes straight into main. Wait for the room, or a goto now is cut off by that move
     await page.waitForURL((url) => url.pathname === '/r/main/');
   }
+  // a new home opens in the Simple room (simple.spec.ts walks it on a phone too); these tests are about the full one
+  expect((await page.request.put(`${base}/api/page-mode`, { headers: { origin: base }, data: { mode: 'full' } })).ok()).toBe(true);
   return page;
 }
+
+test('the settings on a phone: one list with every group, and no failed request while a feature is off', async ({ browser }) => {
+  const page = await phone(browser, 390, 844);
+  await expect(page.locator('.lamp')).toHaveAttribute('data-link', 'up', { timeout: 30_000 });
+  // Knowledge anchors and Search by meaning are off in a new room: their routes answer 404, so the page must not ask
+  const failed: string[] = [];
+  page.on('response', (r) => void (r.status() >= 400 && failed.push(`${r.status()} ${new URL(r.url()).pathname}`)));
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Settings', exact: true }).tap();
+  const list = page.getByRole('combobox', { name: 'Group of settings', exact: true });
+  await expect(list).toBeVisible();
+  expect(await page.locator('.lay-group-nav').evaluate((nav) => nav.scrollWidth <= nav.clientWidth), 'the groups run off the edge').toBe(true);
+  expect((await list.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  for (const group of ['Knowledge', 'System and update']) {
+    await list.selectOption({ label: group });
+    await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
+    await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
+    // every row has its value: nothing is still asked for
+    await expect(page.locator('.lay-row-now', { hasText: '…' })).toHaveCount(0);
+  }
+  await expect(page.locator('.lay-row-name', { hasText: 'Features' })).toBeVisible();
+  expect(failed).toEqual([]);
+  await page.context().close();
+});
 
 /** The boxes of what the top bar shows, and the pairs of them that cross. */
 async function crossings(page: Page): Promise<{ boxes: number; crossing: string[]; sideways: boolean }> {
@@ -119,8 +144,17 @@ for (const [width, height] of [
     const room = await crossings(page);
     expect(room.crossing, 'keys over each other in the bar of a room').toEqual([]);
     expect(room.sideways, 'the page scrolls sideways').toBe(false);
+    const strip = page.locator('section[aria-label="Status of the room"] > div').first();
+    expect(await strip.evaluate((row) => row.scrollWidth <= row.clientWidth), 'a chip of the status strip is cut at the edge').toBe(true);
     const rooms = page.locator('.topbar a[aria-label="Rooms"]');
     expect((await rooms.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    // in words, not a drawing: the key and the light
+    expect((await rooms.innerText()).trim().toLowerCase()).toBe('rooms');
+    expect((await page.locator('.lamp').innerText()).trim().toLowerCase()).toBe('online');
+    // the keys over the agents say what they do in words
+    for (const [name, words] of [['Hire agent', '+ Hire'], ['Layout of the room', 'Layout']] as const) {
+      expect((await page.getByRole('button', { name, exact: true }).first().innerText()).trim().toLowerCase()).toBe(words.toLowerCase());
+    }
     // the Rooms key goes back to the list, and a tap on the card (its name) opens the room again
     await rooms.tap();
     await page.waitForURL(`${base}/`);
@@ -129,3 +163,48 @@ for (const [width, height] of [
     await page.context().close();
   });
 }
+
+test('390 px: Back leaves an open console for the room, and closes Help and nothing else', async ({ browser }) => {
+  const page = await phone(browser, 390, 844);
+  await page.getByRole('button', { name: 'Open console', exact: true }).tap();
+  await expect(page).toHaveURL(`${base}/r/main/#/console/flight`);
+  await expect(page.locator('.topbar')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(`${base}/r/main/`);
+  await expect(page.locator('.topbar')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /^messages/i }).tap();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'More', exact: true }).tap();
+  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Help', exact: true }).tap();
+  const help = page.getByRole('dialog', { name: 'Help' });
+  await expect(help.getByText('What you ask for, in the box at the top of the room. It goes to FLIGHT.')).toBeVisible();
+  expect(await help.evaluate((el) => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth), 'Help fits the phone').toBe(true);
+  await page.evaluate(() => history.back());
+  await expect(help).toHaveCount(0);
+  await expect(page).toHaveURL(`${base}/r/main/#/comms/inbox`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Messages']);
+  await page.context().close();
+});
+
+test('390 px: a finger beside a check box of the hire form still ticks it (44 px), and No position is the first tile', async ({ browser }) => {
+  const page = await phone(browser, 390, 844);
+  await page.getByRole('button', { name: 'Hire agent', exact: true }).first().tap();
+  await expect(page.locator('.staff-pick .tile').first()).toContainText('NO POSITION');
+  await page.locator('summary', { hasText: 'More settings' }).tap();
+  const boxes = page.locator('.staff-check input:visible');
+  expect(await boxes.count()).toBeGreaterThan(0);
+  const missed = await boxes.evaluateAll((inputs) =>
+    inputs.flatMap((input) => {
+      input.scrollIntoView({ block: 'center' });
+      const r = input.getBoundingClientRect();
+      const at = [[0, 0], [0, -20], [0, 20], [20, 0]] as const;
+      return at
+        .filter(([x, y]) => {
+          const hit = document.elementFromPoint(r.x + r.width / 2 + x, r.y + r.height / 2 + y);
+          return hit !== input && ![...((input as HTMLInputElement).labels ?? [])].some((label) => label.contains(hit));
+        })
+        .map(([x, y]) => `${input.id} at ${x},${y}`);
+    }),
+  );
+  expect(missed).toEqual([]);
+  await page.context().close();
+});

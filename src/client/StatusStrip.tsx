@@ -2,23 +2,26 @@
  * The status strip (docs/ui-semantic.md, "The wall"): the five panels of the wall as one row of keys, each showing its main value and opening its panel as a popover. A panel set to
  * "Panel" in Layout is shown as a box under the strip instead, and one set to "Hidden" is not shown. The panels are the wall's own components, so what opens is what the wall has.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
+import * as api from './api.js';
 import { dockChipName, dockChipText } from './dockChip.js';
 import { Pop } from './Pop.js';
 import { DOCKING_ROW, openRules } from './rulesTarget.js';
-import { clockText, currentMission, fuelValue, pollWord } from './wall.js';
+import { leftStopped, needingYou } from './room.js';
+import { useSeats } from './RoomView.js';
+import { activityText, chipHasState, currentMission, fuelValue, leftStoppedText, legendOf, missionText, pollWord } from './wall.js';
 import { GLOSS } from './wording.js';
 import { PANELS, useRoomPrefs } from './roomPrefs.js';
 import type { PanelId } from './roomPrefs.js';
-import { showRules, useFeature, useNow, useStore } from './store.js';
-import { MaxQ, Mission, Propellant, Sequence, TMinus } from './WallView.js';
+import { showRules, useFeature, useNow, useSimple, useStore } from './store.js';
+import { MaxQ, Mission, Propellant, Sequence, TMinus, useRun } from './WallView.js';
 import { Button } from '@/ui/button.js';
 
 const BLOCK: Readonly<Record<PanelId, () => ReactElement>> = { mission: Mission, sequence: Sequence, tminus: TMinus, maxq: MaxQ, propellant: Propellant };
 
-/** What each chip says: one value. */
-function useValues(): Record<PanelId, string> {
+/** What each chip says: one value; and whether it has something to say, which decides if Simple shows it. */
+function useValues(): { values: Record<PanelId, string>; says: (id: PanelId) => boolean } {
   const activity = useStore((s) => s.activity);
   const missions = useStore((s) => s.missions);
   const agents = useStore((s) => s.agents);
@@ -26,16 +29,18 @@ function useValues(): Record<PanelId, string> {
   const poll = useStore((s) => s.poll);
   const governor = useStore((s) => s.governor);
   const fuel = useStore((s) => s.propellant.room);
+  const cost = useStore((s) => s.propellant.cost.room);
   const now = useNow();
   const boss = order.find((name) => Object.hasOwn(agents, name) && agents[name].boss) ?? null;
   const mission = useMemo(() => currentMission(missions, activity, boss), [missions, activity, boss]);
-  return {
-    mission: mission === null ? 'No mission' : `Mission ${clockText(now - mission.at)}`,
-    sequence: `Activity: ${governor.working} working`,
+  const values = {
+    mission: missionText(mission, now),
+    sequence: activityText(needingYou(Object.values(agents)).length, governor.working),
     tminus: `Poll: ${pollWord(poll).word}`,
-    maxq: `Max Q: ${governor.limit === null ? 'off' : `${governor.working}/${governor.limit}`}`,
-    propellant: `Propellant: ${fuelValue(fuel)}`,
+    maxq: `Agents at once: ${governor.limit === null ? 'no limit' : `${governor.working} of ${governor.limit}`}`,
+    propellant: `Budget: ${fuelValue(fuel, cost)}`,
   };
+  return { values, says: (id) => chipHasState(id, { poll, governor, fuel, cost }) };
 }
 
 /** The plain meaning of each codename on the strip, on hover and as the key's description. */
@@ -53,24 +58,64 @@ function Readout({ text }: { text: string }): ReactElement {
   );
 }
 
+/** One line for the agents that a restart of gonogo left stopped, with the key that starts them. Nothing while the room starts its agents again by itself. */
+export function StoppedLine(): ReactElement | null {
+  const { cells, legends } = useSeats();
+  const left = leftStopped(cells.flatMap((c) => (c.type === 'agent' ? [c.agent] : [])));
+  const some = left.length > 0;
+  const [byHand, setByHand] = useState(false);
+  const { busy, error, run } = useRun();
+  useEffect(() => {
+    if (!some) return;
+    let live = true;
+    api.startupSettings().then(
+      (startup) => live && setByHand(startup.policy !== 'running'),
+      () => live && setByHand(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [some]);
+  if (!some || !byHand) return null;
+  const start = async (): Promise<void> => {
+    const failed: string[] = [];
+    // one after the other: many at once are a burst of processes
+    for (const { name } of left) await api.restart(name).catch((e: unknown) => failed.push(`${name}: ${e instanceof Error ? e.message : String(e)}`));
+    if (failed.length > 0) throw new Error(failed.join('. '));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" role="status">
+      <span>{leftStoppedText(left.map((a) => legendOf(legends, a.name)))}</span>
+      <Button type="button" data-kind="plain" aria-disabled={busy || undefined} onClick={() => !busy && run(start)}>
+        {left.length === 1 ? 'Start it' : 'Start them'}
+      </Button>
+      {error !== null && <span className="error">{error}</span>}
+    </div>
+  );
+}
+
 export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null {
   const panels = useRoomPrefs((s) => s.panels);
   const tminus = useFeature('tminus');
   const maxq = useFeature('maxq');
   const poll = useStore((s) => s.poll);
-  const values = useValues();
+  const { values, says } = useValues();
+  const simple = useSimple();
   const docks = useStore((s) => s.docking.docks);
   const dockText = dockChipText(docks, phone);
   const allowed = (id: PanelId): boolean => !(id === 'tminus' && !tminus) && !(id === 'maxq' && !maxq);
   // a poll or a static fire that is open is shown whatever the layout says: it asks for an answer
   const live = !pollWord(poll).ghost;
-  const chips = PANELS.filter((p) => (panels[p.id] === 'strip' || (p.id === 'tminus' && panels[p.id] === 'hidden' && live)) && allowed(p.id));
-  const boxes = PANELS.filter((p) => panels[p.id] === 'panel' && allowed(p.id));
-  if (chips.length === 0 && boxes.length === 0 && dockText === null) return null;
+  // Simple has no boxes and does not ask the layout: a chip comes when it has something to say
+  const chips = PANELS.filter((p) => (simple ? says(p.id) : panels[p.id] === 'strip' || (p.id === 'tminus' && panels[p.id] === 'hidden' && live)) && allowed(p.id));
+  const boxes = simple ? [] : PANELS.filter((p) => panels[p.id] === 'panel' && allowed(p.id));
+  const left = useStore((s) => leftStopped(Object.values(s.agents)).length > 0);
+  if (chips.length === 0 && boxes.length === 0 && dockText === null && !left) return null;
   return (
-    <section className="mx-6 mt-3 flex flex-col gap-3 max-[700px]:mx-4" aria-label="Status of the room" data-phone={phone || undefined}>
+    <section className="mx-6 mt-3 flex flex-col gap-3 max-[700px]:mx-3" aria-label="Status of the room" data-phone={phone || undefined}>
+      <StoppedLine />
       {(chips.length > 0 || dockText !== null) && (
-        <div className="flex flex-wrap gap-2 max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:pb-0.5 max-[700px]:[scrollbar-width:none] max-[700px]:[&::-webkit-scrollbar]:hidden max-[700px]:[&_.lay-anchor]:flex-none">
+        <div className="flex flex-wrap gap-2">
           {chips.map((p) => {
             const Block = BLOCK[p.id];
             return (

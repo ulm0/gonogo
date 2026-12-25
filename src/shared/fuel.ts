@@ -7,19 +7,33 @@ export function tokenText(n: number): string {
   return `${+(n / 1_000_000).toFixed(1)}M`;
 }
 
-/** "12", "$12.40", "1.5k" (a dollar sign, spaces and commas ignored) to dollars in whole cents; null when it is not from 0.01 to 1,000,000. */
+/** What the forms say about an amount that is not one, or that can be read in two ways. */
+export const MONEY_HINT = 'Type the dollars like 5.50 or 1000, from 0.01 to 1,000,000.';
+export const TOKENS_HINT = 'Type the tokens like 500k, 1.5M or 2000000.';
+
+/**
+ * A typed amount and the letter after it. A comma or a point before one or two digits is the decimal mark; a comma or a space (never a point: "1.000") parts
+ * the thousands when every group has three digits, and not before a letter ("1,500k"). Anything else is null: a wrong guess would be a limit 100 times too high.
+ */
+function parseAmount(text: string): { n: number; unit: string } | null {
+  const typed = text.trim();
+  const grouped = /^[1-9]\d{0,2}(?:(?:,\d{3})+(?:\.\d{1,2})?|(?:[\s_]\d{3})+(?:[.,]\d{1,2})?)$/.test(typed);
+  const m = /^(\d+)(?:[.,](\d{1,2}))?\s*([km]?)$/i.exec(grouped ? typed.replace(/[\s_]|,(?=\d{3})/g, '') : typed);
+  return m === null ? null : { n: Number(`${m[1]}.${m[2] ?? 0}`), unit: (m[3] ?? '').toLowerCase() };
+}
+
+/** "12", "$12.40", "5,50", "1,000", "1.5k" to dollars in whole cents; null when it is not from 0.01 to 1,000,000. */
 export function parseMoney(text: string): number | null {
-  const m = /^\$?(\d+(?:\.\d{1,2})?)([kK]?)$/.exec(text.replace(/[\s,_]/g, ''));
-  if (!m) return null;
-  const usd = Math.round(Number(m[1]) * (m[2] === '' ? 1 : 1000) * 100) / 100;
+  const amount = parseAmount(text.trim().replace(/^\$/, ''));
+  if (amount === null || amount.unit === 'm') return null;
+  const usd = Math.round(amount.n * (amount.unit === 'k' ? 1000 : 1) * 100) / 100;
   return usd >= 0.01 && usd <= 1_000_000 ? usd : null;
 }
 
-/** "2000000", "500k", "1.5M" (any case, spaces and commas ignored) to whole tokens; null when it is not a positive amount. */
+/** "2000000", "2,000,000", "500k", "1.5M" (any case) to whole tokens; null when it is not a positive whole amount. */
 export function parseTokens(text: string): number | null {
-  const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(text.replace(/[\s,_]/g, ''));
-  if (!m) return null;
-  const unit = m[2]?.toLowerCase();
-  const n = Math.round(Number(m[1]) * (unit === 'k' ? 1e3 : unit === 'm' ? 1e6 : 1));
+  const amount = parseAmount(text);
+  if (amount === null) return null;
+  const n = amount.unit === '' ? amount.n : Math.round(amount.n * (amount.unit === 'k' ? 1e3 : 1e6));
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
 }

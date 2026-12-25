@@ -261,7 +261,7 @@ describe('Livery: the store', () => {
     expect(l.view().liveries.map((e) => e.slug)).toEqual(['instrument', 'night-shift', 'low-ink', 'low-ink-dark', 'high-contrast', 'high-contrast-dark', 'dusk']);
     expect(frames).toHaveLength(1);
     expect(frames[0]!.livery.current).toBe('instrument');
-    expect(events).toEqual([['livery', 'ana submitted the livery "Dusk". Pick it in the Livery view to try it.']]);
+    expect(events).toEqual([['livery', 'ana submitted the theme "Dusk". Pick it in the Theme view to try it.']]);
     expect((await readdir(join(dir, LIVERY_DIR))).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 

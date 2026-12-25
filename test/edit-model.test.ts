@@ -25,7 +25,7 @@ describe('the edit form', () => {
     const html = open(agent({ model: 'us.anthropic.claude-opus-4-1-20250805-v1:0', effort: 'xhigh' }));
     expect(html).toContain('value="us.anthropic.claude-opus-4-1-20250805-v1:0"');
     expect(html).toMatch(/<option value="xhigh" selected="">xhigh<\/option>/);
-    expect(html).toContain('This console runs us.anthropic.claude-opus-4-1-20250805-v1:0.');
+    expect(html).toContain('This agent runs us.anthropic.claude-opus-4-1-20250805-v1:0.');
   });
 
   it('with none of its own, says what applies: the room default, and the position default first', () => {
@@ -93,7 +93,7 @@ describe('the edit form switches engine', () => {
   it('the edit form shows the engine select, and a pending switch with its two buttons', () => {
     const html = open(agent({ state: 'working', pendingEngine: 'pi' } as Partial<AgentView>));
     expect(html).toContain('Engine');
-    expect(html).toContain('Switches to pi when its turn ends; its mail waits until then.');
+    expect(html).toContain('Switches to pi when its turn ends; its messages wait until then.');
     expect(html).toContain('SWITCH NOW');
     expect(html).toContain('CANCEL SWITCH');
   });

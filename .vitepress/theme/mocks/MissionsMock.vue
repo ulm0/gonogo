@@ -9,7 +9,7 @@ import '../landing/landing.css';
     <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="quiet">PAUSE</span><span class="btn" :class="$ui.button" data-kind="quiet">DONE</span><span class="btn" :class="$ui.button" data-kind="quiet">ABORT</span></span>
     <div class="lp-card"><span class="lp-row"><span class="tile-num">t3</span><span class="led" data-kind="working" data-on="true"></span><span class="legend">GUIDO</span><span class="ms-right lcd-num">$0.70</span></span><span>Cut the release</span></div>
     <div class="lp-card"><span class="lp-row"><span class="tile-num">t5</span><span class="led" data-kind="idle" data-on="true"></span><span class="legend">PAO</span><span class="ms-right lcd-num">$0.50</span></span><span>Write the changelog</span></div>
-    <div class="ms-cost"><span class="label">COST</span><span>$1.20 of $10.00</span><span class="hint">Budget in dollars. Replies are counted to the mission while an agent has one of its tasks on doing.</span></div>
+    <div class="ms-cost"><span class="label">Cost</span><span>$1.20 of $10.00</span><span class="hint">Budget in dollars. Replies are counted to the mission while an agent has one of its tasks on doing.</span></div>
   </div>
 </template>
 

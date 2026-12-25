@@ -4,7 +4,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
-import { BODY_MAX_CHARS, CRON_MAX_CHARS, SCHEDULE_NAME_MAX_CHARS, SCHEDULES_MAX } from '../shared/protocol.js';
+import { BODY_MAX_CHARS, CRON_MAX_CHARS, SCHEDULE_NAME_MAX_CHARS, SCHEDULES_MAX, scheduleSubject } from '../shared/protocol.js';
 import type { ScheduleView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { emptyValues, FIELDS, lastText, nextText, previewOf, recipients, requestOf, toText, validate, valuesOf, zoneNote } from './launch.js';
@@ -13,7 +13,9 @@ import { useAgentList } from './RoomView.js';
 import { setLaunchTab, showHistory, useNow, useStore } from './store.js';
 import { TriggerHistory } from './TriggerHistory.js';
 import { useRun } from './WallView.js';
+import { plainPrefix } from './wording.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './launch.css';
 import { Input } from '@/ui/input.js';
@@ -138,8 +140,7 @@ function Editor({ schedule, onDone }: { schedule: ScheduleView | null; onDone():
           />
           {error('subject')}
           <p className="hint" id={`${id}-subject-hint`}>
-            The message arrives as “Launch Window: {values.name.trim() === '' ? 'name' : values.name.trim()}
-            {values.subject.trim() === '' ? '' : `: ${values.subject.trim()}`}”.
+            The page shows it as “{plainPrefix(scheduleSubject(values.name.trim() === '' ? 'name' : values.name.trim(), values.subject.trim()))}”. The agent reads “Launch Window:” in place of “Schedule:”.
           </p>
         </div>
         <div className="field">
@@ -287,7 +288,7 @@ function Row({ schedule, now, onEdit, onNotice }: { schedule: ScheduleView; now:
           </Button>
           <Button
             type="button"
-            data-kind="primary"
+            data-kind="danger"
             aria-disabled={busy || undefined}
             onClick={() => {
               setConfirming(false);
@@ -330,7 +331,7 @@ export function SchedulesBlock(): ReactElement {
   return (
     <section className="win-block" aria-labelledby={titleId}>
       <header className="loop-head">
-        <h2 id={titleId} className="disp loop-title win-title">
+        <h2 id={titleId} className="sr-only">
           SCHEDULES
         </h2>
         <Button type="button" ref={add} data-kind="primary" aria-disabled={schedules.length >= SCHEDULES_MAX || undefined} onClick={() => schedules.length < SCHEDULES_MAX && setEditing('new')}>
@@ -368,11 +369,11 @@ export function LaunchWindow(): ReactElement {
     <section className="win" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title win-title">
-          LAUNCH WINDOW
+          {VIEW_NAMES.window}
         </h1>
         <BackToRoom />
       </header>
-      <div className="trg-tabs" role="group" aria-label="Launch Window views">
+      <div className="trg-tabs" role="group" aria-label="Schedules views">
         <Button type="button" data-kind={tab === 'triggers' ? 'primary' : 'quiet'} aria-pressed={tab === 'triggers'} onClick={() => setLaunchTab('triggers')}>
           Schedules
         </Button>

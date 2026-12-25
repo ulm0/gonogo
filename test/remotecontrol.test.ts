@@ -17,7 +17,7 @@ describe('parseRemoteControl', () => {
     for (const bad of [null, [], 'yes', 3]) expect(parseRemoteControl(bad, 'claude', false)).toEqual({ ok: false, error: 'remoteControl must be an object' });
     expect(parseRemoteControl({ name: 'x' }, 'claude', false)).toEqual({ ok: false, error: 'remoteControl has no field "name"' });
     expect(parseRemoteControl({}, 'gemini', false)).toMatchObject({ ok: false, error: expect.stringContaining('Claude Code agents only') });
-    expect(parseRemoteControl({}, 'claude', true)).toMatchObject({ ok: false, error: expect.stringContaining('Clean Room') });
+    expect(parseRemoteControl({}, 'claude', true)).toMatchObject({ ok: false, error: expect.stringContaining('an agent in a sandbox cannot use Remote Control') });
     expect(remoteControlName('ana')).toBe('gonogo-ana');
   });
 });

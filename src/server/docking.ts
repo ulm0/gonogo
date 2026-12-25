@@ -318,7 +318,7 @@ export interface Docking extends DockLink {
  * passes `/r/<room>/dock/*` to that room, which sees `/dock/*`: what is signed does not change). Nothing else in the path.
  */
 export function publicUrl(value: unknown, field: string): string {
-  const fail = bad(`${field} must be a web address such as https://gonogo.example.com, with /r/<room> after it when the dock is in another room of that station`, field);
+  const fail = bad(`${field} must be a web address such as https://gonogo.example.com, with /r/<room> after it when the link is in another room of that server`, field);
   let url: URL;
   try {
     url = new URL(typeof value === 'string' ? value.trim() : '');
@@ -354,18 +354,18 @@ export const isLoopbackHost = (host: string): boolean => {
  * a terminal. Throws a bad_request on field `code` that says what is wrong with it: cut short, not a code, no address worth trying.
  */
 export function readCode(raw: unknown): { u: string; t: string; r?: string } {
-  const fail = (why: string): HubError => bad(`${why}. Copy the whole code again from the other station.`, 'code');
-  if (typeof raw !== 'string' || raw.trim() === '') throw bad('paste the code from the other station', 'code');
+  const fail = (why: string): HubError => bad(`${why}. Copy the whole code again from the other server.`, 'code');
+  if (typeof raw !== 'string' || raw.trim() === '') throw bad('paste the code from the other server', 'code');
   // everything that is not part of a code and is added by a chat, a mail or a terminal: white space, zero-width marks, quotes, brackets, a final dot or comma
   const cleaned = raw.replace(/[\s\u200b-\u200f\u2060\ufeff"'`<>()\[\]]/g, '').replace(/[.,;]+$/, '');
   const body = cleaned.replace(/^gonogo-dock(?::|%3a|[-_.])?/i, '');
   if (body === '') throw fail('the code is empty after its first words');
-  if (!/^[A-Za-z0-9_+/=-]+$/.test(body)) throw fail('this is not a docking code (it has characters a code never has)');
+  if (!/^[A-Za-z0-9_+/=-]+$/.test(body)) throw fail('this is not a link code (it has characters a code never has)');
   let text: string;
   try {
     text = Buffer.from(body.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), 'base64url').toString('utf8');
   } catch {
-    throw fail('this is not a docking code');
+    throw fail('this is not a link code');
   }
   let parsed: unknown;
   try {
@@ -373,10 +373,10 @@ export function readCode(raw: unknown): { u: string; t: string; r?: string } {
   } catch {
     // it starts like one and stops in the middle: the copy lost its end
     const partToken = /"t":"([0-9a-f]*)$/.exec(text)?.[1];
-    throw fail(text.startsWith('{"u":') ? `the code is cut short (${body.length} characters arrived, and it stops in the middle${partToken === undefined ? '' : `: its token has ${partToken.length} of 64 characters`})` : 'this is not a docking code');
+    throw fail(text.startsWith('{"u":') ? `the code is cut short (${body.length} characters arrived, and it stops in the middle${partToken === undefined ? '' : `: its token has ${partToken.length} of 64 characters`})` : 'this is not a link code');
   }
-  if (!isRecord(parsed) || typeof parsed.t !== 'string' || typeof parsed.u !== 'string') throw fail('this is not a docking code');
-  if (!HEX64_RE.test(parsed.t)) throw fail(/^[0-9a-f]*$/.test(parsed.t) && parsed.t.length < 64 ? `the code is cut short (its token has ${parsed.t.length} of 64 characters)` : 'this is not a docking code (its token is wrong)');
+  if (!isRecord(parsed) || typeof parsed.t !== 'string' || typeof parsed.u !== 'string') throw fail('this is not a link code');
+  if (!HEX64_RE.test(parsed.t)) throw fail(/^[0-9a-f]*$/.test(parsed.t) && parsed.t.length < 64 ? `the code is cut short (its token has ${parsed.t.length} of 64 characters)` : 'this is not a link code (its token is wrong)');
   const url = publicUrl(parsed.u, 'code');
   // the room that made the code (absent for main and in a code of before 0.24): what a code taken to the wrong room is told
   const room = typeof parsed.r === 'string' && ROOM_ID_RE.test(parsed.r) ? parsed.r : undefined;
@@ -415,7 +415,7 @@ function remoteError(label: string, status: number, data: unknown): HubError {
   const code = (API_ERROR_CODES as readonly string[]).includes(String(info.code)) ? (info.code as ApiErrorCode) : 'unavailable';
   const field = typeof info.field === 'string' ? info.field : undefined;
   // the one 401 a dock gets when it is not known at the address it calls: the dock is in another room there, or was removed
-  if (code === 'unauthorized' && /not signed by a docked station/.test(message)) return new HubError('conflict', `${label} does not know this station at this address: the dock may be in another room there (/r/<room>) or was removed; change the address or pair again`);
+  if (code === 'unauthorized' && /not signed by a docked station/.test(message)) return new HubError('conflict', `${label} does not know this server at this address: the link may be in another room there (/r/<room>) or was removed; change the address or pair again`);
   if (code === 'unauthorized' || code === 'forbidden' || code === 'not_found') return new HubError('conflict', `${label} refused: ${message}`);
   return new HubError(code, `${label}: ${message}`, code === 'bad_request' ? field : undefined);
 }
@@ -519,11 +519,11 @@ export function createDocking(options: DockingOptions): Docking {
   /** Why a station called name (at address url) cannot dock here: this station's own name, or another room of that station is docked already. */
   const nameClash = (name: string, url: string): HubError => {
     const other = docks.find((d) => d.name === name);
-    if (name === options.name || other === undefined) return new HubError('conflict', `a station called ${name} is this one: one of them has to change its name (Station name, or GONOGO_STATION)`);
+    if (name === options.name || other === undefined) return new HubError('conflict', `a server called ${name} is this one: one of them has to change its name (Server name, or GONOGO_STATION)`);
     const theirRoom = roomOfUrl(url);
     return new HubError(
       'conflict',
-      `${options.name}/${ownRoom} is docked already with a station called ${name} (room ${roomOfUrl(other.url)}, id ${other.id.slice(0, 6)}): if ${name}/${theirRoom} is another room of that install, dock it with another room of ${options.name}; else give one of the two another station name`,
+      `${options.name}/${ownRoom} is linked already with a server called ${name} (room ${roomOfUrl(other.url)}, id ${other.id.slice(0, 6)}): if ${name}/${theirRoom} is another room of that install, link it with another room of ${options.name}; else give one of the two another server name`,
     );
   };
 
@@ -560,7 +560,7 @@ export function createDocking(options: DockingOptions): Docking {
     // a station answers a Host name it was not started for with these two words, and nothing else: say what to do about it
     if (status === 403 && text.trim().split('\n')[0] === 'forbidden host') {
       const host = new URL(url).hostname;
-      throw new HubError('unavailable', `${label} does not accept the address ${host}: on that station start gonogo with --allow-host ${host} (or set GONOGO_ALLOWED_HOSTS=${host}); --allow-host ${host}:hooks opens only docking and webhooks to that name`);
+      throw new HubError('unavailable', `${label} does not accept the address ${host}: on that server start gonogo with --allow-host ${host} (or set GONOGO_ALLOWED_HOSTS=${host}); --allow-host ${host}:hooks opens only linked servers and webhooks to that name`);
     }
     if (status < 200 || status > 299) throw remoteError(label, status, data);
     if (!isRecord(data)) throw new HubError('unavailable', `${label} sent an answer that is not JSON`);
@@ -570,7 +570,7 @@ export function createDocking(options: DockingOptions): Docking {
   /** A signed call to a docked station. */
   function call(dock: Dock, method: 'GET' | 'POST', route: string, payload?: unknown, timeoutMs = DOCK_TIMEOUT_MS, sent?: { nonce?: string }): Promise<Record<string, unknown>> {
     // a changed address gets nothing but the roster until it proves it holds the secret (the outbox waits and goes when it does)
-    if (dock.unverified === true && route !== 'roster') return Promise.reject(new HubError('unavailable', `the new address of ${dock.name} is not verified yet: nothing is sent there until it proves it holds this dock's secret`));
+    if (dock.unverified === true && route !== 'roster') return Promise.reject(new HubError('unavailable', `the new address of ${dock.name} is not verified yet: nothing is sent there until it proves it holds the secret of this link`));
     const urlPath = `/dock/${route}`;
     const body = method === 'POST' ? JSON.stringify(payload ?? {}) : '';
     const timestamp = String(now());
@@ -616,7 +616,7 @@ export function createDocking(options: DockingOptions): Docking {
         const called = new URL(dock.url);
         const expected = `${called.host}${called.pathname === '/' ? '' : called.pathname.replace(/\/$/, '')}`.toLowerCase();
         if (sent.nonce === undefined || !sameText(proof, mac(dock.secret, 'roster-proof', sent.nonce, dock.id, expected))) {
-          throw new HubError('conflict', `the station at the new address of ${dock.name} did not prove that it holds this dock's secret at this address (an older gonogo cannot, and neither can a station that only relays the call): check the address, or pair again. Nothing is sent there.`);
+          throw new HubError('conflict', `the server at the new address of ${dock.name} did not prove that it holds the secret of this link at this address (an older gonogo cannot, and neither can a server that only relays the call): check the address, or pair again. Nothing is sent there.`);
         }
         delete dock.unverified;
         // a write that fails is logged by the chain; the next pull proves it again
@@ -624,7 +624,7 @@ export function createDocking(options: DockingOptions): Docking {
       }
       void repairLinks(dock);
       const station = isRecord(answer.station) ? answer.station : {};
-      if (station.id !== dock.id) throw new HubError('conflict', 'the station at this address is not the one that was docked');
+      if (station.id !== dock.id) throw new HubError('conflict', 'the server at this address is not the one that was linked');
       // it may rename itself; the name is the part after the @, so two docks never share one
       if (typeof station.name === 'string' && station.name !== dock.name && STATION_RE.test(station.name) && nameFree(station.name, dock.id)) {
         dock.name = station.name;
@@ -660,7 +660,7 @@ export function createDocking(options: DockingOptions): Docking {
           heard.add(u.id);
         } catch (error) {
           // it removed the dock itself already (its Director, or an undock of its own): nothing left to tell
-          if (error instanceof HubError && /does not know this station at this address/.test(error.message)) heard.add(u.id);
+          if (error instanceof HubError && /does not know this server at this address/.test(error.message)) heard.add(u.id);
           else log.debug(`${u.name} was not told of the undock again`, error);
         }
       }),
@@ -692,7 +692,7 @@ export function createDocking(options: DockingOptions): Docking {
     if (!dock || !/^\d{10,16}$/.test(timestamp) || !NONCE_RE.test(nonce) || !HEX64_RE.test(signature)) throw refused;
     if (!sameText(signature, signCall(dock.secret, station, method, url, timestamp, nonce, body))) throw refused;
     const at = now();
-    if (Math.abs(at - Number(timestamp)) > DOCK_SKEW_MS) throw new HubError('unauthorized', 'the timestamp is more than 5 minutes from this station\'s clock');
+    if (Math.abs(at - Number(timestamp)) > DOCK_SKEW_MS) throw new HubError('unauthorized', 'the timestamp is more than 5 minutes from this server\'s clock');
     const state = liveOf(dock);
     for (const [seen, until] of state.nonces) if (until <= at) state.nonces.delete(seen);
     if (state.nonces.has(nonce)) throw new HubError('unauthorized', 'this call was made before');
@@ -715,10 +715,10 @@ export function createDocking(options: DockingOptions): Docking {
     let token: string | null = null;
     for (const candidate of pending.keys()) if (sameText(proof, mac(candidate, 'pair', nonce, theirId, name, theirUrl))) token = candidate;
     if (token === null) throw new HubError('unauthorized', 'the code is wrong, used or expired');
-    if (theirId === id) throw new HubError('conflict', 'a station cannot dock with itself');
-    if (docks.some((d) => d.id === theirId)) throw new HubError('conflict', `already docked with ${name}`);
+    if (theirId === id) throw new HubError('conflict', 'a server cannot link to itself');
+    if (docks.some((d) => d.id === theirId)) throw new HubError('conflict', `already linked to ${name}`);
     if (!nameFree(name, theirId)) throw nameClash(name, theirUrl);
-    if (docks.length >= DOCKS_MAX) throw new HubError('conflict', `at most ${DOCKS_MAX} stations can be docked`);
+    if (docks.length >= DOCKS_MAX) throw new HubError('conflict', `at most ${DOCKS_MAX} servers can be linked`);
     pending.delete(token);
     const mine = random(16);
     const dock: Dock = { id: theirId, name, url: theirUrl, secret: mac(token, 'secret', mine, nonce, id, theirId), since: now() };
@@ -812,7 +812,7 @@ export function createDocking(options: DockingOptions): Docking {
     if (body.approval === undefined) return options.deliver(dock.name, message);
     const taken = await takeApproval(dock, body.approval);
     const result = options.deliver(dock.name, taken.approval === undefined ? message : { ...message, approval: taken.approval });
-    if (taken.approval !== undefined) options.notify?.(`${dock.name}/${taken.approval.room} relayed its Director's go to ${typeof body.to === 'string' ? body.to : 'an agent'}`);
+    if (taken.approval !== undefined) options.notify?.(`${dock.name}/${taken.approval.room} relayed its owner's go to ${typeof body.to === 'string' ? body.to : 'an agent'}`);
     return { ...result, approval: taken.outcome };
   }
 
@@ -853,7 +853,7 @@ export function createDocking(options: DockingOptions): Docking {
 
   const peerOf = (link: Link): Dock => {
     const dock = docks.find((d) => d.id === link.peer);
-    if (dock === undefined) throw new HubError('conflict', 'the station of this link is not docked any more', 'link');
+    if (dock === undefined) throw new HubError('conflict', 'the server of this link is not linked any more', 'link');
     return dock;
   };
   const linkView = (link: Link): LinkView => links.views().find((v) => v.id === link.id) as LinkView;
@@ -883,7 +883,7 @@ export function createDocking(options: DockingOptions): Docking {
     recent.push(now());
     incomingTimes.set(dock.id, recent);
     if (recent.length <= 3) options.notify?.(`${dock.name} handed over a task: ${title}`);
-    else if (recent.length === 4) options.notify?.(`${dock.name} is handing over several tasks: more than 3 in 10 minutes (see the Docking module)`);
+    else if (recent.length === 4) options.notify?.(`${dock.name} is handing over several tasks: more than 3 in 10 minutes (see Linked servers in Settings)`);
   }
 
   /** A mission link held here reports counts of its tasks when they change, and its being done once; titles never leave. */
@@ -945,7 +945,7 @@ export function createDocking(options: DockingOptions): Docking {
   function askOf(dock: Dock, task: Task, input: Record<string, unknown>): HandoffAsk {
     const offer = readOffer(input);
     const assignee = input.assignee ?? null;
-    if (assignee !== null && (typeof assignee !== 'string' || !NAME_RE.test(assignee))) throw bad('assignee must be the name of an agent of that station, or null', 'assignee');
+    if (assignee !== null && (typeof assignee !== 'string' || !NAME_RE.test(assignee))) throw bad('assignee must be the name of an agent of that server, or null', 'assignee');
     askSeq += 1;
     return { id: `ha${askSeq}`, dock: dock.id, dockName: dock.name, task: task.id, assignee, title: task.title, detail: task.detail, ...offer, at: now() };
   }
@@ -1012,7 +1012,7 @@ export function createDocking(options: DockingOptions): Docking {
   /** A mission from a docked station: this station makes its own (planned, labelled with where it came from), and tells counts of its tasks, never their titles. */
   async function acceptMission(dock: Dock, body: Record<string, unknown>, linkId: string, offer: ReturnType<typeof readOffer>): Promise<unknown> {
     if (options.missions === undefined) return refusal(`${options.name} takes no missions`);
-    if (links.views().filter((l) => l.kind === 'mission' && l.role === 'receiver' && l.peer === dock.id && l.state === 'accepted').length >= LINK_MISSIONS_OPEN_MAX) return refusal(`this station already holds ${LINK_MISSIONS_OPEN_MAX} open missions from ${dock.name}`);
+    if (links.views().filter((l) => l.kind === 'mission' && l.role === 'receiver' && l.peer === dock.id && l.state === 'accepted').length >= LINK_MISSIONS_OPEN_MAX) return refusal(`this server already holds ${LINK_MISSIONS_OPEN_MAX} open missions from ${dock.name}`);
     const name = cleanLine(body.title, 120);
     if (name === '') return refusal('a mission has a name');
     const made = await options.missions.create({ kind: 'user' }, { name: `from ${dock.name}: ${name}`.slice(0, MISSION_NAME_MAX_CHARS), goal: cleanLine(body.detail, MISSION_GOAL_MAX_CHARS) });
@@ -1035,15 +1035,15 @@ export function createDocking(options: DockingOptions): Docking {
       const have = links.find(linkId);
       if (have !== undefined) {
         // the same offer again (the answer was lost): the same task, not a second one
-        if (have.peer !== dock.id || have.role !== 'receiver') throw new HubError('conflict', 'that link belongs to another station', 'link');
+        if (have.peer !== dock.id || have.role !== 'receiver') throw new HubError('conflict', 'that link belongs to another server', 'link');
         const accept = have.trail.find((e) => e.kind === 'accept' && e.author === id);
         return { ok: true, id: have.mine, link: linkId, ...(accept === undefined ? {} : { accept }) };
       }
       // what the offer says of the chain above its sender: no more than 3 stations in all, and not through this station again
-      if (offer !== null && offer.chain.length > 1) return refusal('a task goes through 3 stations at most');
+      if (offer !== null && offer.chain.length > 1) return refusal('a task goes through 3 servers at most');
       if (offer !== null && offer.chain.some((hop) => hop.station === options.name)) return refusal(`${options.name} is already in the chain of this task`);
-      if (links.incomingThisHour(dock.id) >= LINK_IN_PER_HOUR) return refusal(`more than ${LINK_IN_PER_HOUR} tasks in the last hour from this station`);
-      if (links.openIncoming(dock.id) >= LINK_INCOMING_OPEN_MAX) return refusal(`this station already holds ${LINK_INCOMING_OPEN_MAX} open tasks from ${dock.name}`);
+      if (links.incomingThisHour(dock.id) >= LINK_IN_PER_HOUR) return refusal(`more than ${LINK_IN_PER_HOUR} tasks in the last hour from this server`);
+      if (links.openIncoming(dock.id) >= LINK_INCOMING_OPEN_MAX) return refusal(`this server already holds ${LINK_INCOMING_OPEN_MAX} open tasks from ${dock.name}`);
     }
     if (offer !== null && linkId !== null && body.kind === 'mission') return acceptMission(dock, body, linkId, { ...offer, onward: false, budget: null, chain: [] });
     const marks = offer === null ? '' : `${offer.due === null ? '' : ` Due ${offer.due}.`}${offer.priority === 'normal' ? '' : ` Priority ${offer.priority}.`}`;
@@ -1212,7 +1212,7 @@ export function createDocking(options: DockingOptions): Docking {
       const expiresAt = now() + DOCK_CODE_TTL_MS;
       pending.set(token, expiresAt);
       const loopback = isLoopbackHost(new URL(url).hostname);
-      return { code: CODE_PREFIX + Buffer.from(JSON.stringify({ u: url, t: token, ...(ownRoom === MAIN_ROOM ? {} : { r: ownRoom }) })).toString('base64url'), expiresAt, ...(loopback ? { warning: `${url} works only on this computer: a station on another computer cannot dock with this code. Type this station's network address and make the code again.` } : {}) };
+      return { code: CODE_PREFIX + Buffer.from(JSON.stringify({ u: url, t: token, ...(ownRoom === MAIN_ROOM ? {} : { r: ownRoom }) })).toString('base64url'), expiresAt, ...(loopback ? { warning: `${url} works only on this computer: a server on another computer cannot link with this code. Type this server's network address and make the code again.` } : {}) };
     },
 
     async pair(input) {
@@ -1220,10 +1220,10 @@ export function createDocking(options: DockingOptions): Docking {
       const own = publicUrl(input.url, 'url');
       const theirs = readCode(input.code);
       // a code made on the page of a station that was opened as localhost carries that address, which only that computer can reach
-      const loopbackNote = isLoopbackHost(new URL(theirs.u).hostname) ? ` The code carries ${theirs.u}, an address that works only on the station that made it: on that station make a new code with its network address (the Address box).` : '';
-      if (docks.length >= DOCKS_MAX) throw new HubError('conflict', `at most ${DOCKS_MAX} stations can be docked`);
+      const loopbackNote = isLoopbackHost(new URL(theirs.u).hostname) ? ` The code carries ${theirs.u}, an address that works only on the server that made it: on that server make a new code with its network address (the Address box).` : '';
+      if (docks.length >= DOCKS_MAX) throw new HubError('conflict', `at most ${DOCKS_MAX} servers can be linked`);
       if (isLoopbackHost(new URL(own).hostname) && !isLoopbackHost(new URL(theirs.u).hostname)) {
-        throw bad(`the address of this station is ${own}, which works only on this computer, so ${new URL(theirs.u).host} could never reach it: type this station's network address`, 'url');
+        throw bad(`the address of this server is ${own}, which works only on this computer, so ${new URL(theirs.u).host} could never reach it: type this server's network address`, 'url');
       }
       const nonce = random(16);
       const answer = await transport(
@@ -1237,18 +1237,18 @@ export function createDocking(options: DockingOptions): Docking {
         if (error instanceof HubError && error.code === 'unavailable' && loopbackNote !== '') throw new HubError('unavailable', `${error.message}.${loopbackNote}`);
         // the code was made in a room that is not the one its address reaches (the Address box had no /r/<room>): that room's address is said, not "wrong, used or expired"
         if (error instanceof HubError && theirs.r !== undefined && roomOfUrl(theirs.u) !== theirs.r && /the code is wrong, used or expired/.test(error.message)) {
-          throw bad(`this code is for /r/${theirs.r}: use ${new URL(theirs.u).origin}/r/${theirs.r} (on the station that made it, type that address in the Address box and make a new code)`, 'code');
+          throw bad(`this code is for /r/${theirs.r}: use ${new URL(theirs.u).origin}/r/${theirs.r} (on the server that made it, type that address in the Address box and make a new code)`, 'code');
         }
         throw error;
       });
       const { id: theirId, name, nonce: mine, ack } = answer;
       if (typeof theirId !== 'string' || !HEX32_RE.test(theirId) || typeof name !== 'string' || !STATION_RE.test(name) || typeof mine !== 'string' || !NONCE_RE.test(mine) || typeof ack !== 'string') {
-        throw bad('the station at that address did not answer as a gonogo station', 'code');
+        throw bad('the server at that address did not answer as a gonogo server', 'code');
       }
-      if (!sameText(ack, mac(theirs.t, 'ack', nonce, mine, theirId, name))) throw bad('the station at that address did not prove it made this code: check the address and ask for a new code', 'code');
+      if (!sameText(ack, mac(theirs.t, 'ack', nonce, mine, theirId, name))) throw bad('the server at that address did not prove it made this code: check the address and ask for a new code', 'code');
       const dock: Dock = { id: theirId, name, url: theirs.u, secret: mac(theirs.t, 'secret', mine, nonce, theirId, id), since: now() };
       const refusal = docks.some((d) => d.id === theirId)
-        ? new HubError('conflict', `already docked with ${name}: undock it here first`)
+        ? new HubError('conflict', `already linked to ${name}: unlink it here first`)
         : !nameFree(name, theirId)
           ? nameClash(name, theirs.u)
           : null;
@@ -1314,19 +1314,19 @@ export function createDocking(options: DockingOptions): Docking {
       if (!task) throw new HubError('not_found', 'unknown task', 'task');
       if (task.status === 'done' || task.handedOff !== undefined || handing.has(task.id)) throw new HubError('conflict', 'only a task that is open here can be handed off', 'task');
       const assignee = input.assignee ?? null;
-      if (assignee !== null && (typeof assignee !== 'string' || !NAME_RE.test(assignee))) throw bad('assignee must be the name of an agent of that station, or null', 'assignee');
+      if (assignee !== null && (typeof assignee !== 'string' || !NAME_RE.test(assignee))) throw bad('assignee must be the name of an agent of that server, or null', 'assignee');
       const offer = readOffer(input);
       // a task that came from another station goes on only if its offer said `onward`, to a station not already in its chain, and through 3 stations at most (a rule this gonogo honours, not a guarantee against a modified peer)
       const upstream = links.incomingByTask(task.id);
       if (upstream !== undefined) {
         if (upstream.state !== 'accepted') throw new HubError('conflict', `this task is not held here any more (its link with ${upstream.peerName} is ${upstream.state})`, 'task');
         if (!upstream.onward) throw new HubError('conflict', `${upstream.peerName} did not allow this task to be handed on: its offer did not say onward`, 'task');
-        if (upstream.chain.length >= 2) throw new HubError('conflict', 'a task goes through 3 stations at most: it cannot be handed on again', 'task');
+        if (upstream.chain.length >= 2) throw new HubError('conflict', 'a task goes through 3 servers at most: it cannot be handed on again', 'task');
         if (upstream.peerName === dock.name || upstream.chain.some((hop) => hop.station === dock.name)) throw new HubError('conflict', `${dock.name} is already in the chain of this task: handing it on would make a loop`, 'task');
         offer.chain = upstream.chain.map((hop) => ({ ...hop }));
       }
-      if ((task.links?.length ?? 0) >= LINKS_PER_TASK_MAX) throw new HubError('conflict', `a task has at most ${LINKS_PER_TASK_MAX} links to other stations`, 'task');
-      if (links.outgoingThisHour(dock.id) >= LINK_OUT_PER_HOUR) throw new HubError('rate_limited', `at most ${LINK_OUT_PER_HOUR} tasks an hour to one station`);
+      if ((task.links?.length ?? 0) >= LINKS_PER_TASK_MAX) throw new HubError('conflict', `a task has at most ${LINKS_PER_TASK_MAX} links to other servers`, 'task');
+      if (links.outgoingThisHour(dock.id) >= LINK_OUT_PER_HOUR) throw new HubError('rate_limited', `at most ${LINK_OUT_PER_HOUR} tasks an hour to one server`);
       handing.add(task.id);
       const trace = (outcome: string, note?: string): void => options.trigger?.({ kind: 'docking', source: dock.id, name: dock.name, outcome, what: `hand-off of ${task.id}: ${task.title}`, ...(assignee === null ? {} : { agent: assignee }), ...(note === undefined ? {} : { note }) });
       const link = links.outgoing(dock, task, offer);
@@ -1359,12 +1359,12 @@ export function createDocking(options: DockingOptions): Docking {
 
     async askKnowledge(station, query, by = 'director') {
       const dock = typeof station === 'string' ? byName(station) : undefined;
-      if (dock === undefined) throw new HubError('not_found', 'unknown station: it is not docked', 'station');
+      if (dock === undefined) throw new HubError('not_found', 'unknown server: it is not linked', 'station');
       // an agent's request leaves for another station only where the Director turned `ask` on for that dock; his own ask on the page needs no rule
       if (by === 'agent' && !rulesOf(dock).ask) throw new HubError('forbidden', `asking ${dock.name} for knowledge is off: the Director turns it on in the rules of that station`, 'station');
       const text = cleanLine(query, 200);
       if (text === '') throw bad('a query is 1 to 200 characters of text', 'query');
-      if (!hourly(knowledgeAsked, dock.id, 20)) throw new HubError('rate_limited', 'at most 20 requests for knowledge an hour to one station');
+      if (!hourly(knowledgeAsked, dock.id, 20)) throw new HubError('rate_limited', 'at most 20 requests for knowledge an hour to one server');
       noteKnowledge(dock.id, 'knowledge-ask', redactSecrets(text));
       const answer = await call(dock, 'POST', 'knowledge', { query: redactSecrets(text) });
       options.trigger?.({ kind: 'docking', source: dock.id, name: dock.name, outcome: answer.ok === false ? 'refused' : 'delivered', what: `request for knowledge to ${dock.name}: ${text.length} characters` });
@@ -1407,7 +1407,7 @@ export function createDocking(options: DockingOptions): Docking {
       if (!mission) throw new HubError('not_found', 'unknown mission', 'mission');
       if (mission.status === 'done' || mission.status === 'aborted') throw new HubError('conflict', 'only a mission that is not finished is handed off', 'mission');
       const offer = { ...readOffer(input), onward: false, budget: null, chain: [] };
-      if (links.outgoingThisHour(dock.id) >= LINK_OUT_PER_HOUR) throw new HubError('rate_limited', `at most ${LINK_OUT_PER_HOUR} tasks an hour to one station`);
+      if (links.outgoingThisHour(dock.id) >= LINK_OUT_PER_HOUR) throw new HubError('rate_limited', `at most ${LINK_OUT_PER_HOUR} tasks an hour to one server`);
       const link = links.outgoing(dock, { id: mission.id, title: mission.name }, offer, 'mission');
       if (link.outSeq === 0) links.record(link, 'offer', `director@${options.name}`, '');
       const answer = await call(dock, 'POST', 'task', { kind: 'mission', id: mission.id, title: mission.name, detail: mission.goal, link: link.id, due: offer.due, priority: offer.priority });
@@ -1485,7 +1485,7 @@ export function createDocking(options: DockingOptions): Docking {
     async requestHandoff(input) {
       if (!isRecord(input)) throw bad('request body must be a JSON object');
       const station = typeof input.station === 'string' ? byName(input.station) : undefined;
-      if (station === undefined) throw new HubError('not_found', 'unknown station: it is not docked', 'station');
+      if (station === undefined) throw new HubError('not_found', 'unknown server: it is not linked', 'station');
       const task = options.tasks.list().find((t) => t.id === input.task);
       if (!task) throw new HubError('not_found', 'unknown task', 'task');
       if (task.status === 'done') throw new HubError('conflict', 'only a task that is open here can be handed off', 'task');
@@ -1497,7 +1497,7 @@ export function createDocking(options: DockingOptions): Docking {
       }
       // nothing leaves until the Director has seen the whole text and said go
       asks.set(ask.id, ask);
-      options.notify?.(`FLIGHT wants to send "${task.title}" to ${station.name}: open the Docking module to read what would leave and answer`);
+      options.notify?.(`FLIGHT wants to send "${task.title}" to ${station.name}: open Linked servers in Settings to read what would leave and answer`);
       return { state: 'waiting', ask: ask.id, note: `waiting for the Director: ${station.name} is set to ask before a task leaves` };
     },
 
@@ -1538,7 +1538,7 @@ export function createDocking(options: DockingOptions): Docking {
         case 'message':
           return traced(dock, 'a message', () => acceptMessage(dock, readObject(body)));
         case 'task':
-          return traced(dock, 'a task handed off to this station', () => acceptTask(dock, readObject(body)));
+          return traced(dock, 'a task handed off to this server', () => acceptTask(dock, readObject(body)));
         case 'knowledge':
           return traced(dock, 'a request for knowledge', () => answerKnowledge(dock, readObject(body)));
         case 'link':

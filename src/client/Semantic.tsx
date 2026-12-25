@@ -1,5 +1,5 @@
 /**
- * Flight Rules: SEARCH BY MEANING (docs/features/semantic-search.md). Shown when the feature is on. Two modes: MANAGED (gonogo runs its own Ollama on this machine:
+ * Flight Rules: SEARCH BY MEANING (docs/features/semantic-search.md). One line when the feature is off. Two modes: MANAGED (gonogo runs its own Ollama on this machine:
  * it downloads the pinned release once, starts it when an entry has to be indexed, stops it when it is idle; the block shows what it is doing, the model, the keep-alive,
  * the idle time, the CPU threads, a memory limit and its log) and REMOTE (an Ollama server you run: the endpoint, the host you confirm when it is not this machine, and an
  * API key for one behind a proxy). Everything is saved behind the password again (api.ts turns the server's step-up answer into the dialog). The page shows counts and fixed
@@ -18,7 +18,7 @@ import { Button } from '@/ui/button.js';
 
 type Mode = 'managed' | 'remote';
 
-export function SemanticBlock(): ReactElement | null {
+export function SemanticBlock(): ReactElement {
   const on = useFeature('semantic-search');
   const known = useStore((s) => s.info !== null);
   const id = useId();
@@ -69,7 +69,16 @@ export function SemanticBlock(): ReactElement | null {
     // `view` is only read to tell the first answer from the next ones
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, known, logRev]);
-  if (!on) return null;
+  if (!on) {
+    return (
+      <section className="module rules-block" aria-labelledby={`${id}-title`}>
+        <h2 className="label" id={`${id}-title`}>
+          Search by meaning
+        </h2>
+        <p className="hint">Off. Turn on “Search by meaning” in the Features block of this page to search the Shared notes by what an entry means.</p>
+      </section>
+    );
+  }
   const managed = view?.managed ?? null;
   // the managed server has no login, and the Clean Rooms of this gonogo reach 127.0.0.1: saving managed needs his word
   const needsAck = mode === 'managed' && managed?.shared === true && !(view?.acknowledged ?? false);
@@ -105,7 +114,7 @@ export function SemanticBlock(): ReactElement | null {
         Search by meaning
       </h2>
       <p className="hint">
-        The Mission Log is also searched by what an entry means. The text of every entry is sent to an Ollama server to be turned into vectors, either one that gonogo runs on this machine (managed) or
+        The Shared notes are also searched by what an entry means. The text of every entry is sent to an Ollama server to be turned into vectors, either one that gonogo runs on this machine (managed) or
         one you run (remote). Search without an answer is a word search. The index is kept in this room, and everything here is changed behind your password.
       </p>
       {view !== null && (
@@ -127,8 +136,8 @@ export function SemanticBlock(): ReactElement | null {
               {managed.shared && (
                 <div className="hint" role="note">
                   <p>
-                    <strong>Clean Rooms can reach this Ollama.</strong> The Clean Rooms of this gonogo share its network, so an agent in one can reach the Ollama that gonogo runs on 127.0.0.1. Ollama has no login: such an agent could
-                    pull or delete models, chat with it, and fill the disk, and a flaw in Ollama would be a way out of the Clean Room. Remote (an Ollama outside this container) does not have this problem.
+                    <strong>Agents in a sandbox can reach this Ollama.</strong> The sandboxes of this gonogo share its network, so an agent in one can reach the Ollama that gonogo runs on 127.0.0.1. Ollama has no login: such an agent could
+                    pull or delete models, chat with it, and fill the disk, and a flaw in Ollama would be a way out of the sandbox. Remote (an Ollama outside this container) does not have this problem.
                   </p>
                   <label>
                     <Checkbox checked={ack || view.acknowledged} disabled={view.acknowledged} onChange={(e) => setAck(e.target.checked)} /> I understand, and I want the managed Ollama anyway

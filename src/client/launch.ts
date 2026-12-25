@@ -87,9 +87,9 @@ export interface Recipient {
 
 /** Who a schedule can write to: FLIGHT as "boss" (it follows whoever is the boss), then every console with the gonogo tools. `keep` stays in the list even when it is gone. */
 export function recipients(agents: readonly AgentView[], all: Readonly<Record<string, AgentView>>, keep: string | null): Recipient[] {
-  const out: Recipient[] = [{ value: 'boss', label: 'FLIGHT (the boss)' }];
+  const out: Recipient[] = [{ value: 'boss', label: 'FLIGHT' }];
   for (const a of agents) if (!a.boss && providerInfo(a.provider).mcp) out.push({ value: a.name, label: legendOf(a.name, all) });
-  if (keep !== null && !out.some((r) => r.value === keep)) out.push({ value: keep, label: `${keep} (${Object.hasOwn(all, keep) ? 'cannot read mail' : 'not in the room'})` });
+  if (keep !== null && !out.some((r) => r.value === keep)) out.push({ value: keep, label: `${keep} (${Object.hasOwn(all, keep) ? 'cannot read messages' : 'not in the room'})` });
   return out;
 }
 

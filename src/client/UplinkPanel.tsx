@@ -15,6 +15,7 @@ import { useNow, useStore, showHistory } from './store.js';
 import { atText, copyText, emptyValues, endpointOf, FIELDS, lastText, needsSecret, requestOf, secretProblem, toneOf, validate, valuesOf } from './uplink.js';
 import type { Field, Problems, Values } from './uplink.js';
 import { useRun } from './WallView.js';
+import { plainPrefix } from './wording.js';
 import './loop.css';
 import './launch.css';
 import './uplink.css';
@@ -115,8 +116,8 @@ export function Editor({
   };
 
   return (
-    <form className="win-form module" aria-label={uplink === null ? `New ${own} uplink` : `Edit ${uplink.name}`} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
-      <h3 className="label">{uplink === null ? (own === 'generic' ? 'New uplink' : `New ${own} uplink`) : 'Edit uplink'}</h3>
+    <form className="win-form module" aria-label={uplink === null ? `New ${own} webhook` : `Edit ${uplink.name}`} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
+      <h3 className="label">{uplink === null ? (own === 'generic' ? 'New webhook' : `New ${own} webhook`) : 'Edit webhook'}</h3>
       <fieldset className="win-fields" disabled={busy}>
         <div className="field" data-invalid={problems.name !== undefined ? '' : undefined}>
           <label htmlFor={`${id}-name`}>Name</label>
@@ -132,7 +133,7 @@ export function Editor({
           />
           {error('name')}
           <p className="hint" id={`${id}-name-hint`}>
-            Every delivery arrives as “{uplinkSubject(values.name.trim() === '' ? 'name' : values.name.trim())}”.
+            The page shows every delivery as “{plainPrefix(uplinkSubject(values.name.trim() === '' ? 'name' : values.name.trim()))}”. The agent reads “Uplink:” in place of “Webhook:”.
           </p>
         </div>
         <div className="field">
@@ -321,7 +322,7 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
           </Button>
           <Button
             type="button"
-            data-kind="primary"
+            data-kind="danger"
             aria-disabled={busy || undefined}
             onClick={() => {
               const what = confirming;
@@ -364,17 +365,17 @@ export function UplinkPanel(): ReactElement {
     <section className="up" aria-labelledby={titleId}>
       <header className="loop-head">
         <h2 id={titleId} className="disp loop-title up-title">
-          UPLINK
+          WEBHOOKS
         </h2>
         <Button type="button" ref={add} data-kind="primary" aria-disabled={uplinks.length >= UPLINKS_MAX || undefined} onClick={() => uplinks.length < UPLINKS_MAX && setEditing('new')}>
-          New uplink
+          New webhook
         </Button>
       </header>
       {open && <Editor key={editing} uplink={target} onDone={() => closeTo(setEditing)} onSecret={setShown} />}
       {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(setShown)} onNotice={setNotice} />}
       <div className="win-list module">
         {uplinks.length === 0 ? (
-          <p className="loop-empty">No uplinks yet. An uplink is an address that a service or a script posts JSON to; each post reaches an agent as a message.</p>
+          <p className="loop-empty">No webhooks yet. A webhook is an address that a service or a script posts JSON to; each post reaches an agent as a message.</p>
         ) : (
           <ul className="win-rows">
             {uplinks.map((u) => (

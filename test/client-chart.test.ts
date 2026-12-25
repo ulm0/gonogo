@@ -93,7 +93,7 @@ describe('the words', () => {
   it('count what is drawn', () => {
     expect(chartText(SAMPLE)).toBe('All 3 entries, 3 tags and 3 authors.');
     expect(chartText(buildChart([entry(1)]))).toBe('1 entry, 0 tags and 1 author.');
-    expect(chartText({ total: 0, shown: 0, nodes: [], edges: [] })).toBe('The log is empty: there is nothing to draw.');
+    expect(chartText({ total: 0, shown: 0, nodes: [], edges: [] })).toBe('There are no shared notes yet: nothing to draw.');
     expect(chartText({ ...SAMPLE, total: 400, shown: 150 })).toBe('The newest 150 of 400 entries, with 3 tags and 3 authors.');
   });
 

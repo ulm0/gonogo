@@ -15,6 +15,7 @@ import { useAgentList } from './RoomView.js';
 import { useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './livery.css';
 import { Textarea } from '@/ui/textarea.js';
@@ -90,7 +91,7 @@ function Row({ entry, current, onNotice, onGone }: { entry: LiveryEntry; current
               </Button>
               <Button
                 type="button"
-                data-kind="primary"
+                data-kind="danger"
                 aria-disabled={busy || undefined}
                 onClick={() => {
                   setConfirming(false);
@@ -167,7 +168,7 @@ function Design({ onNotice }: { onNotice(text: string): void }): ReactElement {
           </p>
         )}
         <p className="hint" id={`${id}-hint`}>
-          For example: a dark blue look for night, with amber signals. The agent gets your line, the list of tokens and the contrast rule, and its livery is checked before it is saved.
+          For example: a dark blue look for night, with amber signals. The agent gets your line, the list of tokens and the contrast rule, and its theme is checked before it is saved.
         </p>
       </div>
       <div className="field">
@@ -182,7 +183,7 @@ function Design({ onNotice }: { onNotice(text: string): void }): ReactElement {
       </div>
       <div className="liv-actions">
         <Button type="submit" data-kind="primary" aria-disabled={busy || undefined}>
-          Ask for a livery
+          Ask for a theme
         </Button>
       </div>
       {error !== null && (
@@ -206,12 +207,12 @@ export function Livery(): ReactElement {
     <section className="liv" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title liv-title">
-          LIVERY
+          {VIEW_NAMES.livery}
         </h1>
         <BackToRoom />
       </header>
       <p className="hint">The look of gonogo. It is kept on the server, so every device that opens this room shows the one you apply.</p>
-      <ul className="liv-list" aria-label="Liveries">
+      <ul className="liv-list" aria-label="Themes">
         {livery.liveries.map((entry) => (
           <Row key={entry.slug} entry={entry} current={entry.slug === livery.current} onNotice={setNotice} onGone={() => heading.current?.focus()} />
         ))}

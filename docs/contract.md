@@ -345,7 +345,7 @@ export interface StartOptions {
   checkClaude?: boolean;               // default true; ignored (no check) when agentCmd is set
 }
 export interface Running {
-  url: string;                         // the printed URL, with the #token fragment
+  url: string;                         // the URL with the #token fragment; `gonogo ready:` prints it, without the fragment while a setup token is live (2.8)
   host: string; port: number;          // actual bound address
   browserToken: string;
   home: string;
@@ -394,13 +394,14 @@ export function main(argv: string[], env?: Record<string, string | undefined>): 
     The mechanism that leaves nothing running is 6.8 (SIGTERM, SIGKILL after 5 s, give up after 3 s more: 8 s in all, inside `SHUTDOWN_MAX_MS`); there is no other sweep.
 
 **`main(argv, env)`** parses arguments, calls `startGonogo` with `log = createLogger({ level: env.GONOGO_LOG_LEVEL ?? 'info' })`
-installs the signal handlers, and prints exactly one line to **stdout** after the server listens:
+installs the signal handlers, and prints to **stdout** after the server listens. A start that makes a setup token (the first start of an install, and a later one without a login when the last token is over an hour old, `docs/login-spec.md`) prints two lines, and the ready line has no key in it:
 
 ```
-gonogo ready: http://127.0.0.1:7777/#token=<64 hex>
+gonogo ready: http://127.0.0.1:7777/
+gonogo setup: open this link first, it makes your login (it works once, for one hour): http://127.0.0.1:7777/setup#token=<setup token>
 ```
 
-(the smoke script and the README parse it with `/^gonogo ready: (\S+)$/m`), and everything else to stderr through
+Every other start prints one line: `gonogo ready: http://127.0.0.1:7777/#token=<64 hex>` while the install never had a login, `gonogo ready: http://127.0.0.1:7777/` once it had one. The ready line is parsed with `/^gonogo ready: (\S+)$/m`; a script that needs the browser token reads `<home>/token`. A stop prints `Stopping...`. Everything else goes to stderr through
 the logger. Flags (flag beats env beats default; `--` options may be written `--port=7777` or `--port 7777`):
 
 | Flag | Env | Meaning |
@@ -441,7 +442,7 @@ H writes no TypeScript. Start from `docs/facts/Dockerfile.probe` (never built: t
 3. `ENV HOME=/home/node CLAUDE_CONFIG_DIR=/state/claude GONOGO_HOME=/state/gonogo GONOGO_SEED_CLAUDE=1 DISABLE_AUTOUPDATER=1 LANG=C.UTF-8`. `IS_DEMO` is **not** set (the server gives it to each claude child in seed mode).
 4. `USER node` (uid 1000; `bypassPermissions` refuses root), `WORKDIR /projects` (the boss starts there), a build-time `RUN` as `node` proving that `claude --version` runs and that the pty library loads and spawns `/bin/sh -c 'echo pty-ok'` (as in the probe file),
    `VOLUME ["/state", "/projects"]`, `EXPOSE 7777`, `ENTRYPOINT ["tini", "-s", "--", "gonogo"]` (`-s` makes `tini` a subreaper, so reaping also works when Docker's own `--init` is present and `tini` is not PID 1), `CMD ["--host", "0.0.0.0", "--port", "7777"]` (home comes from `GONOGO_HOME`).
-5. The header comment holds the documented run command: `docker run -d --name gonogo --init -p 127.0.0.1:7777:7777 -e CLAUDE_CODE_OAUTH_TOKEN -v gonogo-state:/state -v gonogo-home:/home/node -v gonogo-projects:/projects gonogo:<tag>`, then `docker logs gonogo` for the line `gonogo ready: http://127.0.0.1:7777/#token=...`.
+5. The header comment holds the documented run command: `docker run -d --name gonogo --init -p 127.0.0.1:7777:7777 -e CLAUDE_CODE_OAUTH_TOKEN -v gonogo-state:/state -v gonogo-home:/home/node -v gonogo-projects:/projects gonogo:<tag>`, then `docker logs gonogo` for the setup link (the line `gonogo setup: ...`, 2.8).
    (inside the container the server binds `0.0.0.0` and prints `127.0.0.1`: correct when the host port is also 7777; the README says what to do otherwise). One credential only: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`, never both.
    **`/projects` is a named volume in the documented command** (a named volume copies the image's ownership, uid 1000, on first use). The variant that bind-mounts a host folder (`-v "$PWD/projects":/projects`) keeps the host's ownership: on Linux a missing folder is created by the daemon as `root:root` and an existing one usually belongs to a user that is not uid 1000, and then the boss and every
    agent working there cannot write (the only symptom would be claude errors inside a terminal). The header comment and the README give it with `mkdir projects && sudo chown 1000:1000 projects`; `--user $(id -u):$(id -g)` is **not** the fix (`/state` and `HOME=/home/node` would become unwritable). `cli.ts` also warns at start when the home or the boss directory is not writable (2.8 step 2).
@@ -525,7 +526,7 @@ responses also `Cache-Control: no-store`. No cookies, no sessions, no CORS heade
 
 Tests (10.4): `GET //`, `GET //[`, `GET /%E0%A4%A`, `GET /assets` (a directory in `dist/client`), `Origin: null` on `/api`, `/ws`, `/hook`, `/mcp`, a 64-character non-ASCII bearer token and the same in the WebSocket subprotocol: each answers a 4xx and **the server still answers a normal request afterwards**.
 
-**How the browser token travels.** The server prints `http://127.0.0.1:7777/#token=<64 hex>`. The fragment is never sent to
+**How the browser token travels.** While an install never had a login, its address is `http://127.0.0.1:7777/#token=<64 hex>` (when it is printed: 2.8). The fragment is never sent to
 a server and never logged. `main.tsx` reads `location.hash` (key `TOKEN_FRAGMENT_KEY`), stores the token in
 `localStorage[TOKEN_STORAGE_KEY]` (inside try/catch; keep it in memory if storage throws), and removes the fragment with
 `history.replaceState`. From then on: REST sends the header, the WebSocket the subprotocol pair. Without a token in the URL
@@ -544,11 +545,11 @@ not an object: 400. Unknown fields are ignored. Errors always have the shape `Ap
 | Request | Success | Errors |
 |---|---|---|
 | `GET /api/state` | `200 StateSnapshot` (`agents` sorted by `desk`, `activity` newest first) | |
-| `POST /api/agents` `HireRequest` | `201 AgentView` (state `starting`) | 400 bad name / reserved / role empty or too long / dir not absolute, missing or not a directory (`field` says which) / mode / `confirmBypass` missing for bypassPermissions; 409 name taken, office full (`MAX_AGENTS`) |
+| `POST /api/agents` `HireRequest` | `201 AgentView` (state `starting`) | 400 bad name / reserved / role empty or too long / dir not absolute, missing or not a directory (`field` says which) / mode / `confirmBypass` missing for bypassPermissions; 409 name taken, `the room is full` (`MAX_AGENTS`) |
 | `PATCH /api/agents/:name` `EditRequest` | `200 AgentView` (changes apply at the next start; `dirty` is true while running; **a rename emits `agent-removed` for the old name and then the frame of the new one**, 4.9) | 400 as above or empty body; 404; 409 rename while not stopped, new name taken, `agents/<new>` exists |
 | `POST /api/agents/:name/restart` | `200 AgentView` once the new process exists in the terminal host (state `starting`; a spawn that fails answers the view in state `stopped` with `exit.text`) | 404 |
 | `POST /api/agents/:name/stop` | `200 AgentView` after the process exited (up to 8 s); idempotent on a stopped agent | 404 |
-| `DELETE /api/agents/:name` | `204` after the process exited and the record was removed | 404; 409 `the boss cannot be removed` |
+| `DELETE /api/agents/:name` | `204` after the process exited and the record was removed | 404; 409 `FLIGHT cannot be removed` |
 | `POST /api/messages` `UserMessageRequest` (request up to 8 MiB) | `201 SendResult` (the message is from `user`, hops 0; a body over `BODY_MAX_CHARS` is saved to `agents/<name>/inbox-files/<id>-long-text.txt` and the message carries its path and first lines, `src/shared/longtext.ts`) | 400 empty body or one over 1,000,000 characters, subject too long, `to` is `user`; 404 unknown recipient (`field: "to"`) |
 
 Hire is create + save + start. A hire that cannot spawn (pty failure) still returns `201` with the agent in state `stopped` and
@@ -828,7 +829,7 @@ of the hub's map to the new one, and the record's `name` changes. (Hooks and tok
 
 **restart(name)**: if a process runs: `transition = 'restarting'`, emit, `await io.stop(name, generation)`, then spawn(flag null); `transition` is cleared in the same step that emits the spawn's frame, so one frame shows both (the exit handler leaves the queue intact, 4.10 rule 4).
 A stopped agent is simply spawned. **stop(name)**: a stopped agent returns its view; else `transition = 'stopping'`, emit, `await io.stop`, `transition = null`, return the view (state `stopped`).
-**remove(name)**: the boss is refused (conflict `the boss cannot be removed`). If running: `transition = 'removing'`, `await io.stop`. Then delete the runtime, save the roster, emit
+**remove(name)**: the boss is refused (conflict `FLIGHT cannot be removed`). If running: `transition = 'removing'`, `await io.stop`. Then delete the runtime, save the roster, emit
 `agent-removed`. Files under `agents/<name>` stay on disk.
 
 **exit event** (`onTerminalEvent` kind `exit`, generation current): cancel the agent's timers, clear `pendingConfirm`, `ready = false`, clear the draft and unconfirmed latches, the trigger and `stopBlocks`.
@@ -1664,7 +1665,7 @@ Web: every REST route with its status codes and `ApiError` bodies, 415, 413, 400
 WebSocket: handshake auth **through the subprotocol (`gonogo.v1` selected and the token never echoed; `?token=` refused)**, `state` first frame, `agent`/`activity` pushes through `broadcast`, `attach` -> snapshot then `start()` then binary frames with the right 5-byte header, a stale-seq attach, **size ownership: attach with size, resize, an input chunk whose effect is `set`/`clear` takes the size, focus (`ESC[I`), SGR mouse and device replies do not; a `size` frame goes to every socket attached to that agent after a change and not when nothing changed; `resize` for an agent the socket is not attached to is an `error` frame (`ref: resize`)**, `input` only for the attached agent and only calling `onUserInput` when `write` returned true, malformed frames keep the socket open,
 **a 300 KiB frame closes the socket with 1009 and the server survives; a client that resets the connection during the 401 does not crash the server; a client that splits a 300 KB paste into `WS_INPUT_CHUNK_CHARS` pieces gets all of it written**, close clears ownership, backpressure close 1013 (fake slow socket), `close()` sends 1001.
 Static: index, an asset with its cache header, SPA fallback, traversal attempts (`/../`, `%2e%2e`, NUL) 404, `staticDir: null` 404. Home: first-run token (64 hex, mode 0600), reopen reads the same token, **a pre-existing 0755 home and 0644 token are tightened to 0700 and 0600**, roster round trip and atomicity (no temp file left), corrupt roster throws with the path, invalid record rejected, messages fold (last line per id), **the second append of an id is a partial line, a partial line whose whole record is outside the window is dropped, the tail window and rotation (`messages.jsonl.1`), `lastMessageSeq` across a rotation**, `agentDir` rejects bad names, **the lock: a second `openHome` on the same directory fails with `another gonogo is using`, a stale pid or this process's own pid in an old file is replaced, `close()` removes it and flushes the chains (every test closes the home it opened: the set of held directories is per process)**.
-CLI: argument parsing (flags, `=` form, env fallbacks, precedence, bad port, unknown flag exit 2), `parseAgentCmd` use, `claude` not on PATH message, the single `gonogo ready: <url>` line (capture stdout), URL host for wildcard binds, **a bind host of `localhost` binds `127.0.0.1`**, `startGonogo` + `stop()` leaves no listening socket, **a corrupt `agents.json` makes `startGonogo` reject and leaves the port free and no lock; a failure after `listen` closes the server; `POST /api/agents` during `stop()` answers 409 and leaves no process; a transient error (`ECONNRESET`) reaching the process-level handler is logged and the server keeps serving**;
+CLI: argument parsing (flags, `=` form, env fallbacks, precedence, bad port, unknown flag exit 2), `parseAgentCmd` use, `claude` not on PATH message, the `gonogo ready: <url>` line, and the `gonogo setup: ` line of a first start (capture stdout), URL host for wildcard binds, **a bind host of `localhost` binds `127.0.0.1`**, `startGonogo` + `stop()` leaves no listening socket, **a corrupt `agents.json` makes `startGonogo` reject and leaves the port free and no lock; a failure after `listen` closes the server; `POST /api/agents` during `stop()` answers 409 and leaves no process; a transient error (`ECONNRESET`) reaching the process-level handler is logged and the server keeps serving**;
 `bin/gonogo.js` prints one `gonogo: <message>` line and exits 1 when the import throws (a fake `dist`), and the Node-version line before any import.
 
 ### 10.5 `test/e2e.test.ts` (D)
@@ -1712,7 +1713,7 @@ A browser test of the built client (design, Testing) has no file or owner in the
 (a CommonJS named import of `@xterm/headless`, a missing `.js` suffix, a wrong `dist` layout, the `../../package.json` read, the default `dist/client` path, the bin and its shebang, the engines guard) would reach the first user. Steps, each printing `ok <step>` or exiting 1 with the reason:
 1. `pnpm pack --pack-destination <tmp>` (the `prepack` script cleans and rebuilds `dist`); the tarball's file list is exactly `package/bin/gonogo.js`, `package/dist/client/**`, `package/dist/server/*.js`, `package/dist/shared/protocol.js`, `package/package.json`, `package/README.md` (and a licence file when there is one): no `src`, `test`, `docs`, `.env*`, `*.tgz`, no lock file, no stale module.
 2. In an empty directory with an empty `HOME`, pnpm store and cache and `env -i PATH=<dir of node>:/bin`, plus links to `sed`, `dirname` and `uname` (pnpm's bin shims call them; no compiler): `pnpm dlx file:<abs tgz> --version` prints `gonogo <version>`. pnpm is the one that runs the script (`npm_execpath`), so run it as `pnpm check:pack`.
-3. Install the tarball into an empty project with `pnpm add file:<abs tgz>` (pnpm 10 runs no dependency build script unless allowed); start `node_modules/.bin/gonogo --port 0 --home <tmp>` with `GONOGO_AGENT_CMD` set to the JSON form of `["node", "<abs project>/test/fake-claude.mjs"]`; parse the `gonogo ready: ...` line.
+3. Install the tarball into an empty project with `pnpm add file:<abs tgz>` (pnpm 10 runs no dependency build script unless allowed); start `node_modules/.bin/gonogo --port 0 --home <tmp>` with `GONOGO_AGENT_CMD` set to the JSON form of `["node", "<abs project>/test/fake-claude.mjs"]`; parse the `gonogo ready: ...` line (no key in it on a first start) and read the browser token from `<tmp>/token`.
 4. `GET /` is `200 text/html` with the three security headers; `GET /api/state` without the token is 401; a raw `GET //` is 404 **and the server answers again afterwards**; the boss reaches `idle`.
 5. SIGTERM: the process exits 0 within 15 s, the port is free, no fake process is left.
 
@@ -2318,3 +2319,18 @@ Checked in Chromium and Firefox (smoke); Chromium also at desk size and on a 390
 ### Engine updates (2026-12-23)
 
 Spec `docs/engine-updates-spec.md`, user page `docs/features/engine-updates.md`. Docker install only, room main. `EngineUpdatesView` (`{ checking, checkedAt, auto, engines: EngineUpdateRow[] }`, a row with `unanswered: true` when the registry did not answer for it) is `StateSnapshot.engineUpdates?` and the `engine-updates` frame; `POST /api/engines/<claude|pi|opencode>/update {version}` answers 202 (password again), `POST /api/engines/<engine>/image` 200 (also turns auto off), `PUT /api/engines/auto {enabled}` 200 (password again unless `enabled` is `false`). `auto` (off by default, kept in `engines.json`): the daily check's offer installs at once, engines in use only, same major only, a release already tried not retried by itself. The install passes `--before` a day ago. Clicks, going back and the switch are `config` events in the Black Box. New state: `<GONOGO_HOME>/engines.json` and `<GONOGO_HOME>/engines/` (`<engine>/<version>/`, `bin/`). The entrypoint sets `GONOGO_ENGINES_DIR`; the folder is on no `PATH`. gonogo starts an updated engine by its copy's full path and names the copy in the console's `GONOGO_ENGINE_COPY`, so an install does not delete a copy in use. A Clean Room on the default image mounts the folder read-only.
+
+### Simple room, readable answers, plain words (2026-12-25)
+
+Spec `docs/simple-room-spec.md`. The words of the page changed (`docs/guide/glossary.md` has old and new); where the sections above quote a key or a sentence of the page, or a sentence of an API error, the code is right. Names of routes, tools, features, views, event and audit kinds, frames and files did not change.
+
+- Protocol: `AgentView.createdAt?` and `answeredAt?`, `LastSaid`, `SaidAnswers`, `SavedAnswers`, `AnswerStore`, `PageMode`, `isPageMode`, `PageModeView`, `StateSnapshot.pageMode?`, the `page-mode` frame (`PageModeFrame`, also in `HubEvent`), `HubIo.answers?`, `Hub.lastSaid(name)`, `Hub.message(id)`. `DOWNLINK_EVENT_KINDS` and `PUSH_KINDS` gain `security` (alerts of the login, which were `redline`). `positions.ts`: each position has a `job`.
+- 2.8: the first start prints a setup link, and the ready line then has no key. `stop()` closes open connections, so it does not wait for an open page.
+- 3.3 REST: `GET` and `PUT /api/page-mode`, `GET /api/agents/:name/said`, `GET /api/messages/:id`. An API key with the scope `read` or `act` is refused on `/said`, as on the terminal. Error sentences are in the words of the page; `code`, `field` and the status numbers are unchanged.
+- 4 hub: a Stop hook sets `answeredAt` and keeps its `last_assistant_message`, cut at `BODY_MAX_CHARS`, `ANSWERS_KEPT` (20) for each agent. A new message of the person sets the loop count of that agent back; a message of an agent does not, nor does a prompt that Claude Code submits by itself (a wake-up, a job, `<task-notification>`), which does not clear a trip either. The note of a held message is `held: auto-stop on <name>`.
+- State files: `<home>/page-mode.json` and `<home>/answers.json`, both 0600 and in `ROOM_STATE_FILES`.
+- Relay and push: a subject or an event that starts with a name on the wire is sent with the plain word (`src/shared/wire-words.ts`). An event of the kind `security` is forwarded with the switch `redline`.
+- 8 client: `SimpleRoom.tsx`, `simple.ts`, `AnswerPanel.tsx`, `answer.ts`, `markdown.ts`, `MarkdownText.tsx`, `HelpDialog.tsx`, `RoomViewKeys.tsx` and `route.ts` (the view in the `#` part of the address) are new. The Full room keeps its layout and gains the fold "Last answer".
+- Login and setup pages: one script of the server's own, `/login/form.js`, which puts the setup token of the link in its field (`docs/login-spec.md`).
+
+Checked in Chromium with the stand-in agent. Not run: a real engine CLI, Firefox, WebKit, a real phone, Docker, real push notifications, Slack or Telegram, a screen reader.

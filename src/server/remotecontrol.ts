@@ -12,7 +12,7 @@ export function parseRemoteControl(value: unknown, provider: Provider | undefine
   const unknown = Object.keys(value).find((key) => (value as Record<string, unknown>)[key] !== undefined);
   if (unknown !== undefined) return { ok: false, error: `remoteControl has no field "${unknown}"` };
   if ((provider ?? 'claude') !== 'claude') return { ok: false, error: 'Remote Control is for Claude Code agents only' };
-  if (cleanRoom) return { ok: false, error: 'a Clean Room agent cannot use Remote Control: it has no claude.ai login' };
+  if (cleanRoom) return { ok: false, error: 'an agent in a sandbox cannot use Remote Control: it has no claude.ai login' };
   return { ok: true, remoteControl: {} };
 }
 

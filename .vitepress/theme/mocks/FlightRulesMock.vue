@@ -1,17 +1,20 @@
 <script setup lang="ts">
-// Commissioning at the top of docs/features/flight-rules.md, as a local preview: the four steps of an empty room, ticked by the
+// Get started at the top of docs/features/flight-rules.md, as a local preview: the five steps of an empty room, ticked by the
 // keys here instead of by the room. Rows as in src/client/Rules.tsx.
 import { computed, ref } from 'vue';
 
 const STEPS = [
-  { id: 'flight', title: 'Staff FLIGHT', detail: 'It is staffed once it is up and past its startup questions.', key: 'Open FLIGHT' },
-  { id: 'propellant', title: 'Set a Propellant limit', detail: 'A token budget for the room.', key: 'Flight Rules' },
-  { id: 'livery', title: 'Pick a livery', detail: 'The look every device shows.', key: 'Livery' },
-  { id: 'note', title: 'Read the security note', detail: 'Opening the note ticks it.', key: 'Show the note' },
+  { id: 'flight', title: 'Start FLIGHT', detail: 'It is ready once it is up: answer a startup question, or sign in, in its terminal if it asks.', key: 'Open FLIGHT' },
+  { id: 'brief', title: 'Brief FLIGHT', detail: 'Type what you want done in the Brief box at the top of the room.', key: 'Open the box' },
+  { id: 'note', title: 'Read the security note', detail: 'What your agents can read, and whether you have to do anything.', key: 'Show the note' },
+  { id: 'propellant', title: 'Set a budget', detail: 'A token budget for the room. Over it, Auto-stop stops the agents.', key: 'Settings' },
+  { id: 'livery', title: 'Pick a theme', detail: 'The look every device shows.', key: 'Theme' },
 ];
 const done = ref<string[]>(['flight']);
 const away = ref(false);
 const count = computed(() => done.value.length);
+// the two that make the room work; the others can wait
+const head = computed(() => (done.value.includes('flight') && done.value.includes('brief') ? 'When you have time' : 'Next step'));
 const tick = (id: string): void => {
   if (!done.value.includes(id)) done.value = [...done.value, id];
 };
@@ -19,10 +22,10 @@ const tick = (id: string): void => {
 
 <template>
   <div class="mk">
-    <section v-if="!away" class="module mk-panel" aria-label="Commissioning, a preview">
+    <section v-if="!away" class="module mk-panel" aria-label="Get started, a preview">
       <div class="mk-head">
-        <span class="label">Commissioning</span>
-        <span class="hint">{{ count }} of 4 done</span>
+        <span class="label">{{ head }}</span>
+        <span class="hint">{{ count }} of 5 done</span>
         <button type="button" class="btn" :class="$ui.button" data-kind="quiet" @click="away = true">Put away</button>
       </div>
       <ol class="mk-steps">
@@ -37,8 +40,8 @@ const tick = (id: string): void => {
       </ol>
     </section>
     <div v-else class="mk-away">
-      <span class="hint">Put away. Flight Rules has SHOW COMMISSIONING AGAIN.</span>
-      <button type="button" class="btn" :class="$ui.button" @click="away = false">Show Commissioning again</button>
+      <span class="hint">Put away. Settings, Room, This browser has the key that shows it again.</span>
+      <button type="button" class="btn" :class="$ui.button" @click="away = false">Show Get started again</button>
     </div>
   </div>
 </template>

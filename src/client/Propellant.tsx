@@ -10,29 +10,16 @@ import type { Budget, UnpricedEstimate, CostGauge, FuelBreakdownRow, CostReport,
 import { ageText, NO_PLAN_TEXT, PLAN_LABEL, planRows } from './quota.js';
 import { moneyText } from '../shared/prices.js';
 import type { ModelPrice, PricesView } from '../shared/prices.js';
-import { parseMoney, parseTokens, tokenText } from '../shared/fuel.js';
+import { MONEY_HINT, parseMoney, parseTokens, TOKENS_HINT, tokenText } from '../shared/fuel.js';
 import * as api from './api.js';
 import { useStore } from './store.js';
-import { budgetLevel, fuelLevel, withBudget, withLimit } from './wall.js';
+import { budgetLevel, fuelLevel, tightest, withBudget, withLimit } from './wall.js';
 import type { FuelLevel } from './wall.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
 
 const WINDOW_WORDS: Record<FuelWindow, string> = { '5h': '5 H', day: 'DAY', week: 'WEEK', month: 'MONTH' };
-/** The window to show first: the tightest one that has a limit, else 5 h. */
-function firstWindow(gauge: FuelGauge): FuelWindow {
-  let best: FuelWindow = '5h';
-  let ratio = -1;
-  for (const w of FUEL_WINDOWS) {
-    const limit = gauge.limits[w];
-    if (limit !== undefined && gauge.used[w] / limit > ratio) {
-      ratio = gauge.used[w] / limit;
-      best = w;
-    }
-  }
-  return best;
-}
 
 const LED: Record<FuelLevel, string | undefined> = { none: undefined, ok: 'var(--go)', warn: 'var(--you)', over: 'var(--nogo)' };
 
@@ -52,8 +39,9 @@ export function FuelMeter({
   save(limits: FuelLimits): Promise<unknown>;
   saveBudget(budget: Budget): Promise<unknown>;
 }): ReactElement {
-  const [window, setWindow] = useState<FuelWindow>(() => firstWindow(gauge));
-  const [unit, setUnit] = useState<'tokens' | 'dollars'>('tokens');
+  const [first] = useState(() => tightest(gauge, cost) ?? ({ unit: 'tokens', window: '5h' } as const));
+  const [window, setWindow] = useState<FuelWindow>(first.window);
+  const [unit, setUnit] = useState<'tokens' | 'dollars'>(first.unit);
   const [text, setText] = useState('');
   const [invalid, setInvalid] = useState(false);
   const { busy, error, run } = useRun();
@@ -107,7 +95,7 @@ export function FuelMeter({
       >
         <span style={{ width: `${share * 100}%` }} />
       </div>
-      {money && <p className="hint fuel-note">{`API-equivalent estimate${unpriced > 0 ? `; ${tokenText(unpriced)} tokens unpriced` : ''}${(cost.estimated?.[window] ?? 0) > 0 ? `; ${moneyText(cost.estimated?.[window] ?? 0)} of it is an estimate for models with no price (estimated (unpriced)): a cap it trips holds the agent until you confirm in Cost` : ''}.`}</p>}
+      {money && <p className="hint fuel-note">{`An estimate at list prices, not a bill${unpriced > 0 ? `; ${tokenText(unpriced)} tokens have no price` : ''}${(cost.estimated?.[window] ?? 0) > 0 ? `; ${moneyText(cost.estimated?.[window] ?? 0)} of it is an estimate for models with no price (estimated (unpriced)): a cap it trips holds the agent until you confirm in Cost` : ''}.`}</p>}
       {!money && <p className="hint fuel-note">Counts input, cache-write and output tokens. Cache reads are not counted.</p>}
       {error !== null && (
         <p className="error" role="alert">
@@ -126,6 +114,7 @@ export function FuelMeter({
           placeholder={limit === undefined ? (money ? 'e.g. $10' : 'e.g. 2M') : show(limit)}
           value={text}
           aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `fuel-${who}-bad` : undefined}
           onChange={(e) => {
             setText(e.target.value);
             setInvalid(false);
@@ -138,6 +127,11 @@ export function FuelMeter({
           OFF
         </Button>
       </form>
+      {invalid && (
+        <p className="error" id={`fuel-${who}-bad`} role="alert">
+          {money ? MONEY_HINT : TOKENS_HINT}
+        </p>
+      )}
     </div>
   );
 }
@@ -148,7 +142,7 @@ export function PlanBlock({ plan, now }: { plan: PlanQuota | undefined; now: num
   const age = ageText(plan, now);
   return (
     <div className="fuel-plan" data-stale={plan.stale ? '' : undefined}>
-      <h3 className="label">PLAN</h3>
+      <h3 className="label">Plan</h3>
       {planRows(plan, now).map((r) => (
         <div key={r.key} className="fuel-plan-row" data-level={r.level}>
           <span className="fuel-plan-name">{r.label}</span>
@@ -175,7 +169,7 @@ export function RoomFuel(): ReactElement {
       <PlanBlock plan={plan} now={Date.now()} />
       <FuelMeter gauge={room} cost={cost.room} who="the room" save={(limits) => api.setPropellant({ room: limits })} saveBudget={(room) => api.setPropellant({ budget: { room } })} />
       <details className="fuel-fold" id="fuel-days">
-        <summary className="label">COST BY DAY</summary>
+        <summary className="label">Cost by day</summary>
         <CostDays cost={cost} />
         <CostByKind spent={cost.room.usd.day + cost.room.usd.month} />
       </details>
@@ -231,10 +225,10 @@ export function BreakdownFold({ breakdown }: { breakdown: CostView['breakdown'] 
   const rows = breakdown?.[window] ?? [];
   return (
     <details className="fuel-fold" id="fuel-engines">
-      <summary className="label">BY ENGINE AND MODEL</summary>
+      <summary className="label">By engine and model</summary>
       <div role="group" aria-label="Window" className="fuel-windows">
         {FUEL_WINDOWS.map((w) => (
-          <Button key={w} type="button" data-kind="quiet" aria-pressed={w === window} onClick={() => setWindow(w)}>
+          <Button key={w} type="button" data-kind="quiet" aria-label={`By engine and model: ${WINDOW_WORDS[w]}`} aria-pressed={w === window} onClick={() => setWindow(w)}>
             {WINDOW_WORDS[w]}
           </Button>
         ))}
@@ -283,7 +277,7 @@ export function UnpricedList({ estimates }: { estimates: UnpricedEstimate[] }): 
   };
   return (
     <div data-testid="unpriced-estimates">
-      <p className="label">ESTIMATED (UNPRICED)</p>
+      <p className="label">Estimated (unpriced)</p>
       <ul>
         {estimates.map((m) => (
           <li key={m.model}>
@@ -405,7 +399,7 @@ export function CostDays({ cost }: { cost: CostView }): ReactElement {
         </tbody>
       </table>
       <p className="hint">
-        An API-equivalent estimate, not a bill. Subagent (Task tool) spend is counted with its agent; Clean Room agents are not.
+        An API-equivalent estimate, not a bill. Subagent (Task tool) spend is counted with its agent; agents in a sandbox are not.
         {unpriced > 0 && ` ${tokenText(unpriced)} tokens in these days are unpriced.`}
       </p>
     </div>
@@ -443,7 +437,7 @@ export function PricesFold({ since }: { since: number | null }): ReactElement {
   const oldest = view === null ? null : Object.values(view.rows).map((r) => r.asOf).filter((d): d is string => d !== undefined).sort()[0];
   return (
     <details className="fuel-fold" id="fuel-prices" onToggle={(e) => e.currentTarget.open && view === null && load()}>
-      <summary className="label">PRICES</summary>
+      <summary className="label">Prices</summary>
       <p className="hint">
         Dollars per million tokens, at the list prices of the vendor{oldest ? ` (defaults as of ${oldest})` : ''}; your rows win. Check the vendor's page before you trust them.
         {since !== null && ` Priced since ${new Date(since).toLocaleDateString()}: older use shows as unpriced.`}

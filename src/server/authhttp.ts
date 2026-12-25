@@ -11,7 +11,7 @@ import { hostName } from './web.js';
 import { hostClass, isLocalClass, KEY_SCOPES, LIFETIME, TUI_PREFIX } from './auth.js';
 import type { Devices } from './devicelogin.js';
 import type { AuthStore, HostClass, KeyScope, LoginResult, Who } from './auth.js';
-import { authPage, authPageHeaders, PASSKEY_SCRIPT } from './authpage.js';
+import { authPage, authPageHeaders, FORM_SCRIPT, PASSKEY_SCRIPT } from './authpage.js';
 import type { AuthPageExtra } from './authpage.js';
 import type { Passkeys } from './passkeys.js';
 import { relyingParty } from './passkeys.js';
@@ -41,6 +41,8 @@ export interface AuthHttpOptions {
   auth: AuthStore;
   /** The old Director token; asked only while a fresh install has no account. */
   legacyToken(): string | null;
+  /** The install had that token before this start: only then the setup page speaks of it. */
+  oldToken?: boolean;
   /** Host names this server may be reached by (as the proxy checks). */
   hostOk(host: string | undefined): boolean;
   stylesheet: string | null;
@@ -63,8 +65,6 @@ export interface AuthHttpOptions {
   natGateway?: string | null;
   /** A public URL or name is set: a peer that is the gateway cannot be told from the internet, so it is public. Otherwise it is what its address says (the LAN), and the banner warns. */
   natPublic?: boolean;
-  /** A line for the Black Box and the Downlink: who logged in, in server words (the class, the client address, the proxy; never a name or a password). */
-  note?(text: string): void;
   log?: Logger;
 }
 
@@ -118,6 +118,9 @@ const FORWARDING = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 
 const RANK: Record<HostClass, number> = { loopback: 0, private: 1, public: 2 };
 
 const stripMapped = (address: string): string => (address.startsWith('::ffff:') ? address.slice(7) : address);
+
+/** Where a login goes on: the page of a room and nothing else, so the address a stranger wrote (`?next=`) can lead to no other site and to no other route. */
+const roomPage = (raw: string | null): string | undefined => (raw !== null && /^\/r\/[a-z][a-z0-9-]{0,23}\/$/.test(raw) ? raw : undefined);
 
 /** What the browser is told about its own session: the cookie, by the class of the name it used. */
 function sessionCookie(cls: HostClass, value: string, maxAgeS: number): string {
@@ -240,7 +243,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
   const text = (form: Form, name: string): string => (typeof form[name] === 'string' ? (form[name] as string) : '');
 
   const html = (res: ServerResponse, status: number, kind: AuthPageKind, extra: AuthPageExtra = {}): void => {
-    res.writeHead(status, authPageHeaders(extra.passkey === true));
+    res.writeHead(status, authPageHeaders(extra.passkey === true ? 'connect' : kind === 'login' || kind === 'second' || kind === 'setup' ? 'form' : 'none'));
     res.end(authPage({ kind, stylesheet: options.stylesheet, ...extra }));
   };
   const redirect = (res: ServerResponse, to: string, cookies: string[] = []): void => {
@@ -256,7 +259,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     damaged: [503, 'The account file is damaged. Run `gonogo auth reset` on the machine gonogo runs on.'],
     weak: [400, 'The password needs 12 to 256 characters, and the name letters, digits, dots, dashes or spaces (64 at most).'],
     setup: [403, 'Login is not set up: open gonogo from this machine or your local network.'],
-    needmfa: [403, 'This address needs a second factor. Turn on TOTP from this machine or your local network first (Flight Rules, LOGIN).'],
+    needmfa: [403, 'This address needs a second factor. Turn on TOTP from this machine or your local network first (Settings, LOGIN).'],
   };
 
   const cookiesFor = (who: Who, ok: Extract<LoginResult, { ok: true }>): string[] => {
@@ -273,6 +276,9 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
   // a Host of 127.0.0.1 or localhost is a page on this machine even when the peer is not loopback (gonogo in a container sees the browser on the host from the bridge)
   const plainHttp = (req: IncomingMessage, who: Who): boolean => isLocalClass(who.cls) && who.cls !== 'loopback' && hostClass(req.headers.host) !== 'loopback' && !(req.socket as { encrypted?: boolean }).encrypted;
 
+  /** What the setup page says of its token. The path of the file has the name of the machine's user in it: it is told to a browser on this machine only. */
+  const setupHelp = (who: Who): AuthPageExtra => ({ ...(who.cls === 'loopback' ? { tokenFile: auth.setupTokenFile() } : {}), oldToken: options.oldToken === true });
+
   async function post(req: IncomingMessage, res: ServerResponse, which: 'login' | 'setup' | 'second'): Promise<void> {
     const who = whoOf(req);
     if (!options.hostOk(req.headers.host)) return sendText(res, 403, forbiddenHostText(req.headers.host, req.headers.accept));
@@ -282,27 +288,27 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     const { form, html: asHtml } = body;
     const user = text(form, 'user');
     const password = text(form, 'password');
+    const next = roomPage(text(form, 'next'));
     try {
       const result = which === 'setup' ? await auth.setup(who, { token: text(form, 'token'), user, password }, options.legacyToken()) : which === 'second' ? await auth.second(who, text(form, 'pending'), text(form, 'code')) : await auth.login(who, { user, password });
       if (!result.ok && result.reason === 'second') {
-        if (asHtml) return html(res, 200, 'second', { pending: result.pending, plain: plainHttp(req, who) });
+        if (asHtml) return html(res, 200, 'second', { pending: result.pending, next, plain: plainHttp(req, who) });
         return sendJson(res, 200, { ok: false, second: true, pending: result.pending });
       }
       if (result.ok) {
-        options.note?.(`login from ${who.cls}${who.natted === true ? ' (gateway NAT: the client behind Docker is unknown)' : ''}: client ${who.address}${who.proxy === undefined ? '' : ` via proxy ${who.proxy}`}`);
         const cookies = cookiesFor(who, result);
-        if (asHtml) return redirect(res, '/', cookies);
+        if (asHtml) return redirect(res, next ?? '/', cookies);
         return sendJson(res, 200, { ok: true, user: result.user }, { 'Set-Cookie': cookies as unknown as string });
       }
       const [status, message] = MESSAGE[result.reason] as [number, string];
       // on the setup form the only thing that can be wrong is the setup token (the name and the password have their own words: 'weak')
-      const shown = result.reason === 'wait' && result.retryAfter !== undefined ? `Too many tries. Wait ${result.retryAfter} seconds, then try again.` : which === 'setup' && result.reason === 'wrong' ? 'That setup token is wrong: copy it again from the start-up output, or from the setup-token file in gonogo\'s home folder.' : message;
+      const shown = result.reason === 'wait' && result.retryAfter !== undefined ? `Too many tries. Wait ${result.retryAfter} seconds, then try again.` : which === 'setup' && result.reason === 'wrong' ? 'That setup token is wrong or too old: open the link gonogo printed again, or copy the token from its file.' : message;
       if (asHtml) {
         res.setHeader('Retry-After', String(result.retryAfter ?? 0));
         if (result.reason === 'setup') return html(res, status, 'unset');
         // a wrong second factor shows its own page again (the pending token is still good for a few tries); anything else the form it came from
-        if (which === 'second' && result.reason === 'wrong') return html(res, status, 'second', { message: shown, pending: text(form, 'pending'), plain: plainHttp(req, who) });
-        return html(res, status, which === 'setup' && result.reason !== 'off' ? 'setup' : result.reason === 'locked' ? 'locked' : result.reason === 'damaged' ? 'damaged' : 'login', { message: shown, user, plain: plainHttp(req, who) });
+        if (which === 'second' && result.reason === 'wrong') return html(res, status, 'second', { message: shown, pending: text(form, 'pending'), next, plain: plainHttp(req, who) });
+        return html(res, status, which === 'setup' && result.reason !== 'off' ? 'setup' : result.reason === 'locked' ? 'locked' : result.reason === 'damaged' ? 'damaged' : 'login', { message: shown, user, next, plain: plainHttp(req, who), ...(which === 'setup' ? setupHelp(who) : {}), ...(which === 'setup' && result.reason === 'weak' ? { token: text(form, 'token') } : {}) });
       }
       return sendApiError(res, status, shown, status === 429 ? 'rate_limited' : status === 401 ? 'unauthorized' : 'forbidden', undefined, result.retryAfter === undefined ? {} : { 'Retry-After': String(result.retryAfter) });
     } catch (error) {
@@ -603,11 +609,11 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     const done = devices.decide(approver(sessionId), who, typed, approve);
     if (!done.ok) return failPage('That terminal is no longer waiting.', 404);
     res.writeHead(200, { ...authPageHeaders(), ...(cookies.length === 0 ? {} : { 'Set-Cookie': cookies }) });
-    res.end(authPage({ kind: 'deviceDone', stylesheet: options.stylesheet, done: approve ? 'APPROVED' : 'DENIED' }));
+    res.end(authPage({ kind: 'deviceDone', stylesheet: options.stylesheet, done: approve ? 'Approved' : 'Denied' }));
   }
 
   const method0 = (req: IncomingMessage): string => req.method ?? 'GET';
-  const isAuthPath = (path: string): boolean => path === '/login/passkey.js' || path === '/login/device' || path === '/login/device/decide' || path === '/login' || path === '/setup' || path === '/api/auth' || path.startsWith('/api/auth/');
+  const isAuthPath = (path: string): boolean => path === '/login/passkey.js' || path === '/login/form.js' || path === '/login/device' || path === '/login/device/decide' || path === '/login' || path === '/setup' || path === '/api/auth' || path.startsWith('/api/auth/');
 
   return {
     grant,
@@ -633,10 +639,10 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     handle(req, res) {
       const path = (req.url ?? '').split('?')[0] ?? '';
       if (!isAuthPath(path)) return false;
-      if (path === '/login/passkey.js') {
+      if (path === '/login/passkey.js' || path === '/login/form.js') {
         if (method0(req) !== 'GET') return (sendApiError(res, 405, 'method not allowed', 'bad_request', undefined, { Allow: 'GET' }), true);
         res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-        res.end(PASSKEY_SCRIPT);
+        res.end(path === '/login/form.js' ? FORM_SCRIPT : PASSKEY_SCRIPT);
         return true;
       }
       const method = req.method ?? 'GET';
@@ -653,15 +659,21 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
         const who = whoOf(req);
         const state = auth.state();
         if (state === 'damaged') return (html(res, 503, 'damaged'), true);
+        // who is logged in already goes on (the browser's Back lands here): a session of this browser only, never a key or a token
+        const signedIn = state === 'account' && grant(req, 'none')?.kind === 'session';
         if (path === '/login') {
           if (state !== 'account') return (redirect(res, '/setup'), true);
           const rp = rpOf(req, who);
           // the address gonogo printed has the key of the first setup in it: once a login exists the page of the rooms sends that visit here with ?old=1, and the page says why
-          const oldLink = (req.url ?? '').includes('?') && new URLSearchParams((req.url ?? '').split('?').slice(1).join('?')).get('old') === '1';
-          return (html(res, 200, auth.locked() && !isLocalClass(who.cls) ? 'locked' : 'login', { plain: plainHttp(req, who), passkey: rp !== null && options.passkeys?.has(rp) === true, ...(oldLink ? { message: 'That address was for the first setup, before a login existed. Sign in with your name and password.' } : {}) }), true);
+          const query = new URLSearchParams((req.url ?? '').split('?').slice(1).join('?'));
+          const oldLink = query.get('old') === '1';
+          const next = roomPage(query.get('next'));
+          if (signedIn) return (redirect(res, next ?? '/'), true);
+          return (html(res, 200, auth.locked() && !isLocalClass(who.cls) ? 'locked' : 'login', { next, plain: plainHttp(req, who), passkey: rp !== null && options.passkeys?.has(rp) === true, ...(oldLink ? { note: 'That address was for the first setup, before a login existed. Sign in with your name and password.' } : {}) }), true);
         }
-        if (state === 'account') return (redirect(res, '/login'), true);
-        return (html(res, isLocalClass(who.cls) ? 200 : 403, isLocalClass(who.cls) ? 'setup' : 'unset', { plain: plainHttp(req, who) }), true);
+        // the # at the end: a browser keeps the fragment of the address it came with (a used setup link: #token=...) when the redirect names none
+        if (state === 'account') return (redirect(res, signedIn ? '/#' : '/login#'), true);
+        return (html(res, isLocalClass(who.cls) ? 200 : 403, isLocalClass(who.cls) ? 'setup' : 'unset', { plain: plainHttp(req, who), ...setupHelp(who) }), true);
       }
       if (path === '/api/auth/login' || path === '/api/auth/setup' || path === '/api/auth/second') {
         if (method !== 'POST') return (sendApiError(res, 405, 'method not allowed', 'bad_request', undefined, { Allow: 'POST' }), true);

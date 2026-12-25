@@ -13,7 +13,7 @@ const proxy = createAuthHttp({ auth: {} as never, legacyToken: () => null, hostO
 describe('the pages that link the shared stylesheet allow its data: fonts', () => {
   it('the login and setup pages, the room list, and the pages of a room', () => {
     expect(fontSrc(authPageHeaders()['Content-Security-Policy'])).toEqual(expect.arrayContaining(["'self'", 'data:']));
-    expect(fontSrc(authPageHeaders(true)['Content-Security-Policy'])).toEqual(expect.arrayContaining(["'self'", 'data:']));
+    expect(fontSrc(authPageHeaders('connect')['Content-Security-Policy'])).toEqual(expect.arrayContaining(["'self'", 'data:']));
     expect(fontSrc(roomsPageHeaders()['Content-Security-Policy'])).toEqual(expect.arrayContaining(["'self'", 'data:']));
     expect(fontSrc(proxy.pageHeaders()['content-security-policy'])).toEqual(expect.arrayContaining(["'self'", 'data:']));
   });

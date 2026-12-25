@@ -98,7 +98,7 @@
 .chart-label {
   fill: var(--text);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   paint-order: stroke;
   stroke: var(--key);
   stroke-width: 3px;

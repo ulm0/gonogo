@@ -79,7 +79,7 @@
 
 .rc-file[aria-pressed='true'] {
   border-color: var(--work);
-  box-shadow: inset 3px 0 0 var(--work);
+  box-shadow: 0 0 0 1px var(--work);
 }
 
 .rc-path {
@@ -194,7 +194,7 @@
 .rc-by {
   grid-column: 2;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 @media (max-width: 899px) {

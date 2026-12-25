@@ -1,5 +1,7 @@
 # Spec: Black Box
 
+> On the page this is **Audit log** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-18. Backlog section 2, "Git-committed audit log of the room, with the server as the only committer". The
 name is gonogo's own: the flight recorder that is kept for whoever has to ask afterwards what happened.
 
@@ -27,7 +29,7 @@ the server writes to it, and when git is missing the room works and the page say
   | Kind | Words | From |
   |---|---|---|
   | `crew` | `Director hired ana`, `restarted`, `stopped`, `removed` | the hub, through the browser's routes |
-  | `config` | `Director edited ana: role, mode` (field names only), `Director set Max Q to 4 working` or `no limit`, `Director changed the Propellant limits`, `made a schedule s3`, `changed schedule s3`, `removed`, `ran`, `made an uplink u1`, `changed`, `removed`, `rotated the secret of`, `set up Relay target slack`, `removed Relay target`, `changed what Relay forwards`, `chose a livery`, `removed livery <slug>`, `made a docking code`, `paired a station d1`, `undocked d1`, `Director asked to update claude to 2.1.356`, `Director went back to the image's claude; engine updates by themselves are off`, `Director turned engine updates by themselves on` or `off` (an install they start by themselves is a line in the log, not an event) | the routes |
+  | `config` | `Director edited ana: role, mode` (field names only), `Director set the Room view to simple`, `Security alert: its text is in the Inbox` (a login or account alert), `Director set Max Q to 4 working` or `no limit`, `Director changed the Propellant limits`, `made a schedule s3`, `changed schedule s3`, `removed`, `ran`, `made an uplink u1`, `changed`, `removed`, `rotated the secret of`, `set up Relay target slack`, `removed Relay target`, `changed what Relay forwards`, `chose a livery`, `removed livery <slug>`, `made a docking code`, `paired a station d1`, `undocked d1`, `Director asked to update claude to 2.1.356`, `Director went back to the image's claude; engine updates by themselves are off`, `Director turned engine updates by themselves on` or `off` (an install they start by themselves is a line in the log, not an event) | the routes |
   | `redline` | `guido tripped the Redline: loop` (`loop`, `error storm`, `ping-pong`, `out of propellant`, `room out of propellant`, else `another rule`), `Director put guido on hold`, `Director resumed guido` | the hub's trip (the reason, which can hold a command line, is cut to its rule) |
   | `poll` | `Director started a T-minus poll`, `held`, `aborted`, `cleared`, and each result `T-minus poll HOLD: no-go: simsup` / `GO: all go` / `ABORTED: aborted by the Director` | the routes and the hub's result (names, never a vote's reason) |
   | `answer` | `Director answered ana: go` or `no-go` (a permission prompt), `Director answered hire request h1: go` or `no-go` (Relief, by the request's id) | the route |

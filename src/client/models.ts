@@ -23,7 +23,7 @@ export function effectiveModel(own: string | null | undefined, defaults: ModelDe
 export function modelNote(own: string | null | undefined, defaults: ModelDefaults | null, provider: Provider, label: string, position: string | null = null): string {
   // the position's default (Claude Code) comes before the room's, as at the start (shared/details.ts)
   const eff = startModel({ model: own?.trim() || null, provider, position }, defaults);
-  const where = eff === null ? `Empty: ${label} uses its own default.` : eff.from === 'console' ? `This console runs ${eff.name}.` : `Empty: the ${eff.from === 'position' ? "position's" : "room's"} default ${eff.name} applies.`;
+  const where = eff === null ? `Empty: ${label} uses its own default.` : eff.from === 'console' ? `This agent runs ${eff.name}.` : `Empty: the ${eff.from === 'position' ? "position's" : "room's"} default ${eff.name} applies.`;
   return `${where} A /model typed inside the console only changes that session: set it here to keep it.`;
 }
 
@@ -165,7 +165,7 @@ export const OPENCODE_PROVIDER_KEYS: Readonly<Record<string, readonly string[]>>
 
 /** The line under the opencode model list: which models need a key for the agent. */
 export const OPENCODE_KEY_NOTE =
-  "An opencode agent keeps its own opencode data, so your own opencode sign-in does not reach it: a model of another provider than opencode's own (anthropic/..., openai/...) needs that provider's key for the agent (Keys below or the room's keys, such as ANTHROPIC_API_KEY), or for Anthropic a Clean Room with egress. Without it the agent stops and asks you: gonogo keeps opencode's free models off unless you pick one (opencode/...).";
+  "An opencode agent keeps its own opencode data, so your own opencode sign-in does not reach it: a model of another provider than opencode's own (anthropic/..., openai/...) needs that provider's key for the agent (Keys below or the room's keys, such as ANTHROPIC_API_KEY), or for Anthropic a sandbox with egress. Without it the agent stops and asks you: gonogo keeps opencode's free models off unless you pick one (opencode/...).";
 
 /**
  * A warning for an opencode agent about to start with `model`: its provider needs a key the agent will not have. `keys` are the key names it
@@ -181,7 +181,7 @@ export function opencodeKeyWarning(model: string, keys: readonly string[], egres
   const wanted = OPENCODE_PROVIDER_KEYS[provider];
   if (wanted !== undefined && wanted.some((name) => keys.includes(name))) return null;
   const which = wanted === undefined ? `the API key of ${provider}` : wanted.length === 1 ? (wanted[0] ?? '') : `one of ${wanted.join(', ')}`;
-  return `${model} needs ${which} for this agent, and it has none among its keys or the room's${provider === 'anthropic' ? ' (a Clean Room with egress also works)' : ''}. Without it the agent stops at its first turn and asks you (unless gonogo's own environment has the key): opencode's free models stay off unless one is picked.`;
+  return `${model} needs ${which} for this agent, and it has none among its keys or the room's${provider === 'anthropic' ? ' (a sandbox with egress also works)' : ''}. Without it the agent stops at its first turn and asks you (unless gonogo's own environment has the key): opencode's free models stay off unless one is picked.`;
 }
 
 /** The AWS settings that give pi's and opencode's `amazon-bedrock` provider a credential (pi 1.6.0 `--help`, opencode's provider docs). */
@@ -207,7 +207,7 @@ export function bedrockModelWarning(provider: Provider, model: string, keys: rea
   }
   if (vendor !== 'amazon-bedrock') return null;
   if (cleanRoom && aws.length > 0 && !AWS_SELF_CONTAINED_KEYS.some((name) => keys.includes(name))) {
-    return 'In a Clean Room AWS_PROFILE does not work: the container has no ~/.aws (on purpose). Give this agent AWS_BEARER_TOKEN_BEDROCK (a short-term Bedrock API key) or AWS_ACCESS_KEY_ID with AWS_SECRET_ACCESS_KEY (and AWS_SESSION_TOKEN).';
+    return 'In a sandbox AWS_PROFILE does not work: the container has no ~/.aws (on purpose). Give this agent AWS_BEARER_TOKEN_BEDROCK (a short-term Bedrock API key) or AWS_ACCESS_KEY_ID with AWS_SECRET_ACCESS_KEY (and AWS_SESSION_TOKEN).';
   }
   if (provider === 'pi' && aws.length === 0) {
     return `${model} needs an AWS credential for this agent: AWS_PROFILE, AWS_ACCESS_KEY_ID with AWS_SECRET_ACCESS_KEY, or AWS_BEARER_TOKEN_BEDROCK, with AWS_REGION, among its keys or the room's (unless gonogo's own environment has them).`;

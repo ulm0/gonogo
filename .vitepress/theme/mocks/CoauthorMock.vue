@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// Co-author line at the top of docs/features/coauthor.md: a commit of an agent, and the box of the Flight Rules block.
+// Co-author line at the top of docs/features/coauthor.md: a commit of an agent, and the box of the Settings block.
 import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual cm" role="img" aria-label="A commit message 'Fix the parser' followed by the lines Co-Authored-By: Claude and Co-Authored-By: flight (gonogo) with an address ending in gonogo.invalid; the Flight Rules block CO-AUTHOR LINE with its box ticked.">
+  <div class="module lp-visual cm" role="img" aria-label="A commit message 'Fix the parser' followed by the lines Co-Authored-By: Claude and Co-Authored-By: flight (gonogo) with an address ending in gonogo.invalid; the Settings block CO-AUTHOR LINE with its box ticked.">
     <span class="cm-msg">Fix the parser
 
 Co-Authored-By: Claude &lt;noreply@anthropic.com&gt;
 Co-Authored-By: flight (gonogo) &lt;flight@gonogo.invalid&gt;</span>
-    <div class="cm-rule"><span class="label">CO-AUTHOR LINE</span><span class="staff-check"><span class="led" data-on="true" aria-hidden="true" /> Add a gonogo co-author line to commits agents make</span></div>
+    <div class="cm-rule"><span class="label">Co-author line</span><span class="staff-check"><span class="led" data-on="true" aria-hidden="true" /> Add a gonogo co-author line to commits agents make</span></div>
   </div>
 </template>
 

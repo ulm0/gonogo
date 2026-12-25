@@ -54,7 +54,7 @@ describe('findingsOf', () => {
   });
   it('the Docker socket mounted in a container', () => {
     expect(ids({ dockerSocketMounted: true })).toEqual(['docker-socket']);
-    expect(findingsOf({ ...base, dockerSocketMounted: true })[0]).toMatchObject({ severity: 'info', text: 'The agents can reach the Docker socket too, which is root on this host; the Update key and Clean Room need it.' });
+    expect(findingsOf({ ...base, dockerSocketMounted: true })[0]).toMatchObject({ severity: 'info', text: 'The agents can reach the Docker socket too, which is root on this host; the Update key and the sandbox need it.' });
   });
   it('every finding has plain words for what it is and what to do', () => {
     const all = findingsOf({ ...base, account: 'fresh', mfa: false, bindHost: '0.0.0.0', pages: ['8.8.8.8', 'gonogo.example.com'], requestHost: '192.168.1.5', dockerSocketMounted: true });

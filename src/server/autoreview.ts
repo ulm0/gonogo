@@ -297,7 +297,7 @@ export function createAutoReview(options: AutoReviewOptions): AutoReview {
         if (settings.autoPost) {
           settings = { ...settings, autoPost: false };
           await later(() => write(settingsPath, { version: 1, ...settings }));
-          notices.push('Auto-post was on before the restart and is off again: turn it on in Flight Rules, AUTO-REVIEW, to confirm it.');
+          notices.push('Auto-post was on before the restart and is off again: turn it on in Settings, AUTO-REVIEW, to confirm it.');
         }
       } catch (error) {
         // an unreadable file leaves it OFF: the safe side of a feature that posts under the Director's login

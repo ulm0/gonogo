@@ -9,6 +9,8 @@ import { ROOMS_PATH } from './base.js';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { DOCS_URL } from '../shared/protocol.js';
 import * as api from './api.js';
+import { showHelp } from './help.js';
+import { focusOpener } from './Pop.js';
 import { useAgentList, useSeats } from './RoomView.js';
 import { commands, matchCommands, stepIndex } from './shell.js';
 import type { Act, View } from './shell.js';
@@ -16,6 +18,7 @@ import { openConsole, openHire, showComms, showBlackBox, showBoard, showHangar, 
 import { restore } from '../shared/layout.js';
 import { startEditing } from './EditRoomKey.js';
 import { useRun } from './WallView.js';
+import { BUDGET_ROW, openRules } from './rulesTarget.js';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog.js';
 import './patch.css';
 import { Input } from '@/ui/input.js';
@@ -55,6 +58,9 @@ function perform(act: Act, onBrief: () => void): Promise<unknown> | null {
       // a new tab, with no opener: the docs site is not part of this page
       window.open(DOCS_URL, '_blank', 'noopener,noreferrer');
       return null;
+    case 'help':
+      showHelp();
+      return null;
     case 'rooms':
       // the list of rooms is the supervisor's own page
       location.assign(ROOMS_PATH);
@@ -86,8 +92,9 @@ function perform(act: Act, onBrief: () => void): Promise<unknown> | null {
     case 'livery':
       return api.selectLivery(act.slug);
     case 'propellant':
-      // the room's Propellant is in Flight Rules: open the fold, or switch the meter to dollars, once the page has drawn it
-      showRules();
+      // the room's budget is a row of Settings: open the fold of the prices, or switch the meter to dollars, once the page has drawn it
+      openRules(BUDGET_ROW.group, BUDGET_ROW.row);
+      showRules(BUDGET_ROW.group);
       requestAnimationFrame(() => {
         if (act.part === 'prices') {
           const fold = document.getElementById('fuel-prices');
@@ -180,11 +187,11 @@ export function PatchPanel({ open, onClose, onBrief }: { open: boolean; onClose(
         // Esc, a press outside or Close: give the keyboard back to where it was (a line that ran has done so already)
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          if (!ran.current) back.current?.focus();
+          if (!ran.current) focusOpener(back.current);
         }}
       >
         <div className="patch-head">
-          <DialogTitle className="label patch-title leading-normal">PATCH PANEL</DialogTitle>
+          <DialogTitle className="label patch-title leading-normal">Jump to</DialogTitle>
           {/* a touch screen has no Esc */}
           <Button type="button" data-kind="quiet" onClick={onClose}>
             Close
@@ -195,14 +202,14 @@ export function PatchPanel({ open, onClose, onBrief }: { open: boolean; onClose(
           className="patch-input"
           type="text"
           role="combobox"
-          aria-label="Console, view or action"
+          aria-label="An agent, a view or an action"
           aria-expanded="true"
           aria-controls={`${id}-list`}
           aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Type a console, a view or an action"
+          placeholder="Type an agent, a view or an action"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

@@ -12,7 +12,7 @@ const ROWS = [
 </script>
 
 <template>
-  <div class="module lp-visual dr" role="img" aria-label="The gonogo container: image gonogo:0.1.0 on Debian bookworm, user node with uid 1000, port 127.0.0.1:7777, the state and projects volumes, healthy, and a log line whose URL holds the browser token.">
+  <div class="module lp-visual dr" role="img" aria-label="The gonogo container: image gonogo:0.1.0 on Debian bookworm, user node with uid 1000, port 127.0.0.1:7777, the state and projects volumes, healthy, and the two log lines of a first start: the address and the setup link.">
     <div class="lp-row">
       <span class="label">Container · gonogo</span>
       <span class="chip" :class="$ui.badge" data-tone="go"><span class="led" data-kind="idle" data-on="true"></span> healthy</span>
@@ -24,9 +24,10 @@ const ROWS = [
     </div>
     <div class="lcd dr-log">
       <span class="dr-dim">$ docker logs gonogo</span>
-      <span>gonogo ready: http://127.0.0.1:7777/#token=&lt;64 hex&gt;</span>
+      <span>gonogo ready: http://127.0.0.1:7777/</span>
+      <span>gonogo setup: open this link first, it makes your login (it works once, for one hour): http://127.0.0.1:7777/setup#token=&lt;setup token&gt;</span>
     </div>
-    <div class="lp-row"><span class="chip" :class="$ui.badge" data-tone="amber">the URL holds the browser token</span></div>
+    <p class="hint">Who opens the setup link first owns this gonogo.</p>
   </div>
 </template>
 

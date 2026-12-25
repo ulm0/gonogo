@@ -7,14 +7,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { UNATTENDED_MODES } from '../shared/protocol.js';
 import { hostClass } from './auth.js';
 import { hostIpRange } from './hosts.js';
 
 export const EXPOSURE_DISMISSED_FILE = 'exposure-dismissed.json';
 const DISMISSED_MAX = 50;
 const DAY_MS = 24 * 3600_000;
-/** Modes in which an agent works without asking the Director. */
-const UNATTENDED_MODES = new Set(['auto', 'bypassPermissions']);
 
 export interface Finding {
   id: string;
@@ -94,31 +93,31 @@ export function findingsOf(input: FindingsInput): Finding[] {
   }
   const publicName = input.pages.find((name) => hostIpRange(name) === null && hostClass(name) === 'public');
   if (publicName !== undefined && hasLogin && !input.mfa) {
-    add('public-name-no-mfa', 'high', `${publicName} is a public address and the login has no second factor.`, 'Turn on the second factor (TOTP) in Flight Rules, LOGIN.', publicName);
+    add('public-name-no-mfa', 'high', `${publicName} is a public address and the login has no second factor.`, 'Turn on the second factor (TOTP) in Settings, LOGIN.', publicName);
   }
   for (const entry of input.trustedProxies.filter(proxyTooWide)) {
     add('trusted-proxy-wide', 'high', `${entry} is trusted to say who a visitor is, and it is a public address or a range wider than one host: anybody there can pretend to be anyone.`, 'Name only the one host of your own proxy in --trusted-proxy.', entry);
   }
   for (const agent of input.agents.filter((a) => UNATTENDED_MODES.has(a.mode) && !a.cleanRoom)) {
-    add('agent-unattended', 'medium', `${agent.name} (room ${agent.room}) works without asking (${agent.mode}) outside a Clean Room: it can change anything its user can.`, `Put ${agent.name} in a Clean Room, or set its mode to ask first.`, `${agent.room}/${agent.name}`);
+    add('agent-unattended', 'medium', `${agent.name} (room ${agent.room}) works without asking (${agent.mode}) outside a sandbox: it can change anything its user can.`, `Put ${agent.name} in a sandbox, or set its mode to ask first.`, `${agent.room}/${agent.name}`);
   }
   for (const room of input.roomModes.filter((r) => UNATTENDED_MODES.has(r.mode))) {
-    add('room-mode-unattended', 'medium', `The default for new agents in room ${room.room} is ${room.mode}: every hire from the form starts working without asking.`, 'Set the default permission mode back to ask in Flight Rules, DEFAULTS, or give each hire its own mode.', room.room);
+    add('room-mode-unattended', 'medium', `The default for new agents in room ${room.room} is ${room.mode}: every hire from the form starts working without asking.`, 'Set the default permission mode back to ask in Settings, DEFAULTS, or give each hire its own mode.', room.room);
   }
   for (const folder of input.folders) {
-    add('folder-holds-home', 'medium', `The project folder of room ${folder.room} is or holds gonogo's own folder: its agents can read and change gonogo's settings and keys without asking.`, 'Choose your project folder in Flight Rules, Room, Project folder.', folder.room);
+    add('folder-holds-home', 'medium', `The project folder of room ${folder.room} is or holds gonogo's own folder: its agents can read and change gonogo's settings and keys without asking.`, 'Choose your project folder in Settings, Room, Project folder.', folder.room);
   }
   for (const key of input.keys.filter((k) => k.remote && k.scope === 'full' && (input.now - k.created > 90 * DAY_MS || k.expires - k.created > 366 * DAY_MS))) {
-    add('old-remote-key', 'medium', `The API key "${key.name}" can do everything, works from other computers, and ${input.now - key.created > 90 * DAY_MS ? 'is more than 90 days old' : 'never expires for practical purposes'}.`, `Make a new key with a shorter life and remove "${key.name}" (Flight Rules, LOGIN).`, key.id);
+    add('old-remote-key', 'medium', `The API key "${key.name}" can do everything, works from other computers, and ${input.now - key.created > 90 * DAY_MS ? 'is more than 90 days old' : 'never expires for practical purposes'}.`, `Make a new key with a shorter life and remove "${key.name}" (Settings, LOGIN).`, key.id);
   }
   for (const g of input.globalMcpAdded ?? []) {
     const to = g.target === '' ? 'no address' : g.target;
-    add('global-mcp-added', 'medium', g.was === undefined ? `A new user-scope MCP server ${g.name} → ${to} was added; it now starts with every agent (room ${g.room}).` : `The user-scope MCP server ${g.name} now points to ${to} (was ${g.was === '' ? 'no address' : g.was}) (room ${g.room}).`, 'If you did not add it, remove it with claude mcp remove --scope user, or switch it off in Flight Rules, GLOBAL MCP SERVERS. Dismiss this once you know it.', `${g.name}\0${g.target}`);
+    add('global-mcp-added', 'medium', g.was === undefined ? `A new user-scope MCP server ${g.name} → ${to} was added; it now starts with every agent (room ${g.room}).` : `The user-scope MCP server ${g.name} now points to ${to} (was ${g.was === '' ? 'no address' : g.was}) (room ${g.room}).`, 'If you did not add it, remove it with claude mcp remove --scope user, or switch it off in Settings, GLOBAL MCP SERVERS. Dismiss this once you know it.', `${g.name}\0${g.target}`);
   }
   if (input.updateChecksOff) add('update-checks-off', 'info', 'gonogo does not check for new versions: it will not tell you about a fix.', 'Remove GONOGO_UPDATE_CHECK=0 (or turn it on in the runtime settings).');
   else if (input.behind !== null) add('version-behind', 'info', `gonogo ${input.behind.running} is running and ${input.behind.latest} is out.`, 'Update from the Update key or your install method.', input.behind.latest);
   if (input.dockerSocketMounted) {
-    add('docker-socket', 'info', 'The agents can reach the Docker socket too, which is root on this host; the Update key and Clean Room need it.', 'If you use neither, remove the mount from compose.yaml.');
+    add('docker-socket', 'info', 'The agents can reach the Docker socket too, which is root on this host; the Update key and the sandbox need it.', 'If you use neither, remove the mount from compose.yaml.');
   }
   return found;
 }

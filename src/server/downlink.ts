@@ -43,8 +43,8 @@ export interface Downlink {
   /** Reads the file and the mail of the log. Mail found with no file (the first run) counts as read: the inbox starts empty. */
   load(): Promise<void>;
   view(): DownlinkView;
-  /** An event for the Director: one line, cut to DOWNLINK_TEXT_MAX_CHARS. Never throws. */
-  post(kind: DownlinkEventKind, text: string): void;
+  /** An event for the Director: one line, cut to DOWNLINK_TEXT_MAX_CHARS. `read`: it is in the list and counts as seen. Never throws. */
+  post(kind: DownlinkEventKind, text: string, read?: boolean): void;
   /** Every frame the hub emits: the ones that carry a message to the user join the inbox. */
   observe(event: HubEvent): void;
   /** The input is a JSON value from the wire, `{ ids }`; a bad one throws a HubError (bad_request, field). An id the inbox does not hold is skipped. */
@@ -186,11 +186,12 @@ export function createDownlink(options: DownlinkOptions): Downlink {
 
     view,
 
-    post(kind, text) {
+    post(kind, text, read = false) {
       const line = cutText(text.replace(UNSAFE_IN_TEXT, ' ').replace(/\s+/g, ' ').trim(), DOWNLINK_TEXT_MAX_CHARS);
       if (line === '') return;
       seq += 1;
       events.push({ id: `e${seq}`, at: now(), kind, text: line });
+      if (read) flags.set(`e${seq}`, 'read');
       for (const old of events.splice(0, Math.max(0, events.length - DOWNLINK_EVENTS_MAX))) flags.delete(old.id);
       void changed().catch(() => undefined);
     },

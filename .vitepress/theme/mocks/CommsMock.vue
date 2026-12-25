@@ -1,29 +1,35 @@
 <script setup lang="ts">
-// COMMS at the top of docs/features/comms.md: the tab bar and the hint under it, with the tab names, hints and unread count of the app
-// (src/client/Comms.tsx). The rows under each tab are the pages of the Downlink, the Loop and Party Line. Nothing leaves the page.
-import { ref } from 'vue';
+// Messages at the top of docs/features/comms.md: the two tabs, the hint under them and the Threads toggle, with the names, hints and unread
+// count of the app (src/client/Comms.tsx). The rows are the pages Inbox, All messages and Threads. Nothing leaves the page.
+import { computed, ref } from 'vue';
 
 const TABS = [
-  { id: 'inbox', label: 'INBOX', hint: 'Messages to you and what the server noticed.', rows: ['ana: Write the spec', 'GO: all go (T-minus)'] },
-  { id: 'traffic', label: 'TRAFFIC', hint: 'Everything the agents send each other and you.', rows: ['ana to ben: Review the diff', 'ben to ana: Re: Review the diff'] },
-  { id: 'threads', label: 'THREADS', hint: 'The same messages as conversations.', rows: ['Review the diff (2 messages)', 'Write the spec (1 message)'] },
+  { id: 'inbox', label: 'Inbox' },
+  { id: 'traffic', label: 'All messages' },
 ];
+const VIEWS = {
+  inbox: { hint: 'Messages to you and what the server noticed.', rows: ['ana: Write the spec', 'GO: all go (poll)'] },
+  traffic: { hint: 'What you send the agents, what they send each other, and what they send you. An answer to a brief is not a message: read it in the room, at the agent.', rows: ['ana to ben: Review the diff', 'ben to ana: Re: Review the diff'] },
+  threads: { hint: 'The same messages as conversations. An answer to a brief is not a message: read it in the room, at the agent.', rows: ['Review the diff (2 messages)', 'Write the spec (1 message)'] },
+};
 const tab = ref('inbox');
-const current = () => TABS.find((t) => t.id === tab.value) ?? TABS[0];
+const threads = ref(false);
+const current = computed(() => VIEWS[tab.value === 'inbox' ? 'inbox' : threads.value ? 'threads' : 'traffic']);
 </script>
 
 <template>
   <div class="module cm">
     <div class="cm-bar">
-      <span class="tabs" role="tablist" aria-label="Comms">
+      <span class="tabs" role="tablist" aria-label="Messages">
         <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="btn tab" :class="$ui.button" :data-kind="tab === t.id ? 'primary' : 'quiet'" :aria-selected="tab === t.id" @click="tab = t.id">
           {{ t.label }}<span v-if="t.id === 'inbox'" class="chip" :class="$ui.badge" data-tone="amber" aria-hidden="true">2</span>
         </button>
       </span>
-      <span class="hint">{{ current().hint }}</span>
+      <span class="hint">{{ current.hint }}</span>
     </div>
+    <button v-if="tab !== 'inbox'" type="button" class="btn" :class="$ui.button" style="justify-self: start" :data-kind="threads ? 'primary' : 'quiet'" :aria-pressed="threads" @click="threads = !threads">Threads</button>
     <ul class="cm-rows" role="tabpanel">
-      <li v-for="r in current().rows" :key="r">{{ r }}</li>
+      <li v-for="r in current.rows" :key="r">{{ r }}</li>
     </ul>
   </div>
 </template>

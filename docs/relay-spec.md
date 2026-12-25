@@ -1,5 +1,7 @@
 # Spec: Relay
 
+> On the page this is **Chat integrations** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): Slack, GitHub, Linear and
 Telegram, the equivalent of Munder Difflin's integrations. It is built on Uplink (what comes in) and Downlink (what goes out).
 
@@ -43,7 +45,8 @@ and the rate limit of Uplink are as they were; the endpoint is the same `POST /u
 `{ "version": 1, "slack": { "token", "to" }, "telegram": { "token", "to" }, "forward": [...] }`. `to` is the Slack channel id or
 the Telegram chat id. A target has a bot token and a place, and there is at most one of each service. `forward` is the kinds
 sent to every target: `message` (a message to the Director), `redline`, `tminus` and `flight-plan` (a task an agent moved to
-blocked or review). The default is all four. The Director chooses with four switches.
+blocked or review). A forward starts with the word of the page: `Message from`, `Auto-stop:`, `Poll:` or `Task:`. An event of the kind `security` (login and account) goes out with the switch `redline`, as before it had a
+kind of its own, and starts with `Security:`. The default is all four. The Director chooses with four switches.
 
 - **Where it comes from.** `Relay.observe` sees every frame of the hub (a message to `user`) and `Relay.event` is called with
   every `DownlinkNotify` (the same function that feeds the inbox), so the inbox and Relay see the same things. `launch-window`

@@ -12,10 +12,10 @@ const mine = computed(() => (agent.value === 'clean' ? cleanRoom.value : host.va
 <template>
   <div class="module lp-visual gm">
     <label class="staff-check"><input v-model="host" type="checkbox" class="switch" :class="$ui.switch" role="switch" /> Include them for the agents of this room</label>
-    <label class="staff-check"><input v-model="cleanRoom" type="checkbox" class="switch" :class="$ui.switch" role="switch" /> Include them for Clean Room agents too</label>
+    <label class="staff-check"><input v-model="cleanRoom" type="checkbox" class="switch" :class="$ui.switch" role="switch" /> Include them for agents in a sandbox too</label>
     <div class="field">
       <label for="gm-agent">An agent that is</label>
-      <select id="gm-agent" v-model="agent" class="input" :class="$ui.select"><option value="host">on this machine</option><option value="clean">in a Clean Room</option></select>
+      <select id="gm-agent" v-model="agent" class="input" :class="$ui.select"><option value="host">on this machine</option><option value="clean">in a sandbox</option></select>
     </div>
     <ul class="gm-list" aria-label="The MCP servers this agent starts with">
       <li v-if="mine"><b>pulsar</b> <span class="chip" :class="$ui.badge" data-tone="quiet">GLOBAL · http · https://gamma.pulsar.codes</span></li>

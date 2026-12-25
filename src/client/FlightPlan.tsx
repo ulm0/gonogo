@@ -1,6 +1,6 @@
 /**
  * Flight Plan: the task board. Five columns (stacked on a phone), a card for each task with the light and the call sign of
- * its assignee, keys that move it to another column, a select that gives it to an agent, and a form that makes one. No
+ * its assignee, a select that moves it to another column, one that gives it to an agent, and a form that makes one. No
  * drag and drop: every action is a key or a select that the keyboard and a screen reader reach.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -15,12 +15,13 @@ import { LinkLines } from './LinkLines.js';
 import { incoming, outgoing } from './links.js';
 import type { LinkItem } from './links.js';
 import { useLinks } from './linksData.js';
-import { assigneeText, assignees, cardId, columnsOf, COLUMNS, emptyValues, FIELDS, labelOf, ledKindOf, requestOf, validate } from './plan.js';
+import { arrowOpens, assigneeText, assignees, cardId, columnsOf, COLUMNS, emptyValues, FIELDS, labelOf, ledKindOf, requestOf, validate } from './plan.js';
 import type { Field, Problems, Values } from './plan.js';
 import { useAgentList } from './RoomView.js';
 import { selectMission, showMissions, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './plan.css';
 import './docking.css';
@@ -244,22 +245,75 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
         <LinkLines links={taskLinks} />
         <details className="plan-more">
           <summary>
-            Detail and history <span className="plan-count">{task.notes.length}</span>
+            Details <span className="plan-count">{task.notes.length}</span>
           </summary>
           {task.detail !== '' && <p className="plan-detail">{task.detail}</p>}
-          <p className="hint">Made by {task.createdBy === 'user' ? 'the Director' : task.createdBy}.</p>
+          <p className="hint">Made by {task.createdBy === 'user' ? 'you' : task.createdBy}.</p>
           <ol className="plan-notes">
             {task.notes.map((note, i) => (
               <li key={i}>{note}</li>
             ))}
           </ol>
-        </details>
-        <div className="plan-moves" role="group" aria-label={`Move ${task.id}`}>
-          {COLUMNS.filter((c) => c.status !== task.status).map((c) => (
-            <Button key={c.status} type="button" aria-label={`Move ${task.id} to ${c.label.toLowerCase()}`} aria-disabled={busy || undefined} onClick={() => move(c.status)}>
-              {c.label}
+          {(missions.length > 0 || task.missionId !== undefined) && (
+            <div className="field plan-assign">
+              <label htmlFor={`${id}-mission`}>Mission</label>
+              <NativeSelect
+                id={`${id}-mission`}
+                aria-label={`Mission (${task.id})`}
+                value={task.missionId ?? ''}
+                aria-disabled={busy || undefined}
+                onKeyDown={arrowOpens}
+                onChange={(e) => {
+                  const missionId = e.target.value === '' ? null : e.target.value;
+                  run(async () => {
+                    await api.updateTask(task.id, { missionId });
+                    onNotice(`${task.id} ${missionId === null ? 'is not in a mission' : `is in mission ${nameOf(missions, missionId)}`}`);
+                  });
+                }}
+              >
+                {missionChoices.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+          {confirming ? (
+            <div className="plan-confirm flood" data-tone="nogo" role="group" aria-label={`Remove ${task.id}?`}>
+              <p>
+                <strong>Remove {task.id}?</strong> Its history goes with it.
+              </p>
+              <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
+                Keep
+              </Button>
+              <Button
+                type="button"
+                data-kind="danger"
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                  setConfirming(false);
+                  run(() => api.deleteTask(task.id));
+                }}
+              >
+                Remove
+              </Button>
+            </div>
+          ) : (
+            <Button type="button" ref={del} className="plan-remove" data-kind="danger" aria-label={`Remove ${task.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+              Remove
             </Button>
-          ))}
+          )}
+        </details>
+        <div className="field plan-assign">
+          <label htmlFor={`${id}-status`}>Status</label>
+          <NativeSelect id={`${id}-status`} aria-label={`Status (${task.id})`} value={task.status} aria-disabled={busy || undefined} onKeyDown={arrowOpens} onChange={(e) => move(e.target.value as TaskStatus)}>
+            {COLUMNS.map((c) => (
+              <option key={c.status} value={c.status}>
+                {c.label}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
         <div className="field plan-assign">
           <label htmlFor={`${id}-assign`}>Give it to</label>
@@ -268,6 +322,7 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
             aria-label={`Give it to (${task.id})`}
             value={task.assignee ?? ''}
             aria-disabled={busy || undefined}
+            onKeyDown={arrowOpens}
             onChange={(e) => {
               const assignee = e.target.value === '' ? null : e.target.value;
               run(async () => {
@@ -283,63 +338,14 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
             ))}
           </NativeSelect>
         </div>
-        {(missions.length > 0 || task.missionId !== undefined) && (
-          <div className="field plan-assign">
-            <label htmlFor={`${id}-mission`}>Mission</label>
-            <NativeSelect
-              id={`${id}-mission`}
-              aria-label={`Mission (${task.id})`}
-              value={task.missionId ?? ''}
-              aria-disabled={busy || undefined}
-              onChange={(e) => {
-                const missionId = e.target.value === '' ? null : e.target.value;
-                run(async () => {
-                  await api.updateTask(task.id, { missionId });
-                  onNotice(`${task.id} ${missionId === null ? 'is not in a mission' : `is in mission ${nameOf(missions, missionId)}`}`);
-                });
-              }}
-            >
-              {missionChoices.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        )}
         {canHandOff(task, docks) &&
           (handing ? (
             <HandOff task={task} willMove={willMove} onNotice={onNotice} onClose={() => setHanding(false)} />
           ) : (
-            <Button type="button" ref={hand} aria-label={`Hand off ${task.id} to another station`} aria-disabled={busy || undefined} onClick={() => setHanding(true)}>
+            <Button type="button" ref={hand} aria-label={`Hand off ${task.id} to another server`} aria-disabled={busy || undefined} onClick={() => setHanding(true)}>
               Hand off
             </Button>
           ))}
-        {confirming ? (
-          <div className="plan-confirm flood" data-tone="nogo" role="group" aria-label={`Remove ${task.id}?`}>
-            <p>
-              <strong>Remove {task.id}?</strong> Its history goes with it.
-            </p>
-            <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
-              Keep
-            </Button>
-            <Button
-              type="button"
-              data-kind="primary"
-              aria-disabled={busy || undefined}
-              onClick={() => {
-                setConfirming(false);
-                run(() => api.deleteTask(task.id));
-              }}
-            >
-              Remove
-            </Button>
-          </div>
-        ) : (
-          <Button type="button" ref={del} className="plan-remove" data-kind="danger" aria-label={`Remove ${task.id}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
-            Remove
-          </Button>
-        )}
         {error !== null && (
           <p className="error" role="alert">
             {error}
@@ -361,7 +367,7 @@ export function FlightPlan(): ReactElement {
   const expected = useRef<{ id: string; status: TaskStatus } | null>(null);
   // The page replaces the room: the keyboard starts at its title, not on a button that is gone.
   useEffect(() => heading.current?.focus(), []);
-  // A card that moved is a new element in another column and the key that moved it is gone: the keyboard follows it.
+  // A card that moved is a new element in another column and the select that moved it is gone: the keyboard follows it.
   useEffect(() => {
     const move = expected.current;
     if (move === null || tasks.find((t) => t.id === move.id)?.status !== move.status) return;
@@ -377,7 +383,7 @@ export function FlightPlan(): ReactElement {
     <section className="plan" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title plan-heading">
-          FLIGHT PLAN
+          {VIEW_NAMES.plan}
         </h1>
         <Button type="button" data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setCreating(true)}>
           New task

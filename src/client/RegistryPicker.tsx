@@ -46,6 +46,7 @@ export function RegistryPicker({ payload, has, onAdd, only, now = Date.now(), fi
       </label>
       <NativeSelect
         id={id}
+        aria-label={only === undefined ? undefined : `Add from the list of ${only === 'skill' ? 'skills' : 'servers'}`}
         data-fit
         value={entry.id}
         onChange={(event) => {

@@ -23,6 +23,7 @@ import {
   voteChips,
 } from './wall.js';
 import { RoomFuel } from './Propellant.js';
+import { GLOSS } from './wording.js';
 import type { PollButton } from './wall.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
@@ -72,18 +73,6 @@ export function useRun(): { busy: boolean; error: string | null; run(action: () 
   return { busy, error, run };
 }
 
-/** The name of a module as printed on the panel: a letter, then the name. The letter is print, not a word. */
-function Heading({ letter, children }: { letter: string; children: string }): ReactElement {
-  return (
-    <h2 className="label">
-      <span className="label-letter" aria-hidden="true">
-        {letter} ·{' '}
-      </span>
-      {children}
-    </h2>
-  );
-}
-
 export function Mission(): ReactElement {
   const activity = useStore((s) => s.activity);
   const missions = useStore((s) => s.missions);
@@ -95,18 +84,18 @@ export function Mission(): ReactElement {
   return (
     <div className="wall-block wall-mission module">
       <div className="wall-head">
-        <Heading letter="A">MISSION</Heading>
+        <h2 className="label">Mission</h2>
         <Button type="button" className="wall-missions-key" data-kind="quiet" onClick={() => (mission?.id === undefined ? showMissions() : (selectMission(mission.id), showMissions()))}>
           Missions
         </Button>
       </div>
       <div className="wall-lcd lcd">
         <p className="wall-mission-text">{mission === null ? 'Brief FLIGHT to start the clock.' : mission.text}</p>
-        <span className="lcd-num wall-clock" data-ghost={mission === null} role="timer" aria-label="Mission elapsed">
+        <span className="lcd-num wall-clock" data-ghost={mission === null} role="timer" aria-label={mission !== null && mission.id === undefined ? 'Time since the last brief' : 'Mission elapsed'}>
           {clockText(mission === null ? 0 : now - mission.at)}
         </span>
       </div>
-      <span className="label wall-clock-label">{mission === null ? 'NO MISSION YET' : `${mission.id === undefined ? 'ELAPSED SINCE THE BRIEF' : 'ELAPSED SINCE THE START'} · ${briefedText(mission.at)}`}</span>
+      <span className="label wall-clock-label">{mission === null ? 'No mission yet' : `${mission.id === undefined ? 'Elapsed since the brief' : 'Elapsed since the start'} · ${briefedText(mission.at)}`}</span>
     </div>
   );
 }
@@ -121,7 +110,7 @@ export function Sequence(): ReactElement {
   return (
     <div className="wall-block wall-sequence module">
       <div className="wall-head">
-        <Heading letter="B">SEQUENCE</Heading>
+        <h2 className="label">Activity</h2>
         <span className="seq-key">
           <span className="seq-swatch" data-kind="work" aria-hidden="true" />
           working
@@ -178,7 +167,7 @@ export function TMinus(): ReactElement {
   return (
     // A finished poll tints this module, not the whole wall.
     <div className={word.tone === 'none' ? 'wall-block wall-tminus module' : 'wall-block wall-tminus module flood'} data-tone={word.tone === 'none' ? undefined : word.tone}>
-      <Heading letter="C">{pollHeading(poll)}</Heading>
+      <h2 className="label">{pollHeading(poll)}</h2>
       <p className="wall-word">
         <span className="disp" data-ghost={word.ghost}>
           {word.word}
@@ -233,7 +222,7 @@ export function TMinus(): ReactElement {
             value={subject}
             maxLength={SUBJECT_MAX_CHARS - 'Static fire: '.length}
             autoComplete="off"
-            aria-label="What to static fire"
+            aria-label="What to stress test"
             aria-describedby={crew.length === 0 ? 'wall-fire-why' : undefined}
             placeholder="What to test"
             onChange={(event) => setSubject(event.target.value)}
@@ -244,11 +233,12 @@ export function TMinus(): ReactElement {
             aria-disabled={busy || subject.trim() === '' || undefined}
             title={crew.length === 0 ? undefined : `Ask ${crew.map((a) => legend(a.name)).join(' and ')} to break it and plan the rollback`}
           >
-            Static fire
+            Stress test
           </Button>
+          <p className="hint">{GLOSS.staticFire}</p>
           {crew.length === 0 && (
             <p id="wall-fire-why" className="hint">
-              Static fire needs a running SIMSUP or RETRO.
+              The stress test needs a running SIMSUP or RETRO.
             </p>
           )}
         </form>
@@ -268,19 +258,19 @@ export function MaxQ(): ReactElement {
   const set = (limit: number | null): void => run(() => api.setGovernor({ limit }));
   return (
     <div className="wall-block wall-maxq module">
-      <Heading letter="D">MAX Q</Heading>
+      <h2 className="label">Agents at once</h2>
       {/* The knob: a ring of work colour over the track, as far round as the agents working are of the limit (270 degrees is all of them). */}
       <div
         className="knob"
         role={gauge.total > 0 ? 'img' : undefined}
-        aria-label={gauge.total > 0 ? `${governor.working} of ${governor.limit} Claude agents working${gauge.over ? ', over the limit' : ''}` : undefined}
+        aria-label={gauge.total > 0 ? `${governor.working} of ${governor.limit} agents working${gauge.over ? ', over the limit' : ''}` : undefined}
         data-full={gauge.full}
         style={{ '--fill': `${gauge.total > 0 ? (gauge.filled / gauge.total) * 270 : 0}deg` } as CSSProperties}
       >
         <p className="lcd-num wall-limit">{governor.limit === null ? 'OFF' : <>{governor.working}<span>/{governor.limit}</span></>}</p>
       </div>
       <p className="wall-note wall-maxq-note">
-        {governor.limit === null ? `No limit. ${governor.working} working.` : 'Claude agents working'}
+        {governor.limit === null ? `No limit. ${governor.working} working.` : 'agents working'}
         {governor.holding > 0 && ` · holding ${governor.holding}`}
       </p>
       {error !== null && (
@@ -288,7 +278,7 @@ export function MaxQ(): ReactElement {
           {error}
         </p>
       )}
-      <div className="stepper" role="group" aria-label="Working limit" ref={stepper} {...keep}>
+      <div className="stepper" role="group" aria-label="Agents at once" ref={stepper} {...keep}>
         <Button type="button" data-shape="round" disabled={minus === null} aria-disabled={busy || undefined} aria-label="Lower the limit" onClick={() => minus !== null && set(minus)}>
           −
         </Button>
@@ -314,7 +304,7 @@ export function MaxQ(): ReactElement {
 export function Propellant(): ReactElement {
   return (
     <div className="wall-block wall-fuel module">
-      <Heading letter="F">PROPELLANT</Heading>
+      <h2 className="label">Budget</h2>
       <RoomFuel />
     </div>
   );

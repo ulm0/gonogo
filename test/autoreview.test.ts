@@ -88,7 +88,7 @@ describe('a restart', () => {
     expect(r.view().settings.autoPost).toBe(true);
     const again = await make();
     expect(again.view().settings).toMatchObject({ enabled: true, autoPost: false });
-    expect(again.startupNotices()).toEqual(['Auto-review is on for 1 repo.', 'Auto-post was on before the restart and is off again: turn it on in Flight Rules, AUTO-REVIEW, to confirm it.']);
+    expect(again.startupNotices()).toEqual(['Auto-review is on for 1 repo.', 'Auto-post was on before the restart and is off again: turn it on in Settings, AUTO-REVIEW, to confirm it.']);
     expect(again.startupNotices()).toEqual([]);
     expect(JSON.parse(await readFile(join(dir, 'auto-review.json'), 'utf8')).autoPost).toBe(false);
     // off stays quiet
@@ -181,7 +181,7 @@ describe('the poller', () => {
     expect(r.view().jobs).toHaveLength(1);
     expect(r.view().jobs[0]?.gate).toBeUndefined();
     // the Director (or the runner) skipped it: the same head is not made again
-    await r.mark(job!.id, { status: 'skipped', reason: 'skipped by the Director' });
+    await r.mark(job!.id, { status: 'skipped', reason: 'skipped by you' });
     expect(await r.pollNow()).toEqual([]);
     expect(r.view().jobs[0]?.status).toBe('skipped');
   });

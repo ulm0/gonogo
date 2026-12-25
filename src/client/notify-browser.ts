@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { tabTitle } from '../shared/protocol.js';
 import { isAway, noticesFor, notifyStatus, seenIn, titleWith, waitingFor } from './notify.js';
 import type { Notice, NotifyStatus, Seen } from './notify.js';
+import { VIEW_NAMES } from './shell.js';
 import { readStored, showDownlink, showRoom, store, writeStored } from './store.js';
 
 export const NOTIFY_STORAGE_KEY = 'gonogo.notify';
@@ -74,7 +75,8 @@ export function startNotifications(): () => void {
   const apply = (): void => {
     const s = store.getState();
     if (s.info === null) return;
-    const base = tabTitle(s.tabName);
+    // the view after the name of the room, so that the browser's history and its list of tabs tell them apart
+    const base = tabTitle(s.tabName) + (s.view === 'room' || s.form !== null ? '' : ` · ${VIEW_NAMES[s.view]}`);
     const away = isAway(document);
     // the title counts what waits while the tab is not in front, and goes back when the Director is there
     document.title = away ? titleWith(base, waitingFor(s)) : base;

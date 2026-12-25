@@ -59,9 +59,9 @@ export function TriggerHistory(): ReactElement {
   return (
     <section className="module trg" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        HISTORY
+        History
       </h2>
-      <p className="hint">Everything that fired by itself or came in from outside: webhooks, Telegram messages read by polling, schedule runs and Docking calls. Newest first. The payload is kept as one cut line with secrets replaced; the whole body is not.</p>
+      <p className="hint">Everything that fired by itself or came in from outside: webhooks, Telegram messages read by polling, schedule runs and calls from linked servers. Newest first. What came in is kept as one cut line with secrets replaced; the whole body is not.</p>
       <div className="trg-filters" role="group" aria-label="Filter the history">
         <label htmlFor={`${id}-kind`}>Kind</label>
         <NativeSelect id={`${id}-kind`} data-fit="" value={filter.kind} onChange={(e) => setHistoryFilter({ kind: e.target.value as TriggerKind | '' })}>
@@ -103,7 +103,7 @@ export function TriggerHistory(): ReactElement {
           {problem}
         </p>
       )}
-      {entries !== null && entries.length === 0 && <p className="loop-empty">{filtered ? 'Nothing matches these filters.' : 'Nothing has fired yet. A webhook delivery, a schedule run or a Docking call will show here.'}</p>}
+      {entries !== null && entries.length === 0 && <p className="loop-empty">{filtered ? 'Nothing matches these filters.' : 'Nothing has fired yet. A webhook delivery, a schedule run or a call from a linked server will show here.'}</p>}
       {entries !== null && entries.length > 0 && (
         <ol className="trg-list" aria-label="Triggers, newest first">
           {entries.map((e, i) => (

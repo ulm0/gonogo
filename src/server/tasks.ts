@@ -348,14 +348,14 @@ export function createTasks(options: TasksOptions): Tasks {
       const next = copy(task);
       if (binding.link !== undefined) {
         if (!LINK_ID_RE.test(binding.link)) throw bad('link must be a link id', 'link');
-        if (task.link !== undefined && task.link !== binding.link) throw new HubError('conflict', 'this task came to this station on another link already', 'task');
+        if (task.link !== undefined && task.link !== binding.link) throw new HubError('conflict', 'this task came to this server on another link already', 'task');
         next.link = binding.link;
       }
       if (binding.outgoing !== undefined) {
         if (!LINK_ID_RE.test(binding.outgoing)) throw bad('link must be a link id', 'link');
         const have = task.links ?? [];
         if (!have.includes(binding.outgoing)) {
-          if (have.length >= 10) throw new HubError('conflict', 'a task has at most 10 links to other stations', 'task');
+          if (have.length >= 10) throw new HubError('conflict', 'a task has at most 10 links to other servers', 'task');
           next.links = [...have, binding.outgoing];
         }
       }
@@ -412,7 +412,7 @@ export function createTasks(options: TasksOptions): Tasks {
       if (patch.localNotes !== undefined && (patch.localNotes === true) !== (task.localNotes === true)) {
         if (patch.localNotes) next.localNotes = true;
         else delete next.localNotes;
-        parts.push(patch.localNotes ? 'notes stay on this station' : 'notes may leave with status events');
+        parts.push(patch.localNotes ? 'notes stay on this server' : 'notes may leave with status events');
       }
       if (patch.attachments !== undefined) parts.push(`${patch.attachments.length} deliverable${patch.attachments.length === 1 ? '' : 's'} attached`);
       if (patch.note !== undefined) parts.push(patch.note);

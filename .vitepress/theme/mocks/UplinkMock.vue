@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An Uplink row at the top of docs/features/uplink.md: the address, the last deliveries with their status chips, the keys, and
+// A webhook row at the top of docs/features/uplink.md: the address, the last deliveries with their status chips, the keys, and
 // the saffron panel that shows a secret once. Every value is the page's own (its address example, its message ids).
 import '../landing/landing.css';
 
@@ -13,7 +13,7 @@ const DELIVERIES = [
 <template>
   <div class="module lp-visual ul" aria-hidden="true">
     <div class="lp-row">
-      <span class="label">Uplink</span>
+      <span class="label">Webhook</span>
       <span class="legend">GitHub</span>
       <span class="ul-to">to FLIGHT</span>
       <span class="chip" :class="$ui.badge" data-tone="quiet">generic</span>

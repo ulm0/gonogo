@@ -74,7 +74,12 @@ describe('the state', () => {
     const s = loaded([agent('flight', 0)], [message('m4', { read: true }), message('m3'), event('e1', { archived: true }), event('e2'), message('m1', { read: true })]);
     expect(inboxOf(s).map((i) => i.id)).toEqual(['m3', 'e2', 'm4', 'm1']);
     expect(itemLine(message('m9', { subject: '' }))).toBe('ana: body of m9');
-    expect(itemLine(event('e9'))).toBe('redline: tripped');
+    expect(itemLine(event('e9'))).toBe('auto-stop: tripped');
+  });
+
+  it('says the names on the wire in the words of the page', () => {
+    expect(itemLine(message('m9', { subject: 'Re: Uplink: ci' }))).toBe('ana: Re: Webhook: ci');
+    expect(itemLine(event('e9', { text: 'ana: out of propellant: 2M of 1M tokens in 5h' }))).toBe('auto-stop: ana: over budget: 2M of 1M tokens in 5h');
   });
 
   it('takes out of a text of the server what a terminal would act on', () => {
@@ -258,7 +263,7 @@ describe('the screen', () => {
   it('marks the unread items, draws the cursor, and shows a whole message on Enter with its lines wrapped', () => {
     const inbox = draw(rich, { ...initialUi(), screen: 'inbox' }, 80, 24).map(plain);
     expect(inbox.join('\n')).toMatch(/> NEW \d\d:\d\d ana: subject m1/);
-    expect(inbox.join('\n')).toMatch(/\s{2}\s{4}\d\d:\d\d redline: tripped/);
+    expect(inbox.join('\n')).toMatch(/\s{2}\s{4}\d\d:\d\d auto-stop: tripped/);
     const long = loaded([agent('flight', 0)], [message('m1', { body: `first line\n${'word '.repeat(40)}` })]);
     const detail = draw(long, { ...initialUi(), screen: 'inbox', detail: true }, 60, 24).map(plain).join('\n');
     expect(detail).toContain('From ana: subject m1');
@@ -266,12 +271,24 @@ describe('the screen', () => {
     expect(detail.split('\n').filter((l) => l.includes('word word')).length).toBeGreaterThan(1);
   });
 
+  it('says the names on the wire in the words of the page, in a detail and beside an agent', () => {
+    const s = loaded(
+      [agent('flight', 0), agent('ana', 1, { state: 'needs_you', needsKind: 'redline', needsReason: 'redline: room out of propellant: 2M of 1M tokens' })],
+      [message('m1', { subject: 'Flight Plan: t1 assigned to you' })],
+    );
+    const text = (ui: object): string => draw(s, { ...initialUi(), ...ui }, 90, 24).map(plain).join('\n');
+    expect(text({})).toContain('room over budget: 2M of 1M tokens');
+    expect(text({ screen: 'inbox', detail: true })).toContain('From ana: Task: t1 assigned to you');
+    const e = loaded([], [event('e1', { text: 'ana: out of propellant: 2M' })]);
+    expect(draw(e, { ...initialUi(), screen: 'inbox', detail: true }, 90, 24).map(plain).join('\n')).toContain('ana: over budget: 2M');
+  });
+
   it('shows the poll, and what to press when there is none', () => {
     const poll = draw(rich, { ...initialUi(), screen: 'poll' }, 80, 24).map(plain).join('\n');
-    expect(poll).toMatch(/T-minus: HOLD/);
+    expect(poll).toMatch(/Poll: HOLD/);
     expect(poll).toMatch(/ana\s+no-go\s+unsafe/);
     expect(poll).toMatch(/ben\s+waiting/);
-    expect(draw(loaded([agent('flight', 0)]), { ...initialUi(), screen: 'poll' }, 80, 24).map(plain).join('\n')).toContain('Press t to call a T-minus poll.');
+    expect(draw(loaded([agent('flight', 0)]), { ...initialUi(), screen: 'poll' }, 80, 24).map(plain).join('\n')).toContain('Press t to start a go/no-go poll.');
   });
 
   it('draws what is being typed with its tail in view, and the keys of the editor', () => {
@@ -322,7 +339,7 @@ describe('the screen', () => {
   it('survives a terminal of the smallest size and a room with nothing in it', () => {
     expect(() => draw(rich, initialUi(), 5, 3)).not.toThrow();
     expect(draw(rich, initialUi(), 5, 3)).toHaveLength(6);
-    expect(draw(loaded([]), initialUi(), 80, 24).map(plain).join('\n')).toContain('No consoles yet');
+    expect(draw(loaded([]), initialUi(), 80, 24).map(plain).join('\n')).toContain('No agents yet');
   });
 });
 

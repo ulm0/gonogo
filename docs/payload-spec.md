@@ -1,5 +1,7 @@
 # Spec: Payload
 
+> On the page this is **Tools and skills** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): capabilities chosen
 per agent, the equivalent of Munder Difflin's Capabilities. A Payload is the MCP servers and the skills one agent
 carries, on top of the gonogo tools every agent has.

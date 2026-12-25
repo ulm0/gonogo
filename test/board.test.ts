@@ -73,7 +73,7 @@ describe('the Plot Board', () => {
     const refusal = await refused(() => board.write('user', { text: 'his', revision: 0 }));
     expect(refusal.code).toBe('conflict');
     expect(refusal.field).toBe('revision');
-    expect(refusal.message).toBe('the Plot Board is at revision 1, not 0: read it again, then write');
+    expect(refusal.message).toBe('the plan is at revision 1, not 0: read it again, then write');
     expect(board.get().text).toBe('mine');
     expect((await refused(() => board.write('user', { text: 'his', revision: 2 }))).code).toBe('conflict');
   });

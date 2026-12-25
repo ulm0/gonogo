@@ -20,13 +20,12 @@ import {
   payloadOf,
   payloadOffOf,
   payloadRows,
-  positionShort,
   positionTag,
   submitLabel,
   validate,
 } from '../src/client/form.js';
 import type { Values } from '../src/client/form.js';
-import { chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, subjectOf, trafficOf } from '../src/client/loop.js';
+import { chipOf, FILTERS, filterCounts, filterItems, legendOf, noteOf, replyRequest, routeText, snippetOf, subjectOf, trafficOf } from '../src/client/loop.js';
 import { briefSentText } from '../src/client/wording.js';
 
 function agent(name: string, desk: number, extra: Partial<AgentView> = {}): AgentView {
@@ -140,7 +139,15 @@ describe('the engine (Engine Bay)', () => {
     expect(options[1]?.text).toBe('Gemini CLI');
     expect(options.find((o) => o.provider === 'codex')?.text).toBe('Codex · not installed · unverified');
     expect(options.find((o) => o.provider === 'pi')?.text).toBe('pi · not installed');
-    expect(options.find((o) => o.provider === 'crush')?.text).toBe('Crush · not installed · unverified · no mail');
+    expect(options.find((o) => o.provider === 'crush')?.text).toBe('Crush · not installed · unverified · no messages');
+  });
+
+  it('with the picked engine, lists only the installed ones and the picked one', () => {
+    expect(engineOptions(['claude', 'gemini', 'custom'], 'claude').map((o) => o.provider)).toEqual(['claude', 'gemini']);
+    const codex = engineOptions(['claude', 'gemini', 'custom'], 'codex');
+    expect(codex.map((o) => o.provider)).toEqual(['claude', 'gemini', 'codex']);
+    expect(codex[2]?.text).toContain('not installed');
+    expect(engineOptions([], 'claude').map((o) => o.provider)).toEqual(['claude']);
   });
 
   it('a position keeps the engine; an engine without permission modes runs in default and drops the bypass tick', () => {
@@ -164,64 +171,61 @@ describe('the engine (Engine Bay)', () => {
     expect(editRequest({ ...EMPTY, name: 'cr', role: 'a role', provider: 'crush', mode: 'acceptEdits' }, cr, false)).toBeNull();
   });
 
-  it('the hint says where the state comes from, whether mail arrives and how far it was checked', () => {
-    expect(engineHint('claude')).toBe('Its hooks report working, idle and needs you. Gets mail through the gonogo tools.');
+  it('the hint says where the state comes from, whether messages arrive and how far it was checked', () => {
+    expect(engineHint('claude')).toBe('Its hooks report working, idle and needs you. Gets messages through the gonogo tools.');
     expect(engineHint('gemini')).toContain('Checked against the installed program, not run with a model.');
-    expect(engineHint('qwen')).toBe('Lit while it prints; no Max Q slot. No mail and no votes. Written from its docs, not tried here.');
+    expect(engineHint('qwen')).toBe('Lit while it prints; it does not count in “Agents at once”. No messages and no votes. Written from its docs, not tried here.');
   });
 });
 
 describe('position tiles', () => {
-  it('shortens every summary to the words before the first colon or comma', () => {
-    expect(POSITIONS.map((p) => positionShort(p.summary))).toEqual([
-      'The boss',
+  it('gives every position a job name in plain words', () => {
+    expect(POSITIONS.map((p) => p.job)).toEqual([
+      'Lead',
       'Planner',
       'Architect',
-      'Backend and core logic',
+      'Backend',
       'Frontend',
       'Data',
       'Integrations',
       'Infrastructure',
       'Build and release',
-      'Tests and debugging',
-      'Adversarial tester',
-      'Code reviewer',
-      'Keeps the repository and the workspace clean',
-      'Security reviewer',
+      'Tests',
+      'Stress tests',
+      'Code review',
+      'Cleanup',
+      'Security',
       'Docs',
-      'Reporter',
+      'Reports',
     ]);
   });
 
-  it('tags the boss seat, the picked one, a staffed one and an open one', () => {
-    const [flight, fao] = [positionById('flight'), positionById('fao')];
-    if (flight === null || fao === null) throw new Error('missing position');
-    expect(positionTag(flight, false, true)).toBe('THE BOSS HOLDS IT');
-    expect(positionTag(fao, true, true)).toBe('PICKED');
-    expect(positionTag(fao, false, true)).toBe('STAFFED · ADD ANOTHER');
-    expect(positionTag(fao, false, false)).toBe('OPEN');
+  it('tags the picked position and a hired one; an open one needs no word', () => {
+    expect(positionTag(true, true)).toBe('PICKED');
+    expect(positionTag(false, true)).toBe('HIRED · ADD ANOTHER');
+    expect(positionTag(false, false)).toBe('');
   });
 });
 
 describe('the big button', () => {
-  it('names the call sign of the position, else the typed name, else a console', () => {
+  it('names the call sign of the position, else the typed name, else an agent', () => {
     expect(callOf({ ...EMPTY, position: 'fido', name: 'fido-2' })).toBe('FIDO');
     expect(callOf({ ...EMPTY, name: 'logs' })).toBe('LOGS');
-    expect(callOf(EMPTY)).toBe('A CONSOLE');
+    expect(callOf(EMPTY)).toBe('AN AGENT');
   });
 
   it('says what to fix first, in the order of the fields, while the form is invalid', () => {
     const custom: Values = { ...chooseCustom(EMPTY, {}), name: 'logs', command: '["tail","-f"' };
-    expect(submitLabel(validate(custom, {}, null, false), 'LOGS', false)).toBe('FIX THE COMMAND TO STAFF LOGS');
-    expect(submitLabel(validate(EMPTY, {}, null, false), 'A CONSOLE', false)).toBe('FIX THE NAME TO STAFF A CONSOLE');
-    expect(submitLabel({ dir: 'x' }, 'FIDO', false)).toBe('FIX THE DIRECTORY TO STAFF FIDO');
+    expect(submitLabel(validate(custom, {}, null, false), 'LOGS', false)).toBe('FIX THE COMMAND TO HIRE LOGS');
+    expect(submitLabel(validate(EMPTY, {}, null, false), 'AN AGENT', false)).toBe('FIX THE NAME TO HIRE AN AGENT');
+    expect(submitLabel({ dir: 'x' }, 'FIDO', false)).toBe('FIX THE DIRECTORY TO HIRE FIDO');
   });
 
   it('asks for the tick of a bypass, then says UNGUARDED', () => {
     const bypass: Values = { ...EMPTY, name: 'ana', role: 'r', mode: 'bypassPermissions' };
-    expect(submitLabel(validate(bypass, {}, null, false), 'ANA', true)).toBe('TICK THE BOX TO STAFF ANA');
-    expect(submitLabel(validate({ ...bypass, confirm: true }, {}, null, false), 'ANA', true)).toBe('STAFF ANA UNGUARDED');
-    expect(submitLabel({}, 'ANA', false)).toBe('STAFF ANA');
+    expect(submitLabel(validate(bypass, {}, null, false), 'ANA', true)).toBe('TICK THE BOX TO HIRE ANA');
+    expect(submitLabel(validate({ ...bypass, confirm: true }, {}, null, false), 'ANA', true)).toBe('HIRE ANA UNGUARDED');
+    expect(submitLabel({}, 'ANA', false)).toBe('HIRE ANA');
   });
 });
 
@@ -289,7 +293,7 @@ describe('the payload fold', () => {
     expect(validate({ ...filled, servers: '[]' }, {}, null, false)['payload.mcpServers']).toBe('Not a JSON object of servers.');
     expect(validate({ ...filled, skills: 'skills/review' }, {}, null, false)['payload.skills']).toBe('Use absolute paths: each starts with /.');
     expect(validate({ ...filled, provider: 'codex', servers: '{' }, {}, null, false)).toEqual({});
-    expect(submitLabel({ 'payload.mcpServers': 'x' }, 'ANA', false)).toBe('FIX THE PAYLOAD TO STAFF ANA');
+    expect(submitLabel({ 'payload.mcpServers': 'x' }, 'ANA', false)).toBe('FIX THE TOOLS TO HIRE ANA');
   });
 
   it('puts the payload in the hire request only when there is one', () => {
@@ -394,7 +398,7 @@ describe('the model field (Engine Bay)', () => {
 
   it.each(['-x', '--model', 'a b', 'a;b', '$(id)', 'x'.repeat(101)])('refuses %j', (model) => {
     expect(validate({ ...base, model }, {}, null, false).model).toMatch(/Use letters/);
-    expect(submitLabel({ model: 'x' }, 'ANA', false)).toBe('FIX THE MODEL TO STAFF ANA');
+    expect(submitLabel({ model: 'x' }, 'ANA', false)).toBe('FIX THE MODEL TO HIRE ANA');
   });
 
   it.each(['sonnet', 'claude-sonnet-4', 'openai/gpt-4o', 'sonnet:high', 'o3.mini', 'a@b+c'])('accepts %j', (model) => {
@@ -441,7 +445,7 @@ describe('the keys of Clearance', () => {
     const problem = validate(values, {}, null, false).keys ?? '';
     expect(problem).toMatch(/^Key 1:/);
     expect(problem).not.toContain(SECRET);
-    expect(submitLabel({ keys: problem }, 'ANA', false)).toBe('FIX THE KEYS TO STAFF ANA');
+    expect(submitLabel({ keys: problem }, 'ANA', false)).toBe('FIX THE KEYS TO HIRE ANA');
   });
 
   it('refuses a name used twice and more than 16 keys, counting those already set', () => {
@@ -541,8 +545,8 @@ describe('comm loop rows', () => {
     ben: agent('ben', 2),
   };
 
-  it('names the Director, FLIGHT, a call sign and a plain name in capitals', () => {
-    expect(legendOf('user', agents)).toBe('DIRECTOR');
+  it('names you, FLIGHT, a call sign and a plain name in capitals', () => {
+    expect(legendOf('user', agents)).toBe('YOU');
     expect(legendOf('flight', agents)).toBe('FLIGHT');
     expect(legendOf('ana', agents)).toBe('FIDO');
     expect(legendOf('ben', agents)).toBe('BEN');
@@ -551,16 +555,24 @@ describe('comm loop rows', () => {
   });
 
   it('writes the route as FROM › TO', () => {
-    expect(routeText(item('m', 'ana', 'user'), agents)).toBe('FIDO › DIRECTOR');
-    expect(routeText(item('m', 'user', 'flight'), agents)).toBe('DIRECTOR › FLIGHT');
+    expect(routeText(item('m', 'ana', 'user'), agents)).toBe('FIDO › YOU');
+    expect(routeText(item('m', 'user', 'flight'), agents)).toBe('YOU › FLIGHT');
   });
 
   it('shows the subject, else the first line of the body, and the note in the room words', () => {
     expect(subjectOf(item('m', 'a', 'b', { subject: 'Hello' }))).toBe('Hello');
     expect(subjectOf(item('m', 'a', 'b', { subject: ' ', body: '\nFirst\nSecond' }))).toBe('First');
+    // under a subject, the first line of the body; without one the title already is that line
+    expect(snippetOf(item('m', 'a', 'b', { subject: 'Hello', body: '\n  First\nSecond' }))).toBe('First');
+    expect(snippetOf(item('m', 'a', 'b', { subject: ' ', body: 'First' }))).toBe('');
+    expect(snippetOf(item('m', 'a', 'b', { subject: 'Hello', body: ' \n' }))).toBe('');
+    // every brief from the page is called "Brief": the row says what was asked instead
+    expect(subjectOf(item('m', 'user', 'b', { subject: 'Brief', body: '\n A booking page\nwith a form' }))).toBe('A booking page');
+    expect(snippetOf(item('m', 'user', 'b', { subject: 'Brief', body: 'A booking page' }))).toBe('');
+    expect(subjectOf(item('m', 'user', 'b', { subject: 'Brief', body: ' ' }))).toBe('Brief');
     expect(noteOf(item('m', 'a', 'b'))).toBe('');
     expect(noteOf(item('m', 'a', 'b', { note: 'waiting: load limit (2 of 3 agents working)' }))).toBe(
-      'waiting for Max Q: 2 of 3 agents working',
+      'waiting for a free place: 2 of 3 agents working',
     );
   });
 

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { AUTH_FILE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/server/auth.js';
+import { ACCOUNT_CREATED, AUTH_FILE, LOGIN_HERE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/server/auth.js';
 import { authCommand, socketCall } from '../src/server/authcli.js';
 import { createTuiClient } from '../src/server/tui-client.js';
 import { localSocketOf } from '../src/server/tui-cli.js';
@@ -117,10 +117,13 @@ describe('a fresh install', () => {
     expect(login.headers.location).toBe('/setup');
     const page = await call('GET', '/setup');
     expect(page.status).toBe(200);
-    expect(page.text).toContain('SET UP THE LOGIN');
+    expect(page.text).toContain('Set up the login');
     expect(page.text).toContain('can run anything on this machine');
-    expect(page.text).not.toMatch(/<script/i);
-    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'.*frame-ancestors 'none'/);
+    expect(page.text).toContain('Agents ask you before they change a file or run a command, until you change that.');
+    // one script, a file of the server's own; nothing inline, and it may not talk to anything
+    expect(page.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
+    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'self'; style-src.*frame-ancestors 'none'/);
+    expect(page.headers['content-security-policy']).not.toMatch(/connect-src|script-src[^;]*unsafe/);
     expect(sup.setupToken).toMatch(/^[0-9a-f]{64}$/);
     expect(setupToken()).toBe(sup.setupToken);
   });
@@ -130,8 +133,53 @@ describe('a fresh install', () => {
     const host = `127.0.0.1:${sup.port}`;
     const wrong = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), host }, form({ token: 'f'.repeat(64), user: 'director', password: PASSWORD }));
     expect(wrong.status).toBe(401);
-    expect(wrong.text).toContain('That setup token is wrong: copy it again from the start-up output');
+    expect(wrong.text).toContain('That setup token is wrong or too old: open the link gonogo printed again');
     expect(wrong.text).not.toContain('Wrong name or password.');
+  });
+
+  it('the page names the file of the token only to a browser on this machine, and never the token itself', async () => {
+    await boot({ trustedProxies: ['127.0.0.1'] });
+    const file = join(home, SETUP_TOKEN_FILE);
+    const here = await call('GET', '/setup');
+    expect(here.text).toContain(`<code>${file}</code>`);
+    const elsewhere: Array<Record<string, string>> = [{ host: '192.168.1.5' }, { 'x-forwarded-for': '192.168.1.9' }, { host: 'nas.local', 'x-forwarded-for': '192.168.1.9' }];
+    for (const headers of elsewhere) {
+      const away = await call('GET', '/setup', headers);
+      expect(away.status).toBe(200);
+      expect(away.text).not.toContain(home);
+    }
+    for (const page of [here, await call('GET', `/setup?token=${setupToken()}`)]) expect(page.text).not.toContain(setupToken());
+    // the same on the page that answers a wrong try
+    const wrong = (headers: Record<string, string>) => call('POST', '/api/auth/setup', { ...FORM, ...headers }, form({ token: 'f'.repeat(64), user: 'director', password: PASSWORD }));
+    expect((await wrong(origin())).text).toContain(`<code>${file}</code>`);
+    expect((await wrong({ origin: 'http://192.168.1.5', host: '192.168.1.5' })).text).not.toContain(home);
+  });
+
+  it('speaks of an old browser token only on an install that had one before this start', async () => {
+    await boot();
+    expect((await call('GET', '/setup')).text).not.toContain('old browser token');
+    await sup.stop();
+    await boot();
+    expect((await call('GET', '/setup')).text).toContain('The old browser token of this install works here too.');
+  });
+
+  it('a weak password keeps the token that was right in its field: the link that filled it is gone from the address', async () => {
+    await boot();
+    const token = setupToken();
+    const weak = await call('POST', '/api/auth/setup', { ...FORM, ...origin() }, form({ token, user: 'director', password: 'short' }));
+    expect(weak.status).toBe(400);
+    expect(weak.text).toContain(`value="${token}"`);
+    const wrong = await call('POST', '/api/auth/setup', { ...FORM, ...origin() }, form({ token: 'f'.repeat(64), user: 'director', password: PASSWORD }));
+    expect(wrong.text).not.toContain('f'.repeat(64));
+  });
+
+  it('serves the script of the forms as a file, to GET only', async () => {
+    await boot();
+    const js = await call('GET', '/login/form.js');
+    expect(js.status).toBe(200);
+    expect(js.headers['content-type']).toMatch(/^text\/javascript/);
+    expect(js.text).toContain('replaceState');
+    expect((await call('POST', '/login/form.js', origin())).status).toBe(405);
   });
 
   it('a private IP address is a Host with no configuration and gets the setup page; a public one is a name that must be listed', async () => {
@@ -152,7 +200,7 @@ describe('a fresh install', () => {
     const forwarded = { 'x-forwarded-for': '8.8.8.8' };
     const page = await call('GET', '/setup', forwarded);
     expect(page.status).toBe(403);
-    expect(page.text).toContain('LOGIN IS NOT SET UP');
+    expect(page.text).toContain('Login is not set up');
     const post = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), ...forwarded }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
     expect(post.status).toBe(403);
     expect(existsSync(join(home, 'token'))).toBe(true);
@@ -174,7 +222,7 @@ describe('a fresh install', () => {
     await boot();
     const page = await call('GET', '/setup', { host: 'gonogo.example.com' });
     expect(page.status).toBe(403);
-    expect(page.text).toContain('LOGIN IS NOT SET UP');
+    expect(page.text).toContain('Login is not set up');
     const post = await call('POST', '/api/auth/setup', { ...FORM, host: 'gonogo.example.com', origin: 'http://gonogo.example.com' }, form({ token: setupToken(), user: 'director', password: PASSWORD }));
     expect(post.status).toBe(403);
     expect(existsSync(join(home, 'token'))).toBe(true);
@@ -269,13 +317,47 @@ describe('setup, login and the session cookie', () => {
     // the page itself
     const page = await call('GET', '/login');
     expect(page.status).toBe(200);
-    expect(page.text).toContain('LOG IN');
+    expect(page.text).toContain('Log in<');
     expect(page.text).toContain('Opened over plain http'.slice(0, 0));
     expect(page.text).not.toContain('first setup');
     // the address gonogo printed (with the key of the first setup) is refused once a login exists: the rooms page sends it here with ?old=1
     const old = await call('GET', '/login?old=1');
     expect(old.status).toBe(200);
     expect(old.text).toContain('That address was for the first setup, before a login existed. Sign in with your name and password.');
+    // it is said, not alarmed about: nobody did anything wrong yet
+    expect(old.text).toMatch(/<p class="hint lg-warn" role="status">That address was/);
+    expect(old.text).not.toContain('role="alert">That address');
+  });
+
+  it('W37: the login goes back to the room it came from, and to nothing else', async () => {
+    await boot();
+    await setUp();
+    expect((await call('GET', '/login?next=/r/main/')).text).toContain('name="next" value="/r/main/"');
+    const evil = ['//evil.example', 'https://evil.example/', '/\\evil.example', '/r/main/../../rooms', '/r/main/api/state', '/r//', '/r/main', '/r/main/?x=1', '/r/main/#/plan', '/api/auth/logout', ' /r/main/', '/r/main/\r\nSet-Cookie: a=b'];
+    for (const next of evil) {
+      expect((await call('GET', `/login?next=${encodeURIComponent(next)}`)).text, next).not.toContain('name="next"');
+      const res = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD, next }));
+      expect([res.status, res.headers.location], next).toEqual([303, '/']);
+    }
+    const back = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD, next: '/r/main/' }));
+    expect(back.headers.location).toBe('/r/main/');
+    // a wrong password keeps it for the next try
+    const wrong = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: 'not the password', next: '/r/main/' }));
+    expect(wrong.text).toContain('name="next" value="/r/main/"');
+  });
+
+  it('W37: /login and /setup send who is logged in on, and a used setup link leaves its token behind', async () => {
+    await boot();
+    const c = cookieHeader(await setUp());
+    const to = async (path: string, headers = {}): Promise<unknown[]> => { const r = await call('GET', path, headers); return [r.status, r.headers.location]; };
+    expect(await to('/login', c)).toEqual([303, '/']);
+    expect(await to('/login?old=1', c)).toEqual([303, '/']);
+    expect(await to('/login?next=/r/main/', c)).toEqual([303, '/r/main/']);
+    expect(await to('/login?next=//evil.example', c)).toEqual([303, '/']);
+    // a redirect with no fragment of its own takes over the one of the address (#token=...): these two have one
+    expect(await to('/setup', c)).toEqual([303, '/#']);
+    expect(await to('/setup')).toEqual([303, '/login#']);
+    expect((await call('GET', '/login', { cookie: 'gonogo-session=nonsense' })).status).toBe(200);
   });
 
   it('the plain-http warning is for a page opened from another machine, not for 127.0.0.1 reached through a Docker bridge (t115)', async () => {
@@ -491,6 +573,8 @@ describe('the local socket (R2) and the API keys', () => {
     const act = await make('actor', 'act');
     const remote = await make('remote', 'full', true);
     expect((await call('GET', '/api/state', { authorization: `Bearer ${read}` })).status).toBe(200);
+    // what an agent said is refused like its terminal, also with the path in another spelling
+    for (const path of ['/api/agents/ana/said', '/r/main/api/agents/ana/said', '/r/main/%61pi/agents/ana/s%61id']) expect((await call('GET', path, { authorization: `Bearer ${read}` })).status, path).toBe(403);
     expect((await call('POST', '/api/messages', { authorization: `Bearer ${read}`, ...JSONH }, '{}')).status).toBe(403);
     expect((await call('POST', '/api/messages', { authorization: `Bearer ${act}`, ...JSONH }, '{}')).status).toBe(200);
     expect((await call('POST', '/api/agents', { authorization: `Bearer ${act}`, ...JSONH }, '{}')).status).toBe(403);
@@ -559,11 +643,32 @@ describe('reset, alerts and the tamper alarm through the supervisor', () => {
     await until(() => /account was created/.test(alerts()));
     await call('POST', '/api/auth/login', { ...FORM, ...origin(), 'user-agent': 'a phone' }, form({ user: 'director', password: PASSWORD }));
     await socketCall(sup.socketPath, 'POST', '/api/auth/keys', { name: 'ci', scope: 'read' });
-    await until(() => /new API key/.test(alerts()) && /new device/.test(alerts()));
+    await until(() => /new API key/.test(alerts()) && alerts().includes(LOGIN_HERE));
     const text = alerts();
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toMatch(/gnk_/);
     expect(text).not.toMatch(/[0-9a-f]{64}/);
+  });
+
+  it('the setup is one line in the inbox, the alert with the address, and no notice of a login beside it; a later login writes one line, not two', async () => {
+    const notices = (): string => (existsSync(join(home, 'notices')) ? readFileSync(join(home, 'notices'), 'utf8') : '');
+    await boot();
+    await setUp();
+    await until(() => /account was created/.test(alerts()));
+    const chrome = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' };
+    // a browser it does not know is an alert, the same browser again a notice; never both
+    const first = await call('POST', '/api/auth/login', { ...FORM, ...origin(), ...chrome }, form({ user: 'director', password: PASSWORD }));
+    await until(() => alerts().includes(LOGIN_HERE));
+    expect(alerts()).toContain('"New login from this computer, Chrome on Linux"');
+    expect(notices()).toBe('');
+    await call('POST', '/api/auth/login', { ...FORM, ...origin(), ...chrome, ...cookieHeader({ 'gonogo-device': first.cookies['gonogo-device'] as string }) }, form({ user: 'director', password: PASSWORD }));
+    await until(() => notices() !== '');
+    expect(notices().trim()).toBe('"New login from this computer, Chrome on Linux"');
+    expect(alerts().split(LOGIN_HERE)).toHaveLength(2);
+    const made = alerts().split('\n').filter((line) => line.includes('account was created'));
+    expect(made).toHaveLength(1);
+    expect((JSON.parse(made[0] as string) as string).startsWith(ACCOUNT_CREATED)).toBe(true);
+    expect(made[0]).toContain('from 127.0.0.1; the old browser token no longer works');
   });
 
   it('gonogo auth reset: the alert, every session and socket ends, public names see "not set up", no TCP token works, the setup token is refused on a public name', async () => {
@@ -604,7 +709,7 @@ describe('reset, alerts and the tamper alarm through the supervisor', () => {
     expect((await call('GET', '/api/state', cookieHeader(cookies))).status).toBe(200);
     const remote = await call('POST', '/api/auth/login', { ...FORM, host: 'gonogo.example.com', origin: 'http://gonogo.example.com' }, form({ user: 'director', password: PASSWORD }));
     expect(remote.status).toBe(423);
-    expect(remote.text).toContain('REMOTE LOGINS ARE PAUSED');
+    expect(remote.text).toContain('Remote logins are paused');
     // confirming through the local socket, with the password in memory
     const bad = await socketCall(sup.socketPath, 'POST', '/api/auth/confirm', { password: 'not the password!' });
     expect(bad.status).toBe(401);
@@ -674,14 +779,14 @@ describe('the second factor and step-up through the supervisor (PR 2)', () => {
     const { secret } = await withTotp();
     const first = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD }));
     expect(first.status).toBe(200);
-    expect(first.text).toContain('SECOND FACTOR');
-    expect(first.text).not.toMatch(/<script/i);
+    expect(first.text).toContain('Second factor');
+    expect(first.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
     expect(first.text).not.toContain(PASSWORD);
     expect(first.setCookie).toEqual([]);
     const pending = /name="pending" value="([^"]+)"/.exec(first.text)?.[1] as string;
     const wrong = await call('POST', '/api/auth/second', { ...FORM, ...origin() }, form({ pending, code: '000000' }));
     expect(wrong.status).toBe(401);
-    expect(wrong.text).toContain('SECOND FACTOR');
+    expect(wrong.text).toContain('Second factor');
     expect(wrong.text).toContain('Wrong name or password.');
     await new Promise((r) => setTimeout(r, 1100));
     clock += 31_000;
@@ -991,7 +1096,7 @@ describe('passkeys through the supervisor', () => {
     expect((await post('/api/auth/passkeys/begin', at(cookies, { host: '203.0.113.9' }))).status).toBe(403);
   });
 
-  it('the login page offers it where there is one: the button and the one script it may load, and nowhere else', async () => {
+  it('the login page offers it where there is one: the button and its script, and nowhere else', async () => {
     await withPasskey();
     const pub = await call('GET', '/login', { host: NAME });
     expect(pub.text).toContain('LOG IN WITH A PASSKEY');
@@ -999,7 +1104,8 @@ describe('passkeys through the supervisor', () => {
     expect(pub.headers['content-security-policy']).toMatch(/script-src 'self'; connect-src 'self'/);
     const local = await call('GET', '/login');
     expect(local.text).not.toContain('PASSKEY');
-    expect(local.headers['content-security-policy']).not.toMatch(/script-src/);
+    expect(local.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
+    expect(local.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'self'; style-src/);
     const js = await call('GET', '/login/passkey.js', { host: NAME });
     expect(js.status).toBe(200);
     expect(js.headers['content-type']).toMatch(/javascript/);
@@ -1184,13 +1290,13 @@ describe('the device login of a terminal through the supervisor', () => {
     await until(() => notices().includes('is asking to log in'));
     const page = await call('GET', '/login/device', cookieHeader(cookies));
     expect(page.status).toBe(200);
-    expect(page.text).toContain('SIGN IN A TERMINAL');
+    expect(page.text).toContain('Sign in a terminal');
     expect(page.text).not.toContain(flow.user_code);
     expect(page.text).not.toMatch(/<script/i);
     expect(page.text).not.toMatch(/value="[^"]+"/);
     const details = await typeCode(cookies, flow.user_code.toLowerCase());
     expect(details.status).toBe(200);
-    expect(details.text).toContain('A TERMINAL ASKS TO SIGN IN');
+    expect(details.text).toContain('A terminal asks to sign in');
     expect(details.text).toContain('127.0.0.1');
     expect(details.text).toContain('&#60;img src=x onerror=alert(1)&#62;');
     expect(details.text).not.toContain('<img src=x');
@@ -1198,7 +1304,7 @@ describe('the device login of a terminal through the supervisor', () => {
     // nothing is approved yet
     expect(JSON.parse((await poll(flow.device_code)).text)).toEqual({ error: 'authorization_pending' });
     const done = await decide(cookies, flow.user_code, 'approve');
-    expect(done.text).toContain('APPROVED');
+    expect(done.text).toContain('Approved');
     dclock += 6000;
     const got = await poll(flow.device_code);
     const token = (JSON.parse(got.text) as { token: string }).token;
@@ -1224,7 +1330,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect((await call('POST', '/login/device', { ...FORM, ...cookieHeader(cookies) }, form({ code: flow.user_code }))).status).toBe(403);
     expect((await call('POST', '/login/device/decide', { ...FORM, ...cookieHeader(cookies), origin: 'http://evil.example' }, form({ code: flow.user_code, action: 'approve' }))).status).toBe(403);
     expect((await call('POST', '/login/device', { ...FORM, ...origin() }, form({ code: flow.user_code }))).status).toBe(303);
-    expect((await decide(cookies, flow.user_code, 'deny')).text).toContain('DENIED');
+    expect((await decide(cookies, flow.user_code, 'deny')).text).toContain('Denied');
     dclock += 6000;
     expect(JSON.parse((await poll(flow.device_code)).text)).toEqual({ error: 'access_denied' });
     // the code is spent
@@ -1395,7 +1501,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect(once.text).toContain('second look');
     expect(JSON.parse((await poll(flow.device_code, { 'x-forwarded-for': '203.0.113.5' })).text)).toEqual({ error: 'authorization_pending' });
     const twice = await decide(cookies, flow.user_code, 'approve', { again: '1' }, asBrowser);
-    expect(twice.text).toContain('APPROVED');
+    expect(twice.text).toContain('Approved');
     // a terminal on the same network has no warning
     const same = await startFlow({ 'x-forwarded-for': '198.51.100.40' });
     const quiet = await typeCode(cookies, same.user_code, {}, asBrowser);
@@ -1412,16 +1518,16 @@ describe('the device login of a terminal through the supervisor', () => {
     expect(stale.text).toContain('name="totp"');
     const wrong = await typeCode(cookies, flow.user_code, { password: 'not the password', totp: '000000' });
     expect(wrong.status).toBe(401);
-    expect(wrong.text).not.toContain('A TERMINAL ASKS');
+    expect(wrong.text).not.toContain('A terminal asks');
     dclock += 31_000;
     const right = await typeCode(cookies, flow.user_code, { password: PASSWORD, totp: totpCode(secret, Math.floor(dclock / 30000)) });
     expect(right.status, right.text).toBe(200);
-    expect(right.text).toContain('A TERMINAL ASKS TO SIGN IN');
+    expect(right.text).toContain('A terminal asks to sign in');
     expect(right.cookies['gonogo-session']).toBeDefined();
     expect(right.cookies['gonogo-session']).not.toBe(cookies['gonogo-session']);
     // the new cookie decides at once
     const done = await decide({ ...cookies, 'gonogo-session': right.cookies['gonogo-session'] as string }, flow.user_code, 'approve');
-    expect(done.text).toContain('APPROVED');
+    expect(done.text).toContain('Approved');
   });
 
   it('RSO N1: both endpoints check the Host like /login does (403), and the address given back is put together from the accepted name and port, never the raw Host', async () => {
@@ -1449,7 +1555,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect(again.cookies['gonogo-session']).not.toBe(cookies['gonogo-session']);
     expect(again.status).toBe(429);
     expect(again.text).toContain('Too many wrong codes');
-    expect(again.text).not.toContain('A TERMINAL ASKS TO SIGN IN');
+    expect(again.text).not.toContain('A terminal asks to sign in');
     // with the new cookie the tries are still the old ones
     const retry = await typeCode({ ...cookies, 'gonogo-session': again.cookies['gonogo-session'] as string }, flow.user_code);
     expect(retry.status).toBe(429);

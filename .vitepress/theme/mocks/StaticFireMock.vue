@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Static fire at the top of docs/features/static-fire.md: the T-minus block during a static fire, as WallView.tsx draws it,
-// with the answers SIMSUP and RETRO give through go_nogo and the line the Downlink gets.
+// Stress test at the top of docs/features/static-fire.md: the Poll block during a stress test, as WallView.tsx draws it,
+// with the answers SIMSUP and RETRO give through go_nogo and the line the Inbox gets.
 import '../landing/landing.css';
 
 const ANSWERS = [
@@ -14,9 +14,9 @@ const ANSWERS = [
     class="module lp-visual flood"
     data-tone="nogo"
     role="img"
-    aria-label="The wall's static fire block on the login form: SIMSUP answered no-go, the empty password was accepted; RETRO answered go with the rollback, revert the merge. The word reads NO-GO, with the keys Abort and Clear."
+    aria-label="The stress test block on the login form: SIMSUP answered no-go, the empty password was accepted; RETRO answered go with the rollback, revert the merge. The word reads NO-GO, with the keys Abort and Clear."
   >
-    <span class="label">C · Static fire</span>
+    <span class="label">Stress test</span>
     <span class="disp sf-word">NO-GO</span>
     <span class="sf-note">the login form · no-go: simsup · SIMSUP: empty password accepted · RETRO: revert the merge, then drop the new column</span>
     <span class="sf-chips">

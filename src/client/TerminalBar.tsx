@@ -19,7 +19,8 @@ const COPIES: ReadonlyArray<{ mode: 'selection' | 'last' | 'screen' | 'all'; lab
   { mode: 'all', label: 'All scrollback' },
 ];
 
-export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElement {
+/** `expand` false: a page with nothing to put aside for the terminal has no Expand key. */
+export function TerminalBar({ phone = false, expand = true }: { phone?: boolean; expand?: boolean }): ReactElement {
   const expanded = useRoomPrefs((s) => s.expanded);
   const [said, setSaid] = useState('');
   const [finding, setFinding] = useState(false);
@@ -53,7 +54,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
   const find = (backwards: boolean): void => setSaid(tools()?.find(query, backwards) === true ? '' : 'Not found.');
   return (
     <div className="lay-termbar" role="toolbar" aria-label="Terminal" ref={box}>
-      <span className="lay-termbar-title">Terminal</span>
+      <span className="label">Terminal</span>
       <span className="grow" />
       <Pop label={<>Copy <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Copy" kind="plain" align="end">
         {(close) => (
@@ -85,7 +86,7 @@ export function TerminalBar({ phone = false }: { phone?: boolean }): ReactElemen
           Select
         </Button>
       )}
-      {expanded ? (
+      {!expand ? null : expanded ? (
         <BackToRoom className="" onClick={() => toggle()} />
       ) : (
         <Button type="button" data-kind="plain" onClick={() => toggle()}>

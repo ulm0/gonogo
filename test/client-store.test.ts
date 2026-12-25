@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseFrame } from '../src/client/api.js';
 import type {
   ActivityItem,
   AgentView,
@@ -39,7 +40,7 @@ import {
   writeStored,
 } from '../src/client/store.js';
 import type { ClientState } from '../src/client/store.js';
-import { briefSentText, displayName, plainActivityNote, stoppedCardDetail } from '../src/client/wording.js';
+import { briefLiveText, briefSentText, plainActivityNote, stoppedCardDetail } from '../src/client/wording.js';
 import { choosePosition, editRequest, hireRequest, suggestName, validate } from '../src/client/form.js';
 import type { Values } from '../src/client/form.js';
 import { POSITION_IDS, positionById } from '../src/shared/positions.js';
@@ -593,6 +594,26 @@ describe('briefSentText', () => {
   });
 });
 
+describe('briefLiveText', () => {
+  const sent = (status: ActivityItem['status'], note: string | null = null): ActivityItem => ({ ...item('m1', 'user', 'flight', 10), status, note });
+  const idle = agent('flight', 0);
+  const working = agent('flight', 0, { state: 'working' });
+
+  it('follows the message: waiting with its note, then taken, then worked on', () => {
+    expect(briefLiveText(sent('queued', 'waiting: about to type the pointer'), idle, 'FLIGHT')).toBe('Sent. FLIGHT will see it in a moment.');
+    expect(briefLiveText(sent('held', "held: text in flight's input"), working, 'FLIGHT')).toBe("Sent. It waits until the text typed in FLIGHT's terminal is sent or cleared.");
+    expect(briefLiveText(sent('delivered', 'pointer typed'), working, 'FLIGHT')).toBe('Sent. FLIGHT is working on it.');
+    expect(briefLiveText(sent('read'), working, 'FLIGHT')).toBe('Sent. FLIGHT is working on it.');
+    expect(briefLiveText(sent('delivered', 'pointer typed'), idle, 'FLIGHT')).toBe('Sent. FLIGHT has it.');
+    expect(briefLiveText(sent('read'), idle, 'FLIGHT')).toBe('Sent. FLIGHT read it.');
+  });
+
+  it('gives the reason of a message that could not be delivered', () => {
+    expect(briefLiveText(sent('undelivered', 'flight is stopped'), idle, 'FLIGHT')).toBe('flight is stopped');
+    expect(briefLiveText(sent('undelivered'), idle, 'FLIGHT')).toBe('The message could not be delivered.');
+  });
+});
+
 describe('stoppedCardDetail', () => {
   const exit = (text: string, requested = false): ExitSummary => ({ code: null, signal: null, at: 1, requested, text });
 
@@ -843,20 +864,15 @@ describe('Max Q gauge', () => {
   });
 
   it('announces the limit and what waits, not the working count', () => {
-    expect(governorSummary(OFF)).toBe('Max Q off');
-    expect(governorSummary({ limit: 3, working: 2, holding: 1 })).toBe('Max Q limit 3, holding 1');
+    expect(governorSummary(OFF)).toBe('Agents at once: no limit');
+    expect(governorSummary({ limit: 3, working: 2, holding: 1 })).toBe('Agents at once: 3, holding 1');
   });
 });
 
 describe('words of the room', () => {
-  it('shows the wire name user as Director', () => {
-    expect(displayName('user')).toBe('Director');
-    expect(displayName('fido')).toBe('fido');
-  });
-
   it('words the load-limit note and leaves other notes as they came', () => {
-    expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for Max Q: 3 of 3 agents working');
-    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for Max Q: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for a free place: 3 of 3 agents working');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for a free place: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
     expect(plainActivityNote('waiting: ana is working')).toBe('waiting: ana is working');
   });
 });
@@ -1014,5 +1030,17 @@ describe('info frame', () => {
     const before = run([stateFrame([])]);
     const info = { ...(before.info as NonNullable<typeof before.info>), cwd: '/srv/project' };
     expect(run([{ t: 'info', info }], before).info?.cwd).toBe('/srv/project');
+  });
+});
+
+describe('the frames that change a setting in every open page', () => {
+  it.each([
+    ['features', 'features', { off: ['relay'] }, {}],
+    ['info', 'info', { cwd: '/w' }, 'x'],
+    ['links', 'links', [], {}],
+    ['models', 'models', { mode: 'default' }, null],
+  ])('takes a %s frame, and drops one it does not understand', (t, key, good, bad) => {
+    expect(parseFrame(JSON.stringify({ t, [key]: good }))).toEqual({ t, [key]: good });
+    expect(parseFrame(JSON.stringify({ t, [key]: bad }))).toBeNull();
   });
 });

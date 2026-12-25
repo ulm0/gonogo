@@ -24,7 +24,7 @@ export function VersionCheckBlock(): ReactElement | null {
   return (
     <section className="module rules-block" aria-labelledby="version-check-title">
       <h2 className="label" id="version-check-title">
-        VERSION CHECK
+        Version check
       </h2>
       <p className="hint">gonogo asks the registry for the newest version once a day. If one came out since, ask now.</p>
       <CheckNow />

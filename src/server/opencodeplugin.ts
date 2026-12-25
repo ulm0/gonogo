@@ -280,6 +280,7 @@ const setup = async (ctx) => {
   });
   ctx.session.hook("experimental.idle", async (input) => {
     if (await isChild(input?.sessionID)) return;
+    // shortcut: opencode's last answer is not read, use the session export when its plugin API is verified
     const answer = await post("Stop", { session_id: input?.sessionID });
     if (answer.decision !== "block" || typeof answer.reason !== "string" || answer.reason === "") return;
     // the mail goes into the same session and the turn goes on

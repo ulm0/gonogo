@@ -15,6 +15,7 @@ import { classifyInput, createHub, describeDoing, describePermission, directorLi
 import {
   ACTIVITY_HUB_MAX,
   ACTIVITY_WIRE_BODY_CHARS,
+  ANSWERS_KEPT,
   BODY_MAX_CHARS,
   BOSS_ROLE,
   COMMAND_MAX_CHARS,
@@ -93,6 +94,7 @@ import type {
   TitleGlyph,
   TitleInfo,
 } from '../src/shared/protocol.js';
+import type { SavedAnswers } from '../src/shared/protocol.js';
 import { DOING_MAX_CHARS, HISTORY_MAX, HISTORY_WINDOW_MS, HOLD_REASON, isHoldReason } from '../src/shared/protocol.js';
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -221,6 +223,7 @@ interface HarnessOptions {
   startup?: StartupSettings;
   runSet?: RunEntry[] | null;
   marks?: Array<[string, boolean, boolean]>;
+  answers?: HubIo['answers'];
 }
 
 function makeHarness(options: HarnessOptions = {}): Harness {
@@ -394,6 +397,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
   if (options.startup) io.startup = () => options.startup as StartupSettings;
   if (options.runSet !== undefined) io.runSet = () => options.runSet ?? null;
   if (options.marks) io.markRun = (name, running, working) => void options.marks?.push([name, running, working]);
+  if (options.answers) io.answers = options.answers;
   hub = createHub(io, { maxHops: options.maxHops ?? 8, bossDir: '/work/boss', maxWorking: options.maxWorking, redline: options.redline, defaultEngine: options.defaultEngine });
 
   const view = (name: string): AgentView => {
@@ -790,6 +794,116 @@ describe('4.5 transition table', () => {
     expect(h.hook('ana', 'StopFailure')).toStrictEqual({});
   });
 
+  it('a Stop keeps what the agent said: the time in the view, the text only on request', async () => {
+    const h = await withAna();
+    expect(h.view('ana').answeredAt).toBeNull();
+    expect(h.hub.lastSaid('ana')).toEqual({ said: null, earlier: [] });
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: '  The page is ready.\n' });
+    const at = h.view('ana').answeredAt;
+    expect(at).toBeTypeOf('number');
+    const ready = { at, text: 'The page is ready.', truncated: false };
+    expect(h.hub.lastSaid('ana')).toStrictEqual({ said: ready, earlier: [] });
+    expect(JSON.stringify(h.view('ana'))).not.toContain('The page is ready.');
+    // an error is no answer: the last one stays, and so does its time
+    await h.advance(1000);
+    h.work('ana');
+    h.hook('ana', 'StopFailure', { last_assistant_message: 'API Error: x' });
+    expect(h.hub.lastSaid('ana')).toEqual({ said: ready, earlier: [] });
+    expect(h.view('ana').answeredAt).toBe(at);
+    // a turn that ends with no text: it ended, and an old answer must not look new
+    for (const none of [{}, { last_assistant_message: ' \n ' }, { last_assistant_message: 7 as unknown as string }]) {
+      h.work('ana');
+      h.hook('ana', 'Stop', { last_assistant_message: 'old' });
+      const old = h.view('ana').answeredAt;
+      expect(h.hub.lastSaid('ana').said).toEqual({ at: old, text: 'old', truncated: false });
+      await h.advance(1000);
+      h.work('ana');
+      h.hook('ana', 'Stop', none);
+      expect(h.hub.lastSaid('ana').said).toBeNull();
+      expect(h.hub.lastSaid('ana').earlier[0]).toEqual({ at: old, text: 'old', truncated: false });
+      expect(h.view('ana').answeredAt).toBeGreaterThan(old as number);
+    }
+    expect(h.hub.lastSaid('ana').earlier.map((e) => e.text)).toEqual(['old', 'old', 'old', 'The page is ready.']);
+    expect(() => h.hub.lastSaid('nobody')).toThrow(/unknown agent/);
+  });
+
+  it('cuts a very long answer and says so, keeps the last 20, and a new start of the agent forgets none', async () => {
+    const h = await withAna();
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: 'x'.repeat(BODY_MAX_CHARS) });
+    expect(h.hub.lastSaid('ana').said?.truncated).toBe(false);
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: 'x'.repeat(BODY_MAX_CHARS + 1) });
+    expect(h.hub.lastSaid('ana').said?.text).toHaveLength(BODY_MAX_CHARS);
+    expect(h.hub.lastSaid('ana').said?.truncated).toBe(true);
+    for (let i = 1; i <= ANSWERS_KEPT + 3; i += 1) {
+      await h.advance(10);
+      h.work('ana');
+      h.hook('ana', 'Stop', { last_assistant_message: `answer ${i}` });
+    }
+    const before = h.hub.lastSaid('ana');
+    expect([before.said?.text, before.earlier[0]?.text, before.earlier.at(-1)?.text]).toEqual([`answer ${ANSWERS_KEPT + 3}`, `answer ${ANSWERS_KEPT + 2}`, 'answer 4']);
+    expect(before.earlier).toHaveLength(ANSWERS_KEPT - 1);
+    const at = h.view('ana').answeredAt;
+    await h.hub.restart('ana');
+    expect(h.hub.lastSaid('ana')).toEqual(before);
+    expect(h.view('ana').answeredAt).toBe(at);
+  });
+
+  it('gives every change of the answers to the store, takes them back at the next start, and lets them go with the agent', async () => {
+    let saved: SavedAnswers[] = [];
+    const answers = { saved: () => saved, save: (all: SavedAnswers[]) => void (saved = structuredClone(all)) };
+    const h = await withAna({ answers });
+    await h.hire('ben');
+    expect(saved).toEqual([]);
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: 'one' });
+    h.work('ben');
+    h.hook('ben', 'Stop', { last_assistant_message: 'two' });
+    const at = h.view('ana').answeredAt;
+    expect(saved.map((s) => [s.name, s.said.map((e) => e.text)])).toEqual([['ana', ['one']], ['ben', ['two']]]);
+    // renamed: the answers go with it
+    await h.hub.stop('ana');
+    await h.hub.edit('ana', { name: 'eva' });
+    expect(saved.map((s) => s.name).sort()).toEqual(['ben', 'eva']);
+    await h.hub.remove('ben');
+    expect(saved.map((s) => s.name)).toEqual(['eva']);
+    expect(() => h.hub.lastSaid('ben')).toThrow(/unknown agent/);
+    await h.hire('ben');
+    expect(h.hub.lastSaid('ben')).toEqual({ said: null, earlier: [] });
+
+    // the next gonogo; an agent the roster no longer has is left out
+    saved.push({ name: 'gone', answeredAt: 1, said: [] });
+    const next = makeHarness({ answers, roster: h.hub.views().map((v) => rosterRecord(v.name, { desk: v.desk, boss: v.boss })) });
+    await next.hub.start();
+    expect(next.view('eva').answeredAt).toBe(at);
+    expect(next.hub.lastSaid('eva')).toEqual({ said: { at, text: 'one', truncated: false }, earlier: [] });
+  });
+
+  it('gives a new agent nothing of a removed one with the same name (removed by a version that does not know the file)', async () => {
+    const answer = (at: number, text: string): SavedAnswers['said'][number] => ({ at, text, truncated: false });
+    const saved: SavedAnswers[] = [
+      { name: 'ana', answeredAt: 90, said: [answer(90, 'of the old ana')] },
+      { name: 'ben', answeredAt: 110, said: [answer(110, 'mine'), answer(90, 'of the old ben')] },
+    ];
+    const h = makeHarness({ answers: { saved: () => saved, save: () => undefined }, roster: [rosterRecord('ana', { createdAt: 100 }), rosterRecord('ben', { createdAt: 100, desk: 2 })] });
+    await h.hub.start();
+    expect(h.view('ana').answeredAt).toBeNull();
+    expect(h.hub.lastSaid('ana')).toEqual({ said: null, earlier: [] });
+    expect(h.view('ben').answeredAt).toBe(110);
+    expect(h.hub.lastSaid('ben')).toEqual({ said: answer(110, 'mine'), earlier: [] });
+  });
+
+  it('message() gives the whole record that the activity list cuts, and undefined for an id it does not have', async () => {
+    const h = await withAna();
+    const body = 'y'.repeat(5000);
+    const { id } = h.send('user', 'ana', body);
+    expect(h.hub.activity().find((i) => i.id === id)?.truncated).toBe(true);
+    expect(h.hub.message(id)).toMatchObject({ id, from: 'user', to: 'ana', body });
+    expect(h.hub.message('m999')).toBeUndefined();
+  });
+
   it('a StopFailure of opencode with no model it may use (provider.no-route) asks the Director, with what to do', async () => {
     const h = await withAna();
     h.work('ana');
@@ -1065,7 +1179,7 @@ describe('startup timer (4.8)', () => {
       needsKind: 'startup_dialog',
       needsReason: STARTUP_DIALOG_REASON,
     });
-    expect(STARTUP_DIALOG_REASON).toBe('first run of Claude Code: finish its setup in the console');
+    expect(STARTUP_DIALOG_REASON).toBe('first run of Claude Code: finish its setup in the terminal');
   });
 
   it('5 s without readiness and without output: looks again every STARTUP_RECHECK_MS', async () => {
@@ -3218,6 +3332,7 @@ describe('hire (4.9)', () => {
       mode: 'acceptEdits',
       desk: 1,
       boss: false,
+      createdAt: T0,
       state: 'starting',
       stateSince: T0,
       needsKind: null,
@@ -3248,6 +3363,7 @@ describe('hire (4.9)', () => {
       subagents: { running: 0, started: 0, types: {} },
       history: [{ state: 'starting', at: T0 }],
       pendingEngine: null,
+      answeredAt: null,
     });
     expect(h.saves).toHaveLength(saves + 1);
     const saved = h.saves[h.saves.length - 1]?.agents ?? [];
@@ -3323,7 +3439,7 @@ describe('hire (4.9)', () => {
     const h = await started();
     for (let count = 1; h.hub.views().length < MAX_AGENTS; count += 1) await h.hireRaw(`a${count}`);
     expect(h.hub.views()).toHaveLength(MAX_AGENTS);
-    await expectHubReject(hireWith(h, { name: 'extra', role: '' }), 'conflict', `the operations room is full (${MAX_AGENTS} agents)`);
+    await expectHubReject(hireWith(h, { name: 'extra', role: '' }), 'conflict', `the room is full (${MAX_AGENTS} agents)`);
     await h.hub.remove('a1');
     expect((await hireWith(h, { name: 'extra' })).state).toBe('starting');
   });
@@ -3726,7 +3842,7 @@ describe('stop and restart (4.9)', () => {
 describe('remove (4.9)', () => {
   it('refuses the boss', async () => {
     const h = await withAna();
-    await expectHubReject(h.hub.remove('flight'), 'conflict', 'the boss cannot be removed');
+    await expectHubReject(h.hub.remove('flight'), 'conflict', 'FLIGHT cannot be removed');
     expect(h.hub.views().map((agent) => agent.name)).toEqual(['flight', 'ana']);
   });
 
@@ -5114,8 +5230,8 @@ describe('T-minus', () => {
     h.hub.holdPoll();
     h.hub.abortPoll();
     expect(h.notices.slice(2)).toEqual([
-      ['tminus', 'HOLD: held by the Director'],
-      ['tminus', 'ABORTED: aborted by the Director'],
+      ['tminus', 'HOLD: held by you'],
+      ['tminus', 'ABORTED: aborted by you'],
     ]);
   });
 
@@ -5142,10 +5258,10 @@ describe('T-minus', () => {
     h.hub.startPoll({});
     h.hub.holdPoll();
     vote(h, 'ana', 'no-go', 'not ready');
-    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by you' });
     vote(h, 'ana', 'go', 'now ready');
     expect(vote(h, 'bob', 'go', 'ready')).toEqual({ ok: true, note: 'vote recorded: go' });
-    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by you' });
     expect(h.hub.poll()?.entries.map((entry) => entry.vote)).toEqual(['go', 'go']);
     expect(messagesTo(h, 'flight')).toHaveLength(0);
   });
@@ -5207,7 +5323,7 @@ describe('T-minus', () => {
     expect(h.notices).toEqual([]);
     vote(h, 'ret', 'go', 'revert the merge');
     expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'no-go: sim' });
-    expect(h.notices).toEqual([['tminus', 'Static fire on the login form: HOLD: no-go: sim · sim: empty password accepted · ret: revert the merge']]);
+    expect(h.notices).toEqual([['tminus', 'Stress test on the login form: HOLD: no-go: sim · sim: empty password accepted · ret: revert the merge']]);
     vote(h, 'sim', 'go', 'fixed now');
     expect(h.hub.poll()).toMatchObject({ status: 'go', note: 'all go' });
     expect(messagesTo(h, 'flight')).toHaveLength(0);
@@ -5220,7 +5336,7 @@ describe('T-minus', () => {
     expectHubError(() => h.hub.holdPoll(), 'conflict');
     expectHubError(() => h.hub.abortPoll(), 'conflict');
     h.hub.startPoll({});
-    expect(h.hub.holdPoll()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+    expect(h.hub.holdPoll()).toMatchObject({ status: 'hold', note: 'held by you' });
     expectHubError(() => h.hub.holdPoll(), 'conflict');
     expect(pollFrames(h)).toHaveLength(2);
   });
@@ -5851,8 +5967,8 @@ describe('Redline', () => {
     expect(h.view('ana')).toMatchObject({ state: 'needs_you', needsKind: 'redline', needsReason: 'redline: loop: Bash: npm test 5 times in a row' });
     expect(h.pressed).toEqual([{ name: 'ana', generation: h.gen('ana'), data: '\x1b' }]);
     h.send('user', 'ana', 'are you there?');
-    expect(h.view('ana').held).toEqual({ kind: 'redline', text: 'held: redline on ana' });
-    expect(h.msg('m1')).toMatchObject({ status: 'held', note: 'held: redline on ana' });
+    expect(h.view('ana').held).toEqual({ kind: 'redline', text: 'held: auto-stop on ana' });
+    expect(h.msg('m1')).toMatchObject({ status: 'held', note: 'held: auto-stop on ana' });
     await h.advance(DELIVERY_COALESCE_MS * 4);
     expect(h.typed).toHaveLength(0);
   });
@@ -5878,6 +5994,81 @@ describe('Redline', () => {
     h.hook('ana', 'PreToolUse', { tool_name: 'Read', tool_input: { file_path: '/x' } });
     loop(h, 'ana', REDLINE_REPEATS - 1);
     expect(h.view('ana').state).toBe('working');
+  });
+
+  const READ = { tool_name: 'mcp__gonogo__read_messages', tool_input: {} };
+  /** One short turn: the message is handed over, the agent reads its mail and answers. */
+  const chat = async (h: Harness, from: string, body: string): Promise<void> => {
+    h.setTitle('ana', 'idle');
+    h.send(from, 'ana', body);
+    await h.advance(DELIVERY_COALESCE_MS + DELIVERY_SETTLE_MS);
+    h.prompt('ana', h.typed.at(-1)?.text ?? '');
+    h.hook('ana', 'PreToolUse', READ);
+    h.hub.readMessages('ana', h.gen('ana'));
+    h.hook('ana', 'Stop', { last_assistant_message: 'ok' });
+  };
+
+  it('does not take a conversation for a loop: each message of the person starts the count again', async () => {
+    const h = await withAna();
+    for (let i = 0; i < REDLINE_REPEATS * 2; i += 1) await chat(h, 'user', `message ${i}`);
+    expect(h.typed).toHaveLength(REDLINE_REPEATS * 2);
+    expect(h.view('ana')).toMatchObject({ state: 'idle', needsKind: null });
+    // the same with a prompt typed in the terminal, and no mail at all
+    for (let i = 0; i < REDLINE_REPEATS * 2; i += 1) {
+      h.prompt('ana', `typed ${i}`);
+      h.hook('ana', 'PreToolUse', BASH);
+      h.hook('ana', 'Stop');
+    }
+    expect(h.view('ana')).toMatchObject({ state: 'idle', needsKind: null });
+    expect(h.notices).toEqual([]);
+  });
+
+  it('a message of the person handed over at a Stop, or read during the turn, starts the count again too', async () => {
+    const h = await withAna();
+    h.work('ana');
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    h.send('user', 'ana', 'one more thing');
+    expect(h.hook('ana', 'Stop')).toMatchObject({ decision: 'block' });
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    expect(h.view('ana').state).toBe('working');
+    // the same message is pointed at a second time, unread: that is not a new message
+    expect(h.hook('ana', 'Stop')).toMatchObject({ decision: 'block' });
+    h.hook('ana', 'PreToolUse', BASH);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+    h.hub.resume('ana');
+    h.work('ana');
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    h.send('user', 'ana', 'and this');
+    h.hub.readMessages('ana', h.gen('ana'));
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    expect(h.view('ana').state).toBe('working');
+    h.hook('ana', 'PreToolUse', BASH);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+  });
+
+  it.each<[string, string, HookPayload]>([
+    ['a background task that ended', '<task-notification>\n<summary>Background command "npm test" completed</summary>\n</task-notification>', {}],
+    ['ScheduleWakeup', 'look again', { source: 'loop_wakeup' }],
+    ['CronCreate', 'look again', { source: 'schedule_wakeup' }],
+  ])('a turn that no person started (%s) neither starts the count again nor ends the auto-stop', async (_what, prompt, extra) => {
+    const h = await withAna();
+    for (let i = 0; i < REDLINE_REPEATS; i += 1) {
+      h.prompt('ana', prompt, extra);
+      h.hook('ana', 'PreToolUse', BASH);
+      if (i < REDLINE_REPEATS - 1) h.hook('ana', 'Stop');
+    }
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+    h.prompt('ana', prompt, extra);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+    h.prompt('ana', 'I look at it myself');
+    expect(h.view('ana')).toMatchObject({ state: 'working', needsKind: null });
+  });
+
+  it('mail between agents does not start the count again', async () => {
+    const h = await withAna();
+    await h.hire('ben');
+    for (let i = 0; i < REDLINE_REPEATS; i += 1) await chat(h, 'ben', `ping ${i}`);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline', needsReason: 'redline: loop: mcp__gonogo__read_messages 5 times in a row' });
   });
 
   it('stays tripped whatever the hooks and the screen say, and a Stop hands over no mail', async () => {
@@ -5911,7 +6102,7 @@ describe('Redline', () => {
 
   it('resume of an agent that did not trip is a conflict; an unknown name is not_found', async () => {
     const h = await withAna();
-    expectHubError(() => h.hub.resume('ana'), 'conflict', 'ana has not tripped the redline');
+    expectHubError(() => h.hub.resume('ana'), 'conflict', 'ana is not on hold');
     expectHubError(() => h.hub.resume('ghost'), 'not_found');
     expectHubError(() => h.hub.trip('ghost', 'x'), 'not_found');
   });
@@ -5961,7 +6152,7 @@ describe('Redline', () => {
     h.hub.resume('ana');
     h.work('ana');
     loop(h, 'ana', REDLINE_REPEATS);
-    expectHubError(() => h.hub.hold('ana'), 'conflict', 'ana has tripped the redline: resume or stop it');
+    expectHubError(() => h.hub.hold('ana'), 'conflict', 'ana was auto-stopped: resume or stop it');
     h.hub.resume('ana');
     h.work('ana');
     h.hook('ana', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
@@ -6143,8 +6334,8 @@ describe('Payload: MCP servers and skills per agent (hire and edit)', () => {
     await hireWith(h, { mcpServers: { files } }, { name: 'gem', dir: '/work/gem', provider: 'gemini' });
     expect(h.view('gem').payload).toEqual({ mcpServers: { files } });
     await expectHubReject(hireWith(h, { skills: ['/skills/review'] }, { name: 'gem2', dir: '/work/gem2', provider: 'gemini' }), 'bad_request', /skills need Claude Code/, 'payload.skills');
-    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'cdx', dir: '/work/cdx', provider: 'codex' }), 'bad_request', 'Codex takes no payload', 'payload');
-    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'tail', dir: '/work/tail', provider: 'custom', command: 'htop' }), 'bad_request', 'Custom command takes no payload', 'payload');
+    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'cdx', dir: '/work/cdx', provider: 'codex' }), 'bad_request', 'Codex takes no MCP servers or skills', 'payload');
+    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'tail', dir: '/work/tail', provider: 'custom', command: 'htop' }), 'bad_request', 'Custom command takes no MCP servers or skills', 'payload');
   });
 
   it('edit replaces the whole payload, null removes it, and either one is dirty until the restart', async () => {
@@ -6177,7 +6368,7 @@ describe('Payload: MCP servers and skills per agent (hire and edit)', () => {
   it('a custom agent cannot be given a payload by an edit either', async () => {
     const h = await started();
     await h.hub.hire({ name: 'tail', role: 'x', dir: '/work/tail', mode: 'default', provider: 'custom', command: 'htop' });
-    await expectHubReject(h.hub.edit('tail', { payload: { mcpServers: { files } } }), 'bad_request', 'Custom command takes no payload', 'payload');
+    await expectHubReject(h.hub.edit('tail', { payload: { mcpServers: { files } } }), 'bad_request', 'Custom command takes no MCP servers or skills', 'payload');
   });
 });
 
@@ -6212,8 +6403,8 @@ describe('Clean Room: a container on its own worktree (hire and edit)', () => {
     await refuse({ image: 'a b' }, /Docker image name/);
     await refuse({ image: 3 }, /Docker image name/);
     await refuse({ imag: 'x' }, 'cleanRoom has no field "imag"');
-    await refuse({}, 'a Clean Room runs Claude Code, pi and opencode agents only', { provider: 'gemini' });
-    h.script.cleanRoomProblem = 'Clean Room needs Docker, and "docker version" failed: Cannot connect';
+    await refuse({}, 'a sandbox runs Claude Code, pi and opencode agents only', { provider: 'gemini' });
+    h.script.cleanRoomProblem = 'A sandbox needs Docker, and "docker version" failed: Cannot connect';
     await refuse({}, /docker version/);
     expect(h.hub.views().map((agent) => agent.name)).toEqual(['flight']);
     expect(h.spawns.filter((spawn) => spawn.agent.name === 'ana')).toEqual([]);
@@ -6264,7 +6455,7 @@ describe('Clean Room: a container on its own worktree (hire and edit)', () => {
     expect((await hireWith(h, { flavor: 'gvisor' })).cleanRoom).toEqual({ flavor: 'gvisor' });
     expect(h.cleanRoomFlavorsAsked).toEqual(['gvisor']);
     await expectHubReject(hireWith(h, { flavor: 'kata' }, { name: 'ben', dir: '/work/ben' }), 'bad_request', /the flavor must be one of: docker, gvisor, microvm/, 'cleanRoom');
-    h.script.cleanRoomProblem = 'the microvm Clean Room needs the Docker runtime io.containerd.kata.v2, and "docker info" does not list it: not installed';
+    h.script.cleanRoomProblem = 'the microvm sandbox needs the Docker runtime io.containerd.kata.v2, and "docker info" does not list it: not installed';
     await expectHubReject(hireWith(h, { flavor: 'microvm' }, { name: 'cat', dir: '/work/cat' }), 'bad_request', /not installed/, 'cleanRoom');
     h.script.cleanRoomProblem = null;
   });
@@ -6414,7 +6605,7 @@ describe('docking', () => {
     expectHubError(() => h.send('ana', 'Bob@lab'), 'bad_request', /name@station/, 'to');
     expectHubError(() => h.send('ana', 'bob@LAB'), 'bad_request', /name@station/, 'to');
     expectHubError(() => h.send('ana', '@lab'), 'bad_request', /name@station/, 'to');
-    expectHubError(() => h.send('user', 'bob@lab'), 'bad_request', 'only an agent writes to another station: ask one to', 'to');
+    expectHubError(() => h.send('user', 'bob@lab'), 'bad_request', 'only an agent writes to another server: ask one to', 'to');
     expect(dock.sent).toEqual([]);
     h.io.dock = fakeDock([]).link;
     expectHubError(() => h.send('ana', 'bob@lab'), 'not_found', 'unknown station "lab". No station is docked', 'to');
@@ -6771,7 +6962,7 @@ describe('Remote Control: an agent approved in the Claude app (hire and edit)', 
     await refuse([], 'remoteControl must be an object');
     await refuse({ a: 1 }, 'remoteControl has no field "a"');
     await refuse({}, /Claude Code agents only/, { provider: 'gemini' });
-    await refuse({}, /Clean Room/, { cleanRoom: {} });
+    await refuse({}, /an agent in a sandbox cannot use Remote Control/, { cleanRoom: {} });
   });
 
   it('is turned on and off by an edit and the console is dirty until the restart', async () => {
@@ -7318,7 +7509,7 @@ describe('Feature toggles at the hub', () => {
     const h = await withAna();
     h.io.featureOn = (id) => id !== 'static-fire';
     await h.hire('sim');
-    expect(() => h.hub.startPoll({ subject: 'the new build' } as never)).toThrow(/Static fire is off/);
+    expect(() => h.hub.startPoll({ subject: 'the new build' } as never)).toThrow(/Stress test is off/);
     expect(h.hub.startPoll({}).status).toBe('open');
   });
 });

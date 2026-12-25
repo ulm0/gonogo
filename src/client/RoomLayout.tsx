@@ -15,6 +15,7 @@ import type { EditMode } from './roomedit.js';
 import { Commissioning } from './Rules.js';
 import { RoomScreen } from './RoomScreen.js';
 import { Operations, SelectedConsole, YourConsole, useAgentList } from './RoomView.js';
+import { StoppedLine } from './StatusStrip.js';
 import { setEditingRoom, store, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { Wall, WALL_BLOCKS } from './WallView.js';
@@ -65,6 +66,9 @@ function RoomGrid({ blocks }: { blocks: readonly Block[] }): ReactElement {
           )}
         </div>
       )}
+      <div className="mx-6 mt-3 empty:hidden">
+        <StoppedLine />
+      </div>
       <section className="room-grid" aria-label="The room">
         {shown(displayBlocks(blocks, off)).map((b) => (
           <div key={b.id} className="room-cell" data-block={b.id} style={place(b)}>
@@ -235,7 +239,7 @@ function RoomEditor(): ReactElement {
   return (
     <section className="room-edit" aria-label="Edit the room">
       <div className="re-bar module">
-        <h2 className="label">EDIT ROOM</h2>
+        <h2 className="label">Edit room</h2>
         <p className="hint">
           Drag a block by its title, or focus it and press M to move and R to resize (arrows, Enter drops, Escape cancels). H hides it. Nothing changes until you SAVE.
         </p>
@@ -258,15 +262,15 @@ function RoomEditor(): ReactElement {
         {confirming && (
           <section className="flood remove" data-tone="nogo" role="alertdialog" aria-label="Reset the room">
             <h3 className="disp">RESET THE ROOM?</h3>
-            <p>Today&apos;s page comes back. The consoles, the notes and the settings are not touched.</p>
+            <p>Today&apos;s page comes back. The agents, the notes and the settings are not touched.</p>
             <div className="remove-buttons">
               <Button type="button" data-size="big" autoFocus onClick={() => setConfirming(false)}>
                 KEEP EDITING
               </Button>
               <Button type="button" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('desks')}>
-                ONLY THE ORDER OF THE DESKS
+                ONLY THE ORDER OF THE AGENTS
               </Button>
-              <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
+              <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
                 RESET EVERYTHING
               </Button>
             </div>
@@ -278,13 +282,13 @@ function RoomEditor(): ReactElement {
       </p>
       {tray.length > 0 && (
         <div className="re-tray module" role="group" aria-label="Hidden blocks">
-          <span className="label">HIDDEN</span>
+          <span className="label">Hidden</span>
           {tray.map((b) =>
             blockIsOff(b, off) ? (
               <span key={b.id} className="hint re-off">{`${CATALOGUE[b.id].label}: off in Features`}</span>
             ) : (
               <Button key={b.id} type="button" onClick={() => restoreBlock(b.id)}>
-                {`RESTORE ${CATALOGUE[b.id].label}`}
+                {`Restore ${CATALOGUE[b.id].label.toLowerCase()}`}
               </Button>
             ),
           )}
@@ -306,7 +310,7 @@ function RoomEditor(): ReactElement {
               <span className="re-title">{CATALOGUE[b.id].label}</span>
               <span className="hint">{`${b.w} × ${b.h}`}</span>
               {!CATALOGUE[b.id].fixed && (
-                <Button type="button" className="re-hide" data-kind="quiet" aria-label={`Hide ${CATALOGUE[b.id].label}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => hideBlock(b.id)}>
+                <Button type="button" className="re-hide" data-kind="quiet" aria-label={`Hide ${CATALOGUE[b.id].label.toLowerCase()}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => hideBlock(b.id)}>
                   Hide
                 </Button>
               )}
@@ -314,7 +318,7 @@ function RoomEditor(): ReactElement {
             {b.id === 'operations' ? (
               <div className="re-desks" onPointerDown={(e) => e.stopPropagation()}>
                 <div className="re-desks-bar">
-                  <label htmlFor={`${id}-sort`}>Order of the consoles</label>
+                  <label htmlFor={`${id}-sort`}>Order of the agents</label>
                   <NativeSelect
                     id={`${id}-sort`}
                     value={draft.desks.sort}
@@ -330,8 +334,8 @@ function RoomEditor(): ReactElement {
                     ))}
                   </NativeSelect>
                 </div>
-                {draft.desks.sort === 'state' && <p className="hint">This order follows the consoles: it reflows as they change.</p>}
-                <ol className="re-chips" aria-label="Consoles in the order they are shown">
+                {draft.desks.sort === 'state' && <p className="hint">This order follows the agents: it reflows as they change.</p>}
+                <ol className="re-chips" aria-label="Agents in the order they are shown">
                   {keys.map((key) => (
                     <li key={key}>
                       <button

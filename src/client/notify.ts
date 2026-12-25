@@ -6,6 +6,7 @@
  * `startNotifications` (notify-browser.ts) joins it to the page.
  */
 import type { ClientState } from './store.js';
+import { plainPrefix } from './wording.js';
 
 /** One notification: `tag` makes a burst from one sender replace itself, so one agent gives one notification. */
 export interface Notice {
@@ -60,12 +61,12 @@ export function noticesFor(seen: Seen, s: Slice): { notices: Notice[]; seen: See
   for (const item of s.downlink.items) {
     if (item.type !== 'message' || seen.messages.has(item.id) || item.read || item.archived) continue;
     if (bySender.has(item.from)) continue;
-    bySender.set(item.from, { tag: `gonogo-msg-${item.from}`, title: cut(`${item.from}: ${item.subject}`, TITLE_CHARS), body: cut(item.body, SNIPPET_CHARS), open: 'downlink' });
+    bySender.set(item.from, { tag: `gonogo-msg-${item.from}`, title: cut(`${item.from}: ${plainPrefix(item.subject)}`, TITLE_CHARS), body: cut(item.body, SNIPPET_CHARS), open: 'downlink' });
   }
   notices.push(...bySender.values());
   const key = pollKey(s);
   if (key !== null && key !== seen.poll && s.poll !== null && POLL_NEWS.has(s.poll.status)) {
-    const subject = s.poll.subject === undefined ? 'T-minus' : `Static fire: ${cut(s.poll.subject, 40)}`;
+    const subject = s.poll.subject === undefined ? 'Poll' : `Stress test: ${cut(s.poll.subject, 40)}`;
     notices.push({ tag: 'gonogo-poll', title: s.poll.status === 'go' ? `${subject}: GO` : `${subject}: HOLD`, body: cut(s.poll.note, SNIPPET_CHARS), open: 'room' });
   }
   const fresh = s.relief.filter((r) => !seen.relief.has(r.id));
@@ -73,7 +74,7 @@ export function noticesFor(seen: Seen, s: Slice): { notices: Notice[]; seen: See
     const first = fresh[0]!;
     notices.push({
       tag: 'gonogo-relief',
-      title: fresh.length === 1 ? `Relief: ${cut(first.by, 40)} asks to hire ${cut(first.name, 40)}` : `Relief: ${fresh.length} hire requests wait`,
+      title: fresh.length === 1 ? `${cut(first.by, 40)} asks to hire ${cut(first.name, 40)}` : `${fresh.length} hire requests wait`,
       body: 'Waiting for your GO or NO-GO.',
       open: 'room',
     });
@@ -107,7 +108,7 @@ export const STATUS_TEXT: Record<NotifyStatus, string> = {
   unsupported: 'This browser has no notifications. The tab title still counts what is unread.',
   insecure: 'Notifications need https or localhost, and this address is plain http. The tab title still counts what is unread.',
   denied: 'The browser blocks notifications for this address. Allow them in its site settings; until then the tab title counts what is unread.',
-  off: 'Off. Turn it on to be told when a message for you, a T-minus poll or a Relief request arrives while this tab is not in front.',
+  off: 'Off. Turn it on to be told when a message for you, a poll or a hire request arrives while this tab is not in front.',
   'needs-permission': 'On, but the browser has not been asked yet. Press the key again to ask.',
   on: 'On in this browser. A notification shows only while this tab is hidden or not focused.',
 };

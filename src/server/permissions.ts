@@ -35,7 +35,7 @@ export function parsePermissions(value: unknown, provider: Provider | undefined)
     for (const entry of given) {
       const rule = typeof entry === 'string' ? entry.trim() : '';
       if (!RULE_RE.test(rule)) return { ok: false, error: `${list}: ${JSON.stringify(typeof entry === 'string' ? entry.slice(0, 60) : entry)} is not a rule: a tool name, then optionally (a pattern), such as Bash or Bash(git:*)` };
-      if (GONOGO_TOOLS.test(rule)) return { ok: false, error: `${list}: gonogo's own tools (${rule}) are not for the Director to change here: an agent without them cannot be reached` };
+      if (GONOGO_TOOLS.test(rule)) return { ok: false, error: `${list}: gonogo's own tools (${rule}) cannot be changed here: an agent without them cannot be reached` };
       if (!rules.includes(rule)) rules.push(rule);
     }
     if (rules.length > PERMISSION_RULES_MAX) return { ok: false, error: `${list}: at most ${PERMISSION_RULES_MAX} rules` };

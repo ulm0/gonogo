@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Mission Log search at the top of docs/features/mission-log.md: the landing's entries, ranked by the server's own BM25 and
+// The search of the Shared notes at the top of docs/features/mission-log.md: the landing's entries, ranked by the server's own BM25 and
 // snippet (src/server/logsearch.ts), counted by the app's own words (src/client/log.ts).
 import { computed, ref } from 'vue';
 import { createIndex, snippet } from '../../../src/server/logsearch';
@@ -26,7 +26,7 @@ const count = computed(() => countText(query.value, { total: ENTRIES.length, hit
 <template>
   <div class="module mk" role="search">
     <div class="field">
-      <label for="ml-mock-q">Search the log</label>
+      <label for="ml-mock-q">Search the shared notes</label>
       <input id="ml-mock-q" v-model="query" class="input" :class="$ui.input" type="search" autocomplete="off" autocapitalize="none" aria-describedby="ml-mock-count" />
       <span id="ml-mock-count" class="hint" aria-live="polite">{{ count }}</span>
     </div>

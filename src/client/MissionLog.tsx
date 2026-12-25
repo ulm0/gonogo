@@ -19,6 +19,7 @@ import { useFeature, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { ShareMarks } from './ShareMarks.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './log.css';
 import { Input } from '@/ui/input.js';
@@ -30,7 +31,7 @@ import { Button } from '@/ui/button.js';
 type Lens = 'entries' | 'chart' | 'links';
 const LENSES: ReadonlyArray<{ lens: Lens; label: string }> = [
   { lens: 'entries', label: 'Entries' },
-  { lens: 'chart', label: 'Chart' },
+  { lens: 'chart', label: 'Graph' },
   { lens: 'links', label: 'Links' },
 ];
 
@@ -216,7 +217,7 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
         <AnchorChip state={entry.anchorState} />
       </p>
       <pre className="log-body">{entry.body}</pre>
-      <ShareMarks kind="log" id={entry.id} label="Stations that may ask for this entry" />
+      <ShareMarks kind="log" id={entry.id} label="Servers that may ask for this entry" />
       <div className="log-actions">
         <Button type="button" onClick={onEdit}>
           Edit
@@ -253,7 +254,7 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
             </Button>
             <Button
               type="button"
-              data-kind="primary"
+              data-kind="danger"
               aria-disabled={busy || undefined}
               onClick={() => {
                 setConfirming(false);
@@ -277,7 +278,7 @@ export function Reader({ entry, onEdit, onClose, onRemoved, onChanged }: { entry
       </div>
       {(entry.anchors?.length ?? 0) > 0 && (
         <p className="hint" id={`${titleId}-promote`}>
-          {promoted === null ? 'Promote makes a claim of the store from this entry (its title and anchors); the entry stays as it is.' : `Promoted: claim ${promoted}. See Flight Rules, Knowledge.`}
+          {promoted === null ? 'Promote makes a claim of the store from this entry (its title and anchors); the entry stays as it is.' : `Promoted: claim ${promoted}. See Settings, Knowledge.`}
         </p>
       )}
       {error !== null && (
@@ -308,7 +309,7 @@ function Row({ hit, open, onOpen }: { hit: LogHit; open: boolean; onOpen(): void
   );
 }
 
-/** The view of the top bar's MISSION LOG key. */
+/** The view of the top bar's Shared notes key. */
 export function MissionLog(): ReactElement {
   const titleId = useId();
   const news = useStore((s) => s.log);
@@ -320,6 +321,9 @@ export function MissionLog(): ReactElement {
   const [entry, setEntry] = useState<LogEntry | null>(null);
   const [mode, setMode] = useState<'read' | 'edit' | 'new'>('read');
   const [lens, setLens] = useState<Lens>('entries');
+  // the server has no graph while the feature is off: the page then has the entries only
+  const chartOn = useFeature('star-chart');
+  const shownLens = chartOn ? lens : 'entries';
   const [chart, setChart] = useState<LogChart | null>(null);
   // its own error: a good answer of the search must not wipe the word that the chart could not be had
   const [chartError, setChartError] = useState<string | null>(null);
@@ -364,9 +368,9 @@ export function MissionLog(): ReactElement {
     if (entered > 0 && semanticOn && query.trim() !== '') show(++latest.current, true, query);
   }, [entered]);
 
-  // The Star Chart: asked when it is shown and again when a frame says something changed.
+  // The Star Chart (the page calls it Graph): asked when it is shown and again when a frame says something changed.
   useEffect(() => {
-    if (lens === 'entries') return;
+    if (shownLens === 'entries') return;
     let current = true;
     api.logChart().then(
       (found) => {
@@ -379,7 +383,7 @@ export function MissionLog(): ReactElement {
     return () => {
       current = false;
     };
-  }, [lens, news.rev]);
+  }, [shownLens, news.rev]);
 
   // The open entry: asked again when a frame says something changed, since an agent may have rewritten it. One that is gone closes.
   useEffect(() => {
@@ -446,26 +450,28 @@ export function MissionLog(): ReactElement {
     <section className="log" aria-labelledby={titleId} data-open={showing ? '' : undefined}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title log-heading">
-          MISSION LOG
+          {VIEW_NAMES.log}
         </h1>
-        <div className="chart-lens" role="group" aria-label="Show the log as">
-          {LENSES.map((l) => (
-            <Button key={l.lens} type="button" data-kind="quiet" aria-pressed={lens === l.lens} onClick={() => setLens(l.lens)}>
-              {l.label}
-            </Button>
-          ))}
-        </div>
+        {chartOn && (
+          <div className="chart-lens" role="group" aria-label="Show the notes as">
+            {LENSES.map((l) => (
+              <Button key={l.lens} type="button" data-kind="quiet" aria-pressed={lens === l.lens} onClick={() => setLens(l.lens)}>
+                {l.label}
+              </Button>
+            ))}
+          </div>
+        )}
         <Button type="button" data-kind="primary" onClick={() => setMode('new')}>
           New entry
         </Button>
         <BackToRoom />
       </header>
-      <div className="log-cols" data-lens={lens}>
+      <div className="log-cols" data-lens={shownLens}>
         <div className="log-list">
-          {lens === 'chart' && chart !== null && <Chart chart={chart} openId={openId} onOpen={open} />}
-          {lens === 'links' && chart !== null && <Links chart={chart} openId={openId} onOpen={open} />}
-          {lens !== 'entries' && chart === null && chartError === null && <p className="hint">Loading…</p>}
-          {lens !== 'entries' && chartError !== null && (
+          {shownLens === 'chart' && chart !== null && <Chart chart={chart} openId={openId} onOpen={open} />}
+          {shownLens === 'links' && chart !== null && <Links chart={chart} openId={openId} onOpen={open} />}
+          {shownLens !== 'entries' && chart === null && chartError === null && <p className="hint">Loading…</p>}
+          {shownLens !== 'entries' && chartError !== null && (
             <p className="error" role="alert">
               {chartError}
             </p>
@@ -475,7 +481,7 @@ export function MissionLog(): ReactElement {
               {listError}
             </p>
           )}
-          {lens === 'entries' && (
+          {shownLens === 'entries' && (
             <>
               <form
                 className="log-search module"
@@ -486,7 +492,7 @@ export function MissionLog(): ReactElement {
                 }}
               >
                 <div className="field">
-                  <label htmlFor={`${titleId}-q`}>Search the log</label>
+                  <label htmlFor={`${titleId}-q`}>Search the shared notes</label>
                   <Input
                     id={`${titleId}-q`}
                     type="search"
@@ -502,7 +508,7 @@ export function MissionLog(): ReactElement {
                   {search === null ? 'Loading…' : countText(query, search, semanticOn)}
                 </p>
               </form>
-              {search !== null && search.hits.length === 0 && search.total === 0 && <p className="loop-empty">The log is empty. Agents write to it with log_write, and you can add an entry here.</p>}
+              {search !== null && search.hits.length === 0 && search.total === 0 && <p className="loop-empty">There are no shared notes yet. Agents write them with log_write, and you can add an entry here.</p>}
               {search !== null && search.hits.length > 0 && (
                 <ul className="log-rows">
                   {search.hits.map((hit) => (

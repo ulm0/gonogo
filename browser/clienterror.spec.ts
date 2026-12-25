@@ -4,6 +4,7 @@
  * phone: the screen must render, fit and copy its details. Runs the built server with the stand-in agent, like smoke.spec.ts.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -35,11 +36,11 @@ test.beforeAll(async () => {
   server.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
   server.stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()));
   const end = Date.now() + 60_000;
-  // no login yet: the printed address with the key opens the room
+  // no login yet: the address with the browser token opens the room
   for (;;) {
-    const found = /gonogo ready: (http:\/\/127\.0\.0\.1:\d+\/#token=[0-9a-f]+)/.exec(output);
+    const found = /gonogo ready: (http:\/\/127\.0\.0\.1:\d+\/)/.exec(output);
     if (found) {
-      link = found[1] as string;
+      link = `${found[1]}#token=${readFileSync(join(home, 'token'), 'utf8').trim()}`;
       break;
     }
     if (Date.now() > end) throw new Error(`the server did not come up:\n${output}`);
@@ -76,7 +77,7 @@ for (const device of [
     await page.goto(link);
 
     await expect(page.getByRole('alert')).toContainText('CLIENT ERROR:', { timeout: 15_000 });
-    await expect(page.getByText('LOSS OF SIGNAL')).toHaveCount(0);
+    await expect(page.getByText('Loss of signal')).toHaveCount(0);
     const copy = page.getByRole('button', { name: 'Copy details' });
     await expect(copy).toBeInViewport();
     await expect(page.getByRole('button', { name: 'Retry now' })).toBeInViewport();

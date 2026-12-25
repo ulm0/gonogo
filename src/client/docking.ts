@@ -8,7 +8,7 @@ export const CODE_PREFIX = 'gonogo-dock:';
 
 /** The server's rule, so that a slip is told before the call: a web address with no path. Undefined when it is fine. */
 export function addressProblem(text: string): string | undefined {
-  const fail = 'Type a web address such as https://gonogo.example.com, with /r/<room> after it when the dock is in another room of that station.';
+  const fail = 'Type a web address such as https://gonogo.example.com, with /r/<room> after it when the link is in another room of that server.';
   let url: URL;
   try {
     url = new URL(text.trim());
@@ -20,7 +20,7 @@ export function addressProblem(text: string): string | undefined {
 }
 
 /** Only an empty box is told here: the server reads a code with or without its first words, with spaces or line breaks, and says what is wrong with one that is cut short. */
-export const codeProblem = (text: string): string | undefined => (text.trim() === '' ? 'Paste the whole code from the other station.' : undefined);
+export const codeProblem = (text: string): string | undefined => (text.trim() === '' ? 'Paste the whole code from the other server.' : undefined);
 
 /** The address to start the Address box with: the page's own, unless that works only on this computer and the server knows a network address of it. */
 export function suggestedAddress(origin: string, addresses: readonly string[]): string {
@@ -48,13 +48,13 @@ export function localNote(address: string, container = false): string | null {
   if (!here) return null;
   return container
     ? 'This address works only on this computer. gonogo runs in a container, so it cannot tell the computer\'s own address: use the host\'s network address (the one in your browser\'s address bar from another machine).'
-    : 'This address works only on this computer. The other station needs one it can reach: this computer\'s address on your network, a public name or a VPN address.';
+    : 'This address works only on this computer. The other server needs one it can reach: this computer\'s address on your network, a public name or a VPN address.';
 }
 
 export const toneOf = (dock: DockView): 'go' | 'nogo' | 'quiet' => (dock.unverified === true ? 'quiet' : dock.status === 'ok' ? 'go' : dock.status === 'down' ? 'nogo' : 'quiet');
 
 /** The word of the chip of a dock: the colour is not the only thing that says it. */
-export const wordOf = (dock: DockView): string => (dock.unverified === true ? 'UNVERIFIED ADDRESS' : dock.status === 'ok' ? 'DOCKED' : dock.status === 'down' ? 'NO ANSWER' : 'WAITING');
+export const wordOf = (dock: DockView): string => (dock.unverified === true ? 'UNVERIFIED ADDRESS' : dock.status === 'ok' ? 'LINKED' : dock.status === 'down' ? 'NO ANSWER' : 'WAITING');
 
 /** How the last pull went, for a dock's row. */
 export function statusText(dock: DockView, now: number): string {
@@ -67,7 +67,7 @@ export function statusText(dock: DockView, now: number): string {
 export const expiresText = (expiresAt: number, now: number): string => `It works once, until ${atText(expiresAt, now)}.`;
 
 export const undockedText = (name: string, told: boolean): string =>
-  told ? `Undocked from ${name}.` : `Undocked from ${name}. It could not be reached, so it still lists this station until it is undocked there too.`;
+  told ? `Unlinked from ${name}.` : `Unlinked from ${name}. It could not be reached, so it still lists this server until it is unlinked there too.`;
 
 export interface Choice {
   value: string;
@@ -77,7 +77,7 @@ export interface Choice {
 /** Who gets a task handed to a station: one of its agents, or nobody yet (the task lands unassigned). */
 export const handoffChoices = (dock: DockView): Choice[] => [
   { value: '', label: 'Nobody yet' },
-  ...dock.agents.map((agent) => ({ value: agent.name, label: agent.boss ? `${agent.name} (boss)` : agent.name })),
+  ...dock.agents.map((agent) => ({ value: agent.name, label: agent.boss && agent.name !== 'flight' ? `${agent.name} (FLIGHT)` : agent.name })),
 ];
 
 /** A task that is open here and was not handed off can go, when a station is docked. */

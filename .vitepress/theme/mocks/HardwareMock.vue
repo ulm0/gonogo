@@ -6,7 +6,7 @@ import '../landing/landing.css';
 <template>
   <div class="hw" aria-hidden="true">
     <div class="module hw-mod">
-      <span class="label">A · Mission</span>
+      <span class="label">Mission</span>
       <span class="lcd hw-lcd"><span class="lcd-num">00:04:12</span></span>
       <span class="hw-sub">Brief FLIGHT to start the clock.</span>
     </div>
@@ -18,7 +18,7 @@ import '../landing/landing.css';
     <div class="module hw-mod">
       <span class="label">Lights</span>
       <span class="lp-row"><span class="led" data-kind="working" data-on="true"></span><span class="led" data-kind="needs" data-on="true"></span><span class="led" data-kind="idle"></span><span class="led" data-kind="stopped"></span></span>
-      <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">+ Staff a console</span></span>
+      <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">+ Hire agent</span></span>
     </div>
   </div>
 </template>

@@ -3,7 +3,7 @@ import type { PlanQuota } from '../shared/protocol.js';
 
 export const PLAN_LABEL = "from Claude Code: your plan's own number";
 export const NO_PLAN_TEXT =
-  "No plan quota reported. A subscriber's Claude Code agent reports it after its first reply; an API-key or Bedrock room has none (see COST). The meters below are gonogo's own ledger: an estimate, not your plan's number.";
+  'What this room used and the limit you set, as gonogo counts it: an estimate, not a bill. With a Claude subscription your plan’s own numbers show here too, after the first answer of an agent.';
 
 export interface PlanRow {
   key: 'fiveHour' | 'sevenDay';

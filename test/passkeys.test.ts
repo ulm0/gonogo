@@ -147,7 +147,7 @@ describe('signing in with a passkey', () => {
     if (!result.ok) return;
     expect(auth.session(result.session, who(), 'api')).not.toBeNull();
     expect(auth.passkeys()[0]).toMatchObject({ counter: 1, last: clock });
-    expect(alerts.some((a) => /first login from a new device/.test(a))).toBe(true);
+    expect(alerts.some((a) => /^New login from another device .*has not seen this browser before/.test(a))).toBe(true);
   });
 
   it('is not slowed by the failure waits, and its failures do not slow a password login either', async () => {

@@ -186,7 +186,7 @@
   background: var(--key);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.06em;
@@ -326,15 +326,13 @@
   min-height: 44px;
 }
 
-/* ---- the sidebar: each group a module of the room, lettered as the wall's are ("A · GUIDE") ---- */
+/* ---- the sidebar: each group a module of the room ---- */
 
 .VPSidebar .nav {
-  counter-reset: module;
   padding-top: 16px;
 }
 
 .VPSidebar .group {
-  counter-increment: module;
   margin-bottom: 12px;
   padding: 12px 14px 8px;
   border: 1px solid var(--edge);
@@ -353,16 +351,10 @@
 
 .VPSidebarItem.level-0 > .item > .text,
 .VPSidebarItem.level-0 > .item > .link > .text {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
-}
-
-.VPSidebarItem.level-0 > .item > .text::before {
-  content: counter(module, upper-alpha) ' · ';
 }
 
 .VPSidebarItem:is(.level-1, .level-2) .text {
@@ -430,13 +422,8 @@
   text-transform: uppercase;
 }
 
-/* Headings in the print of the hardware: an h2 is a module's name on the wall, lettered as the wall's are ("A · REQUIREMENTS"); an
-   h3 a smaller print with an unlit light. The letter and the light are drawn, so the outline, the anchors and a screen reader keep
-   the heading's own words. */
-.vp-doc {
-  counter-reset: wall;
-}
-
+/* Headings in the print of the hardware: an h3 is a smaller print with an unlit light. The light is drawn, so the outline, the anchors
+   and a screen reader keep the heading's own words. */
 .vp-doc h2,
 .vp-doc h3 {
   font-family: var(--font-mono);
@@ -446,16 +433,9 @@
 }
 
 .vp-doc h2 {
-  counter-increment: wall;
   border-top-color: var(--edge);
   font-size: 20px;
   line-height: 1.4;
-}
-
-.vp-doc h2::before {
-  content: counter(wall, upper-alpha) ' · ';
-  content: counter(wall, upper-alpha) ' · ' / '';
-  color: var(--muted);
 }
 
 .vp-doc h3 {
@@ -492,11 +472,11 @@
    (<div class="t-step">) hang on one rail, a light at each; an h2 after the last step is T+0, what you see once it runs.
    shortcut: the count starts at 4 for four steps (T-3 to T-0); a page with another number of steps needs its own reset. */
 .countdown .vp-doc {
-  counter-reset: wall t-minus 4;
+  counter-reset: t-minus 4;
 }
 
 .countdown .vp-doc .t-step h2 {
-  counter-increment: wall t-minus -1;
+  counter-increment: t-minus -1;
 }
 
 .countdown .vp-doc h2::before {
@@ -597,7 +577,7 @@
   background: var(--well);
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -624,7 +604,7 @@
 
 .vp-doc div[class*='language-'] > span.lang {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -650,7 +630,7 @@
   border: 1px solid var(--led, var(--edge-2));
   border-radius: var(--radius-key);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -713,11 +693,9 @@
 .VPDocFooter .pager-link .desc,
 .VPLocalNav .menu-text,
 .VPLocalNavOutlineDropdown > button {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -802,7 +780,7 @@
   background: none;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ds-row {
@@ -872,7 +850,7 @@
   border-radius: var(--radius-key);
   background: var(--panel);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .ds-chip {
@@ -893,7 +871,7 @@
   gap: 7px;
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }

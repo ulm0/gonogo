@@ -61,6 +61,13 @@
   font-weight: 600;
 }
 
+/* the name of a field is a label, not a call sign or a key's name */
+label.rules-call {
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+
 .rules-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -87,12 +94,35 @@
   margin: 0;
 }
 
-.commission-head [data-slot=button] {
+.commission-head [data-slot=button]:first-of-type {
   margin-left: auto;
 }
 
 .commission [hidden] {
   display: none;
+}
+
+/* one thing to do at a time: while the login strip asks for the first step, the next two wait (someone who never sets up a login still gets the rest) */
+.setup-strip ~ * .commission[data-first] {
+  display: none;
+}
+
+.commission-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.commission-next > .commission-text {
+  flex: 1 1 260px;
+}
+
+.rules-roomview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .commission-steps {
@@ -194,6 +224,11 @@
   grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
+}
+
+/* the question before Bypass has its own line: beside the select it covers it */
+.rules-model > .staff-check {
+  grid-column: 1 / -1;
 }
 
 .rules-model .error {
@@ -381,6 +416,16 @@
   gap: 8px;
 }
 
+/* two radios under each other: each keeps its own 44 px */
+@media (pointer: coarse) {
+  .rules-keys > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+}
+
 .rules-block [data-over] {
   color: var(--nogo-text);
 }
@@ -416,7 +461,7 @@
 .rt-item:first-child { border-top: 0; padding-top: 0; }
 .rt-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .rt-name { font-weight: 600; }
-.rt-env { font-family: var(--font-mono); font-size: 11.5px; opacity: 0.75; }
+.rt-env { font-family: var(--font-mono); font-size: 12px; opacity: 0.75; }
 .rt-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; max-width: 100%; }
 .rt-value { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .rt-item .hint { margin: 0; }

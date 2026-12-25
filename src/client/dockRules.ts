@@ -12,38 +12,38 @@ export interface RuleField {
 export const RULE_FIELDS: readonly RuleField[] = [
   {
     key: 'handoff',
-    label: 'FLIGHT sends tasks to this station',
+    label: 'FLIGHT sends tasks to this server',
     help: (s) => `Ask: FLIGHT's every handoff to ${s} waits for your GO, with the whole text that would leave. Allow: it sends without asking. Your own Hand off key always works.`,
     options: [{ value: 'ask', label: 'Ask me first' }, { value: 'allow', label: 'Allow' }],
   },
   {
     key: 'incoming',
-    label: 'Tasks that arrive from this station',
-    help: (s) => `Take them: a task from ${s} becomes a card for your boss, and you see one line. Refuse: none are taken.`,
+    label: 'Tasks that arrive from this server',
+    help: (s) => `Take them: a task from ${s} becomes a card for FLIGHT, and you see one line. Refuse: none are taken.`,
     options: [{ value: 'auto', label: 'Take them' }, { value: 'off', label: 'Refuse' }],
   },
   {
     key: 'autoAccept',
-    label: 'When this station says it is done',
+    label: 'When this server says it is done',
     help: (s) => `You review the delivery, or the task closes by itself when ${s} delivers it.`,
     options: [{ value: 'false', label: 'I review it' }, { value: 'true', label: 'Close it by itself' }],
   },
   {
     key: 'reportCost',
-    label: 'Tell this station what its tasks cost here',
+    label: 'Tell this server what its tasks cost here',
     help: (s) => `Dollars to the cent, as an estimate, nothing else. Off: ${s} sees "cost not reported".`,
     options: [{ value: 'false', label: 'Do not report' }, { value: 'true', label: 'Report' }],
   },
   {
     key: 'ask',
-    label: 'FLIGHT asks this station what it knows',
-    help: (s) => `Off: only you can ask ${s} (the Ask key of its row). On: your boss can ask it with its own tool; the question leaves for ${s}, and you can read it under What left.`,
-    options: [{ value: 'false', label: 'Only me' }, { value: 'true', label: 'My boss too' }],
+    label: 'FLIGHT asks this server what it knows',
+    help: (s) => `Off: only you can ask ${s} (the Ask key of its row). On: FLIGHT can ask it with its own tool; the question leaves for ${s}, and you can read it under What left.`,
+    options: [{ value: 'false', label: 'Only me' }, { value: 'true', label: 'FLIGHT too' }],
   },
   {
     key: 'serve',
-    label: 'Answer knowledge questions from this station',
-    help: (s) => `Only for Mission Log entries and claims you marked as shareable with ${s}. Off: it gets nothing.`,
+    label: 'Answer knowledge questions from this server',
+    help: (s) => `Only for the entries of the Shared notes and the claims you marked as shareable with ${s}. Off: it gets nothing.`,
     options: [{ value: 'false', label: 'Do not answer' }, { value: 'true', label: 'Answer' }],
   },
 ];
@@ -54,7 +54,7 @@ const BOOLEAN_KEYS: ReadonlyArray<RuleField['key']> = ['autoAccept', 'reportCost
 export const valueOf = (rules: DockRules, key: RuleField['key']): string => String(rules[key]);
 export const patchOf = (key: RuleField['key'], value: string): Partial<DockRules> => ({ [key]: BOOLEAN_KEYS.includes(key) ? value === 'true' : value }) as Partial<DockRules>;
 
-export const STALE_HELP = (s: string): string => `A task ${s} accepted and has not touched for this many hours tells your boss. 0 turns it off.`;
+export const STALE_HELP = (s: string): string => `A task ${s} accepted and has not touched for this many hours tells FLIGHT. 0 turns it off.`;
 
 /** The staleHours box: a whole number of hours from 0 to 30 days; a message when it is not one. */
 export function staleProblem(text: string): string | undefined {
@@ -72,14 +72,14 @@ export const askText = (ask: HandoffAsk): string => (ask.detail === '' ? ask.tit
 /** What else goes with it, one line each: whom it is for, when, how urgent, how much it may spend, and whether the other station may pass it on to a third. */
 export function askRows(ask: HandoffAsk): Array<{ label: string; value: string }> {
   return [
-    { label: 'For', value: ask.assignee === null ? 'nobody yet: it lands with the boss there' : `${ask.assignee} at ${ask.dockName}` },
+    { label: 'For', value: ask.assignee === null ? 'nobody yet: it lands with FLIGHT there' : `${ask.assignee} at ${ask.dockName}` },
     ...(ask.due === null ? [] : [{ label: 'Due', value: ask.due }]),
     ...(ask.priority === 'normal' ? [] : [{ label: 'Priority', value: ask.priority }]),
     ...(ask.budget === null ? [] : [{ label: 'Budget', value: '$' + ask.budget.toFixed(2) + `, enforced by ${ask.dockName}` }]),
-    ...(ask.onward ? [{ label: 'Onward', value: `${ask.dockName} may pass it on to another station, with this text` }] : []),
+    ...(ask.onward ? [{ label: 'Onward', value: `${ask.dockName} may pass it on to another server, with this text` }] : []),
   ];
 }
 
 /** The trust toggle of a dock (docs/director-approval-spec.md, PR 2): its name and, under it, what it means, in the spec's words. */
-export const TRUST_LABEL = "Trust this station's Director approvals";
-export const TRUST_TEXT = "Its agents outside a Clean Room can read the dock secret and make one, and so can anyone who takes over that station. They reach your agents' words only, never your step-up or gates.";
+export const TRUST_LABEL = "Trust the approvals of this server's owner";
+export const TRUST_TEXT = "Its agents outside a sandbox can read the secret of the link and make one, and so can anyone who takes over that server. They reach your agents' words only, never your step-up or gates.";

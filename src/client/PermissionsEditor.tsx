@@ -34,7 +34,7 @@ export function PermissionsEditor({ id, value, onChange, error, inheritedDeny = 
         </p>
       )}
       <label htmlFor={`${id}-text`} className="label">
-        RULES
+        Rules
       </label>
       <Textarea variant="field"
         id={`${id}-text`}
@@ -48,12 +48,12 @@ export function PermissionsEditor({ id, value, onChange, error, inheritedDeny = 
         onChange={(event) => onChange(event.target.value)}
       />
       {error !== undefined && (
-        <p className="error" id={`${id}-error`}>
+        <p className="error" id={`${id}-error`} role="alert">
           {error}
         </p>
       )}
       <p className="hint" id={`${id}-hint`}>
-        One rule on each line: allow, ask or deny, then a tool, such as <code>allow Bash(git:*)</code> or <code>deny Read(./.env)</code>. Deny beats ask, and ask beats allow (a deny of a bare Read or Edit also covers the console's own memory.md). The mode of the console still decides what is not listed.
+        One rule on each line: allow, ask or deny, then a tool, such as <code>allow Bash(git:*)</code> or <code>deny Read(./.env)</code>. Deny beats ask, and ask beats allow (a deny of a bare Read or Edit also covers the agent's own memory.md). The mode of the agent still decides what is not listed.
       </p>
     </div>
   );

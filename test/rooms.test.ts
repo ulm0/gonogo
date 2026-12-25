@@ -789,7 +789,7 @@ describe('the supervisor', () => {
       const s = await supervise();
       const res = await api(s, '/rooms', null);
       const html = await res.text();
-      expect(html).toContain('NEW ROOM');
+      expect(html).toContain('New room');
       expect(html).toMatch(/<input class="[^"]+" data-slot="input" name="id"/);
       const scripts = html.split('<script>').slice(1).map((part) => part.split('</script>')[0] ?? '');
       expect(scripts).toHaveLength(2);
@@ -1005,7 +1005,7 @@ describe('stop and start rooms through the supervisor (t107)', () => {
     const stopAll = (await (await post(s, '/api/rooms/stop-all')).json()) as { stopped: string[]; skipped: Array<{ id: string; why: string }> };
     expect(stopAll.stopped).toEqual(['main']); // the stand-in rooms other than main each hold a Relief request
     expect(stopAll.skipped.map((k) => k.id)).toEqual(['b', 'c']);
-    expect(stopAll.skipped.every((k) => /Relief request waits/.test(k.why))).toBe(true);
+    expect(stopAll.skipped.every((k) => /hire request waits/.test(k.why))).toBe(true);
     expect(await state(s, 'b')).toBe('running');
     const again = (await (await post(s, '/api/rooms/stop-all')).json()) as { stopped: string[]; skipped: unknown[] };
     expect(again.stopped).toEqual([]);
@@ -1014,7 +1014,7 @@ describe('stop and start rooms through the supervisor (t107)', () => {
     await until(async () => (await state(s, 'main')) === 'running');
     const refused = await post(s, '/api/rooms/b/stop');
     expect(refused.status).toBe(409);
-    expect(JSON.stringify(await refused.json())).toMatch(/Relief request waits/);
+    expect(JSON.stringify(await refused.json())).toMatch(/hire request waits/);
   }, 90_000);
 
   it('refuses to stop main while it is being moved or an update runs; says so', async () => {

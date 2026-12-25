@@ -270,7 +270,7 @@ export function createSemantic(options: SemanticOptions): Semantic {
     (async (c: SemanticConfig, texts: string[], timeoutMs?: number): Promise<number[][]> => {
       if (c.mode === 'managed') {
         if (managed === undefined) throw new EmbedError('managed Ollama is not available here');
-        if (!managedUsable()) throw new EmbedError('managed Ollama waits for you to accept that a Clean Room can reach it');
+        if (!managedUsable()) throw new EmbedError('managed Ollama waits for you to accept that a sandbox can reach it');
         let endpoint: string;
         try {
           endpoint = await managed.acquire(c.model);
@@ -520,7 +520,7 @@ export function createSemantic(options: SemanticOptions): Semantic {
       if (body.acknowledge !== undefined && typeof body.acknowledge !== 'boolean') throw bad('acknowledge is true or false', 'acknowledge');
       // the Clean Rooms of a Docker setup join gonogo's network: an agent in one reaches the server on 127.0.0.1, and Ollama has no login. Managed runs there only after he said he understands.
       const acknowledged = body.acknowledge === true || config.acknowledged === true;
-      if (mode === 'managed' && managed?.status().shared === true && !acknowledged) throw bad("the Clean Rooms of this gonogo share its network, so an agent in a Clean Room can reach the Ollama that gonogo runs (it has no login: pull, delete, chat, fill the disk). Say you understand with acknowledge, or use Remote with an Ollama outside this container", 'acknowledge');
+      if (mode === 'managed' && managed?.status().shared === true && !acknowledged) throw bad("the sandboxes of this gonogo share its network, so an agent in a sandbox can reach the Ollama that gonogo runs (it has no login: pull, delete, chat, fill the disk). Say you understand with acknowledge, or use Remote with an Ollama outside this container", 'acknowledge');
       const model = body.model === undefined ? config.model : body.model;
       if (typeof model !== 'string' || !MODEL_PATTERN.test(model)) throw bad('the model is a name like nomic-embed-text', 'model');
       const patch: Record<string, unknown> = {};
@@ -581,7 +581,7 @@ export function createSemantic(options: SemanticOptions): Semantic {
     async managedAction(action) {
       if (managed === undefined || config.mode !== 'managed') throw bad('managed Ollama is not the mode of this room', 'action');
       if (action === 'start') {
-        if (!managedUsable()) throw bad('managed Ollama waits for you to accept that a Clean Room can reach it', 'acknowledge');
+        if (!managedUsable()) throw bad('managed Ollama waits for you to accept that a sandbox can reach it', 'acknowledge');
         void managed.start(config.model).catch(() => undefined);
         // it answers at once: the download and the pull are in the status
         await new Promise((resolve) => setTimeout(resolve, 50));

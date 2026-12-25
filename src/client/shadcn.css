@@ -19,6 +19,9 @@
 @source './StepUpDialog.tsx';
 @source './PatchPanel.tsx';
 @source './BriefDialog.tsx';
+@source './AnswerPanel.tsx';
+@source './MarkdownText.tsx';
+@source './HelpDialog.tsx';
 @source './TerminalBar.tsx';
 @source '../shared/controls.ts';
 @source './Recorder.tsx';
@@ -30,6 +33,8 @@
 @source './Activity.tsx';
 @source './NeedsYou.tsx';
 @source './LayoutPop.tsx';
+@source './SimpleRoom.tsx';
+@source './RoomViewKeys.tsx';
 @source './Row.tsx';
 @source './Rules.tsx';
 @source './Hangar.tsx';

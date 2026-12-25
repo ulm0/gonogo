@@ -228,7 +228,7 @@ export function createReview(options: ReviewOptions): Review {
   }
 
   const mailable = (name: string): void => {
-    if (!target(name).mailable) throw new HubError('conflict', `${name} cannot read mail: its engine has no gonogo tools`, 'agent');
+    if (!target(name).mailable) throw new HubError('conflict', `${name} cannot read messages: its engine has no gonogo tools`, 'agent');
   };
 
   async function readDiff(name: string): Promise<{ files: ReviewFileDiff[]; truncated: boolean; diff: string; problem: string | null }> {

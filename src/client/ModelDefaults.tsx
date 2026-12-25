@@ -136,7 +136,7 @@ function ModePick({ saved, onSaved }: { saved: PermissionMode | undefined; onSav
       {asking && (
         <div className="staff-check" role="group" aria-label="Confirm bypass">
           <Checkbox id={`${id}-ok`} checked={ok} onChange={(event) => setOk(event.target.checked)} />
-          <label htmlFor={`${id}-ok`}>Hires from the form start in bypass: every tool runs without asking. Agents that hire (hire_agent, Relief) never get bypass from this.</label>
+          <label htmlFor={`${id}-ok`}>Hires from the form start in bypass: every tool runs without asking. Agents that hire (hire_agent, hire requests) never get bypass from this.</label>
           <Button type="button" aria-disabled={!ok || busy || undefined} onClick={() => ok && !busy && run(async () => { onSaved(await api.setDefaultMode('bypassPermissions', true)); setAsking(false); })}>
             Set
           </Button>
@@ -155,7 +155,7 @@ function ModePick({ saved, onSaved }: { saved: PermissionMode | undefined; onSav
 function SandboxPick({ saved, flavors, onSaved }: { saved: ModelDefaults['sandbox']; flavors: CleanRoomFlavors | null; onSaved(next: ModelDefaults): void }): ReactElement {
   return (
     <Pick
-      label="Clean Room sandbox (gVisor on gonogo's network: not verified; microVM: cannot start yet)"
+      label="Sandbox type (gVisor on gonogo's network: not verified; microVM: cannot start yet)"
       saved={saved ?? ''}
       empty={FLAVOR_TEXT.docker}
       options={CLEAN_ROOM_FLAVORS.filter((f) => f !== 'docker').map((f) => ({ value: f, text: `${FLAVOR_TEXT[f]}${flavors !== null && !flavors.available[f] ? ' (not installed)' : ''}`, disabled: flavors !== null && !flavors.available[f] && saved !== f }))}
@@ -177,7 +177,7 @@ function PositionEngine({ value, onChange }: { value: Provider; onChange: (provi
   return (
     <p className="rules-position-engine">
       <label className="label" htmlFor={id}>
-        ENGINE
+        Engine
       </label>{' '}
       <NativeSelect id={id} value={value} onChange={(event) => onChange(event.target.value as Provider)}>
         {MODEL_PROVIDERS.map((provider) => (
@@ -221,10 +221,10 @@ export function ModelDefaultsBlock(): ReactElement {
   return (
     <section className="module rules-block rules-models" aria-labelledby={titleId}>
       <h2 className="label" id={titleId}>
-        DEFAULTS
+        Defaults
       </h2>
       <p className="hint">
-        What a console starts with when it has none of its own: the engine of a hire that names none (the hire form, Relief and hire_agent), the model of each engine and position, and the effort of the engines that take one (Claude Code, pi, opencode). A console's own setting (its Edit form) wins. A model or effort applies at each console's next start; the chips of each console say which level it comes from.
+        What an agent starts with when it has none of its own: the engine of a hire that names none (the hire form, hire requests and hire_agent), the model of each engine and position, and the effort of the engines that take one (Claude Code, pi, opencode). An agent's own setting (its Edit form) wins. A model or effort applies at each agent's next start; the chips of each agent say which level it comes from.
       </p>
       {problem !== null && (
         <p className="error" role="alert">
@@ -233,7 +233,7 @@ export function ModelDefaultsBlock(): ReactElement {
       )}
       {defaults !== null && (
         <>
-          <h3 className="label">ENGINE AND EFFORT</h3>
+          <h3 className="label">Engine and effort</h3>
           <ul className="rules-model-list">
             <Pick label="Default engine" saved={defaults.engine ?? ''} empty="Claude Code" options={PROVIDERS.filter((p) => p !== 'custom' && p !== 'claude').map((p) => ({ value: p, text: providerInfo(p).label }))} set={(engine) => api.setDefaultEngine(engine as Provider | null)} onSaved={saved} />
             <ModePick saved={defaults.mode} onSaved={saved} />
@@ -242,10 +242,10 @@ export function ModelDefaultsBlock(): ReactElement {
           </ul>
           {defaults.engine !== undefined && (!providerInfo(defaults.engine).hooks || !providerInfo(defaults.engine).mcp) && (
             <p className="hint">
-              {providerInfo(defaults.engine).label}: {[providerInfo(defaults.engine).hooks ? null : 'no Redline or Hold', providerInfo(defaults.engine).mcp ? null : 'no gonogo tools'].filter((x) => x !== null).join(', ')}.
+              {providerInfo(defaults.engine).label}: {[providerInfo(defaults.engine).hooks ? null : 'no Auto-stop or Hold', providerInfo(defaults.engine).mcp ? null : 'no gonogo tools'].filter((x) => x !== null).join(', ')}.
             </p>
           )}
-          <h3 className="label">MODEL BY ENGINE</h3>
+          <h3 className="label">Model by engine</h3>
         </>
       )}
       {defaults !== null && (
@@ -257,13 +257,13 @@ export function ModelDefaultsBlock(): ReactElement {
       )}
       {defaults !== null && (
         <>
-          <h3 className="label">BY POSITION</h3>
+          <h3 className="label">By position</h3>
           <p className="hint">
-            A console in a position starts with its engine's model for that position before the engine's line above. Its own model still wins. Each engine has its own list, because model names do not carry from one engine to another.
+            An agent in a position starts with its engine's model for that position before the engine's line above. Its own model still wins. Each engine has its own list, because model names do not carry from one engine to another.
           </p>
           <PositionEngine value={positionEngine} onChange={setPositionEngine} />
           <p className="hint">
-            <ModelListStatus provider={positionEngine} state={positionModels} />
+            <ModelListStatus provider={positionEngine} state={positionModels} where=", by position" />
           </p>
           <ul className="rules-model-list">
             {POSITIONS.map((p) => (

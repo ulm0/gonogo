@@ -1,5 +1,7 @@
 # Spec: Cost in Propellant (draft)
 
+> On the page this is **Budget** (Propellant) since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Design by FIDO, 2026-11-18. Extends `docs/redline-propellant-spec.md`. Status: built.
 
 ## Intent

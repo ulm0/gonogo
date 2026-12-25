@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The picker at the top of docs/features/registry.md: choose an entry and see what "Add from the list" puts into the Payload box, and what it needs.
+// The picker at the top of docs/features/registry.md: choose an entry and see what "Add from the list" puts into the MCP servers box, and what it needs.
 // The entries are the real ones (src/shared/registry.ts); nothing here runs or installs anything, and the boxes are read-only.
 import { computed, ref } from 'vue';
 import { checkedDaysAgo, REGISTRY, REGISTRY_STALE_DAYS, REGISTRY_WARNINGS } from '../../../src/shared/registry.ts';
@@ -33,7 +33,7 @@ const text = computed(() => {
       <label for="rg-text">{{ entry?.kind === 'mcp' ? 'What goes into the MCP servers box' : 'The line you run yourself, in a terminal' }}</label>
       <textarea id="rg-text" class="textarea" :class="$ui.textarea" rows="6" readonly :value="text"></textarea>
     </div>
-    <p v-if="entry?.kind === 'mcp' && entry.needs.length > 0" class="hint">Needs: {{ entry.needs.join(', ') }}. Set them in Clearance or the room's keys; the box holds only the names.</p>
+    <p v-if="entry?.kind === 'mcp' && entry.needs.length > 0" class="hint">Needs: {{ entry.needs.join(', ') }}. Set them in Keys or the room's keys; the box holds only the names.</p>
     <p v-if="entry?.kind === 'mcp' && entry.edit" class="hint">{{ entry.edit }}</p>
     <p v-if="entry?.note" class="hint">{{ entry.note }}</p>
   </div>

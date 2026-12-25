@@ -7,7 +7,7 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import type { Claim, ClaimResult, KnowledgeRepo, KnowledgeView, Proposal } from '../shared/protocol.js';
 import * as api from './api.js';
-import { useStore } from './store.js';
+import { useFeature, useStore } from './store.js';
 import { ShareMarks } from './ShareMarks.js';
 import './knowledge.css';
 import { anchorsText, atText, countsOf, folderOf, legText, plain, proposalsOrder, resultsOf, retryText, severityOf, shortId, sourceBadge, STATE_WORDS } from './knowledgeModel.js';
@@ -159,7 +159,7 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
             ))}
           </ul>
         ))}
-      <ShareMarks kind="claim" id={`${repo.repoId}/${claim.id}`} label="Stations that may ask for this claim" />
+      <ShareMarks kind="claim" id={`${repo.repoId}/${claim.id}`} label="Servers that may ask for this claim" />
       {mine ? (
         <div className="know-keys">
           <Button type="button" data-kind="quiet" aria-label={`Edit ${claim.id}`} aria-disabled={busy || undefined} onClick={() => setEditing(true)}>
@@ -173,7 +173,7 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
           </Button>
         </div>
       ) : (
-        <p className="hint">{claim.source === 'repo' ? "Read from the repository's own file: change it there." : 'From a Mission Log entry: change it there.'}</p>
+        <p className="hint">{claim.source === 'repo' ? "Read from the repository's own file: change it there." : 'From an entry of the Shared notes: change it there.'}</p>
       )}
       {confirming && (
         <div className="flood" data-tone="nogo" role="group" aria-label={`Delete ${claim.id}`}>
@@ -182,7 +182,7 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
             <Button type="button" onClick={() => setConfirming(false)}>
               Keep it
             </Button>
-            <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.deleteClaim(repo.repoId, claim.id)))}>
+            <Button type="button" data-kind="danger" aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.deleteClaim(repo.repoId, claim.id)))}>
               Delete
             </Button>
           </div>
@@ -268,7 +268,7 @@ function Roots({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next: Knowledge
   const twice = repo.roots.length > 1 && repo.roots.some((r) => !r.bound);
   return (
     <section className="know-roots" aria-label={`Checkouts of ${repo.label}`}>
-      <h4 className="label">CHECKOUTS</h4>
+      <h4 className="label">Checkouts</h4>
       {twice && <p className="hint">Two checkouts claim {plain(repo.label, 80)}. Only a checkout you bound counts: a checkout can say it is any repository, so an unbound one reads and proposes nothing here.</p>}
       <ul className="know-roots-list">
         {repo.roots.map((root) => (
@@ -382,7 +382,7 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
       )}
       <Roots repo={repo} onSaved={onSaved} />
       <Candidates repo={repo} onSaved={onSaved} />
-      <h4 className="label">CLAIMS</h4>
+      <h4 className="label">Claims</h4>
       {repo.claims.length === 0 ? (
         <p className="hint">No claim yet. A claim is something true about this repository that you want checked, such as a name that must not come back.</p>
       ) : (
@@ -399,7 +399,7 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
           Add claim
         </Button>
       )}
-      <h4 className="label">PROPOSALS{counts.pending > 0 ? ` · ${counts.pending} WAITING` : ''}</h4>
+      <h4 className="label">Proposals{counts.pending > 0 ? ` · ${counts.pending} waiting` : ''}</h4>
       {proposals.length === 0 ? (
         <p className="hint">No agent has proposed a claim. A proposal does nothing until you accept it, and the agent only learns that you accepted or rejected it.</p>
       ) : (
@@ -419,7 +419,10 @@ export function KnowledgeBlock(): ReactElement {
   const [problem, setProblem] = useState<string | null>(null);
   // a `knowledge` frame (a check finished, a proposal came, a claim changed in another tab) means the answer is stale: ask again, keep what is open
   const rev = useStore((s) => s.knowledgeRev);
+  // the page asks only when the feature is on: the route of a feature that is off answers 404
+  const on = useFeature('knowledge-anchors');
   useEffect(() => {
+    if (!on) return;
     let live = true;
     api.knowledge().then(
       (found) => live && (setProblem(null), setView(found)),
@@ -428,25 +431,26 @@ export function KnowledgeBlock(): ReactElement {
     return () => {
       live = false;
     };
-  }, [rev]);
+  }, [on, rev]);
   const put = (next: KnowledgeRepo): void => setView((v) => (v === null ? v : { ...v, repos: v.repos.map((r) => (r.repoId === next.repoId ? next : r)) }));
+  const off = !on || view?.enabled === false;
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        KNOWLEDGE
+        Knowledge
       </h2>
       <p className="hint">
         What you want to stay true about a repository, checked read-only against each checkout an agent works in. &ldquo;Not confirmed&rdquo; means the check did not find it on that branch: it is a prompt to look, never a verdict, and nothing is ever blocked by it. Claims are yours; an agent can only
         propose one, and a proposal does nothing until you accept it. What a repository&apos;s own files say is shown here and never handed to an agent.
       </p>
-      {problem !== null && (
+      {!off && problem !== null && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-      {view !== null && !view.enabled && <p className="hint">Off. Turn on “Knowledge anchors” in the Features block of this page to check claims.</p>}
-      {view !== null && view.enabled && view.repos.length === 0 && <p className="hint">No repository yet. One appears here once an agent of this room works in a git folder.</p>}
-      {view !== null && view.enabled && view.repos.map((repo) => <RepoCard key={repo.repoId} repo={repo} onSaved={put} />)}
+      {off && <p className="hint">Off. Turn on “Knowledge anchors” in the Features block of this page to check claims.</p>}
+      {!off && view !== null && view.repos.length === 0 && <p className="hint">No repository yet. One appears here once an agent of this room works in a git folder.</p>}
+      {!off && view !== null && view.repos.map((repo) => <RepoCard key={repo.repoId} repo={repo} onSaved={put} />)}
     </section>
   );
 }

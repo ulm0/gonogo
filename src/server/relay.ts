@@ -49,6 +49,7 @@ export interface RelayOptions {
 }
 
 import type { TelegramInbound } from '../shared/protocol.js';
+import { plainPrefix } from '../shared/wire-words.js';
 
 export interface Relay extends Inbound {
   load(): Promise<void>;
@@ -147,7 +148,7 @@ const SERVICES: Record<RelayService, Service> = {
   },
 };
 
-const LABEL: Record<RelayForwardKind, string> = { message: 'Message', redline: 'Redline', tminus: 'T-minus', 'flight-plan': 'Flight Plan' };
+const LABEL: Record<RelayForwardKind, string> = { message: 'Message', redline: 'Auto-stop', tminus: 'Poll', 'flight-plan': 'Task' };
 const bad = (message: string, field?: string): HubError => new HubError('bad_request', message, field);
 const serviceOf = (name: string): RelayService => {
   if (!(RELAY_SERVICES as readonly string[]).includes(name)) throw new HubError('not_found', 'unknown service');
@@ -373,7 +374,7 @@ export function createRelay(options: RelayOptions): Relay {
       const service = serviceOf(name);
       const target = targets[service];
       if (!target) throw new HubError('not_found', `no ${SERVICES[service].label} target`);
-      const sent = await post(service, target, 'gonogo relay test: this target is connected.', 1);
+      const sent = await post(service, target, 'gonogo test: this chat is connected.', 1);
       last[service] = { at: now(), ok: sent.ok, note: sent.ok ? 'test sent' : sent.note };
       return view();
     },
@@ -381,11 +382,13 @@ export function createRelay(options: RelayOptions): Relay {
     observe(event) {
       if (event.t !== 'activity' || event.item.to !== 'user' || !forwarded.has('message')) return;
       const m = event.item;
-      send(`${LABEL.message} from ${m.from}${m.subject === '' ? '' : `: ${m.subject}`}\n\n${m.body}`, { id: m.id, agent: m.from, subject: m.subject });
+      send(`${LABEL.message} from ${m.from}${m.subject === '' ? '' : `: ${plainPrefix(m.subject)}`}\n\n${m.body}`, { id: m.id, agent: m.from, subject: m.subject });
     },
 
     event(kind, text) {
-      if (isForward(kind) && forwarded.has(kind)) send(`${LABEL[kind]}: ${text}`, null);
+      // an alert of the login goes with the switch of the auto-stop: it did before it had a kind of its own, and nobody loses it
+      const as = kind === 'security' ? 'redline' : kind;
+      if (isForward(as) && forwarded.has(as)) send(`${kind === 'security' ? 'Security' : LABEL[as]}: ${plainPrefix(text)}`, null);
     },
 
     find: (key) => threads.get(key),

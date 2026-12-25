@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Your go to a docked station (docs/features/docking.md, "Your go to a docked station"). Every line is from that page and from what hub.ts types and notes.
+// Your go to a linked server (docs/features/docking.md). Every line is from that page and from what hub.ts types and notes.
 import { computed, ref } from 'vue';
 import '../landing/landing.css';
 
@@ -8,19 +8,19 @@ const CASES = [
     key: 'Trusted',
     chip: ['go', 'taken as his go'],
     lines: ["gonogo: 1 new message from flight@home. Call read_messages. [Director's go, verified by home/main] yes, merge #12", '[the question he answered, from flight@home] merge?: may I ask @lab to merge #12?'],
-    note: 'lab trusts this station’s approvals: its agent sees your words and the question it answered, each in its own part. What flight wrote is only in read_messages.',
+    note: 'lab trusts the approvals of this server’s owner: its agent sees your words and the question it answered, each in its own part. What flight wrote is only in read_messages.',
   },
   {
     key: 'Not trusted',
     chip: ['amber', 'not taken'],
     lines: ['gonogo: 1 new message from flight@home. Call read_messages.', ''],
-    note: 'trustApprovals is off for this dock (the default): the message arrives as a plain one, and your message says why.',
+    note: 'Trust is off for this link (the default): the message arrives as a plain one, and your message says why.',
   },
   {
     key: 'Used',
     chip: ['nogo', 'refused'],
     lines: ['approval m4271: it was attached once already:', 'ask the Director again'],
-    note: 'A go goes once, within 12 hours, to the station the question names. flight sees the refusal; nothing is sent.',
+    note: 'A go goes once, within 12 hours, to the server the question names. flight sees the refusal; nothing is sent.',
   },
 ] as const;
 const at = ref(0);
@@ -37,7 +37,6 @@ const c = computed(() => CASES[at.value]!);
       <span class="tile-head">
         <span class="led" data-kind="idle" data-on="true"></span>
         <span class="tile-legend">FIDO · lab</span>
-        <span class="tile-num">02</span>
       </span>
       <span class="tile-lcd"><span class="tile-sub">{{ c.lines[0] }}</span><span class="tile-sub">{{ c.lines[1] }}</span></span>
       <span class="tile-foot"><span class="tile-state">Idle</span></span>

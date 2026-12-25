@@ -1,4 +1,4 @@
-import type { DownlinkEventKind, DownlinkItem } from '../shared/protocol.js';
+import type { DownlinkEvent, DownlinkEventKind, DownlinkItem } from '../shared/protocol.js';
 import { GLOSS } from './wording.js';
 
 // What the Downlink shows and what its keys do, kept out of Downlink.tsx so that it can be tested without a DOM.
@@ -35,32 +35,41 @@ export function filterCounts(items: readonly DownlinkItem[]): Record<FilterId, n
   return counts;
 }
 
-/** The chip of an event: the part of the room it comes from, how loud it is, and for a codename its plain words (the chip's title). */
-export const EVENT_CHIPS: Readonly<Record<DownlinkEventKind, { text: string; tone: 'amber' | 'nogo' | 'quiet'; gloss?: string }>> = {
-  redline: { text: 'REDLINE', tone: 'nogo', gloss: GLOSS.redline },
+type EventChip = { text: string; tone: 'amber' | 'nogo' | 'quiet'; gloss?: string };
+
+/** The chip of an event: the part of the room it comes from, how loud it is, and for a word of the room what it means (the chip's title). */
+export const EVENT_CHIPS: Readonly<Record<DownlinkEventKind, EventChip>> = {
+  redline: { text: 'AUTO-STOP', tone: 'nogo', gloss: GLOSS.redline },
   // a login, a device that asks to log in, what was done to the rooms: the Director should see it, nobody is alarmed
   notice: { text: 'NOTICE', tone: 'quiet' },
-  tminus: { text: 'T-MINUS', tone: 'amber', gloss: GLOSS.poll },
-  'launch-window': { text: 'LAUNCH WINDOW', tone: 'amber' },
-  uplink: { text: 'UPLINK', tone: 'amber' },
-  'flight-plan': { text: 'FLIGHT PLAN', tone: 'quiet' },
-  livery: { text: 'LIVERY', tone: 'quiet' },
+  tminus: { text: 'POLL', tone: 'amber', gloss: GLOSS.poll },
+  'launch-window': { text: 'SCHEDULE', tone: 'amber' },
+  uplink: { text: 'WEBHOOK', tone: 'amber' },
+  'flight-plan': { text: 'TASK', tone: 'quiet' },
+  livery: { text: 'THEME', tone: 'quiet' },
   startup: { text: 'STARTUP', tone: 'quiet' },
   update: { text: 'UPDATE', tone: 'quiet' },
-  relief: { text: 'RELIEF', tone: 'amber', gloss: GLOSS.relief },
+  relief: { text: 'HIRE REQUEST', tone: 'amber', gloss: GLOSS.relief },
   permission: { text: 'PERMISSION', tone: 'amber' },
   mission: { text: 'MISSION', tone: 'quiet' },
   review: { text: 'REVIEW', tone: 'quiet' },
   semantic: { text: 'SEARCH', tone: 'quiet' },
+  security: { text: 'SECURITY', tone: 'amber', gloss: 'A login or account change on this gonogo' },
 };
+
+/** The chip of a kind; a tab that is older than the server gets a neutral one for a kind it does not know. */
+export const eventChip = (kind: DownlinkEventKind): EventChip => (Object.hasOwn(EVENT_CHIPS, kind) ? EVENT_CHIPS[kind] : { text: 'EVENT', tone: 'quiet' });
+
+/** A security line asks for a look until it is read, then it is quiet. */
+export const chipTone = (item: DownlinkEvent): EventChip['tone'] => (item.kind === 'security' && item.read ? 'quiet' : eventChip(item.kind).tone);
 
 export const unreadText = (n: number): string => `${n} unread`;
 
-/** The name of each view of Comms, the same on its tab and on its heading: the codename, then the plain word. */
-export const COMMS_NAMES = { inbox: 'DOWNLINK · INBOX', traffic: 'COMM LOOP · TRAFFIC', threads: 'PARTY LINE · THREADS' } as const;
+/** The name of each part of Messages, the same on its key (two tabs, and the Threads toggle in All messages) and in the Jump panel. */
+export const COMMS_NAMES = { inbox: 'Inbox', traffic: 'All messages', threads: 'Threads' } as const;
 
-/** The name of the Comms key: what needs the Director first, then what is unread. */
-export const commsName = (unread: number, needs = 0): string => [needs > 0 ? `${needs} ${needs === 1 ? 'needs' : 'need'} you` : '', unread > 0 ? unreadText(unread) : ''].filter((p) => p !== '').reduce((name, part) => `${name}, ${part}`, 'Comms');
+/** The name of the Messages key: what needs the Director first, then what is unread. */
+export const commsName = (unread: number, needs = 0): string => [needs > 0 ? `${needs} ${needs === 1 ? 'needs' : 'need'} you` : '', unread > 0 ? unreadText(unread) : ''].filter((p) => p !== '').reduce((name, part) => `${name}, ${part}`, 'Messages');
 
 /** The id of the row that carries the keyboard, in the page. */
 export const rowId = (id: string): string => `dl-${id}`;

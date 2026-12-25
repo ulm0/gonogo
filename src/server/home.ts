@@ -375,7 +375,7 @@ function parseAgent(a: unknown): AgentRecord | string {
     }
     record.command = command;
   } else if (provider === 'custom') return `${name}: a custom agent needs a command`;
-  if (provider === 'custom' && boss) return `${name}: the boss cannot be a custom agent`;
+  if (provider === 'custom' && boss) return `${name}: FLIGHT cannot be a custom agent`;
   if (payload !== undefined) {
     const checked = parsePayload(payload);
     if (!checked.ok) return `${name}: ${checked.error}`;
@@ -396,7 +396,7 @@ function parseAgent(a: unknown): AgentRecord | string {
   if (worktree !== undefined) {
     const checked = parseWorktree(worktree);
     if (!checked.ok) return `${name}: ${checked.error}`;
-    if (cleanRoom !== undefined) return `${name}: a Clean Room agent has a worktree already`;
+    if (cleanRoom !== undefined) return `${name}: an agent in a sandbox has a worktree already`;
     record.worktree = checked.worktree;
   }
   if (a.protected !== undefined) {

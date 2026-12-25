@@ -7,6 +7,17 @@
   padding: 0 14px;
 }
 
+/* An unread row has a ground of its own, up to the edges of the card: at the ends it follows the round corners. No clip, which would cut the focus ring of a row. */
+.dl-scroll li:first-child > article {
+  border-top-left-radius: calc(var(--radius-module) - 1px);
+  border-top-right-radius: calc(var(--radius-module) - 1px);
+}
+
+.dl-scroll li:last-child > article {
+  border-bottom-left-radius: calc(var(--radius-module) - 1px);
+  border-bottom-right-radius: calc(var(--radius-module) - 1px);
+}
+
 @media (max-width: 699px) {
   .dl-scroll {
     padding: 0 12px;

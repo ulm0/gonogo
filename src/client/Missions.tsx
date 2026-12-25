@@ -8,7 +8,7 @@ import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
 import { MISSION_GOAL_MAX_CHARS, MISSION_NAME_MAX_CHARS, providerInfo, RITUAL_ITEM_MAX_CHARS, RITUAL_ITEMS_MAX } from '../shared/protocol.js';
 import type { Mission, RitualItem } from '../shared/protocol.js';
 import * as api from './api.js';
-import { parseMoney } from '../shared/fuel.js';
+import { MONEY_HINT, parseMoney } from '../shared/fuel.js';
 import { moneyText } from '../shared/prices.js';
 import { actionsOf, budgetShare, emptyMissionValues, progressOf, ritualProgress, ritualTextProblem, sourceText, spendText, sortMissions, STATUS_LABELS, STATUS_TONES, tasksOf, tickedText, validateMission } from './missionsModel.js';
 import type { MissionValues } from './missionsModel.js';
@@ -18,9 +18,11 @@ import { incoming, outgoing } from './links.js';
 import { useLinks } from './linksData.js';
 import { cardId, labelOf } from './plan.js';
 import { useAgentList } from './RoomView.js';
-import { selectMission, showPlan, useStore } from './store.js';
+import { PlanBox } from './PlotBoard.js';
+import { selectMission, showPlan, useFeature, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './missions.css';
 import { Input } from '@/ui/input.js';
@@ -137,13 +139,13 @@ function Ritual({ mission }: { mission: Mission }): ReactElement {
   };
   return (
     <section className="mis-ritual" aria-label={`Closing checklist of ${mission.name}`}>
-      <h3 className="label">CLOSING CHECKLIST</h3>
+      <h3 className="label">Closing checklist</h3>
       {items.length === 0 ? (
-        <p className="hint">Nothing to check before this mission is called done. Add a line, or set a template in Flight Rules for every new mission.</p>
+        <p className="hint">Nothing to check before this mission is called done. Add a line, or set a template in Settings for every new mission.</p>
       ) : (
         <p className="hint" role="status">
           {progress.text}
-          {progress.left > 0 && mission.status !== 'done' ? ' You can close the mission with items open: the Downlink will list them.' : ''}
+          {progress.left > 0 && mission.status !== 'done' ? ' You can close the mission with items open: the Inbox will list them.' : ''}
         </p>
       )}
       <ul className="mis-ritual-list">
@@ -193,7 +195,7 @@ function MissionCost({ mission }: { mission: Mission }): ReactElement {
   };
   return (
     <section className="mis-cost" aria-label={`Cost of ${mission.name}`}>
-      <h3 className="label">COST</h3>
+      <h3 className="label">Cost</h3>
       <p className="mis-spend" data-level={share === null ? undefined : share >= 1 ? 'over' : share >= 0.8 ? 'low' : undefined}>
         {spendText(spend) || 'Nothing spent yet. Replies are counted to the mission while an agent has one of its tasks on doing.'}
       </p>
@@ -209,7 +211,7 @@ function MissionCost({ mission }: { mission: Mission }): ReactElement {
           </Button>
         )}
       </form>
-      {invalid && <p className="error">Dollars from 0.01 to 1,000,000, for example 25 or $12.50.</p>}
+      {invalid && <p className="error" role="alert">{MONEY_HINT}</p>}
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -306,13 +308,13 @@ function MissionForm({ original, draft, onDone }: { original: Mission | null; dr
         <div className="field">
           <label htmlFor={`${id}-lead`}>Lead</label>
           <NativeSelect id={`${id}-lead`} value={values.lead} onChange={(e) => setValues((v) => ({ ...v, lead: e.target.value }))}>
-            <option value="">{original === null ? 'FLIGHT, the boss' : 'Nobody'}</option>
+            <option value="">{original === null ? 'FLIGHT' : 'Nobody'}</option>
             {leads.map((a) => (
               <option key={a.name} value={a.name}>
                 {a.name}
               </option>
             ))}
-            {values.lead !== '' && !leads.some((a) => a.name === values.lead) && <option value={values.lead}>{`${values.lead} (${Object.hasOwn(agents, values.lead) ? 'cannot read mail' : 'not in the room'})`}</option>}
+            {values.lead !== '' && !leads.some((a) => a.name === values.lead) && <option value={values.lead}>{`${values.lead} (${Object.hasOwn(agents, values.lead) ? 'cannot read messages' : 'not in the room'})`}</option>}
           </NativeSelect>
         </div>
       </fieldset>
@@ -364,7 +366,7 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
       </div>
       <h2 className="mis-name">{mission.name}</h2>
       <p className="hint">
-        Lead {mission.lead ?? 'nobody'} · made by {mission.createdBy === 'user' ? 'the Director' : mission.createdBy}
+        Lead {mission.lead ?? 'nobody'} · made by {mission.createdBy === 'user' ? 'you' : mission.createdBy}
       </p>
       <p className="mis-goal">{mission.goal === '' ? 'No goal written.' : mission.goal}</p>
       <LinkLines links={missionLinks} />
@@ -390,14 +392,14 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
       {confirming && (
         <section className="flood remove" data-tone="nogo" role="alertdialog" aria-label={`Remove ${mission.name}`}>
           <h3 className="disp">REMOVE {mission.name}?</h3>
-          <p>{linked.length === 0 ? 'The mission goes. Nothing is linked to it.' : `The mission goes. Its ${linked.length} ${linked.length === 1 ? 'task stays' : 'tasks stay'} on the Flight Plan, no longer linked.`}</p>
+          <p>{linked.length === 0 ? 'The mission goes. Nothing is linked to it.' : `The mission goes. Its ${linked.length} ${linked.length === 1 ? 'task stays' : 'tasks stay'} in Tasks, no longer linked.`}</p>
           <div className="remove-buttons">
             <Button type="button" ref={keep} data-size="big" autoFocus onClick={() => setConfirming(false)}>
               KEEP IT
             </Button>
             <Button
               type="button"
-              data-kind="primary"
+              data-kind="danger"
               data-size="big"
               aria-disabled={busy || undefined}
               onClick={() =>
@@ -414,14 +416,14 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
       )}
       <Ritual mission={mission} />
       <MissionCost mission={mission} />
-      <h3 className="label">TASKS</h3>
+      <h3 className="label">Tasks</h3>
       {linked.length === 0 ? (
-        <p className="hint">No task serves this mission yet. Link one from its card in the Flight Plan, or give a task this mission when you make it.</p>
+        <p className="hint">No task serves this mission yet. Link one from its card in Tasks, or give a task this mission when you make it.</p>
       ) : (
         <ul className="mis-tasks">
           {linked.map((t) => (
             <li key={t.id}>
-              <Button type="button" className="mis-task" data-kind="quiet" aria-label={`Open ${t.id} in the Flight Plan: ${t.title}`} onClick={() => open(t.id)}>
+              <Button type="button" className="mis-task" data-kind="quiet" aria-label={`Open ${t.id} in Tasks: ${t.title}`} onClick={() => open(t.id)}>
                 <span className="plan-id">{t.id}</span> <Badge data-tone={t.status === 'done' ? 'quiet' : 'amber'}>{labelOf(t.status)}</Badge> {t.title}
                 {spendText(taskSpend[t.id]) !== '' && <span className="hint"> · {spendText(taskSpend[t.id])}</span>}
               </Button>
@@ -440,6 +442,19 @@ function Detail({ mission }: { mission: Mission }): ReactElement {
         </ol>
       </details>
     </article>
+  );
+}
+
+/** The Plot Board, here too, so the goal and the plan are on one page. The box is mounted at the first opening: until then nothing asks the server for the plan. */
+function RoomPlan(): ReactElement | null {
+  const on = useFeature('plot-board');
+  const [opened, setOpened] = useState(false);
+  if (!on) return null;
+  return (
+    <details className="plan-more" onToggle={(e) => { if (e.currentTarget.open) setOpened(true); }}>
+      <summary>The room&apos;s plan</summary>
+      {opened && <PlanBox />}
+    </details>
   );
 }
 
@@ -470,7 +485,7 @@ export function Missions(): ReactElement {
     <section className="mis" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title mis-heading">
-          MISSIONS
+          {VIEW_NAMES.missions}
         </h1>
         <Button type="button" data-kind="primary" onClick={() => setCreating(true)}>
           New mission
@@ -506,6 +521,7 @@ export function Missions(): ReactElement {
           )}
         </>
       )}
+      <RoomPlan />
     </section>
   );
 }

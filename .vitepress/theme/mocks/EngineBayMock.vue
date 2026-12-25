@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Engine Bay of the landing at the top of docs/features/engine-bay.md: each engine, its program and how far it was checked
+// The engines of the landing at the top of docs/features/engine-bay.md: each engine, its program and how far it was checked
 // (the page's table). Decorative: the table below says the same.
 import '../landing/landing.css';
 

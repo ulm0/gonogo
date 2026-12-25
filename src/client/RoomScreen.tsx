@@ -1,12 +1,14 @@
-/** The room view: the status strip, then the Brief box, the consoles and the selected console's terminal; or, expanded, the terminal with a rail of names. */
+/** The room view: the status strip, then the Brief box, the consoles and the selected console's terminal; or, expanded, the terminal with a rail of names. Simple has a room of its own (SimpleRoom.tsx). */
 import type { ReactElement } from 'react';
 import { Commissioning } from './Rules.js';
 import { TerminalBar } from './TerminalBar.js';
 import { TerminalPane } from './TerminalPane.js';
-import { openConsole, useStore } from './store.js';
+import { openConsole, useSimple, useStore } from './store.js';
 import './layout.css';
 import { NeedsYou } from './NeedsYou.js';
-import { Consoles, ConsoleRail, SelectedConsole, YourConsole } from './RoomView.js';
+import { noScreen } from './room.js';
+import { AnswerFold, Consoles, ConsoleRail, SelectedConsole, StartKey, YourConsole } from './RoomView.js';
+import { SimpleRoom } from './SimpleRoom.js';
 import { StatusStrip } from './StatusStrip.js';
 import { useRoomPrefs } from './roomPrefs.js';
 import { Button } from '@/ui/button.js';
@@ -24,18 +26,28 @@ function PhoneTerminal(): ReactElement | null {
       <div className="lay-ops-head">
         <h2 className="label">{name.toUpperCase()}</h2>
         <span className="grow" />
+        {agents[name].state === 'stopped' && <StartKey agent={agents[name]} />}
         <Button type="button" data-kind="quiet" onClick={() => openConsole(name)}>
           Open console
         </Button>
       </div>
-      <TerminalBar phone />
-      <TerminalPane agent={agents[name]} />
+      <AnswerFold key={name} agent={agents[name]} />
+      {noScreen(agents[name]) ? (
+        <p className="hint">{name.toUpperCase()} is stopped, and its terminal is empty.</p>
+      ) : (
+        <>
+          <TerminalBar phone />
+          <TerminalPane agent={agents[name]} />
+        </>
+      )}
     </section>
   );
 }
 
 export function RoomScreen({ phone }: { phone: boolean }): ReactElement {
   const expanded = useRoomPrefs((s) => s.expanded);
+  const simple = useSimple();
+  if (simple) return <SimpleRoom phone={phone} />;
   if (phone) {
     return (
       <main className="room room-phone lay-room" data-phone="true">

@@ -117,16 +117,16 @@ describe('the form', () => {
 });
 
 describe('recipients', () => {
-  it('offers the boss as "boss", then the consoles that can read mail, and keeps a gone recipient', () => {
+  it('offers FLIGHT as "boss", then the agents that can read messages, and keeps a gone recipient', () => {
     const list = [agent('flight', { boss: true }), agent('ana', { position: 'fido' }), agent('ben', { provider: 'custom' }), agent('cy')];
     const all = Object.fromEntries(list.map((a) => [a.name, a]));
     expect(recipients(list, all, null)).toEqual([
-      { value: 'boss', label: 'FLIGHT (the boss)' },
+      { value: 'boss', label: 'FLIGHT' },
       { value: 'ana', label: 'FIDO' },
       { value: 'cy', label: 'CY' },
     ]);
     expect(recipients(list, all, 'ana').map((r) => r.value)).toEqual(['boss', 'ana', 'cy']);
     expect(recipients(list, all, 'ghost').at(-1)).toEqual({ value: 'ghost', label: 'ghost (not in the room)' });
-    expect(recipients(list, all, 'ben').at(-1)).toEqual({ value: 'ben', label: 'ben (cannot read mail)' });
+    expect(recipients(list, all, 'ben').at(-1)).toEqual({ value: 'ben', label: 'ben (cannot read messages)' });
   });
 });

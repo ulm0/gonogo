@@ -274,9 +274,9 @@ describe('relay: forwarding', () => {
     await sent(6);
     await quietly(relay);
     expect(calls.filter((c) => c.url.includes('slack')).map((c) => c.json.text)).toEqual([
-      'Redline: ana: loop: Bash: npm test 5 times in a row',
-      'T-minus: HOLD: no-go: simsup',
-      'Flight Plan: ana moved t1 to blocked: Write the spec',
+      'Auto-stop: ana made the same call 5 times in a row, so gonogo paused it: Bash: npm test',
+      'Poll: HOLD: no-go: simsup',
+      'Task: ana moved t1 to blocked: Write the spec',
     ]);
     expect(calls).toHaveLength(6);
     await relay.forward({ kinds: ['tminus'] });
@@ -284,7 +284,33 @@ describe('relay: forwarding', () => {
     relay.event('tminus', 'GO: all go');
     await sent(8);
     await quietly(relay);
-    expect(calls.slice(6).map((c) => c.json.text.split(': ')[0])).toEqual(['T-minus', 'T-minus']);
+    expect(calls.slice(6).map((c) => c.json.text.split(': ')[0])).toEqual(['Poll', 'Poll']);
+  });
+
+  it('forwards a login alert under its own name with the switch of the auto-stop, and nothing when that is off', async () => {
+    const relay = make();
+    await relay.load();
+    await relay.set('telegram', { token: TELEGRAM_TOKEN, to: CHAT });
+    answers = [telegramOk(1)];
+    relay.event('security', 'the password was changed');
+    await sent(1);
+    await relay.forward({ kinds: ['message', 'tminus', 'flight-plan'] });
+    relay.event('security', 'a new API key was made (ci, read)');
+    await quietly(relay);
+    expect(calls.map((c) => c.json.text)).toEqual(['Security: the password was changed']);
+  });
+
+  it('shows the names on the wire in the words of the page, and keeps the subject of the thread as it was', async () => {
+    const relay = make();
+    await relay.load();
+    await relay.set('telegram', { token: TELEGRAM_TOKEN, to: CHAT });
+    answers = [telegramOk(1), telegramOk(2)];
+    relay.observe(message({ subject: 'Re: Flight Plan: t1 assigned to you: Fix it', body: 'Uplink: stays as ana wrote it' }));
+    relay.event('redline', 'ana: out of propellant: 2M of 1M tokens in 5h');
+    await sent(2);
+    await quietly(relay);
+    expect(calls.map((c) => c.json.text)).toEqual(['Message from ana: Re: Task: t1 assigned to you: Fix it\n\nUplink: stays as ana wrote it', 'Auto-stop: ana: over budget: 2M of 1M tokens in 5h']);
+    expect(relay.find(`telegram:${CHAT}:1`)?.subject).toBe('Re: Flight Plan: t1 assigned to you: Fix it');
   });
 
   it('sends nothing when there is no target, and keeps the order of what it sends', async () => {
@@ -296,7 +322,7 @@ describe('relay: forwarding', () => {
     for (let i = 0; i < 5; i++) relay.event('redline', `n${i}`);
     await sent(5);
     await quietly(relay);
-    expect(calls.map((c) => c.json.text)).toEqual(['Redline: n0', 'Redline: n1', 'Redline: n2', 'Redline: n3', 'Redline: n4']);
+    expect(calls.map((c) => c.json.text)).toEqual(['Auto-stop: n0', 'Auto-stop: n1', 'Auto-stop: n2', 'Auto-stop: n3', 'Auto-stop: n4']);
   });
 
   it(`cuts a long text to ${RELAY_TEXT_MAX_CHARS} characters`, async () => {
@@ -419,8 +445,8 @@ describe('relay: a call that fails', () => {
     await quietly(relay);
     // the first was already on its way; of the rest the first ten were dropped
     expect(calls).toHaveLength(RELAY_QUEUE_MAX + 1);
-    expect(calls[0]?.json.text).toBe('Redline: n0');
-    expect(calls[1]?.json.text).toBe('Redline: n11');
+    expect(calls[0]?.json.text).toBe('Auto-stop: n0');
+    expect(calls[1]?.json.text).toBe('Auto-stop: n11');
     expect(logs.filter((l) => /queue is full/.test(l))).toHaveLength(10);
   });
 
@@ -449,7 +475,7 @@ describe('relay: a call that fails', () => {
     await relay.remove('slack');
     release(slackOk(1)());
     await quietly(relay);
-    expect(calls.map((c) => c.json.text)).toEqual(['Redline: first']);
+    expect(calls.map((c) => c.json.text)).toEqual(['Auto-stop: first']);
   });
 });
 
@@ -459,7 +485,7 @@ describe('relay: test', () => {
     await relay.load();
     await relay.set('slack', { token: SLACK_TOKEN, to: CHANNEL });
     const view = await relay.test('slack');
-    expect(calls.map((c) => c.json.text)).toEqual(['gonogo relay test: this target is connected.']);
+    expect(calls.map((c) => c.json.text)).toEqual(['gonogo test: this chat is connected.']);
     expect(view.slack?.last).toEqual({ at: now, ok: true, note: 'test sent' });
     answers = [reply({}, 500)];
     now += 1000;

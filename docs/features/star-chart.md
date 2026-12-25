@@ -1,8 +1,8 @@
-# Star Chart: the log as a graph
+# Graph: the shared notes as a picture
 
 <StarChartMock class="doc-mock" />
 
-CHART and LINKS in the [Mission Log](./mission-log.md) page show its entries, tags and authors as a graph and as lists, computed from the entries alone (no model). Design and limits: [`docs/star-chart-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/star-chart-spec.md).
+**Graph** (called Star Chart before 0.29) and **Links** are two ways to look at the [Shared notes](./mission-log.md), beside **Entries**. They show the entries, tags and authors as a graph and as lists, computed from the entries alone (no model). Design and limits: [`docs/star-chart-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/star-chart-spec.md).
 
 | Shape | Node | Line | Edge |
 |---|---|---|---|
@@ -19,7 +19,7 @@ CHART and LINKS in the [Mission Log](./mission-log.md) page show its entries, ta
 - Click or tap an entry: opens in the reader on the right (edit, delete, close).
 - Click a tag or author: what it joins lights, the rest dims; click again to clear.
 - Keyboard: one Tab stop; arrows, Home, End walk nodes; Enter or Space chooses.
-- **LINKS** is the same graph as lists (for screen readers and phones): per entry id, author, title, tags, and buttons for ids it names and ids naming it; per tag its entries and the tags it shares entries with; per author its entries.
+- **Links** is the same graph as lists (for screen readers and phones): per entry id, author, title, tags, and buttons for ids it names and ids naming it; per tag its entries and the tags it shares entries with; per author its entries.
 
 ## API
 

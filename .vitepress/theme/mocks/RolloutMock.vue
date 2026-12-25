@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Rollout at the top of docs/features/rollout.md: the quiet strip under the top bar when a newer gonogo is out, and the two
+// Update notice at the top of docs/features/rollout.md: the quiet strip under the top bar when a newer gonogo is out, and the two
 // lines `gonogo --version` prints. Decorative: the page says the same in words. The version numbers are examples.
 import '../landing/landing.css';
 </script>
 
 <template>
   <div class="module lp-visual ro" role="img" aria-label="The note under the top bar when a newer gonogo is out: the new version, the command that updates this one, and the keys Copy and Dismiss. Below it, the two lines of gonogo --version.">
-    <span class="label">Rollout · a newer gonogo</span>
+    <span class="label">A newer gonogo</span>
     <div class="ro-strip">
       <span>gonogo 0.2.0 is out (this is 0.1.1). To update, run:</span>
       <code>pnpm --config.minimum-release-age-exclude=@ulm0/gonogo add -g @ulm0/gonogo@0.2.0</code>

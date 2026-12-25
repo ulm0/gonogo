@@ -149,7 +149,7 @@ export function createTelegramPoll(options: TelegramPollOptions): TelegramPoll {
         continue;
       }
       if (options.hasUplink()) {
-        set('uplink', 'A Telegram uplink is set: inbound uses its webhook, so polling is off.');
+        set('uplink', 'A Telegram webhook is set: messages come in through it, so polling is off.');
         await options.sleep(CHECK_MS, stopping.signal);
         continue;
       }

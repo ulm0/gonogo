@@ -22,7 +22,7 @@ export function LinkBoard(): ReactElement | null {
   return (
     <section className="dk-board module" aria-labelledby={`${id}-t`}>
       <h3 id={`${id}-t`} className="label">
-        ACROSS STATIONS{review > 0 ? ` · ${review} to review` : ''}
+        Across servers{review > 0 ? ` · ${review} to review` : ''}
       </h3>
       <div className="dk-board-bar">
         <div role="group" aria-label="Direction" className="dk-board-dir">
@@ -33,9 +33,9 @@ export function LinkBoard(): ReactElement | null {
           ))}
         </div>
         <div className="field">
-          <label htmlFor={`${id}-s`}>Station</label>
+          <label htmlFor={`${id}-s`}>Server</label>
           <NativeSelect id={`${id}-s`} value={station} onChange={(e) => setStation(e.target.value)}>
-            <option value="">All stations</option>
+            <option value="">All servers</option>
             {docks.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}

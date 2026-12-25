@@ -98,19 +98,19 @@ export function stepNote(ids: readonly string[], current: string | null, directi
   return ids[(at + direction + ids.length) % ids.length] ?? null;
 }
 
-/** The agents a peer review can be asked of: ones that read mail, running or not, other than the author. */
+/** The agents a peer review can be asked of: ones that read messages, running or not, other than the author. */
 export function peerCandidates(agents: readonly AgentView[], author: string): AgentView[] {
   return agents.filter((a) => a.name !== author && providerInfo(a.provider).mcp);
 }
 
 /** Why the actions cannot run now, or null. The server judges again. */
 export function actionProblems(author: AgentView | undefined, counts: Counts, repo: boolean): { approve: string | null; changes: string | null; ask: string | null } {
-  const mail = author === undefined ? 'That console is gone.' : !providerInfo(author.provider).mcp ? `${author.name} has no gonogo tools, so it cannot read mail.` : null;
+  const noMessages = author === undefined ? 'That agent is gone.' : !providerInfo(author.provider).mcp ? `${author.name} has no gonogo tools, so it cannot read messages.` : null;
   const git = repo ? null : 'This folder is not a repository, so there is no diff to judge.';
   return {
-    approve: mail ?? git,
-    changes: mail ?? git ?? (counts.open === 0 ? 'No note is open: add a note first.' : null),
-    ask: mail,
+    approve: noMessages ?? git,
+    changes: noMessages ?? git ?? (counts.open === 0 ? 'No note is open: add a note first.' : null),
+    ask: noMessages,
   };
 }
 

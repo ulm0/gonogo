@@ -321,7 +321,7 @@ describe('the hard limits', () => {
 
   it('the room cap: no request when the room is full', async () => {
     fillRoom(MAX_AGENTS);
-    expect((await refusal(ask())).message).toBe(`the operations room is full (${MAX_AGENTS} agents)`);
+    expect((await refusal(ask())).message).toBe(`the room is full (${MAX_AGENTS} agents)`);
     views.pop();
     await ask();
   });
@@ -329,13 +329,13 @@ describe('the hard limits', () => {
   it('the room cap holds at the GO too: a room that filled meanwhile refuses, and the boss hears why', async () => {
     await ask();
     fillRoom(MAX_AGENTS);
-    hireError = new HubError('conflict', `the operations room is full (${MAX_AGENTS} agents)`);
+    hireError = new HubError('conflict', `the room is full (${MAX_AGENTS} agents)`);
     expect((await refusal(relief.decide('h1', 'go', { kind: 'user' }))).code).toBe('conflict');
     expect(relief.view().requests).toEqual([]);
     expect(told).toHaveLength(1);
     expect(told[0]).toMatchObject({ to: 'flight', subject: 'Relief: guido-1 could not be hired' });
-    expect(told[0]?.body).toMatch(/operations room is full/);
-    expect(events.at(-1)?.[1]).toMatch(/guido-1 could not be hired: the operations room is full/);
+    expect(told[0]?.body).toMatch(/the room is full/);
+    expect(events.at(-1)?.[1]).toMatch(/guido-1 could not be hired: the room is full/);
   });
 
   it('at most three wait at once, and a place frees when the Director answers', async () => {
@@ -482,7 +482,7 @@ describe('a Clean Room boss', () => {
     views = [{ ...flight(), dir: box, cleanRoom: { flavor: 'microvm' } }];
     await relief.request(BOSS, { name: 'cat', role: 'r' });
     expect(relief.view().requests.map((r) => [r.flavor, r.flavorBelowRoom])).toEqual([['gvisor', undefined], ['docker', true], ['microvm', undefined]]);
-    expect(events.filter(([, t]) => t.includes('Clean Room sandbox')).map(([, t]) => t.replace(/^.*Clean Room sandbox /, ''))).toEqual(['gvisor', "docker (below the room's default)", 'microvm']);
+    expect(events.filter(([, t]) => t.includes('sandbox type')).map(([, t]) => t.replace(/^.*sandbox type /, ''))).toEqual(['gvisor', "docker (below the room's default)", 'microvm']);
     relief = make({ defaultSandbox: () => 'gvisor' });
     views = [flight()];
     await relief.request(BOSS, { name: 'dan', role: 'r', dir: project });
@@ -563,7 +563,7 @@ describe('the Director answers', () => {
     expect(answered.requests).toEqual([]);
     expect(hired).toHaveLength(1);
     expect(views.map((v) => v.name)).toEqual(['flight', 'guido-1']);
-    expect(told).toEqual([{ to: 'flight', subject: 'Relief: guido-1 is staffed', body: `The Director said go. guido-1 is hired in ${project} and starting. Brief it with send_message.` }]);
+    expect(told).toEqual([{ to: 'flight', subject: 'Relief: guido-1 is hired', body: `The Director said go. guido-1 is hired in ${project} and starting. Brief it with send_message.` }]);
     expect(events.at(-1)).toEqual(['relief', 'guido-1 hired (asked by flight)']);
     expect(frames.at(-1)).toEqual({ t: 'relief', relief: { requests: [] } });
   });

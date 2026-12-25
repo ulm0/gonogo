@@ -2,6 +2,7 @@
  * Push to the installed app (docs/features/mobile.md): the logic with no browser in it. What the settings screen says about this
  * device, the key a browser subscribes with, and the body the server is sent. `push-browser.ts` joins it to the page.
  */
+import { userAgentNames } from '../shared/useragent.js';
 import type { PushView } from '../shared/protocol.js';
 
 /**
@@ -38,7 +39,7 @@ export const PUSH_TEXT: Record<PushStatus, string> = {
   insecure: 'Push needs https or localhost, and this address is plain http: a service worker is refused. Expose gonogo over https (see the docs) or use a private tunnel such as Tailscale Serve.',
   'install-first': 'On an iPhone or iPad, push works only for the app on the Home Screen. In Safari press Share, then Add to Home Screen, and open gonogo from its icon.',
   denied: 'The browser blocks notifications for this address. Allow them in its site settings, then come back.',
-  off: 'Off for this device. Turn it on to get a push when an agent needs you, a message arrives, a T-minus poll wants a call, a hire request waits or a limit trips, even with no tab open.',
+  off: 'Off for this device. Turn it on to get a push when an agent needs you, a message arrives, a poll wants a call, a hire request waits or a limit trips, even with no tab open.',
   on: 'On for this device. A tap opens gonogo at the ask; nothing is approved from the notification itself.',
 };
 
@@ -52,9 +53,8 @@ export function keyBytes(key: string): Uint8Array<ArrayBuffer> {
 
 /** What a device is called in the list: the platform, as far as the browser says it. */
 export function deviceName(userAgent: string, standalone: boolean): string {
-  const os = /iPhone|iPad/.test(userAgent) ? 'iPhone or iPad' : /Android/.test(userAgent) ? 'Android' : /Mac OS X/.test(userAgent) ? 'Mac' : /Windows/.test(userAgent) ? 'Windows' : /Linux/.test(userAgent) ? 'Linux' : 'Device';
-  const browser = /Edg\//.test(userAgent) ? 'Edge' : /Firefox\//.test(userAgent) ? 'Firefox' : /Chrome\//.test(userAgent) ? 'Chrome' : /Safari\//.test(userAgent) ? 'Safari' : 'browser';
-  return `${os}, ${browser}${standalone ? ' (app)' : ''}`;
+  const { os, browser } = userAgentNames(userAgent);
+  return `${os ?? 'Device'}, ${browser ?? 'browser'}${standalone ? ' (app)' : ''}`;
 }
 
 /** The body of PUT /api/push/subscription, from a PushSubscription's JSON. null when the browser gave no keys. */

@@ -165,7 +165,7 @@ describe('who uses which skill', () => {
 describe('the SKILLS block', () => {
   it('draws its title and what a skill is before the room answers, and never a folder it has not been told of', () => {
     const html = draw(createElement(SkillsBlock));
-    expect(html).toContain('SKILLS');
+    expect(html).toContain('Skills');
     expect(html).toContain('never copies or downloads one');
     expect(html).not.toContain('<textarea');
   });

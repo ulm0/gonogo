@@ -1,5 +1,7 @@
 # Spec: Engine Bay
 
+> On the page this is **Engine** (Clearance is Keys) since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): other agent CLIs next
 to Claude Code. Claude Code stays the default and works exactly as before.
 
@@ -62,8 +64,8 @@ those four, and lets the owner pick the CLI in the hire form.
   Kimi: `--mcp-config-file`. Copilot: `--additional-mcp-config @file`. Kimi and Copilot files hold the token itself
   (mode 0600, written at every start, dead once the process exits), because their variable expansion is not known.
 - **Hire form.** An Engine select (every provider but the custom command, which keeps its tile), installed ones first,
-  each with `not installed`, `unverified` and `no mail` where they apply, and a hint about state, mail and how far it
-  was checked. The server fills `ServerInfo.installed` from its `PATH` once, at start (GONOGO_AGENT_CMD counts for
+  and the others behind the key "Other engines…", each with what applies to it (not installed, for example), and a hint about state, messages and how far it
+  was checked. No position and Custom command stand first; the positions follow as templates. The server fills `ServerInfo.installed` from its `PATH` once, at start (GONOGO_AGENT_CMD counts for
   claude): a CLI installed later shows as not installed until gonogo restarts. A missing program can still be picked:
   the start then fails with the usual error.
 - **Permission modes.** Gemini: default, `auto_edit`, `yolo`. Codex: none, `--full-auto`,

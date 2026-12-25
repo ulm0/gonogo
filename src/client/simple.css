@@ -1,0 +1,384 @@
+/*
+ * The Simple room (SimpleRoom.tsx): one column on every screen, in the Instrument look. The question and its box are the one large thing;
+ * the space over a part is wider than the space inside it. Classes start with simple-.
+ */
+
+.simple {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 32px;
+  width: 100%;
+  max-width: 808px;
+  margin: 0 auto;
+  padding: clamp(24px, 7vh, 72px) 24px 40px;
+}
+
+/* the strip has the gutter of the full room; the column has its own */
+.simple > [aria-label='Status of the room'] {
+  margin: 0;
+}
+
+/* ---- the question ---- */
+
+.simple-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.brief[data-asks] {
+  gap: 14px 10px;
+}
+
+.brief[data-asks] .brief-label {
+  position: static;
+  flex: 1 0 100%;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-transform: none;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.brief[data-asks] .brief-input {
+  min-height: 92px;
+  max-height: 40vh;
+  padding: 14px 16px;
+  font-size: 15px;
+}
+
+.brief[data-asks] .brief-send {
+  align-self: flex-end;
+}
+
+.brief[data-asks] .brief-whom {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 10px;
+}
+
+.brief[data-asks] .brief-to {
+  min-width: 0;
+  max-width: 260px;
+}
+
+.brief[data-asks] .brief-whom > label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* the card of the agent says how far it is and has the key to the changes: this line is only for a screen reader */
+.simple .brief-end[data-sent] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.simple .brief-end[data-sent] [data-slot=button] {
+  display: none;
+}
+
+.simple-facts {
+  display: flex;
+  flex-direction: column;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.simple-fact {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.simple-fact-text {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* a word in the line, not a box beside it: SEND is the one key that stands out here */
+.simple-fact > .lay-anchor > [data-slot=button] {
+  min-height: 44px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: fine) and (min-width: 701px) {
+  .simple-fact > .lay-anchor > [data-slot=button] {
+    min-height: 30px;
+  }
+}
+
+/* cut at its start: the text runs from the right, and bdi keeps the path itself in its own order */
+.simple-dir {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+
+.simple-limit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.simple-limit label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.simple-limit-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.simple-limit-row [data-slot=input] {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+/* ---- the agents ---- */
+
+.simple-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.simple-agents ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.simple-agent {
+  appearance: none;
+  display: grid;
+  grid-template-columns: auto minmax(84px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-key);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.simple-agent:hover {
+  background: var(--well);
+}
+
+.simple-agent[aria-current] {
+  border-color: var(--edge);
+  background: var(--key);
+}
+
+.simple-agent-does {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.simple-agent-state {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.simple-agent[data-kind='needs'] .simple-agent-state {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---- one agent: its answer, and its terminal behind a key ---- */
+
+.simple-console [data-slot=answer] {
+  gap: 12px;
+}
+
+.simple-console [data-slot=answer] > .hint {
+  font-size: 13.5px;
+}
+
+/* the amber block under it says the same, with the reason and the keys */
+.simple-console:has(.foot-ask) [data-slot=answer] > .hint {
+  display: none;
+}
+
+.simple .need-detail {
+  white-space: normal;
+}
+
+.simple-console {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+  scroll-margin: 16px;
+}
+
+.simple-console[data-mode='ask'],
+.simple-console[data-mode='needs'] {
+  border-color: var(--you-edge);
+}
+
+.simple-terminal,
+.simple-screen,
+.simple-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.simple-rest {
+  gap: 6px;
+}
+
+.simple-screen:fullscreen {
+  padding: 16px;
+  overflow: auto;
+  background: var(--body);
+}
+
+.simple-screen:fullscreen .term-wrap {
+  min-height: calc(100vh - 120px);
+}
+
+.simple-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.simple-console .foot [data-slot=button] {
+  align-self: flex-start;
+}
+
+/* ---- the end of the page: what can wait, and the way out ---- */
+
+.simple-later {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.simple-later-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+}
+
+.simple-later-row > div {
+  flex: 1 1 300px;
+}
+
+.simple-later h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.simple-later > p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.simple-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+@media (max-width: 699px) {
+  .simple {
+    gap: 24px;
+    padding: 16px 14px 24px;
+  }
+
+  .brief[data-asks] .brief-label {
+    font-size: 24px;
+  }
+
+  .brief[data-asks] .brief-input {
+    flex: 1 0 100%;
+    font-size: 16px;
+  }
+
+  .brief[data-asks] .brief-send {
+    flex: 1 0 100%;
+  }
+
+  .simple-console {
+    padding: 14px;
+  }
+
+  .simple-console .phone-keys,
+  .simple-console .phone-type {
+    padding: 0;
+  }
+
+  .simple .needs-you h2 {
+    padding: 0;
+  }
+
+  .simple-agent {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .simple-agent-does {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .simple-fact {
+    justify-content: space-between;
+  }
+}

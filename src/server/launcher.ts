@@ -732,7 +732,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     }
     const uid = process.getuid?.();
     const gid = process.getgid?.();
-    if (uid === undefined || gid === undefined) throw new Error('Clean Room needs a user id: it runs on macOS and Linux only');
+    if (uid === undefined || gid === undefined) throw new Error('A sandbox needs a user id: it runs on macOS and Linux only');
     // by name only, as for Claude Code: the container gets the variables gonogo sets, the engine's own (paths in the agent's folder) and the agent's keys
     const keys = keysOf(agent);
     if (anthropicBaseUrl !== undefined) {
@@ -888,7 +888,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       } else {
         const uid = process.getuid?.();
         const gid = process.getgid?.();
-        if (uid === undefined || gid === undefined) throw new Error('Clean Room needs a user id: it runs on macOS and Linux only');
+        if (uid === undefined || gid === undefined) throw new Error('A sandbox needs a user id: it runs on macOS and Linux only');
         // by name: docker reads the values from its own environment, so no secret is on the command line
         // The agent's own keys go the same way: the container gets their names, and nothing else of the host's environment.
         // with egress on, the real Anthropic key (by any of its names) is not passed at all: the container gets the placeholder and the base URL

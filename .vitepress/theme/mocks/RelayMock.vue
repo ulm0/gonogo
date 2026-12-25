@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The RELAY module at the top of docs/features/relay.md: the four services coming in, each with the header it proves itself by,
+// Chat integrations at the top of docs/features/relay.md: the four services coming in, each with the header it proves itself by,
 // and what goes out to the targets. The labels are the app's own (src/client/relay.ts); the values are the examples of the page.
 import { RELAY_FORWARD_KINDS } from '../../../src/shared/protocol';
 import { FORWARD_LABELS, SERVICES } from '../../../src/client/relay';
@@ -15,13 +15,13 @@ const HEADERS: Record<string, string> = {
 <template>
   <div class="mk" aria-hidden="true">
     <div class="module mk-side">
-      <span class="label">In · uplinks</span>
+      <span class="label">In · webhooks</span>
       <div v-for="s in SERVICES" :key="s.kind" class="mk-row">
         <span class="legend">{{ s.label }}</span>
         <code>{{ HEADERS[s.kind] }}</code>
       </div>
-      <span class="lcd mk-lcd">Uplink: &lt;name&gt;</span>
-      <span class="lcd mk-lcd">Telegram without an uplink: getUpdates, no public address</span>
+      <span class="lcd mk-lcd">Webhook: &lt;name&gt;</span>
+      <span class="lcd mk-lcd">Telegram without a webhook: getUpdates, no public address</span>
     </div>
     <div class="module mk-side">
       <span class="label">Out · forwarded to the targets</span>

@@ -12,7 +12,7 @@ const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 # Features
 
-Every feature page, grouped by the job it does. Most names are gonogo's own words, so each carries a plain half after the dot (Propellant · the token budget); the [Glossary](../guide/glossary.md) explains them all on one page.
+Every feature page, grouped by the job it does. New to gonogo? Start with the [Simple room](./simple-room.md), the first screen of a new install. Many features had another name before 0.29: each page says the old one once, and the [Glossary](../guide/glossary.md) has all the words on one page.
 
 <template v-for="g in groups" :key="g.text">
 <h2 :id="slug(g.text)" tabindex="-1">{{ g.text }} <a class="header-anchor" :href="`#${slug(g.text)}`" :aria-label="`Permalink to ${g.text}`">&#8203;</a></h2>

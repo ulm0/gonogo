@@ -1,7 +1,8 @@
 import type { ActivityItem } from '../shared/protocol.js';
 import { subjectOf } from './loop.js';
+import { plainPrefix } from './wording.js';
 
-// What Party Line shows: the messages of the room as conversations. Kept out of PartyLine.tsx so that it can be tested without a DOM.
+// What Threads shows: the messages of the room as conversations. Kept out of PartyLine.tsx so that it can be tested without a DOM.
 
 /**
  * A conversation. The messages carry no thread id; two things say which belong together:
@@ -65,7 +66,7 @@ export function groupThreads(items: readonly ActivityItem[], links: ReadonlySet<
       // only a link this station holds groups messages by itself: a subject that merely says [dl_...] is a subject
       const linked = found !== null && links.has(found) ? found : null;
       const subject = stripReplyPrefix(item.subject);
-      thread = { id: item.id, subject, title: subject === '' ? subjectOf(item) : linked === null ? subject : withoutLinkTag(subject), who: [], items: [], last: item, ...(linked === null ? {} : { link: linked }) };
+      thread = { id: item.id, subject, title: subject === '' ? subjectOf(item) : linked === null ? plainPrefix(subject) : withoutLinkTag(subject), who: [], items: [], last: item, ...(linked === null ? {} : { link: linked }) };
     }
     thread.items.push(item);
     thread.last = item;

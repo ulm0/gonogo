@@ -52,7 +52,7 @@ a goal, the tasks that serve it, a status, and a history.
   Patch Panel gets "Missions" and "New mission"; `store.view` gets `missions`; the wall's mission strip links to it. A list
   of missions (status chip, name, lead, `3 / 7`), a detail with the goal, the linked tasks (opening the card in Flight Plan),
   the history and status keys (START, PAUSE, DONE, ABORT). A Flight Plan card shows its mission as a small tag, and the task
-  form has a Mission select. The brief box gets a link "Make this a mission", which fills New mission from the brief.
+  form has a Mission select. The brief box has the key "Make this a mission", which fills New mission from the brief; it shows once the room has a mission.
 - **Mission Log.** `done` writes nothing automatically; FLIGHT's role text says to log what was learned. Out of scope here.
 - **Black Box and Recorder.** Mission changes go through the audited writer like tasks (`audited.ts`) so the Black Box
   commit history has them.

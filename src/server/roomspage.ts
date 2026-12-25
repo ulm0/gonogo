@@ -33,7 +33,7 @@ body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px
 .rl-name{flex:1 1 auto;min-width:0;margin:0;overflow-wrap:anywhere}
 .rl-card .tile-state{margin-left:auto;white-space:nowrap}
 .rl-card .tile-lcd{min-height:0;padding:8px 10px;font-size:12px}
-.rl-card .tile-foot{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);overflow:hidden}
+.rl-card .tile-foot{font-family:var(--font-mono);font-size:12px;color:var(--muted);overflow:hidden;flex-wrap:wrap}
 .rl-card .tile-foot span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rl-keys{display:flex;flex-wrap:wrap;gap:8px}
 .version-mark{display:inline-flex;align-items:center;min-height:24px}
@@ -177,7 +177,7 @@ function card(r){
   }
   if(stopping===r.id){
     const box=el('div','flood rl-confirm');box.dataset.tone='nogo';box.setAttribute('role','group');box.setAttribute('aria-label','Stop '+name);
-    box.append(el('p','','Stop '+name+'? Its agents stop with it, and mail waiting for them is kept. '+(r.autostart?'It starts again when gonogo starts.':'It stays stopped until you start it.')));
+    box.append(el('p','','Stop '+name+'? Its agents stop with it, and the messages waiting for them are kept. '+(r.autostart?'It starts again when gonogo starts.':'It stays stopped until you start it.')));
     if(r.id==='main')box.append(el('p','','Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts, and alerts are held until then.'));
     const row=el('div','rl-keys');
     row.append(key('KEEP RUNNING','',()=>{stopping=null;draw();focus('stop:'+r.id)},'keep-running:'+r.id,'Keep '+name+' running'),key('STOP','danger',()=>power(path+'/stop'),'stop-go:'+r.id,'Stop '+name+' now'));
@@ -210,7 +210,7 @@ function allBox(){
   if(stopping!=='*')return null;
   const live=rooms.filter(r=>r.state!=='stopped').length;
   const box=el('div','flood rl-confirm');box.dataset.tone='nogo';box.setAttribute('role','group');box.setAttribute('aria-label','Stop every room');
-  box.append(el('p','','Stop every room? '+live+(live===1?' room':' rooms')+' and their agents stop, main last. Mail waiting for them is kept. Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts. A room that does not answer whether it is busy is skipped, not forced.'));
+  box.append(el('p','','Stop every room? '+live+(live===1?' room':' rooms')+' and their agents stop, main last. The messages waiting for them are kept. Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts. A room that does not answer whether it is busy is skipped, not forced.'));
   const row=el('div','rl-keys');
   row.append(key('KEEP RUNNING','',()=>{stopping=null;draw();focus('stop-all')},'keep-all','Keep every room running'),key('STOP ALL','danger',()=>power('/api/rooms/stop-all'),'stop-all-go','Stop every room now'));
   box.append(row);return box;
@@ -372,12 +372,12 @@ export const roomsPage = (stylesheet: string | null, version: string | null = nu
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>rooms · gonogo</title>${
     stylesheet === null ? '' : `<link rel="stylesheet" href="/rooms/assets/${stylesheet}">`
   }<style>${STYLE}</style><script>${LIVERY}</script></head><body>` +
-  `<header class="${TOPBAR_CLASS}"><h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo"><span class="label ${MARK_UNIT_CLASS}">ROOMS</span></h1>${version === null ? '' : `<span class="${TOPBAR_VERSION_CLASS}"><a class="${VERSION_MARK_CLASS}" href="${CHANGELOG_URL}" target="_blank" rel="noreferrer noopener" aria-label="gonogo ${esc(version)}, open the changelog">${esc(version)}</a></span>`}<span class="${GROW_CLASS}"></span><button id="new" type="button" class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" aria-expanded="false" aria-controls="add">NEW ROOM</button></header>` +
+  `<header class="${TOPBAR_CLASS}"><h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo"><span class="label ${MARK_UNIT_CLASS}">Rooms</span></h1>${version === null ? '' : `<span class="${TOPBAR_VERSION_CLASS}"><a class="${VERSION_MARK_CLASS}" href="${CHANGELOG_URL}" target="_blank" rel="noreferrer noopener" aria-label="gonogo ${esc(version)}, open the changelog">${esc(version)}</a></span>`}<span class="${GROW_CLASS}"></span><button id="new" type="button" class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" aria-expanded="false" aria-controls="add">NEW ROOM</button></header>` +
   `<main class="rl-main">` +
   `<div class="rl-head"><h2 id="title" class="label" tabindex="-1">Rooms</h2><span id="sum"></span><span id="live" class="sr-only" role="status"></span></div>` +
   `<section id="gate" class="module rl-gate" hidden><h2 class="label"></h2><p class="hint"></p></section>` +
   `<p id="loading" class="hint">Asking the rooms…</p>` +
-  `<form id="add" class="module rl-form" hidden><span class="label">NEW ROOM</span><div class="rl-fields"><label><span class="label">ID</span><input class="${INPUT_CLASS}" data-slot="input" name="id" required maxlength="24" pattern="[a-z][a-z0-9-]{0,23}" aria-describedby="idhint" autocomplete="off" spellcheck="false"><span id="idhint" class="hint">Lowercase letters, digits and dashes, like team-a. It is the folder and the address.</span></label><label><span class="label">NAME (OPTIONAL)</span><input class="${INPUT_CLASS}" data-slot="input" name="name" maxlength="40" autocomplete="off"></label><label><span class="label">PROJECT FOLDER (OPTIONAL)</span><input class="${INPUT_CLASS}" data-slot="input" name="dir" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="dirhint"><span id="dirhint" class="hint">Where its agents work, the whole path. Empty: the folder gonogo was started in. A folder asks for your password.</span><p id="dirnote" role="status" hidden></p></label></div><div class="rl-keys"><button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">ADD ROOM</button><button id="cancel" class="${BUTTON_CLASS}" data-slot="button" type="button">CANCEL</button></div></form>` +
+  `<form id="add" class="module rl-form" hidden><span class="label">New room</span><div class="rl-fields"><label><span class="label">ID</span><input class="${INPUT_CLASS}" data-slot="input" name="id" required maxlength="24" pattern="[a-z][a-z0-9-]{0,23}" aria-describedby="idhint" autocomplete="off" spellcheck="false"><span id="idhint" class="hint">Lowercase letters, digits and dashes, like team-a. It is the folder and the address.</span></label><label><span class="label">Name (optional)</span><input class="${INPUT_CLASS}" data-slot="input" name="name" maxlength="40" autocomplete="off"></label><label><span class="label">Project folder (optional)</span><input class="${INPUT_CLASS}" data-slot="input" name="dir" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="dirhint"><span id="dirhint" class="hint">Where its agents work, the whole path. Empty: the folder gonogo was started in. A folder asks for your password.</span><p id="dirnote" role="status" hidden></p></label></div><div class="rl-keys"><button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">ADD ROOM</button><button id="cancel" class="${BUTTON_CLASS}" data-slot="button" type="button">CANCEL</button></div></form>` +
   `<p id="note" class="error rl-error" role="alert" hidden></p>` +
   `<div id="move" class="rl-move"></div>` +
   `<ul id="rooms" class="rl-cards" aria-labelledby="title"></ul>` +

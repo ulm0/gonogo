@@ -88,7 +88,7 @@ export function designBody(brief: string): string {
     `Contrast (WCAG 2): a text must reach ${MIN_CONTRAST}:1 on the surfaces it sits on.`,
     ...contrastRules().map((line) => `- ${line}`),
     '',
-    'If the livery is refused, the answer lists what fails: fix it and submit again. Submitting does not apply it; the Director picks it in the Livery view.',
+    'If the livery is refused, the answer lists what fails: fix it and submit again. Submitting does not apply it; the Director picks it in the Theme view.',
   ].join('\n');
 }
 
@@ -147,7 +147,7 @@ export function createLiveries(options: LiveriesOptions): Liveries {
         try {
           const saved: unknown = JSON.parse(await readFile(join(dir, file), 'utf8'));
           if (!isRecord(saved) || saved.version !== 1) throw new Error('not a version 1 livery file');
-          if (builtin.some((b) => b.slug === slug)) throw new Error('the name is taken by a livery that ships');
+          if (builtin.some((b) => b.slug === slug)) throw new Error('the name is taken by a theme that comes with gonogo');
           const { name, description, tokens } = read(saved);
           if (slugOf(name) !== slug) throw new Error('the name does not match the name of the file');
           custom.set(slug, { slug, name, description, builtin: false, author: typeof saved.author === 'string' ? saved.author : null, tokens });
@@ -171,8 +171,8 @@ export function createLiveries(options: LiveriesOptions): Liveries {
       return locked(async () => {
         if (!isRecord(input)) throw bad('request body must be a JSON object');
         for (const key of Object.keys(input)) if (key !== 'slug') throw bad(`unknown field "${key}"`, key);
-        if (typeof input.slug !== 'string' || !SLUG_RE.test(input.slug)) throw bad('slug must be the slug of a livery', 'slug');
-        if (!exists(input.slug)) throw new HubError('not_found', 'unknown livery', 'slug');
+        if (typeof input.slug !== 'string' || !SLUG_RE.test(input.slug)) throw bad('slug must be the slug of a theme', 'slug');
+        if (!exists(input.slug)) throw new HubError('not_found', 'unknown theme', 'slug');
         if (input.slug === current) return view();
         await replaceFile(choice, JSON.stringify({ version: 1, current: input.slug }, null, 2), FILE_MODE);
         current = input.slug;
@@ -182,8 +182,8 @@ export function createLiveries(options: LiveriesOptions): Liveries {
 
     remove(slug) {
       return locked(async () => {
-        if (builtin.some((b) => b.slug === slug)) throw new HubError('forbidden', 'a livery that ships cannot be deleted');
-        if (!SLUG_RE.test(slug) || !custom.has(slug)) throw new HubError('not_found', 'unknown livery');
+        if (builtin.some((b) => b.slug === slug)) throw new HubError('forbidden', 'a theme that comes with gonogo cannot be deleted');
+        if (!SLUG_RE.test(slug) || !custom.has(slug)) throw new HubError('not_found', 'unknown theme');
         if (current === slug) {
           await replaceFile(choice, JSON.stringify({ version: 1, current: DEFAULT_LIVERY }, null, 2), FILE_MODE);
           current = DEFAULT_LIVERY;
@@ -201,17 +201,17 @@ export function createLiveries(options: LiveriesOptions): Liveries {
         for (const key of Object.keys(input)) if (!SUBMIT_FIELDS.includes(key)) throw bad(`unknown field "${key}"`, key);
         const { name, description, tokens } = read(input);
         const slug = slugOf(name);
-        if (builtin.some((b) => b.slug === slug)) throw bad(`"${name}" is the name of a livery that ships: pick another name`, 'name');
+        if (builtin.some((b) => b.slug === slug)) throw bad(`"${name}" is the name of a theme that comes with gonogo: pick another name`, 'name');
         // a replace of the one in use would change the look on every device: the Director chooses, an agent only submits
-        if (slug === current) throw new HubError('conflict', `"${name}" is the livery in use: pick another name`, 'name');
+        if (slug === current) throw new HubError('conflict', `"${name}" is the theme in use: pick another name`, 'name');
         if (!custom.has(slug) && custom.size >= LIVERIES_MAX) {
-          throw new HubError('conflict', `there are ${LIVERIES_MAX} custom liveries already: the Director has to delete one first`, 'livery');
+          throw new HubError('conflict', `there are ${LIVERIES_MAX} custom themes already: the Director has to delete one first`, 'livery');
         }
         const entry: LiveryEntry = { slug, name, description, builtin: false, author, tokens };
         await replaceFile(join(dir, `${slug}.json`), JSON.stringify({ version: 1, name, description, author, tokens }, null, 2), FILE_MODE);
         custom.set(slug, entry);
         changed();
-        options.notify?.('livery', `${author} submitted the livery "${name}". Pick it in the Livery view to try it.`);
+        options.notify?.('livery', `${author} submitted the theme "${name}". Pick it in the Theme view to try it.`);
         return { ...entry, tokens: { ...tokens } };
       });
     },

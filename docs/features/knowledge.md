@@ -1,12 +1,12 @@
-# Knowledge: the claims the Director accepted
+# Knowledge: the claims you accepted
 
-**Off until you turn it on** (Flight Rules -> FEATURES -> Knowledge anchors, the same switch as [Knowledge anchors](./knowledge-anchors.md)). Design: [`docs/knowledge-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/knowledge-spec.md) section 0b.
+**Off until you turn it on** ([Settings](./flight-rules.md) > **System and update** > **Features** > **Knowledge anchors**, the same switch as [Knowledge anchors](./knowledge-anchors.md)). Design: [`docs/knowledge-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/knowledge-spec.md) section 0b.
 
 A **claim** is a sentence about a repository ("the limit is 5") with anchors that say where in the code it holds. gonogo keeps the claims you accepted for a repository, outside the repository, and agents can read them and propose more. Nothing is blocked by a claim, no model reads them, and nothing from a repository or from an agent goes into a prompt.
 
 ## Which repository
 
-A repository is its identity, not its folder: `sha256(remote + root commit)`, shown as 16 characters. The remote is reduced to `host/path` (`git@github.com:o/r.git`, `https://x-access-token:...@github.com/o/r?x=y` and `ssh://host/o/r` are all `github.com/o/r`; the original text, with any token, is never stored, shown or logged). Two clones, a worktree and a Clean Room worktree of one history are one repository. A fork has another remote, so another id (you can alias it to the original). A shallow clone has no root commit yet: it is **provisional**, claims can be read and proposals and binding wait, until it is unshallowed (or you identify that remote by itself). A rewritten history or a moved remote shows "looks like `name`: MOVE claims here / KEEP SEPARATE", and nothing moves by itself.
+A repository is its identity, not its folder: `sha256(remote + root commit)`, shown as 16 characters. The remote is reduced to `host/path` (`git@github.com:o/r.git`, `https://x-access-token:...@github.com/o/r?x=y` and `ssh://host/o/r` are all `github.com/o/r`; the original text, with any token, is never stored, shown or logged). Two clones, a worktree and the worktree of a sandbox of one history are one repository. A fork has another remote, so another id (you can alias it to the original). A shallow clone has no root commit yet: it is **provisional**, claims can be read and proposals and binding wait, until it is unshallowed (or you identify that remote by itself). A rewritten history or a moved remote shows "looks like `name`", with the keys **Move claims here** and **Keep separate**, and nothing moves by itself.
 
 ## Binding
 
@@ -24,7 +24,7 @@ The store is in the supervisor's folder (`GONOGO_KNOWLEDGE_DIR`, `<home>/knowled
 
 A `claims.md` that cannot be read (over 256 KiB, over 200 claims or 500 anchors, no table) is renamed `claims.md.bad` and the repository shows **damaged**; it is never shown as empty. Optionally a repository may carry its own `.gonogo/claims.md` (same format), read-only, source "repo"; it is shown and never given to agents, and on a repeated id it wins.
 
-**One channel between rooms:** the rooms of one install share the claims you accepted for a repository, and nothing else: proposals stay in the room (`<room>/knowledge-proposals/`). Agents that run as your user outside a Clean Room can read the store's files on disk anyway; the rules above protect Clean Room agents and other rooms' tool output.
+**One channel between rooms:** the rooms of one install share the claims you accepted for a repository, and nothing else: proposals stay in the room (`<room>/knowledge-proposals/`). Agents that run as your user outside a sandbox can read the store's files on disk anyway; the rules above protect agents in a sandbox and other rooms' tool output.
 
 ## Export, import, aliases (command line)
 
@@ -50,29 +50,29 @@ A `claims.md` that cannot be read (over 256 KiB, over 200 claims or 500 anchors,
 
 A proposal does nothing until you accept it. The agent hears only "proposal p4 accepted" or "proposal p4 rejected": never the reason, a trial result or another agent's proposal.
 
-## The Director's routes
+## Your routes {#the-director-s-routes}
 
 `GET /api/knowledge` gives `{ enabled, repos, agents }` (`agents`: the tile counts of Knowledge anchors). Writes answer the whole repository as it is now. A read key may GET; a write needs a session or a `full` key.
 
 - `POST /api/knowledge/<repo>/claims` `{ statement, anchors }`, `PUT` and `DELETE .../claims/<id>` (`statement?`, `anchors?`, `state?` active or retired). `anchors` is one anchor per line of the grammar; a bad one is 400, `field: "anchors"`, `diagnostics: [{ line, message }]`.
 - `POST .../proposals/<id>/trial | accept | reject` (`reject`: `{ reason? }`). Accept makes `K-n` with authority `agent-accepted` and source `proposed by <agent>`. Trial and recheck run the engine and are limited to once per 30 s: 429 with `retryAfter`.
 - `POST /api/knowledge/bind` `{ repoId, path, action: bind | ignore | unbind }`; `POST .../move` `{ from, action: move | keep }` (**move asks for your password again**).
-- `POST /api/log/<id>/promote` makes a store claim of the anchors of a Mission Log entry (title as the statement, source `from l17`, the entry left as it is).
+- `POST /api/log/<id>/promote` makes a store claim of the anchors of an entry of the Shared notes (title as the statement, source `from l17`, the entry left as it is).
 - A `knowledge` frame carries counts per repository (stale, vacuous, unevaluated, malformed, pending), no text.
 
 Claims are evaluated by the engine (one worker thread per run, at most 5 s, 64 MiB, two at once per room, at most one run per checkout every 30 s). A trial run of a proposal is for you only; a checkout that is not bound is not evaluated.
 
 <KnowledgeMock class="doc-mock" />
 
-## The Knowledge block in Flight Rules
+## The Knowledge block in Settings
 
 One card for each repository the room works in.
 
-- **Claims.** Each claim shows its id, where it is kept (`store` is yours, `repo` is the repository's own file, `log l17` is a Mission Log entry), who stands behind it, its statement and its anchors, and, for each checkout, a word (confirmed, not confirmed, path matches nothing, could not check, cannot be read), the branch and short commit it ran on, when, and a severity: a failed *absent* is "likely real", a failed *present* "may have moved". You add, edit, retire (keeps it) and delete (asks first) the claims of the store; a claim from the repo or a log entry is changed where it lives. An anchor you cannot parse is shown with its line, never skipped. A claim with no anchor is kept and never checked.
+- **Claims.** Each claim shows its id, where it is kept (`store` is yours, `repo` is the repository's own file, `log l17` is an entry of the Shared notes), who stands behind it, its statement and its anchors, and, for each checkout, a word (confirmed, not confirmed, path matches nothing, could not check, cannot be read), the branch and short commit it ran on, when, and a severity: a failed *absent* is "likely real", a failed *present* "may have moved". You add, edit, retire (keeps it) and delete (asks first) the claims of the store; a claim from the repo or a log entry is changed where it lives. An anchor you cannot parse is shown with its line, never skipped. A claim with no anchor is kept and never checked.
 - **RECHECK** runs the checks again. It is rate limited; when it is refused the page says in how many seconds to try again.
-- **Proposals.** An agent can only *propose* a claim. A proposal is labelled "unreviewed", with who proposed it and on which branch and commit, and **does nothing until you accept it**. TRIAL RUN runs its anchors on that checkout and shows you the result; the agent never sees a trial result, only "accepted" or "rejected". REJECT takes an optional reason.
-- **Checkouts.** An agent can change its own `.git/config`, so a checkout could say it is any repository. Only a checkout you **bound** (or a worktree of one) counts: BIND, IGNORE or UNBIND each checkout, and when two checkouts claim one repository both are shown. An id that looks like another (a rewritten history, a moved remote) offers MOVE CLAIMS HERE (it asks for the password) or KEEP SEPARATE; nothing moves by itself. A shallow clone is "provisional": it can be read, but not bound.
-- **PROMOTE** on a Mission Log entry that carries anchors makes a claim of the store from it (the entry stays).
+- **Proposals.** An agent can only *propose* a claim. A proposal is labelled "unreviewed", with who proposed it and on which branch and commit, and **does nothing until you accept it**. **Trial run** runs its anchors on that checkout and shows you the result; the agent never sees a trial result, only "accepted" or "rejected". **Reject** takes an optional reason.
+- **Checkouts.** An agent can change its own `.git/config`, so a checkout could say it is any repository. Only a checkout you **bound** (or a worktree of one) counts: **Bind**, **Ignore** or **Unbind** each checkout, and when two checkouts claim one repository both are shown. An id that looks like another (a rewritten history, a moved remote) offers **Move claims here** (it asks for the password) or **Keep separate**; nothing moves by itself. A shallow clone is "provisional": it can be read, but not bound.
+- **Promote to a claim** on an entry of the [Shared notes](./mission-log.md) that carries anchors makes a claim of the store from it (the entry stays).
 
 Every text on the page (a statement, an agent's name, a note) is drawn as plain text: control, direction and zero-width characters are dropped and nothing is read as markup.
 

@@ -1,6 +1,8 @@
 import type { ActivityItem, AgentView, Budget, CostGauge, FuelGauge, FuelLimits, FuelWindow, GovernorView, Mission as MissionRecord, PollView } from '../shared/protocol.js';
 import { FUEL_WINDOWS, HISTORY_WINDOW_MS, MAX_AGENTS, providerInfo, STATIC_FIRE_POSITIONS } from '../shared/protocol.js';
 import { tokenText } from '../shared/fuel.js';
+import { moneyText } from '../shared/prices.js';
+import { plainPrefix } from './wording.js';
 
 // Pure logic of the wall (mission, sequence, T-minus, Max Q), kept out of Wall.tsx so that it can be tested without a DOM.
 
@@ -21,18 +23,21 @@ export interface Mission {
 
 const firstLine = (text: string): string => text.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
 
+/** Your own message: a T-minus poll and the word to FLIGHT about a hire go out in your name, and you did not write them. */
+export const typedByYou = (i: ActivityItem): boolean => i.from === 'user' && !i.subject.startsWith('T-minus:') && !i.subject.startsWith('Relief:');
+
 /**
  * The latest message from the Director to the boss that is not a T-minus poll or a Relief answer. Its subject, or the first line of its body
  * when the subject says nothing ("Brief" is what the brief box sends). `activity` is newest first.
  */
 export function missionOf(activity: readonly ActivityItem[], boss: string | null): Mission | null {
   if (boss === null) return null;
-  const item = activity.find((i) => i.from === 'user' && i.to === boss && !i.subject.startsWith('T-minus:') && !i.subject.startsWith('Relief:'));
+  const item = activity.find((i) => i.to === boss && typedByYou(i));
   if (item === undefined) return null;
   const subject = item.subject.trim();
   const fromBody = firstLine(item.body);
   const text = subject === '' || subject.toLowerCase() === 'brief' ? fromBody || subject : subject;
-  return { text, at: item.at };
+  return { text: plainPrefix(text), at: item.at };
 }
 
 /**
@@ -51,6 +56,18 @@ export function clockText(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const two = (n: number): string => String(n).padStart(2, '0');
   return `${two(Math.floor(total / 3600))}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
+}
+
+/** The mission chip: only a named mission is called one and has a clock; a brief says how long ago it was. */
+export function missionText(mission: Mission | null, now: number): string {
+  if (mission === null) return 'No mission';
+  return mission.id === undefined ? `Last brief ${sinceText(now - mission.at)} ago` : `Mission ${clockText(now - mission.at)}`;
+}
+
+/** The activity chip: who needs the Director comes first. `working` is the governor's count, which leaves those agents out. */
+export function activityText(needs: number, working: number): string {
+  if (needs === 0) return `Activity: ${working} working`;
+  return `Activity: ${needs} ${needs === 1 ? 'needs' : 'need'} you${working > 0 ? `, ${working} working` : ''}`;
 }
 
 /** `22:31`, local time. */
@@ -92,6 +109,12 @@ export const sinceText = (ms: number): string => {
 };
 
 const join = (names: readonly string[]): string => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** What a restart left stopped, by name while they are few. */
+export function leftStoppedText(shown: readonly string[]): string {
+  const one = shown.length === 1;
+  return `${shown.length > 4 ? `${shown.length} agents` : join(shown)} ${one ? 'is' : 'are'} stopped: gonogo restarted and did not start ${one ? 'it' : 'them'}.`;
+}
 
 /** The accessible label of the sequence: who works now and who has needed the Director for how long. */
 export function sequenceLabel(agents: readonly AgentView[], legends: Legends, now: number): string {
@@ -144,8 +167,8 @@ export function fireTargets(agents: readonly AgentView[]): AgentView[] {
   return pollTargets(agents).filter((a) => (STATIC_FIRE_POSITIONS as readonly string[]).includes(a.position ?? ''));
 }
 
-/** The heading of the poll block: STATIC FIRE while one is on the wall, else T-MINUS. */
-export const pollHeading = (poll: PollView | null): string => (poll?.subject === undefined ? 'T-MINUS' : 'STATIC FIRE');
+/** The heading of the poll block: STRESS TEST while one is on the wall, else POLL. */
+export const pollHeading = (poll: PollView | null): string => (poll?.subject === undefined ? 'Poll' : 'Stress test');
 
 export type Verdict = 'GO' | 'NO-GO' | 'WAIT' | 'READY';
 export interface VoteChip {
@@ -167,7 +190,7 @@ export function voteChips(poll: PollView | null, targets: readonly AgentView[], 
 export function noteLine(poll: PollView | null, targets: readonly AgentView[], legends: Legends): string {
   if (poll === null) {
     if (targets.length === 0) return 'No poll. Nobody to ask: no running Claude agent besides FLIGHT.';
-    return `No poll. ${targets.length} ${targets.length === 1 ? 'console' : 'consoles'} can be asked.`;
+    return `No poll. ${targets.length} ${targets.length === 1 ? 'agent' : 'agents'} can be asked.`;
   }
   const reasons = poll.entries.flatMap((e) => (e.vote !== null && e.reason !== '' ? [`${legendOf(legends, e.agent)}: ${e.reason}`] : []));
   return [poll.subject ?? '', poll.note, ...reasons].filter((part) => part !== '').join(' · ');
@@ -217,7 +240,7 @@ export function stepLimit(governor: GovernorView, direction: 'minus' | 'plus'): 
 
 /** The text of the live region for Max Q: the limit and what waits, not the working count (that changes too often to announce). */
 export function governorSummary(governor: GovernorView): string {
-  const limit = governor.limit === null ? 'Max Q off' : `Max Q limit ${governor.limit}`;
+  const limit = `Agents at once: ${governor.limit ?? 'no limit'}`;
   return governor.holding > 0 ? `${limit}, holding ${governor.holding}` : limit;
 }
 
@@ -243,10 +266,53 @@ export function budgetLevel(cost: CostGauge, window: FuelWindow): FuelLevel {
   return used >= budget ? 'over' : used >= budget * WARN_AT ? 'warn' : 'ok';
 }
 
-/** The value of the room's Propellant in a few letters, for its key on the status strip: the fullest window that has a limit, else today's use. */
-export function fuelValue(gauge: FuelGauge): string {
-  const shares = FUEL_WINDOWS.flatMap((w) => (gauge.limits[w] === undefined || gauge.limits[w] <= 0 ? [] : [gauge.used[w] / gauge.limits[w]]));
-  return shares.length === 0 ? `${tokenText(gauge.used.day)} today` : `${Math.floor(Math.max(...shares) * 100)}%`;
+export interface FuelChoice {
+  unit: 'tokens' | 'dollars';
+  window: FuelWindow;
+}
+
+/** The limit that is closest to its end, in tokens or in dollars; null when none is set. */
+export function tightest(gauge: FuelGauge, cost: CostGauge): FuelChoice | null {
+  let best: (FuelChoice & { share: number }) | null = null;
+  for (const [unit, used, limits] of [['tokens', gauge.used, gauge.limits], ['dollars', cost.usd, cost.budget]] as const) {
+    for (const window of FUEL_WINDOWS) {
+      const limit = limits[window];
+      if (limit !== undefined && (best === null || used[window] / limit > best.share)) best = { unit, window, share: used[window] / limit };
+    }
+  }
+  return best === null ? null : { unit: best.unit, window: best.window };
+}
+
+const PERIOD: Record<FuelWindow, string> = { '5h': 'in 5 hours', day: 'today', week: 'this week', month: 'this month' };
+const dollars = (usd: number): string => moneyText(usd).replace(/\.00$/, '');
+
+/** The value of the room's budget for its key on the status strip: what was used of the limit that is closest to its end, else the tokens of today. */
+export function fuelValue(gauge: FuelGauge, cost: CostGauge): string {
+  const at = tightest(gauge, cost);
+  if (at === null) return `${tokenText(gauge.used.day)} tokens today`;
+  const { unit, window } = at;
+  return unit === 'dollars'
+    ? `${dollars(cost.usd[window])} of ${dollars(cost.budget[window] ?? 0)} ${PERIOD[window]}`
+    : `${tokenText(gauge.used[window])} of ${tokenText(gauge.limits[window] ?? 0)} tokens ${PERIOD[window]}`;
+}
+
+/** What `chipHasState` looks at. */
+export interface ChipState {
+  poll: PollView | null;
+  governor: GovernorView;
+  fuel: FuelGauge;
+  cost: CostGauge;
+}
+
+/**
+ * Whether a panel has something to say, for the strip in Simple: only a limit or something that waits. The card of the agent and the list under it
+ * tell who works and on what, and the spending line what it may cost: a dollar limit is said here once most of it is used.
+ */
+export function chipHasState(id: 'mission' | 'sequence' | 'tminus' | 'maxq' | 'propellant', s: ChipState): boolean {
+  if (id === 'mission' || id === 'sequence') return false;
+  if (id === 'tminus') return !pollWord(s.poll).ghost;
+  if (id === 'maxq') return s.governor.limit !== null || s.governor.holding > 0;
+  return Object.keys(s.fuel.limits).length > 0 || FUEL_WINDOWS.some((w) => ['warn', 'over'].includes(budgetLevel(s.cost, w)));
 }
 
 /** The budget with this window set to `usd`, or removed for null. */

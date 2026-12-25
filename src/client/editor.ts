@@ -1,5 +1,8 @@
 // What the Hangar page decides, kept out of Hangar.tsx so that it can be tested without a DOM.
 
+import type { AgentView } from '../shared/protocol.js';
+import { cleanRoomPlace, worktreePlace } from './room.js';
+
 export type Eol = '\n' | '\r\n';
 
 /**
@@ -74,6 +77,10 @@ export function newPathProblem(path: string): string | null {
   if (path.includes('\0')) return 'The path has a NUL character.';
   return null;
 }
+
+/** Where an agent's files are on the computer gonogo runs on: its folder, or the copy it works in (createRoots in src/server/hangar.ts). `home` is the room's. */
+export const folderOf = (agent: Pick<AgentView, 'name' | 'dir' | 'cleanRoom' | 'worktree'>, home: string): string =>
+  cleanRoomPlace(agent, home)?.worktree ?? worktreePlace(agent, home)?.worktree ?? (agent.dir.replace(/\/+$/, '') || '/');
 
 /** An edit that was not saved when the page was left, by agent, so that coming back finds it as it was. */
 export interface Draft {

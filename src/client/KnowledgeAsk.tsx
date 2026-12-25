@@ -29,7 +29,7 @@ export function KnowledgeAsk({ dock }: { dock: DockView }): ReactElement {
         <Button type="submit" data-kind="primary" aria-label={`Ask ${dock.name}`} aria-disabled={busy || query.trim() === '' || undefined}>
           {busy ? 'Asking…' : 'Ask'}
         </Button>
-        <p className="hint dk-hint">{dock.name} answers only from the entries and claims its Director marked as shareable with this station, and only if it has the rule on. At most 20 questions an hour.</p>
+        <p className="hint dk-hint">{dock.name} answers only from the entries and claims its owner marked as shareable with this server, and only if it has the rule on. At most 20 questions an hour.</p>
       </form>
       {error !== null && (
         <p className="error" role="alert">

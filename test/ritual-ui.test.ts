@@ -62,7 +62,7 @@ describe('the Mission view', () => {
 
   it('draws the checklist with a box for each line, ticked ones checked, the count, and the way to close with items open', () => {
     const html = open(mission({ ritual: [item('Tests pass'), item('Notes written', { done: true, by: 'user', at: 5 })] }));
-    expect(html).toContain('CLOSING CHECKLIST');
+    expect(html).toContain('Closing checklist');
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).toMatch(/checked=""/);
     expect(html).toContain('1 of 2 closing items left.');
@@ -80,7 +80,7 @@ describe('the Mission view', () => {
   it('a mission without a checklist still offers to add a line, and says what a template does; a full one offers no more', () => {
     const html = open(mission());
     expect(html).toContain('New closing item');
-    expect(html).toContain('set a template in Flight Rules');
+    expect(html).toContain('set a template in Settings');
     const full = open(mission({ ritual: Array.from({ length: 20 }, (_, i) => item(`line ${i}`)) }));
     expect(full).not.toContain('New closing item');
     expect(full.match(/type="checkbox"/g)).toHaveLength(20);
@@ -119,7 +119,7 @@ describe('the rules text', () => {
 
   it('the template block says a mission copies it, and that only the Director ticks', () => {
     const html = renderToString(createElement(RitualTemplateBlock));
-    expect(html).toContain('CLOSING CHECKLIST TEMPLATE');
+    expect(html).toContain('Closing checklist template');
     expect(html).toContain('copies it');
     expect(html).toContain('never a gate');
   });
@@ -140,7 +140,7 @@ describe('the rules text', () => {
 
   it('the block draws its title, its note about the role text and the password, and nothing of the rules before they arrive', () => {
     const html = renderToString(createElement(RoomRulesBlock));
-    expect(html).toContain('ROOM RULES');
+    expect(html).toContain('Room rules');
     expect(html).toContain('password is asked again');
     expect(html).toContain('AGENTS.md');
     expect(html).toContain('Room rules, written by the Director');

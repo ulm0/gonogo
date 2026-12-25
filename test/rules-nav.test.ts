@@ -17,4 +17,10 @@ describe('the index of Flight Rules', () => {
     expect(source).toContain('scrollIntoView({ block:');
     expect(source).toContain("aria-current={openGroup === id ? 'true' : undefined}");
   });
+
+  it('is one list on a phone, where a row of keys would run off the right edge with nothing to say so', () => {
+    expect(source).toMatch(/<NativeSelect aria-label="Group of settings" value=\{openGroup\} onChange=\{\(e\) => go\(e\.target\.value\)\}>/);
+    const css = readFileSync('src/client/layout.css', 'utf8');
+    expect(css).not.toMatch(/\.lay-group-nav[^{]*\{[^}]*(?:nowrap|overflow-x|scrollbar)/);
+  });
 });

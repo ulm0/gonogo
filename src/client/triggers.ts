@@ -13,7 +13,7 @@ export interface HistoryFilter {
 
 export const NO_FILTER: HistoryFilter = { kind: '', source: '', outcome: '' };
 
-export const KIND_LABEL: Readonly<Record<TriggerKind, string>> = { uplink: 'Webhook', telegram: 'Telegram (polling)', schedule: 'Schedule', docking: 'Docking' };
+export const KIND_LABEL: Readonly<Record<TriggerKind, string>> = { uplink: 'Webhook', telegram: 'Telegram (polling)', schedule: 'Schedule', docking: 'Linked server' };
 
 /** The outcomes that mean it did not work out; the others are the status of the message it made. */
 export const BAD_OUTCOMES: readonly string[] = ['refused', 'failed', 'undelivered'];

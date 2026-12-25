@@ -24,6 +24,15 @@ describe('the warning', () => {
     expect(overText(view())).toBeNull();
     expect(overText(view({ over: true }))).toBe('Over the soft limit of 200 lines or 16.0 KB');
   });
+
+  it('comes before the limit, at 80% of the lines or of the size', () => {
+    expect(overText(view({ lines: 159 }))).toBeNull();
+    expect(overText(view({ lines: 160 }))).toBe('Near the soft limit of 200 lines or 16.0 KB');
+    expect(overText(view({ bytes: 13107 }))).toBeNull();
+    expect(overText(view({ bytes: 13108 }))).toBe('Near the soft limit of 200 lines or 16.0 KB');
+    // a file too big to count has no lines: its size decides
+    expect(overText(view({ lines: null }))).toBeNull();
+  });
 });
 
 describe('the last request', () => {

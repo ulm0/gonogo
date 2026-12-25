@@ -38,10 +38,10 @@ export function SkillsBlock(): ReactElement {
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
-        SKILLS
+        Skills
       </h2>
       <p className="hint">
-        A skill is a folder with a SKILL.md that Claude Code loads for one session. The room&apos;s skills go to every Claude Code agent that is not in a Clean Room; an agent can have skills of its own (its Edit form, PAYLOAD) and can switch a room skill off. Other engines take no skills.
+        A skill is a folder with a SKILL.md that Claude Code loads for one session. The room&apos;s skills go to every Claude Code agent that is not in a sandbox; an agent can have skills of its own (its Edit form, TOOLS AND SKILLS) and can switch a room skill off. Other engines take no skills.
         gonogo links the folder, so an edit to a skill shows at the next start; it never copies or downloads one.
       </p>
       {problem !== null && (
@@ -51,7 +51,7 @@ export function SkillsBlock(): ReactElement {
       )}
       {defaults !== null && (
         <>
-          <h3 className="label">THE ROOM&apos;S SKILLS</h3>
+          <h3 className="label">The room&apos;s skills</h3>
           {defaults.skills.length === 0 ? (
             <p className="hint">None. Skills are for Claude Code agents. Add a folder below, or get one from the list.</p>
           ) : (
@@ -97,7 +97,7 @@ export function SkillsBlock(): ReactElement {
             )}
           </div>
           <RegistryPicker payload="all" only="skill" has={() => false} onAdd={() => undefined} />
-          <h3 className="label">SKILLS OF AN AGENT&apos;S OWN</h3>
+          <h3 className="label">Skills of an agent&apos;s own</h3>
           {ownOnly.length === 0 ? (
             <p className="hint">No agent has a skill of its own that is not the room&apos;s.</p>
           ) : (

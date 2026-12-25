@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ActivityItem, AgentView, PollView, StateChange } from '../src/shared/protocol.js';
+import type { ActivityItem, AgentView, PollView, StateChange, Task } from '../src/shared/protocol.js';
 import { HISTORY_WINDOW_MS, HOLD_REASON, MAX_AGENTS } from '../src/shared/protocol.js';
 import { POSITIONS } from '../src/shared/positions.js';
 import {
@@ -7,7 +7,6 @@ import {
   askDetail,
   askTitle,
   asksForGo,
-  cellNumber,
   chipText,
   cleanRoomPlace,
   consoleMode,
@@ -23,6 +22,7 @@ import {
   secondLine,
   splitReason,
   stateText,
+  taskOf,
   tileKind,
   tileLabel,
   tileLines,
@@ -30,6 +30,7 @@ import {
 } from '../src/client/room.js';
 import type { Cell } from '../src/client/room.js';
 import {
+  activityText,
   briefedText,
   clockText,
   fireTargets,
@@ -105,6 +106,16 @@ function poll(extra: Partial<PollView> = {}): PollView {
 
 const agentCells = (cells: Cell[]): Array<Extract<Cell, { type: 'agent' }>> => cells.flatMap((c) => (c.type === 'agent' ? [c] : []));
 
+describe('the Activity chip', () => {
+  it('says who needs you first, then who works', () => {
+    expect(activityText(0, 0)).toBe('Activity: 0 working');
+    expect(activityText(0, 3)).toBe('Activity: 3 working');
+    expect(activityText(1, 0)).toBe('Activity: 1 needs you');
+    expect(activityText(2, 0)).toBe('Activity: 2 need you');
+    expect(activityText(1, 2)).toBe('Activity: 1 needs you, 2 working');
+  });
+});
+
 describe('seating', () => {
   it('has the fifteen positions first, in order, and one spare cell in an empty room', () => {
     const cells = seat([]);
@@ -173,12 +184,6 @@ describe('a tile', () => {
     for (const kind of ['idle', 'stopped', 'open'] as const) expect(ledOf(kind)).toEqual({ on: false, blink: false });
   });
 
-  it('prints the cell number with two digits', () => {
-    expect(cellNumber(1)).toBe('01');
-    expect(cellNumber(10)).toBe('10');
-    expect(cellNumber(24)).toBe('24');
-  });
-
   it('prints the state with the time in it, PRINTING for a custom command, and the transition while one runs', () => {
     expect(stateText(agent('a', 1, { state: 'working', stateSince: 1_000 }), 39_000)).toBe('WORKING 38 S');
     expect(stateText(agent('a', 1, { state: 'needs_you', stateSince: 0 }), 180_000)).toBe('NEEDS YOU 3 M');
@@ -204,16 +209,39 @@ describe('a tile', () => {
     expect(secondLine({ ...base, state: 'needs_you', needsReason: 'permission request: Bash: ls', held: { kind: 'draft', text: 'held' } }, fido)).toBe('Bash: ls');
   });
 
-  it('shows what it does first, and moves the second line up when it has done nothing yet', () => {
+  it('says what the agent is for or what it needs first, then its last tool', () => {
     const fido = POSITIONS.find((p) => p.id === 'fido') ?? null;
-    expect(tileLines(agent('a', 1, { doing: 'Bash: ls' }), fido)).toEqual(['Bash: ls', fido?.summary]);
+    expect(tileLines(agent('a', 1, { doing: 'Bash: ls' }), fido)).toEqual([fido?.summary, 'Bash: ls']);
     expect(tileLines(agent('a', 1), fido)).toEqual([fido?.summary, '']);
     // the gonogo prefix goes, a stopped console forgets its last tool, and a prompt for the same tool is said once
-    expect(tileLines(agent('a', 1, { doing: 'mcp__gonogo__read_messages' }), fido)[0]).toBe('read_messages');
-    expect(tileLines(agent('a', 1, { doing: 'mcp__github__create_issue: x' }), fido)[0]).toBe('github: create_issue: x');
+    expect(tileLines(agent('a', 1, { doing: 'mcp__gonogo__read_messages' }), fido)[1]).toBe('read_messages');
+    expect(tileLines(agent('a', 1, { doing: 'mcp__github__create_issue: x' }), fido)[1]).toBe('github: create_issue: x');
     expect(tileLines(agent('a', 1, { state: 'stopped', doing: 'Bash: ls' }), fido)).toEqual([fido?.summary, '']);
     expect(tileLines(agent('a', 1, { state: 'needs_you', needsKind: 'permission', needsReason: 'permission request: Bash: ls', doing: 'Bash: ls' }), fido)).toEqual(['Bash: ls', '']);
     expect(tileLines(agent('c', 1, { provider: 'custom', command: '["tail","-f","x"]', doing: 'ignored' }), null)).toEqual(['["tail","-f","x"]', '']);
+    // a prompt for a gonogo tool is said once too, in the short form; no role is no hole
+    expect(tileLines(agent('a', 1, { state: 'needs_you', needsReason: 'permission request: mcp__gonogo__poll', doing: 'mcp__gonogo__poll' }), fido)).toEqual(['poll', '']);
+    expect(tileLines(agent('a', 1, { role: '', doing: 'Bash: ls' }), null)).toEqual(['Bash: ls', '']);
+  });
+
+  it('finds the task an agent is doing: the newest one in progress, never a task to do or of another agent', () => {
+    const task = (id: string, patch: Partial<Task>): Task => ({ id, title: id, detail: '', status: 'doing', assignee: 'ana', createdBy: 'user', createdAt: 1, updatedAt: 1, notes: [], ...patch });
+    const tasks = [task('t1', { updatedAt: 5 }), task('t2', { title: 'Write the notes', updatedAt: 9 }), task('t3', { status: 'todo', updatedAt: 20 }), task('t4', { assignee: 'ben', updatedAt: 30 })];
+    expect(taskOf(tasks, 'ana')).toBe('Write the notes');
+    expect(taskOf([task('t3', { status: 'todo' })], 'ana')).toBeNull();
+    expect(taskOf([], 'ana')).toBeNull();
+  });
+
+  it('leads a tile with the task in progress, then what needs you or the last tool', () => {
+    const fido = POSITIONS.find((p) => p.id === 'fido') ?? null;
+    const title = 'Write the notes';
+    expect(tileLines(agent('a', 1, { doing: 'Bash: ls' }), fido, title)).toEqual([title, 'Bash: ls']);
+    expect(tileLines(agent('a', 1), fido, title)).toEqual([title, fido?.summary]);
+    expect(tileLines(agent('a', 1, { doing: 'Bash: ls', state: 'needs_you', needsReason: 'permission request: Bash: npm test' }), fido, title)).toEqual([title, 'Bash: npm test']);
+    expect(tileLines(agent('a', 1, { doing: 'Bash: ls', queued: 2 }), fido, title)).toEqual([title, '2 waiting']);
+    const [cell] = seat([agent('ana', 1, { position: 'flight', state: 'working' })]);
+    expect(tileLabel(cell as Cell, null, title)).toBe('ana, Flight director, working, task: Write the notes');
+    expect(tileLabel(cell as Cell, null)).not.toContain('task');
   });
 
   it('shows the vote of an agent while a poll runs, and none once it is aborted', () => {
@@ -231,16 +259,16 @@ describe('a tile', () => {
       agent('logs', 1, { provider: 'custom', state: 'working' }),
     ]);
     const labels = cells.map((c) => tileLabel(c, null));
-    expect(labels[0]).toBe('flight (boss), Flight director, needs you: Bash: ls, 1 message waiting');
-    expect(labels[1]).toBe('Staff a console: FAO, Flight activities officer');
+    expect(labels[0]).toBe('flight, Flight director, needs you: Bash: ls, 1 message waiting');
+    expect(labels[1]).toBe('Hire an agent: FAO, Flight activities officer');
     expect(labels.at(-2)).toBe('logs, custom command, printing');
-    expect(labels.at(-1)).toBe('Staff a console with no position');
+    expect(labels.at(-1)).toBe('Hire an agent with no position');
     expect(tileLabel(cells[0] as Cell, 'WAIT')).toContain(', vote wait');
   });
 
-  it('says clean room in the accessible name of a Clean Room tile, and only there', () => {
+  it('says sandbox in the accessible name of a sandbox tile, and only there', () => {
     const labels = seat([agent('ana', 1, { cleanRoom: {}, state: 'idle' }), agent('ben', 2)]).map((c) => tileLabel(c, null));
-    expect(labels).toContain('ana, idle, clean room');
+    expect(labels).toContain('ana, idle, sandbox');
     expect(labels).toContain('ben, idle');
   });
 
@@ -311,9 +339,9 @@ describe('the console panel', () => {
     expect(onHold(held)).toBe(true);
     expect(onHold({ ...held, needsReason: 'redline: loop: Bash: ls 5 times in a row' })).toBe(false);
     expect(askTitle(held, 'FIDO')).toBe('FIDO IS ON HOLD');
-    expect(askTitle({ ...held, needsReason: 'redline: loop' }, 'FIDO')).toBe('FIDO HIT THE REDLINE');
+    expect(askTitle({ ...held, needsReason: 'redline: loop' }, 'FIDO')).toBe('FIDO HIT AUTO-STOP');
     expect(chipText(held, 60_000)).toBe('NEEDS YOU 1 M · HOLD');
-    expect(chipText({ ...held, needsReason: 'redline: loop' }, 60_000)).toBe('NEEDS YOU 1 M · REDLINE');
+    expect(chipText({ ...held, needsReason: 'redline: loop' }, 60_000)).toBe('NEEDS YOU 1 M · AUTO-STOP');
   });
 
   it('tells about waiting mail and edits that need a restart', () => {
@@ -427,12 +455,12 @@ describe('T-minus', () => {
   it('puts the reasons after the server note, and says who can be asked when there is no poll', () => {
     const legends = legendsOf(seat([agent('f', 1, { position: 'fido' })]));
     expect(noteLine(poll({ entries: [{ agent: 'f', vote: 'go', reason: 'fine', at: 1 }] }), [], legends)).toBe('waiting for ana · FIDO: fine');
-    expect(noteLine(null, [agent('a', 1)], legends)).toBe('No poll. 1 console can be asked.');
-    expect(noteLine(null, [agent('a', 1), agent('b', 2)], legends)).toBe('No poll. 2 consoles can be asked.');
+    expect(noteLine(null, [agent('a', 1)], legends)).toBe('No poll. 1 agent can be asked.');
+    expect(noteLine(null, [agent('a', 1), agent('b', 2)], legends)).toBe('No poll. 2 agents can be asked.');
     expect(noteLine(null, [], legends)).toMatch(/Nobody to ask/);
   });
 
-  it('static fire: SIMSUP and RETRO are the crew, the heading and the note name it', () => {
+  it('stress test: SIMSUP and RETRO are the testers, the heading and the note name it', () => {
     const list = [
       agent('flight', 0, { boss: true }),
       agent('sim', 1, { position: 'simsup' }),
@@ -442,9 +470,9 @@ describe('T-minus', () => {
     ];
     expect(fireTargets(list).map((a) => a.name)).toEqual(['sim', 'ret-2']);
     expect(fireTargets([agent('g', 1, { position: 'guido' })])).toEqual([]);
-    expect(pollHeading(null)).toBe('T-MINUS');
-    expect(pollHeading(poll())).toBe('T-MINUS');
-    expect(pollHeading(poll({ subject: 'login' }))).toBe('STATIC FIRE');
+    expect(pollHeading(null)).toBe('Poll');
+    expect(pollHeading(poll())).toBe('Poll');
+    expect(pollHeading(poll({ subject: 'login' }))).toBe('Stress test');
     const legends = legendsOf(seat([agent('f', 1, { position: 'fido' })]));
     expect(noteLine(poll({ subject: 'login', entries: [{ agent: 'f', vote: 'no-go', reason: 'broke', at: 1 }] }), [], legends)).toBe('login · waiting for ana · FIDO: broke');
   });
@@ -492,22 +520,22 @@ describe('live region announcer', () => {
     expect(writes).toEqual([]);
   });
 
-  it('announces a stop, more unread items in the Downlink, a poll result and a new Max Q limit, joined in one write', () => {
+  it('announces a stop, more unread items in the Inbox, a poll result and a new working limit, joined in one write', () => {
     const { writes, announcer } = setup();
     announcer.update(facts([agent('a', 1, { state: 'working' })]), {});
     announcer.update(facts([agent('a', 1, { state: 'stopped' })], { unread: 2, poll: poll({ status: 'go' }), limit: 3 }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['A stopped. 2 unread in the Downlink. T-minus: GO. Max Q limit 3']);
+    expect(writes).toEqual(['A stopped. 2 unread in the Inbox. Poll: GO. Agents at once: 3']);
   });
 
-  it('names a static fire: its start with the subject, its result', () => {
+  it('names a stress test: its start with the subject, its result', () => {
     const { writes, announcer } = setup();
     announcer.update(facts([agent('a', 1)]), {});
     announcer.update(facts([agent('a', 1)], { poll: poll({ subject: 'login' }) }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
     announcer.update(facts([agent('a', 1)], { poll: poll({ subject: 'login', status: 'go' }) }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['Static fire started: login', 'Static fire: GO']);
+    expect(writes).toEqual(['Stress test started: login', 'Stress test: GO']);
   });
 
   it('waits the gap since the last write before the next one', () => {
@@ -516,9 +544,9 @@ describe('live region announcer', () => {
     announcer.update(facts([agent('a', 1)], { unread: 1 }), {});
     vi.advanceTimersByTime(0);
     announcer.update(facts([agent('a', 1)], { unread: 2 }), {});
-    expect(writes).toEqual(['1 unread in the Downlink']);
+    expect(writes).toEqual(['1 unread in the Inbox']);
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['1 unread in the Downlink', '2 unread in the Downlink']);
+    expect(writes).toEqual(['1 unread in the Inbox', '2 unread in the Inbox']);
   });
 
   it('stops its pending write and resumes it', () => {
@@ -530,6 +558,6 @@ describe('live region announcer', () => {
     expect(writes).toEqual([]);
     announcer.resume();
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['1 unread in the Downlink']);
+    expect(writes).toEqual(['1 unread in the Inbox']);
   });
 });

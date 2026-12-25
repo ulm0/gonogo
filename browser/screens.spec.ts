@@ -13,7 +13,7 @@ import { LINKS, OUTBOUND, TRAILS } from './linkFixtures.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplicates, geometry, OVERLAP_KINDS, overlaps } from './geometry.js';
-import { type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test';
+import { type Browser, type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test';
 
 test.skip(process.env.SCREENS !== '1', 'screenshots are taken by hand (SCREENS=1)');
 
@@ -119,6 +119,13 @@ async function shoot(page: Page, group: string, title: string, fullPage = false)
 /** The geometry rules (no overlap, no sideways scroll, no clipped text, keys 24 px or 44 on a phone) on the view the page shows now. */
 async function measure(page: Page, group: string, title: string, scope = 'body'): Promise<void> {
   for (const problem of await geometry(page, group.endsWith('phone'), scope)) geo.push(`${group}: ${title}: ${problem}`);
+}
+
+/** Opens a group of the settings by its whole name: a list on a phone, a row of keys above it. */
+async function pickGroup(page: Page, title: string): Promise<void> {
+  const list = page.locator('.lay-group-nav select');
+  if ((await list.count()) > 0) await list.selectOption({ label: title }, { timeout: 3000 });
+  else await page.locator('.lay-group-nav').getByRole('link', { name: title, exact: true }).click({ timeout: 3000 });
 }
 
 /** A thing the terminal toolbar must do, checked in the page: a failure goes in geometry.txt like a geometry problem. */
@@ -240,10 +247,9 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   await page.goto(`${base}/r/main/`);
   await page.locator('.topbar').waitFor({ timeout: 30_000 });
   await view(page, group, 'docking 2: a handoff waits for GO', () => page.locator('.relief-need', { hasText: 'send a task to lab' }).waitFor({ timeout: 10_000 }), true);
-  await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click({ timeout: 3000 });
-  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Flight Rules', exact: true }).click({ timeout: 3000 });
-  await page.locator('.lay-group-nav a', { hasText: /Automation/ }).click({ timeout: 3000 });
-  await page.locator('.lay-row', { hasText: 'Docking: other stations' }).locator('summary').first().click({ timeout: 3000 });
+  await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 3000 });
+  await pickGroup(page, 'Automation and connections');
+  await page.locator('.lay-row', { hasText: 'Linked servers' }).locator('summary').first().click({ timeout: 3000 });
   await view(page, group, 'docking 2: the docks', () => page.locator('.dk-rules').first().waitFor({ timeout: 5000 }), true);
   await view(page, group, 'docking 2: the rules of a dock', () => page.locator('.dk-rules > summary').first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: what left for a dock', () => page.locator('.dk-outbound > summary').first().click({ timeout: 3000 }), true);
@@ -255,26 +261,49 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
     await page.locator('.dk-ask-answer').waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: a verified go in the traffic', async () => {
-    await open(page, 'Comms');
-    await page.getByRole('tab', { name: /TRAFFIC/ }).click({ timeout: 3000 });
-    await page.getByText('verified go', { exact: true }).first().waitFor({ timeout: 5000 });
+    await open(page, 'Messages');
+    await page.getByRole('tab', { name: /All messages/ }).click({ timeout: 3000 });
+    await page.getByText('verified go', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: a verified go, opened', () => page.getByRole('button', { name: /Merge #12/ }).first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: share marks on a Mission Log entry', async () => {
-    await open(page, 'Mission Log');
+    await open(page, 'Shared notes');
     await page.locator('.log-row').first().click({ timeout: 5000 });
     await page.locator('.dk-share').first().waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: the terms of a handoff', async () => {
-    await open(page, 'Flight Plan');
-    await page.getByRole('button', { name: /^Hand off t\d+ to another station/ }).first().click({ timeout: 5000 });
+    await open(page, 'Tasks');
+    await page.getByRole('button', { name: /^Hand off t\d+ to another server/ }).first().click({ timeout: 5000 });
     await page.locator('.dk-terms > summary').first().click({ timeout: 3000 });
   }, true);
   await view(page, group, 'docking 2: hand off a mission', async () => {
     await open(page, 'Missions');
     await page.getByRole('button', { name: /Ship the release/ }).first().click({ timeout: 5000 });
-    await page.getByRole('button', { name: 'Hand off to a station' }).click({ timeout: 3000 });
+    await page.getByRole('button', { name: 'Hand off to a linked server' }).click({ timeout: 3000 });
   }, true);
+}
+
+/** The Simple room, as a new home opens it, light and dark at every size. Leaves the room in Full, as every other view here needs it. */
+async function simpleRoom(browser: Browser, state: Awaited<ReturnType<BrowserContext['storageState']>>, stage: string): Promise<void> {
+  const setup = await browser.newContext({ storageState: state });
+  await api(setup, 'PUT', '/api/page-mode', { mode: 'simple' });
+  for (const scheme of SCHEMES) {
+    await api(setup, 'PUT', '/api/livery', { slug: scheme.slug });
+    for (const size of SIZES) {
+      const context = await browser.newContext({ storageState: state, viewport: { width: size.width, height: size.height } });
+      const page = await context.newPage();
+      const group = `simple-${scheme.name}-${size.name}`;
+      await page.goto(`${base}/r/main/`);
+      await view(page, group, `simple room, ${stage}`, () => page.getByRole('heading', { level: 2, name: 'FLIGHT' }).waitFor({ timeout: 30_000 }), true);
+      await measure(page, group, `simple room, ${stage}`);
+      await view(page, group, `simple room, ${stage}: the terminal open`, () => page.getByRole('button', { name: 'Open terminal', exact: true }).click({ timeout: 5000 }), true);
+      await view(page, group, `simple room, ${stage}: a limit on spending`, () => page.getByRole('button', { name: /limit on spending$/ }).click({ timeout: 5000 }));
+      await context.close();
+    }
+  }
+  await api(setup, 'PUT', '/api/livery', { slug: SCHEMES[0].slug });
+  await api(setup, 'PUT', '/api/page-mode', { mode: 'full' });
+  await setup.close();
 }
 
 /** The docked chip of the status strip: the stand-in install has no second station, so the state frame is given two docks (the same shape as the server's), then one that does not answer. */
@@ -347,7 +376,7 @@ async function needsYou(page: Page, group: string): Promise<void> {
   await view(page, group, 'room: needs you under the Brief box', () => page.locator('.needs-you[data-room]').waitFor({ timeout: 10_000 }), true);
   await measure(page, group, 'room: needs you under the Brief box', '.room');
   await view(page, group, 'comms: needs you', async () => {
-    await open(page, 'Comms');
+    await open(page, 'Messages');
     await page.locator('.needs-you').waitFor({ timeout: 10_000 });
   }, true);
   await measure(page, group, 'comms: needs you', '.comms');
@@ -449,9 +478,9 @@ async function view(page: Page, group: string, title: string, get: () => Promise
   await shoot(page, group, title, fullPage);
 }
 
-/** A named key of the bar if it is there (a desktop), else the Patch Panel with a query (a phone, or a key that is not in the bar). */
+/** A named key of the bar if it is there (a desktop), else the Jump panel with a query (a phone, or a key that is not in the bar). */
 async function open(page: Page, key: string, query = key): Promise<void> {
-  // a prefix: the Comms key says how many are unread, the Flight Plan key how many are active
+  // a prefix: the Messages key says how many are unread, the Tasks key how many are active
   const button = page.getByRole('button', { name: new RegExp('^' + key) });
   if (await button.first().isVisible().catch(() => false)) {
     await button.first().click({ timeout: 3000 });
@@ -461,7 +490,7 @@ async function open(page: Page, key: string, query = key): Promise<void> {
 }
 
 async function patch(page: Page, query: string): Promise<void> {
-  // the Jump key of the top bar: Ctrl+K typed while the terminal has the focus stays in the terminal (xterm takes it), and a room that has just loaded gives the boss's terminal the focus
+  // the Jump key of the top bar: Ctrl+K typed while the terminal has the focus stays in the terminal (xterm takes it), and a room that has just loaded gives FLIGHT's terminal the focus
   const jump = page.getByRole('button', { name: /^Jump to/ });
   if (await jump.isVisible().catch(() => false)) await jump.click({ timeout: 3000 });
   else await page.keyboard.press('Control+k');
@@ -530,7 +559,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await shoot(page, group, t('room main'), true);
   if (full) await measure(page, group, 'room main');
   if (full) {
-    await view(page, group, 'status strip: the clock open', () => page.getByRole('button', { name: /^(No mission|Mission )/ }).click({ timeout: 3000 }));
+    await view(page, group, 'status strip: the clock open', () => page.getByRole('button', { name: /^(No mission|Mission |Last brief )/ }).click({ timeout: 3000 }));
     await measure(page, group, 'the clock open');
     await page.keyboard.press('Escape');
     for (const [title, name] of [['layout', 'Layout of the room'], ['version key', /^\d+\.\d+\.\d+/], ['work menu', 'Work'], ['more menu', 'More']] as const) {
@@ -560,7 +589,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
         await pasteInto(brief, '2026-11-24 18:30:01 INFO a line of a very long log\n'.repeat(20_000));
         await page.locator('.brief-long.error').waitFor({ timeout: 3000 });
       }, true);
-      await brief.fill('', { timeout: 5000 }).catch(() => undefined);
+      await brief.fill('');
     }
     await toolbarProofs(page, group);
     await page.reload();
@@ -587,11 +616,16 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.route('**/api/links', (route) => route.fulfill({ json: { links: LINKS } }));
   await page.route('**/api/links/*', (route) => route.fulfill({ json: { trail: TRAILS[route.request().url().split('/').pop() ?? ''] ?? [] } }));
   await view(page, group, t('comms inbox'), async () => {
-    await open(page, 'Comms');
+    await open(page, 'Messages');
     await page.getByRole('tab', { name: /inbox/i }).click({ timeout: 3000 });
   });
-  await view(page, group, t('comms traffic'), () => page.getByRole('tab', { name: /traffic/i }).click({ timeout: 3000 }));
-  await view(page, group, t('comms threads'), () => page.getByRole('tab', { name: /threads/i }).click({ timeout: 3000 }));
+  await view(page, group, t('comms traffic'), async () => {
+    await page.getByRole('tab', { name: /all messages/i }).click({ timeout: 3000 });
+    // the last pass left Threads on
+    const threads = page.getByRole('button', { name: 'Threads', exact: true });
+    if ((await threads.getAttribute('aria-pressed')) === 'true') await threads.click({ timeout: 3000 });
+  });
+  await view(page, group, t('comms threads'), () => page.getByRole('button', { name: 'Threads', exact: true }).click({ timeout: 3000 }));
   // the shadcn pilot: an open thread shows the Nexus Thread of Messages and the PromptInput reply box
   if (full) {
     await view(page, group, 'comms threads: one open', async () => {
@@ -605,26 +639,23 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     // the links are read when the view opens: wait for the line of the mission's link
     await page.locator('.dk-link').first().waitFor({ timeout: 5000 });
   }, true);
-  await view(page, group, t('launch window'), () => open(page, 'Launch Window'), true);
+  await view(page, group, t('launch window'), () => open(page, 'Schedules'), true);
   if (full) await view(page, group, 'launch window history', () => page.getByRole('button', { name: /^History of/ }).first().click({ timeout: 3000 }), true);
-  await view(page, group, t('flight plan'), () => open(page, 'Flight Plan'), true);
-  await view(page, group, t('mission log'), () => open(page, 'Mission Log'), true);
+  await view(page, group, t('flight plan'), () => open(page, 'Tasks'), true);
+  await view(page, group, t('mission log'), () => open(page, 'Shared notes'), true);
   await view(page, group, t('hangar'), () => patch(page, 'hangar'), true);
   await view(page, group, t('recorder'), () => patch(page, 'recorder'), true);
   if (!full) return;
-  await view(page, group, 'flight rules', () => open(page, 'Flight Rules', 'rules'), true);
+  await view(page, group, 'flight rules', () => open(page, 'Settings', 'rules'), true);
   await measure(page, group, 'flight rules');
   await measureDuplicates(page, group, 'flight rules', '.lay-rules');
   // every group opened with every one of its rows open: the controls and the labels of each must be there once
-  // the index at the top when there is one, else the heading keys of the groups
-  const index = page.locator('.lay-group-nav a');
-  const titles = (await index.count().catch(() => 0)) > 0 ? index : page.locator('.lay-group-title button');
-  const count = await titles.count().catch(() => 0);
-  for (let i = 0; i < count; i += 1) {
-    const title = ((await titles.nth(i).textContent()) ?? '').replace(/[▾▸]/g, '').trim();
+  const titles = (await page.locator('.lay-group-nav :is(a, option)').allTextContents().catch(() => [])).map((title) => title.trim());
+  if (titles.length === 0) geo.push(`${group}: flight rules: no groups found, so none was measured`);
+  for (const title of titles) {
     const label = `flight rules: ${title}, every row open`;
     await view(page, group, label, async () => {
-      if ((await titles.nth(i).getAttribute('aria-expanded')) !== 'true') await titles.nth(i).click({ timeout: 3000 });
+      await pickGroup(page, title);
       await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
       await page.waitForTimeout(300);
     }, true);
@@ -633,7 +664,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   }
   // Engine Bay: the room's default permission mode, and the confirmation that bypass asks for
   await view(page, group, 'engine bay: permission mode', async () => {
-    await page.locator('.lay-group-nav a', { hasText: 'Agents' }).first().click({ timeout: 3000 });
+    await pickGroup(page, 'Agents');
     await page.locator('.lay-row', { hasText: 'Engine, model and effort' }).locator('summary').first().click({ timeout: 3000 });
     await page.locator('.rules-models').scrollIntoViewIfNeeded({ timeout: 3000 });
   }, true);
@@ -646,10 +677,10 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   // the Bypass pick was never saved: put the select back to the room's own value, so that the shots after it do not show it
   await page.getByLabel('Permission mode').selectOption('');
   // Engine Bay: the room's default sandbox of the Clean Room (a flavor whose runtime Docker does not list is shown as not installed and cannot be picked)
-  await view(page, group, 'engine bay: clean room sandbox', () => page.getByLabel('Clean Room sandbox').scrollIntoViewIfNeeded({ timeout: 3000 }), true);
+  await view(page, group, 'engine bay: clean room sandbox', () => page.getByLabel(/^Sandbox type/).scrollIntoViewIfNeeded({ timeout: 3000 }), true);
   await measure(page, group, 'engine bay: clean room sandbox', '.rules-models');
   // back to the System and update group with every row open, where the runtime settings views that follow expect to be
-  await page.locator('.lay-group-nav a', { hasText: 'System and update' }).first().click({ timeout: 3000 });
+  await pickGroup(page, 'System and update');
   await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
   // Runtime settings (the System and update group is the one open now, with every row open): an editor, a refused value, the warning of a sensitive setting, a setting for all rooms only
   await view(page, group, 'runtime settings: change a setting', () => page.getByRole('button', { name: 'Change Message hops' }).click({ timeout: 3000 }), true);
@@ -671,7 +702,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await measureDuplicates(page, group, 'runtime settings: a setting for all rooms only', '.lay-rules');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   // the project folder (Room group): the editor, a refused folder, a folder set (the boss runs elsewhere: the page offers to restart it), then Reset
-  await page.locator('.lay-group-nav a', { hasText: 'Room' }).first().click({ timeout: 3000 }).catch(() => undefined);
+  await pickGroup(page, 'Room').catch(() => undefined);
   // a group that was just opened has its rows folded: the row of the project folder is opened
   await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true))).catch(() => undefined);
   await view(page, group, 'project folder: the editor', () => page.getByRole('button', { name: 'Change the project folder' }).click({ timeout: 3000 }), true);
@@ -693,7 +724,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     await page.getByLabel('Folder', { exact: true }).fill(tmpdir());
     await page.getByRole('button', { name: 'Set the project folder' }).click({ timeout: 3000 });
     await stepUpIfAsked(page);
-    await page.getByRole('button', { name: 'Restart the boss now' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Restart FLIGHT now' }).waitFor({ timeout: 5000 });
   }, true);
   await measure(page, group, 'project folder: set, the boss runs elsewhere', '.lay-rules');
   await measureDuplicates(page, group, 'project folder: set, the boss runs elsewhere', '.lay-rules');
@@ -701,7 +732,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.getByRole('button', { name: 'Change the project folder' }).click({ timeout: 3000 }).catch(() => undefined);
   await page.getByRole('button', { name: 'Reset the project folder' }).click({ timeout: 3000 }).catch(() => undefined);
   await stepUpIfAsked(page);
-  await view(page, group, 'livery', () => open(page, 'Livery'), true);
+  await view(page, group, 'livery', () => open(page, 'Theme'), true);
   await view(page, group, 'patch panel', async () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
@@ -719,10 +750,10 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.unroute('**/api/livery');
   // the banner of an insecure setup: the stand-in install has nothing open, so the list is stood in (the texts are the server's own kind: plain words, names and counts)
   const findings = [
-    { id: 'public-name-no-mfa', severity: 'high', text: 'gonogo.example.org is a public address and the login has no second factor.', fix: 'Turn on the second factor (TOTP) in Flight Rules, LOGIN.' },
+    { id: 'public-name-no-mfa', severity: 'high', text: 'gonogo.example.org is a public address and the login has no second factor.', fix: 'Turn on the second factor (TOTP) in Settings, LOGIN.' },
     { id: 'plain-http', severity: 'medium', text: 'You are on plain http: the password and the token travel in the clear on this network.', fix: 'On a network you trust that is acceptable. For anything wider, use a name with https (see Exposing gonogo safely).' },
-    { id: 'agent-unattended-aaaaaaaaaaaa', severity: 'medium', text: 'ana (room main) works without asking (bypassPermissions) outside a Clean Room: it can change anything its user can.', fix: 'Put ana in a Clean Room, or set its mode to ask first.' },
-    { id: 'update-checks-off', severity: 'info', text: 'The check for a newer gonogo is off.', fix: 'Turn it on in Flight Rules, System and update.' },
+    { id: 'agent-unattended-aaaaaaaaaaaa', severity: 'medium', text: 'ana (room main) works without asking (bypassPermissions) outside a sandbox: it can change anything its user can.', fix: 'Put ana in a sandbox, or set its mode to ask first.' },
+    { id: 'update-checks-off', severity: 'info', text: 'The check for a newer gonogo is off.', fix: 'Turn it on in Settings, System and update.' },
     { id: 'docker-socket', severity: 'info', text: 'The Docker socket is mounted in this container.', fix: 'Remove the mount if you do not use Update here.' },
   ];
   await page.route('**/api/exposure/findings', (route) => route.fulfill({ json: { findings } }));
@@ -736,17 +767,17 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     // the key is in the room view now (it was in the top bar): go back to the room first
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').waitFor({ timeout: 30_000 });
-    await page.getByRole('button', { name: /staff a console/i }).first().click({ timeout: 3000 });
+    await page.getByRole('button', { name: /hire agent/i }).first().click({ timeout: 3000 });
   });
-  await view(page, group, 'hire form: a position picked, the rest folded', () => page.getByRole('button', { name: /^FAO/ }).first().click({ timeout: 3000 }), true);
-  await view(page, group, 'hire form: more settings open', () => page.locator('summary', { hasText: 'MORE SETTINGS' }).click({ timeout: 3000 }), true);
+  await view(page, group, 'hire form: a position picked, the rest folded', () => page.getByRole('button', { name: /, FAO,/ }).first().click({ timeout: 3000 }), true);
+  await view(page, group, 'hire form: more settings open', () => page.locator('summary', { hasText: 'More settings' }).click({ timeout: 3000 }), true);
   // the Sandbox select appears with Clean Room (the labels say which flavors are not installed on this machine)
   await view(page, group, 'hire form: a Clean Room console picks its sandbox', async () => {
-    await page.getByLabel('Clean Room', { exact: true }).check({ timeout: 3000 });
-    await page.getByLabel('Sandbox').waitFor({ timeout: 3000 });
+    await page.getByLabel('Sandbox', { exact: true }).check({ timeout: 3000 });
+    await page.getByLabel('Sandbox type').waitFor({ timeout: 3000 });
   }, true);
   await page.keyboard.press('Escape');
-  // a fresh room page for what follows: the form must not be open when the Patch Panel is asked for
+  // a fresh room page for what follows: the form must not be open when the Jump panel is asked for
   await page.goto(`${base}/r/main/`);
   await page.locator('.topbar').waitFor({ timeout: 30_000 });
   await view(page, group, 'agent console', async () => {
@@ -768,13 +799,13 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
 test('screens of the app and the docs', async ({ browser }) => {
   test.setTimeout(1_500_000); // three sizes, each shot measured for overlap
   // 1. before an account: the setup page; 2. the account; 3. the login page
-  // a newcomer: the address gonogo prints (with the key in it), before any account exists, then the same address after the login was set up
-  const printed = /#token=([0-9a-f]{64})/.exec(output)?.[1] ?? '';
+  // a newcomer: the link gonogo prints (it fills the setup token in), before any account exists, then the same link after the login was set up
+  const printed = /^gonogo setup: .* (http\S+)$/m.exec(output)?.[1] ?? `${base}/`;
   const newcomer = async (stage: string): Promise<void> => {
     for (const size of SIZES) {
       const context = await browser.newContext({ viewport: { width: size.width, height: size.height } });
       const page = await context.newPage();
-      await page.goto(`${base}/${printed === '' ? '' : `#token=${printed}`}`);
+      await page.goto(printed);
       await page.waitForLoadState('load');
       await page.waitForTimeout(2500);
       const group = `newcomer-${size.name}`;
@@ -820,6 +851,8 @@ test('screens of the app and the docs', async ({ browser }) => {
   await shoot(loginPage, 'before-account', 'login page');
   await fresh.close();
 
+  await simpleRoom(browser, state, 'new home').catch((error: Error) => void missed.push(`simple room: ${error.message.split('\n')[0]}`));
+
   // the empty states first (no agents but the boss, no messages, tasks or log), at the first livery, desktop and phone
   for (const size of SIZES) {
     const context = await browser.newContext({ storageState: state, viewport: { width: size.width, height: size.height } });
@@ -858,6 +891,8 @@ test('screens of the app and the docs', async ({ browser }) => {
   const states = ((roster as { agents?: Array<{ name: string; state: string }> }).agents ?? []).map((agent) => `${agent.name}=${agent.state}`);
   missed.push(`info: agents after the seed: ${states.join(', ')}${states.some((x) => x.endsWith('=stopped')) ? '; server output: ' + output.slice(-600).replace(/\s+/g, ' ') : ''}`);
   await setupContext.close();
+
+  await simpleRoom(browser, state, 'with agents').catch((error: Error) => void missed.push(`simple room: ${error.message.split('\n')[0]}`));
 
   await seed('second room', async () => {
     const maker = await browser.newContext({ storageState: state });

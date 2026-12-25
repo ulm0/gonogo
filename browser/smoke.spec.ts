@@ -120,6 +120,8 @@ test('setup, login with a second factor, styles, a room with a live link and a c
   await page.waitForURL((url) => url.pathname === '/r/main/');
   await expect(page.locator('.topbar')).toBeVisible();
   expectClean('/');
+  // a new home opens in the Simple room (simple.spec.ts walks it); every step below is about the full one
+  expect((await page.request.put(`${base}/api/page-mode`, { headers: { origin: base }, data: { mode: 'full' } })).ok()).toBe(true);
   await page.goto(`${base}/?list`);
   await expect(page.locator('a[href^="/r/main/"]').first()).toBeVisible();
   expectClean('the list of rooms');
@@ -133,7 +135,7 @@ test('setup, login with a second factor, styles, a room with a live link and a c
   expect(topbar.height).toBeLessThan(200);
   // rules far down the sheets: a lost `}` nests every later rule under the broken one, and these lose their selectors
   const lamp = await page.locator('.lamp').evaluate((el) => ({ display: getComputedStyle(el).display, size: getComputedStyle(el).fontSize }));
-  expect(lamp).toEqual({ display: 'flex', size: '10.5px' });
+  expect(lamp).toEqual({ display: 'flex', size: '12px' });
   expect(await page.locator('.mark-name').evaluate((el) => getComputedStyle(el).height)).toBe('26px');
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => [...document.fonts].some((face) => face.family.includes('Geist') && face.status === 'loaded'))).toBe(true);
@@ -150,10 +152,13 @@ test('setup, login with a second factor, styles, a room with a live link and a c
       await page.goto(`${base}/r/main/`);
       await expect(page.locator('.lamp')).toHaveAttribute('data-link', 'up', { timeout: 30_000 });
       expect(await overlaps(page), `the room at ${size.width} px`).toEqual([]);
-      // the top bar's Comms key on a desktop, the bottom bar's on a phone
-      await page.getByRole('button', { name: /^comms/i }).first().click();
-      await page.getByRole('tab', { name: /threads/i }).click();
-      await page.locator('h1', { hasText: 'PARTY LINE' }).waitFor({ timeout: 10_000 });
+      // the top bar's Messages key on a desktop, the bottom bar's on a phone
+      await page.getByRole('button', { name: /^messages/i }).first().click();
+      await page.getByRole('tab', { name: 'All messages' }).click();
+      const threads = page.getByRole('button', { name: 'Threads', exact: true });
+      // the choice is kept in the browser: the next size finds it on
+      if ((await threads.getAttribute('aria-pressed')) !== 'true') await threads.click();
+      await page.locator('[data-slot="threads"]').waitFor({ timeout: 10_000 });
       expect(await overlaps(page), `the threads at ${size.width} px`).toEqual([]);
     }
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -214,18 +219,26 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     // over the most, Send does nothing and the line says why
     await box.fill('x'.repeat(1_000_001));
     await expect(page.locator('.brief-long.error')).toContainText('Too long to send: 1,000,001 characters');
-    await box.fill('');
+    // many lines, and a closed fold on the page: Chrome once took over a minute to clear it (loop.css)
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<details id="fold"><summary>fold</summary>text</details>'));
+    // as a paste does it: fill() types a text line by line, which takes Chrome minutes
+    await box.evaluate((el) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(el, 'a line of a very long log\n'.repeat(35_000));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await box.press('ControlOrMeta+a');
+    await box.press('Delete', { timeout: 15_000 });
+    await expect(box).toHaveValue('');
     expectClean('the long text');
   });
 
-  // 7. Flight Rules: the blocks the audit listed, drawn from the built client
+  // 7. Settings: the blocks the audit listed, drawn from the built client
   await test.step('flight rules blocks', async () => {
     // the switch of Knowledge anchors is off in a new room: turn it on, as the owner would in the Features block
     const on = await page.request.put(`${base}/api/features`, { headers: { origin: base }, data: { off: [], expect: [], confirm: true } });
     expect(on.status(), await on.text()).toBe(200);
     await page.goto(`${base}/r/main/`);
-    await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Flight Rules', exact: true }).click();
+    await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click();
     // the groups are an accordion (one open) and each setting is a row that opens on Edit: open a group and all its rows, then look for the blocks it holds
     const open = async (group: RegExp): Promise<void> => {
       const key = page.locator('.lay-group-nav a', { hasText: group });
@@ -236,20 +249,67 @@ test('setup, login with a second factor, styles, a room with a live link and a c
       await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
     };
     await open(/^Room/);
-    for (const heading of ['ROOM RULES', 'CLOSING CHECKLIST TEMPLATE']) await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toBeVisible();
+    for (const heading of ['Room rules', 'Closing checklist template']) await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toBeVisible();
     await open(/^Agents/);
-    await expect(page.getByRole('heading', { name: 'SKILLS', exact: true }), 'SKILLS').toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Skills', exact: true }), 'Skills').toBeVisible();
     await open(/^Knowledge/);
-    await expect(page.getByRole('heading', { name: 'KNOWLEDGE', exact: true }), 'KNOWLEDGE').toBeVisible();
+    // the group has the same name: the block's own heading is the label
+    const own = page.getByRole('heading', { name: 'Knowledge', exact: true }).and(page.locator('.label'));
+    await expect(own, 'Knowledge').toBeVisible();
     // the switch is on: the block says nothing about being off, and shows no error
-    const knowledge = page.locator('section', { has: page.getByRole('heading', { name: 'KNOWLEDGE', exact: true }) });
+    const knowledge = page.locator('section', { has: own });
     await expect(knowledge.getByText('Turn on Knowledge in the Features block')).toHaveCount(0);
     expect(await knowledge.getByRole('alert').allTextContents(), 'the Knowledge block shows an error').toEqual([]);
-    expectClean('Flight Rules');
+    expectClean('the settings');
   });
 
-  // 7b. Ctrl+K right after the room has loaded opens the Patch Panel: the boss's terminal must not have taken the keyboard (xterm keeps Ctrl+K for itself)
-  await test.step('ctrl+k opens the patch panel right after load', async () => {
+  // 7a. the address (src/client/route.ts): a reload stays, Back walks through the screens, and with a dialog open it closes that and nothing else
+  await test.step('reload, back and help', async () => {
+    const settings = page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true });
+    await expect(settings).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.topbar').getByRole('button', { name: 'Work', exact: true })).not.toHaveAttribute('aria-current');
+    await expect(page.locator('.topbar').getByRole('button', { name: 'More', exact: true })).not.toHaveAttribute('aria-current');
+    await page.goto(`${base}/r/main/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await settings.click();
+    await page.locator('.lay-group-nav a', { hasText: 'Security' }).click();
+    await page.waitForURL(`${base}/r/main/#/rules/security`);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Settings']);
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('.patch-input')).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect(page.locator('.patch-input')).toHaveCount(0);
+    await page.waitForURL(`${base}/r/main/#/rules/security`);
+    await expect(page.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
+    // Help over the settings: the words, without the names they had, and the keyboard back on its key
+    const help = page.locator('.topbar').getByRole('button', { name: 'Help', exact: true });
+    await help.click();
+    const dialog = page.getByRole('dialog', { name: 'Help' });
+    await expect(dialog.getByText('Where is what it built?')).toBeVisible();
+    await expect(dialog.getByText('Propellant')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(help).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(`${base}/r/main/`);
+    await expect(page.locator('.your-console')).toBeVisible();
+    expectClean('the addresses');
+  });
+
+  // the hire form names what is missing in an alert, and the keyboard lands on it
+  await test.step('hire form: a missing name', async () => {
+    await page.goto(`${base}/r/main/`);
+    await page.getByRole('button', { name: 'Hire agent', exact: true }).first().click();
+    await page.locator('.staff-go').click();
+    await expect(page.getByRole('alert').filter({ hasText: 'A name is required.' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+    expectClean('the hire form');
+  });
+
+  // 7b. Ctrl+K right after the room has loaded opens the Jump panel: FLIGHT's terminal must not have taken the keyboard (xterm keeps Ctrl+K for itself)
+  await test.step('ctrl+k opens the jump panel right after load', async () => {
     await page.goto(`${base}/r/main/`);
     await expectConsoleText(page);
     // give the terminal the time it would have taken the focus in
@@ -257,6 +317,20 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await page.keyboard.press('Control+k');
     await expect(page.locator('.patch-input')).toBeVisible({ timeout: 5000 });
     await page.keyboard.press('Escape');
+  });
+
+  // 7b2. The keyboard way out of the terminal: to the tile of the agent, and to its name in the rail when the terminal has the room
+  await test.step('alt+shift+t leaves the terminal', async () => {
+    await page.locator('.xterm-helper-textarea').first().focus();
+    await page.keyboard.press('Alt+Shift+T');
+    await expect(page.locator('.room-tile[data-selected="true"]')).toBeFocused();
+    await page.getByRole('button', { name: 'Expand', exact: true }).click();
+    await page.locator('.xterm-helper-textarea').first().focus();
+    await page.keyboard.press('Alt+Shift+T');
+    await expect(page.locator('.lay-rail-key[aria-current="true"]')).toBeFocused();
+    await page.locator('.panel').getByRole('button', { name: 'Back to the room', exact: true }).click();
+    // the keys that open something and the keys that change the agent read alike
+    expect(await page.locator('.panel-actions [data-slot=button]').evaluateAll((keys) => keys.map((key) => getComputedStyle(key).textTransform))).not.toContain('uppercase');
   });
 
   // 7c. A login in the terminal (claude's sign-in): the URL wraps over rows and is one link, the page says EXPAND shows it whole, and c copies it (OSC 52) with a line that says so
@@ -318,12 +392,12 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     expectClean('the login URL');
   });
 
-  // 7d. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Patch Panel's Brief FLIGHT line opens the same dialog
+  // 7d. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Jump panel's Brief FLIGHT line opens the same dialog
   await test.step('ctrl+b opens the brief dialog from any screen', async () => {
-    const dialog = page.getByRole('dialog', { name: 'BRIEF FLIGHT' });
+    const dialog = page.getByRole('dialog', { name: 'Brief FLIGHT' });
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').getByRole('button', { name: 'Work', exact: true }).click();
-    await page.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Flight Plan', exact: true }).click();
+    await page.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Tasks', exact: true }).click();
     const opener = page.locator('.topbar').getByRole('button', { name: 'Work', exact: true });
     await opener.focus();
     await page.keyboard.press('Control+b');
@@ -344,12 +418,22 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await expect(dialog.locator('.brief-input')).toHaveValue('kept draft');
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
-    // one dialog at a time: Ctrl+B with the Patch Panel open does not stack the brief on it
+    // and a reload of the page
+    await page.reload();
+    await opener.click();
+    await page.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Tasks', exact: true }).click();
+    await opener.focus();
+    await page.keyboard.press('Control+b');
+    await expect(dialog.locator('.brief-input')).toHaveValue('kept draft');
+    await dialog.locator('.brief-input').fill('');
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    // one dialog at a time: Ctrl+B with the Jump panel open does not stack the brief on it
     await page.keyboard.press('Control+k');
     await page.keyboard.press('Control+b');
     await expect(dialog).toHaveCount(0);
     await page.keyboard.press('Escape');
-    // the Patch Panel's line
+    // the Jump panel's line
     await page.keyboard.press('Control+k');
     await page.locator('.patch-input').fill('Brief FLIGHT');
     await page.keyboard.press('Enter');
@@ -370,6 +454,15 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await page.getByText('Smoke mission').first().click();
     await expect(page.locator('[aria-label^="Closing checklist of"]').first()).toBeVisible();
     expectClean('Missions');
+  });
+
+  // 9. the way out is in the menu of the top bar, on every screen
+  await test.step('log out from the menu', async () => {
+    await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Log out', exact: true }).click();
+    await page.waitForURL(`${base}/login`);
+    await expect(page.locator('input[name=password]')).toBeVisible();
+    expect((await page.request.get(`${base}/r/main/api/state`)).status()).toBe(401);
   });
 });
 

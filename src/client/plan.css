@@ -75,12 +75,11 @@
   gap: 8px;
 }
 
-/* The count of a column is a number that counts: Doto. */
+/* not Doto: at this size its dotted zero is a diamond */
 .plan-n {
-  font-family: var(--font-lcd);
-  font-weight: 900;
-  font-size: 16px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
@@ -121,7 +120,7 @@
 .plan-id {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
 }
 
@@ -152,11 +151,21 @@
   gap: 6px;
   min-height: 44px;
   color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
   cursor: pointer;
+}
+
+/* A flex summary has no marker of its own; controls live in these folds now, so it says that it opens. */
+.plan-more > summary::before {
+  content: '+' / '';
+}
+
+.plan-more[open] > summary::before {
+  content: '\2212' / '';
+}
+
+.plan-more > :is(.field, .plan-remove, .plan-confirm, .module) {
+  margin-top: 8px;
 }
 
 .plan-count {
@@ -178,21 +187,9 @@
   padding: 0 0 0 18px;
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   overflow-wrap: anywhere;
-}
-
-.plan-moves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.plan-moves [data-slot=button] {
-  flex: 1 1 auto;
-  padding: 0 10px;
-  font-size: 10.5px;
 }
 
 .plan-assign {
@@ -201,7 +198,6 @@
 
 .plan-remove {
   align-self: flex-start;
-  font-size: 10.5px;
 }
 
 .plan-confirm {
