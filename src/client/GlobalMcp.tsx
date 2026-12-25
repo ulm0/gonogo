@@ -27,7 +27,7 @@ export function GlobalMcpBlock(): ReactElement {
         GLOBAL MCP SERVERS
       </h2>
       <p className="hint">
-        The servers you added with <code>claude mcp add --scope user</code> are read at each start of an agent and put under the room&apos;s defaults and the agent&apos;s own: the same name, the later one wins. An agent can switch one off in its Payload fold.
+        The servers you added with <code>claude mcp add --scope user</code> are read at each start of an agent and put under the room&apos;s defaults and the agent&apos;s own: the same name, the later one wins. An agent can switch one off in its Tools and skills fold.
       </p>
       {view !== null && (
         <>
@@ -37,14 +37,14 @@ export function GlobalMcpBlock(): ReactElement {
           </label>
           <label className="staff-check">
             <Switch role="switch" checked={view.cleanRoom} onChange={(event) => change({ cleanRoom: event.target.checked })} />
-            Include them for Clean Room agents too
+            Include them for agents in a sandbox too
           </label>
           <p className="hint">
-            Off for a Clean Room by default: a global server can carry a header or a token into the container, and the egress switch is there to keep secrets out. Turning either on asks for your password.
+            Off for a sandbox by default: a global server can carry a header or a token into the container, and the egress switch is there to keep secrets out. Turning either on asks for your password.
           </p>
           <p className="label">{view.source.toUpperCase()}</p>
           {view.servers.length === 0 ? (
-            <p className="hint">None found. A server in a file that cannot be read, or with a field a Payload server does not have, is skipped (the log says which).</p>
+            <p className="hint">None found. A server in a file that cannot be read, or with a field a server under Tools and skills does not have, is skipped (the log says which).</p>
           ) : (
             <ul className="staff-room-list">
               {view.servers.map((s) => (

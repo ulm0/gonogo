@@ -26,7 +26,7 @@ describe('the project folder row', () => {
     // the keys have names of their own (the Tab name block above has a Set too)
     expect(block).toContain('aria-label="Set the project folder"');
     expect(block).toContain('aria-label="Reset the project folder"');
-    expect(block).toContain('Restart the boss now');
+    expect(block).toContain('Restart FLIGHT now');
     // the line of the row follows a change made in the block
     expect(rules).toContain('setFolderNow(folderRowText(next))');
     expect(block).toContain('onChanged?.(next);');

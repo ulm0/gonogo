@@ -77,7 +77,7 @@ export function AutoUpdateBlock(): ReactElement | null {
       </label>
       {parsed === null && <p className="error">Windows look like 02:00-05:00, with commas between up to four; an end before the start runs over midnight.</p>}
       <p className="hint">
-        It takes only the next patch of the version that runs (a new minor, such as 0.7.0, never installs by itself while gonogo is 0.x), one that has been out for a day, inside a window, once per version, and only after nothing has been working, waiting for you or open as a poll for 10 minutes, in every room. It tells the Downlink before and after, and uses the Update key&apos;s health check, rollback and UNDO. A version it rolled back is never tried again and it turns itself off. <strong>Turning it on lets the publisher&apos;s next patch run on this machine, with the Docker socket, without you reading it.</strong>
+        It takes only the next patch of the version that runs (a new minor, such as 0.7.0, never installs by itself while gonogo is 0.x), one that has been out for a day, inside a window, once per version, and only after nothing has been working, waiting for you or open as a poll for 10 minutes, in every room. It tells the Inbox before and after, and uses the Update key&apos;s health check, rollback and UNDO. A version it rolled back is never tried again and it turns itself off. <strong>Turning it on lets the publisher&apos;s next patch run on this machine, with the Docker socket, without you reading it.</strong>
       </p>
       {view.enabled && view.plan !== null && (
         <p className="hint" role="status">

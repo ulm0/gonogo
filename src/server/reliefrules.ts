@@ -51,7 +51,7 @@ export function readRules(raw: unknown, base: ReliefRules = RELIEF_RULES_DEFAULT
   if (raw.crewBudgetUsd !== undefined) {
     const usd = raw.crewBudgetUsd;
     if (usd === null) out.crewBudgetUsd = null;
-    else if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < 0.01 || usd > 100_000 || Math.abs(usd * 100 - Math.round(usd * 100)) > 1e-6) throw bad('crewBudgetUsd is dollars in whole cents from 0.01 to 100000', 'rules.crewBudgetUsd');
+    else if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < 0.01 || usd > 100_000 || Math.abs(usd * 100 - Math.round(usd * 100)) > 1e-6) throw bad('the budget for hired agents is dollars in whole cents from 0.01 to 100000', 'rules.crewBudgetUsd');
     else out.crewBudgetUsd = Math.round(usd * 100) / 100;
   }
   if (raw.positions !== undefined) {
@@ -80,7 +80,7 @@ export function readRules(raw: unknown, base: ReliefRules = RELIEF_RULES_DEFAULT
     out.maxMode = raw.maxMode as ReliefRules['maxMode'];
   }
   // shortcut: the crew budget is stored but not enforced until the hold of PR3; automatic approval without a ceiling on spend is refused until then (PR3 passes budgetEnforced)
-  if (out.autoApprove && !budgetEnforced) throw bad('automatic approval is not available yet: the crew budget is not enforced yet', 'rules.autoApprove');
+  if (out.autoApprove && !budgetEnforced) throw bad('automatic approval is not available yet: the budget for hired agents is not enforced yet', 'rules.autoApprove');
   // autoscale acts through the same rule hire: without automatic approval there is nothing for it to use (and it is re-checked every tick as well)
   if (out.autoscale === 'on' && !out.autoApprove) {
     if (raw.autoscale === 'on') throw bad('autoscale on needs autoApprove on', 'rules.autoscale');
@@ -119,7 +119,7 @@ export function createReliefRules(options: { dir: string; log?: Logger; alarm?: 
       await rename(temp, path);
     } catch (error) {
       await rm(temp, { force: true }).catch(() => undefined);
-      throw new Error(`could not save the Relief rules: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`could not save the hire rules: ${error instanceof Error ? error.message : String(error)}`);
     }
     current = next;
     record = text(next);

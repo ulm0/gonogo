@@ -258,13 +258,13 @@ function RoomEditor(): ReactElement {
         {confirming && (
           <section className="flood remove" data-tone="nogo" role="alertdialog" aria-label="Reset the room">
             <h3 className="disp">RESET THE ROOM?</h3>
-            <p>Today&apos;s page comes back. The consoles, the notes and the settings are not touched.</p>
+            <p>Today&apos;s page comes back. The agents, the notes and the settings are not touched.</p>
             <div className="remove-buttons">
               <Button type="button" data-size="big" autoFocus onClick={() => setConfirming(false)}>
                 KEEP EDITING
               </Button>
               <Button type="button" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('desks')}>
-                ONLY THE ORDER OF THE DESKS
+                ONLY THE ORDER OF THE AGENTS
               </Button>
               <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => void reset('all')}>
                 RESET EVERYTHING
@@ -314,7 +314,7 @@ function RoomEditor(): ReactElement {
             {b.id === 'operations' ? (
               <div className="re-desks" onPointerDown={(e) => e.stopPropagation()}>
                 <div className="re-desks-bar">
-                  <label htmlFor={`${id}-sort`}>Order of the consoles</label>
+                  <label htmlFor={`${id}-sort`}>Order of the agents</label>
                   <NativeSelect
                     id={`${id}-sort`}
                     value={draft.desks.sort}
@@ -330,8 +330,8 @@ function RoomEditor(): ReactElement {
                     ))}
                   </NativeSelect>
                 </div>
-                {draft.desks.sort === 'state' && <p className="hint">This order follows the consoles: it reflows as they change.</p>}
-                <ol className="re-chips" aria-label="Consoles in the order they are shown">
+                {draft.desks.sort === 'state' && <p className="hint">This order follows the agents: it reflows as they change.</p>}
+                <ol className="re-chips" aria-label="Agents in the order they are shown">
                   {keys.map((key) => (
                     <li key={key}>
                       <button

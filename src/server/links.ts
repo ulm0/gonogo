@@ -197,7 +197,7 @@ export function readOffer(body: Record<string, unknown>): OfferFields {
   const chain: ChainHop[] = [];
   if (body.chain !== undefined && body.chain !== null) {
     if (!Array.isArray(body.chain)) throw bad('chain must be a list of { station, task }', 'chain');
-    if (body.chain.length > 2) throw bad('a task goes through 3 stations at most', 'chain');
+    if (body.chain.length > 2) throw bad('a task goes through 3 servers at most', 'chain');
     for (const hop of body.chain) {
       if (!isRecord(hop) || typeof hop.station !== 'string' || !new RegExp(STATION_NAME_PATTERN).test(hop.station) || typeof hop.task !== 'string' || !/^t[1-9]\d{0,5}$/.test(hop.task)) throw bad('a hop of the chain is { station, task }, a station name and a task id', 'chain');
       chain.push({ station: hop.station, task: hop.task });

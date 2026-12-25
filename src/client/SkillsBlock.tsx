@@ -41,7 +41,7 @@ export function SkillsBlock(): ReactElement {
         SKILLS
       </h2>
       <p className="hint">
-        A skill is a folder with a SKILL.md that Claude Code loads for one session. The room&apos;s skills go to every Claude Code agent that is not in a Clean Room; an agent can have skills of its own (its Edit form, PAYLOAD) and can switch a room skill off. Other engines take no skills.
+        A skill is a folder with a SKILL.md that Claude Code loads for one session. The room&apos;s skills go to every Claude Code agent that is not in a sandbox; an agent can have skills of its own (its Edit form, TOOLS AND SKILLS) and can switch a room skill off. Other engines take no skills.
         gonogo links the folder, so an edit to a skill shows at the next start; it never copies or downloads one.
       </p>
       {problem !== null && (

@@ -80,7 +80,7 @@ describe('the Mission view', () => {
   it('a mission without a checklist still offers to add a line, and says what a template does; a full one offers no more', () => {
     const html = open(mission());
     expect(html).toContain('New closing item');
-    expect(html).toContain('set a template in Flight Rules');
+    expect(html).toContain('set a template in Settings');
     const full = open(mission({ ritual: Array.from({ length: 20 }, (_, i) => item(`line ${i}`)) }));
     expect(full).not.toContain('New closing item');
     expect(full.match(/type="checkbox"/g)).toHaveLength(20);

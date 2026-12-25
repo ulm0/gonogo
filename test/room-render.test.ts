@@ -25,11 +25,11 @@ afterEach(() => {
 });
 
 describe('the room drawn to a string', () => {
-  it('with no saved layout is the status strip, then the consoles, and the Layout key', () => {
+  it('with no saved layout is the status strip, then the agents, and the Layout key', () => {
     load({});
     const out = html();
     expect(out).toContain('aria-label="Status of the room"');
-    expect(out).toContain('aria-label="Consoles"');
+    expect(out).toContain('aria-label="Agents"');
     expect(out).not.toContain('aria-label="The wall"');
     expect(out).not.toContain('room-grid');
     expect(out).toContain('aria-label="Layout of the room"');
@@ -57,25 +57,25 @@ describe('the room drawn to a string', () => {
     expect(out).not.toContain('aria-label="The wall"');
   });
 
-  it('shows a strip with SHOW for a hidden T-minus that has a poll open', () => {
+  it('shows a strip with SHOW for a hidden POLL block that has a poll open', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'tminus');
     load({ room: { rev: 1, layout: { blocks, desks: DEFAULT_DESKS } }, poll: { id: 1, status: 'open', startedAt: 1, note: '', entries: [{ agent: 'ana', vote: 'go', reason: '', at: 1 }, { agent: 'ben', vote: null, reason: '', at: null }] } });
     const out = html();
-    expect(out).toContain('T-MINUS: poll open, 1 of 2 answered.');
+    expect(out).toContain('POLL: poll open, 1 of 2 answered.');
     expect(out).toContain('SHOW');
   });
 
-  it('draws the editor: the bar, a card for each block with a grip, the tray, the chips of the consoles in order', () => {
+  it('draws the editor: the bar, a card for each block with a grip, the tray, the chips of the agents in order', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'mission');
     load({ editingRoom: true, room: { rev: 2, layout: { blocks, desks: { sort: 'manual', order: ['a:ana', 'p:flight'] } } } });
     const out = html();
     for (const word of ['EDIT ROOM', 'SAVE', 'CANCEL', 'RESET TO DEFAULT', 'RESTORE MISSION', 'Hidden blocks']) expect(out.replace(/<!-- -->/g, '')).toContain(word);
-    expect(out).toContain('aria-label="SEQUENCE, column 4, row 1, 3 wide, 2 high"');
-    expect(out).toContain('aria-label="OPERATIONS, column 1, row 3, 12 wide, 6 high"');
+    expect(out).toContain('aria-label="ACTIVITY, column 4, row 1, 3 wide, 2 high"');
+    expect(out).toContain('aria-label="AGENTS, column 1, row 3, 12 wide, 6 high"');
     expect(out.match(/class="re-grip"/g)).toHaveLength(5);
     // operations cannot be hidden: it has no Hide key, the others have
-    expect(out).not.toContain('aria-label="Hide OPERATIONS"');
-    expect(out).toContain('aria-label="Hide MAX Q"');
+    expect(out).not.toContain('aria-label="Hide AGENTS"');
+    expect(out).toContain('aria-label="Hide WORKING LIMIT"');
     // the chips follow the manual order: ana before flight
     expect(out.indexOf('aria-label="ANA"')).toBeGreaterThan(-1);
     expect(out.indexOf('aria-label="ANA"')).toBeLessThan(out.indexOf('aria-label="FLIGHT"'));
@@ -93,7 +93,7 @@ describe('the room drawn to a string', () => {
     load({ features: ['maxq'], room: { rev: 1, layout: { blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })), desks: DEFAULT_DESKS } } });
     const out = html();
     expect(out).not.toContain('data-block="maxq"');
-    // PROPELLANT was at column 11: with MAX Q gone it settles up and stays where it was in the row, the saved file is untouched
+    // BUDGET was at column 11: with WORKING LIMIT gone it settles up and stays where it was in the row, the saved file is untouched
     expect(out).toContain('data-block="propellant"');
     expect(store.getState().room.layout?.blocks.find((b) => b.id === 'maxq')).toMatchObject({ x: 8, y: 0, w: 2, h: 2 });
   });
@@ -102,16 +102,16 @@ describe('the room drawn to a string', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'maxq');
     load({ features: ['maxq'], editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
     const out = html().replace(/<!-- -->/g, '');
-    expect(out).toContain('MAX Q: off in Features');
-    expect(out).not.toContain('RESTORE MAX Q');
-    expect(out).not.toContain('Hide MAX Q');
+    expect(out).toContain('WORKING LIMIT: off in Features');
+    expect(out).not.toContain('RESTORE WORKING LIMIT');
+    expect(out).not.toContain('Hide WORKING LIMIT');
   });
 
-  it('draws the editor of a layout whose T-minus is on and shown, and leaves T-minus out when that feature goes off', () => {
+  it('draws the editor of a layout whose POLL block is on and shown, and leaves it out when that feature goes off', () => {
     const blocks = DEFAULT_BLOCKS.map((b) => ({ ...b }));
     load({ editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
-    expect(html()).toContain('T-MINUS, column');
+    expect(html()).toContain('POLL, column');
     load({ features: ['tminus'], editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
-    expect(html()).not.toContain('T-MINUS, column');
+    expect(html()).not.toContain('POLL, column');
   });
 });

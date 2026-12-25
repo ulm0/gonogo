@@ -105,7 +105,7 @@ export function SemanticBlock(): ReactElement | null {
         Search by meaning
       </h2>
       <p className="hint">
-        The Mission Log is also searched by what an entry means. The text of every entry is sent to an Ollama server to be turned into vectors, either one that gonogo runs on this machine (managed) or
+        The Shared notes are also searched by what an entry means. The text of every entry is sent to an Ollama server to be turned into vectors, either one that gonogo runs on this machine (managed) or
         one you run (remote). Search without an answer is a word search. The index is kept in this room, and everything here is changed behind your password.
       </p>
       {view !== null && (
@@ -127,8 +127,8 @@ export function SemanticBlock(): ReactElement | null {
               {managed.shared && (
                 <div className="hint" role="note">
                   <p>
-                    <strong>Clean Rooms can reach this Ollama.</strong> The Clean Rooms of this gonogo share its network, so an agent in one can reach the Ollama that gonogo runs on 127.0.0.1. Ollama has no login: such an agent could
-                    pull or delete models, chat with it, and fill the disk, and a flaw in Ollama would be a way out of the Clean Room. Remote (an Ollama outside this container) does not have this problem.
+                    <strong>Agents in a sandbox can reach this Ollama.</strong> The sandboxes of this gonogo share its network, so an agent in one can reach the Ollama that gonogo runs on 127.0.0.1. Ollama has no login: such an agent could
+                    pull or delete models, chat with it, and fill the disk, and a flaw in Ollama would be a way out of the sandbox. Remote (an Ollama outside this container) does not have this problem.
                   </p>
                   <label>
                     <Checkbox checked={ack || view.acknowledged} disabled={view.acknowledged} onChange={(e) => setAck(e.target.checked)} /> I understand, and I want the managed Ollama anyway

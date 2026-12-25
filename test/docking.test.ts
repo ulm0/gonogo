@@ -395,8 +395,8 @@ describe('a code as people carry it', () => {
     expect(await refused('')).toMatch(/paste the code/);
     expect(await refused(undefined)).toMatch(/paste the code/);
     expect(await refused('gonogo-dock:')).toMatch(/empty after its first words/);
-    expect(await refused('hello world, this is not it')).toMatch(/not a docking code/);
-    expect(await refused('gonogo-dock:' + Buffer.from('{"u":"x"}').toString('base64url'))).toMatch(/not a docking code/);
+    expect(await refused('hello world, this is not it')).toMatch(/not a link code/);
+    expect(await refused('gonogo-dock:' + Buffer.from('{"u":"x"}').toString('base64url'))).toMatch(/not a link code/);
     expect(await refused(hand('http://192.168.0.5:7777', 'zz'.repeat(32)))).toMatch(/token is wrong/);
     expect(await refused(hand('ftp://x/'))).toMatch(/web address such as/);
     for (const message of [await refused(whole.slice(0, 60))]) expect(message).toMatch(/Copy the whole code again/);
@@ -412,7 +412,7 @@ describe('a code as people carry it', () => {
     // the other side is nowhere to be found (it was on another computer): the loopback address is named as the reason
     await expect(b.docking.pair({ code: made.code, url: b.origin })).resolves.toBeDefined(); // the fake network knows 127.0.0.1:7777, like two stations on one computer
     const lonely = await w.make('gamma', 'http://192.168.0.11:7777');
-    await expect(lonely.docking.pair({ code: hand('http://127.0.0.1:9999'), url: lonely.origin })).rejects.toMatchObject({ message: expect.stringMatching(/could not reach.*The code carries http:\/\/127\.0\.0\.1:9999, an address that works only on the station that made it/) as string });
+    await expect(lonely.docking.pair({ code: hand('http://127.0.0.1:9999'), url: lonely.origin })).rejects.toMatchObject({ message: expect.stringMatching(/could not reach.*The code carries http:\/\/127\.0\.0\.1:9999, an address that works only on the server that made it/) as string });
     const local = await w.make('delta', 'http://localhost:7778');
     await expect(local.docking.pair({ code: hand('http://192.168.0.5:7777'), url: local.origin })).rejects.toMatchObject({ code: 'bad_request', field: 'url', message: expect.stringMatching(/works only on this computer, so 192\.168\.0\.5:7777 could never reach it/) as string });
   });
@@ -432,7 +432,7 @@ describe('a code as people carry it', () => {
     cleanups.push(() => undefined);
     await docking.load();
     await expect(docking.pair({ code: hand('http://192.168.86.173:7777'), url: 'http://192.168.86.2:7777' })).rejects.toMatchObject({
-      message: expect.stringMatching(/does not accept the address 192\.168\.86\.173: on that station start gonogo with --allow-host 192\.168\.86\.173 \(or set GONOGO_ALLOWED_HOSTS=192\.168\.86\.173\)/) as string,
+      message: expect.stringMatching(/does not accept the address 192\.168\.86\.173: on that server start gonogo with --allow-host 192\.168\.86\.173 \(or set GONOGO_ALLOWED_HOSTS=192\.168\.86\.173\)/) as string,
     });
   });
 
@@ -585,10 +585,10 @@ describe('pairing', () => {
     const b = await w.make('beta', 'http://b.test');
     const twin = await w.make('beta', 'http://twin.test');
     const own = a.docking.createCode({ url: a.origin });
-    await expect(a.docking.pair({ code: own.code, url: a.origin })).rejects.toMatchObject({ code: 'conflict', message: 'a.test: a station cannot dock with itself' });
+    await expect(a.docking.pair({ code: own.code, url: a.origin })).rejects.toMatchObject({ code: 'conflict', message: 'a.test: a server cannot link to itself' });
     await pair(a, b);
-    await expect(b.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: 'a.test: already docked with beta' });
-    await expect(twin.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: twin.origin })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('alpha/main is docked already with a station called beta (room main, id ') });
+    await expect(b.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: 'a.test: already linked to beta' });
+    await expect(twin.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: twin.origin })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('alpha/main is linked already with a server called beta (room main, id ') });
     // the station of the same name as this one
     await expect(a.docking.pair({ code: twin.docking.createCode({ url: twin.origin }).code, url: a.origin })).rejects.toMatchObject({ code: 'conflict' });
   });
@@ -601,7 +601,7 @@ describe('pairing', () => {
     await pair(main, b);
     const short = b.docking.view().docks[0]!.id.slice(0, 6);
     expect(short).toMatch(/^[0-9a-f]{6}$/);
-    const said = `beta/main is docked already with a station called alpha (room main, id ${short}): if alpha/r2 is another room of that install, dock it with another room of beta; else give one of the two another station name`;
+    const said = `beta/main is linked already with a server called alpha (room main, id ${short}): if alpha/r2 is another room of that install, link it with another room of beta; else give one of the two another server name`;
     // alpha/r2 makes the code, beta pairs: beta refuses it itself
     await expect(b.docking.pair({ code: r2.docking.createCode({ url: r2.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: said });
     // beta makes the code, alpha/r2 pairs: beta answers with the same words
@@ -630,7 +630,7 @@ describe('pairing', () => {
     b.down = true;
     await expect(a.docking.undock(aSees)).resolves.toEqual({ told: false });
     b.down = false;
-    await expect(b.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: 'already docked with alpha: undock it here first' });
+    await expect(b.docking.pair({ code: a.docking.createCode({ url: a.origin }).code, url: b.origin })).rejects.toMatchObject({ code: 'conflict', message: 'already linked to alpha: unlink it here first' });
     // alpha accepted the code, and then was told to drop the dock that beta never made
     expect(a.docking.view().docks).toEqual([]);
     expect(b.docking.view().docks.map((d) => d.name)).toEqual(['alpha']);
@@ -666,7 +666,7 @@ describe('pairing', () => {
       await other.docking.pair({ code: hub.docking.createCode({ url: hub.origin }).code, url: other.origin });
     }
     const ninth = await w.make('s9', 'http://s9.test');
-    await expect(ninth.docking.pair({ code: hub.docking.createCode({ url: hub.origin }).code, url: ninth.origin })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('at most 8 stations') });
+    await expect(ninth.docking.pair({ code: hub.docking.createCode({ url: hub.origin }).code, url: ninth.origin })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('at most 8 servers') });
   });
 
   it('is kept across a restart, with the same station id', async () => {
@@ -884,7 +884,7 @@ describe('calls between docked stations', () => {
       throw hubError('unauthorized', 'the call is not signed by a docked station');
     };
     const result = await a.docking.send('beta', { from: 'ana', to: 'bob', subject: '', body: 'hi', hops: 1 });
-    expect(result).toEqual({ ok: false, note: 'beta does not know this station at this address: the dock may be in another room there (/r/<room>) or was removed; change the address or pair again' });
+    expect(result).toEqual({ ok: false, note: 'beta does not know this server at this address: the link may be in another room there (/r/<room>) or was removed; change the address or pair again' });
   });
 });
 
@@ -958,7 +958,7 @@ describe('the roster', () => {
       return stranger.docking.handle(route, method, url, headers, body);
     };
     await a.docking.pull();
-    expect(a.docking.view().docks[0]).toMatchObject({ status: 'down', error: 'the station at this address is not the one that was docked' });
+    expect(a.docking.view().docks[0]).toMatchObject({ status: 'down', error: 'the server at this address is not the one that was linked' });
   });
 
   it('follows a station that renames itself, unless the name is taken', async () => {
@@ -1075,7 +1075,7 @@ describe('a dock in another room of a station, and its address', () => {
     expect(dockA.url).toBe('http://b.test/r/umbral');
     const moved = await a.docking.setAddress(aSees, { url: 'http://b.test' });
     expect(moved).toMatchObject({ id: aSees, name: 'beta', url: 'http://b.test', status: 'down' });
-    expect(moved.error).toContain('does not know this station at this address: the dock may be in another room there (/r/<room>) or was removed; change the address or pair again');
+    expect(moved.error).toContain('does not know this server at this address: the link may be in another room there (/r/<room>) or was removed; change the address or pair again');
     const fixed = await a.docking.setAddress(aSees, { url: 'http://b.test/r/umbral/' });
     expect(fixed).toMatchObject({ id: aSees, name: 'beta', url: 'http://b.test/r/umbral', status: 'ok', error: null });
     const after = JSON.parse(readFileSync(join(a.dir, 'docking.json'), 'utf8')) as typeof before;
@@ -1117,7 +1117,7 @@ describe('a dock in another room of a station, and its address', () => {
     const moved = await a.docking.setAddress(aSees, { url: 'http://imp.test' });
     expect(moved.unverified).toBe(true);
     expect(moved.status).toBe('down');
-    expect(moved.error).toContain('did not prove that it holds this dock');
+    expect(moved.error).toContain('did not prove that it holds the secret of this link');
     // the roster the host made up is not taken
     expect(moved.agents.map((x) => x.name)).not.toContain('fake');
     await a.docking.pull();
@@ -1161,7 +1161,7 @@ describe('a dock in another room of a station, and its address', () => {
     };
     const moved = await a.docking.setAddress(aSees, { url: 'http://relay.test' });
     expect(moved.unverified).toBe(true);
-    expect(moved.error).toContain('did not prove that it holds this dock');
+    expect(moved.error).toContain('did not prove that it holds the secret of this link');
     expect(forwarded).toEqual(['roster']);
     // asked again, and after a message, it is still held: the relay learns nothing but roster calls
     await a.docking.pull();
@@ -1250,7 +1250,7 @@ describe('a Director go across the dock (docs/director-approval-spec.md)', () =>
     const sent = msg(go({ extra: 'x' }), { inReplyTo: 'm1', via: 'web' });
     await expect(a.docking.send('beta', sent)).resolves.toMatchObject({ ok: true, approval: 'accepted' });
     expect(b.delivered.at(-1)).toEqual({ station: 'alpha', message: { from: 'ana', to: 'bob', subject: 'merge #12', body: 'please', hops: 1, approval: { ...go(), room: 'main' } } });
-    expect(b.told).toContain("alpha/main relayed its Director's go to bob");
+    expect(b.told).toContain("alpha/main relayed its owner's go to bob");
     const file = join(b.dir, 'approvals-seen.json');
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(file, 'utf8')).stations).toEqual({ [b.docking.view().docks[0]!.id]: { 'main:m40': T0 + 12 * HOUR } });
@@ -1363,7 +1363,7 @@ describe('undock', () => {
     // the station that was not told is refused by the one that undocked
     b.down = false;
     await b.docking.pull();
-    expect(b.docking.view().docks[0]).toMatchObject({ status: 'down', error: expect.stringContaining('alpha does not know this station') });
+    expect(b.docking.view().docks[0]).toMatchObject({ status: 'down', error: expect.stringContaining('alpha does not know this server') });
     const result = await b.docking.send('alpha', { from: 'bob', to: 'ana', subject: '', body: 'hi', hops: 1 });
     expect(result.ok).toBe(false);
     expect(a.delivered).toEqual([]);
@@ -1501,7 +1501,7 @@ describe('handing off a task', () => {
     await a.docking.handOff(dock, { task: 't1', assignee: 'bob' });
     const handoffs = (list: Array<Record<string, unknown>>) => list.filter((e) => !String(e.what).startsWith('link event'));
     expect(handoffs(a.triggers)).toEqual([{ kind: 'docking', source: dock, name: 'beta', outcome: 'delivered', what: 'hand-off of t1: Task t1', agent: 'bob' }]);
-    expect(handoffs(b.triggers)).toEqual([{ kind: 'docking', source: expect.any(String) as string, name: 'alpha', outcome: 'delivered', what: 'from alpha: a task handed off to this station' }]);
+    expect(handoffs(b.triggers)).toEqual([{ kind: 'docking', source: expect.any(String) as string, name: 'alpha', outcome: 'delivered', what: 'from alpha: a task handed off to this server' }]);
     a.tasks.push(task('t4'));
     b.down = true;
     await expect(a.docking.handOff(dock, { task: 't4' })).rejects.toThrow();
@@ -1704,21 +1704,21 @@ describe('links: the core', () => {
     const { aSees } = await pair(a, b);
     a.tasks = Array.from({ length: 40 }, (_, i) => task(`t${i + 1}`));
     for (let i = 1; i <= 10; i += 1) await a.docking.handOff(aSees, { task: `t${i}` });
-    await expect(a.docking.handOff(aSees, { task: 't11' })).rejects.toMatchObject({ code: 'rate_limited', message: 'at most 10 tasks an hour to one station' });
+    await expect(a.docking.handOff(aSees, { task: 't11' })).rejects.toMatchObject({ code: 'rate_limited', message: 'at most 10 tasks an hour to one server' });
     w.clock.now += 3600_001;
     for (let i = 11; i <= 20; i += 1) await a.docking.handOff(aSees, { task: `t${i}` });
     w.clock.now += 3600_001;
     // the receiver already holds 20: the 21st is refused with its reason, in the trail of the link
-    await expect(a.docking.handOff(aSees, { task: 't21' })).rejects.toMatchObject({ code: 'conflict', message: 'beta did not take it: this station already holds 20 open tasks from alpha' });
+    await expect(a.docking.handOff(aSees, { task: 't21' })).rejects.toMatchObject({ code: 'conflict', message: 'beta did not take it: this server already holds 20 open tasks from alpha' });
     const refused = a.docking.linkViews().find((l) => l.mine === 't21');
     expect(refused).toMatchObject({ state: 'refused' });
-    expect(a.docking.linkTrail(refused?.id ?? '')!.at(-1)).toMatchObject({ kind: 'refuse', from: 'them', text: 'this station already holds 20 open tasks from alpha' });
+    expect(a.docking.linkTrail(refused?.id ?? '')!.at(-1)).toMatchObject({ kind: 'refuse', from: 'them', text: 'this server already holds 20 open tasks from alpha' });
     // one task cannot have more than 10 links
     const c = await w.make('gamma', 'http://c.test');
     await pair(a, c);
     const gammaDock = a.docking.view().docks.find((d) => d.name === 'gamma')!.id;
     a.tasks = [task('t1', { links: Array.from({ length: 10 }, (_, i) => `dl_${String(i).padStart(16, '0')}`) })];
-    await expect(a.docking.handOff(gammaDock, { task: 't1' })).rejects.toMatchObject({ code: 'conflict', message: 'a task has at most 10 links to other stations' });
+    await expect(a.docking.handOff(gammaDock, { task: 't1' })).rejects.toMatchObject({ code: 'conflict', message: 'a task has at most 10 links to other servers' });
   });
 
   it('the offer fields are validated: due is a real date, priority one of three, onward true or false, budget a number of dollars', async () => {
@@ -2367,7 +2367,7 @@ describe('links: reach', () => {
       await pair(c, d);
       await settle();
       const cTask = c.tasks.at(-1)!.id;
-      await expect(c.docking.handOff(c.docking.view().docks.find((x) => x.name === 'delta')!.id, { task: cTask })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('3 stations at most') as string });
+      await expect(c.docking.handOff(c.docking.view().docks.find((x) => x.name === 'delta')!.id, { task: cTask })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('3 servers at most') as string });
       void a;
       void handed;
     });

@@ -12,14 +12,14 @@ export interface SettingText {
 
 export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
   maxHops: { label: 'Message hops', help: 'How many times a message may be passed on from agent to agent before gonogo stops it. The built-in limit is 8.', input: { kind: 'text', placeholder: 'a number from 1 to 100' } },
-  maxWorking: { label: 'Max Q', help: 'How many Claude agents may work at once. Empty means no limit. The Max Q control of the room is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
+  maxWorking: { label: 'Working limit', help: 'How many Claude agents may work at once. Empty means no limit. The working limit in the room is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
   agentCmd: {
     label: 'Agent command',
     help: 'The program that runs an agent, in place of claude. Read at the next start of an agent; the ones that are running keep theirs.',
     input: { kind: 'text', placeholder: 'e.g. claude, or a wrapper' },
     warning: 'This command runs with the agents’ rights, for every agent it reaches. Only your own signed-in session can change it.',
   },
-  cleanRoomImage: { label: 'Clean Room image', help: 'The Docker image a Clean Room agent runs in. Read at the next start of a Clean Room agent.', input: { kind: 'text', placeholder: 'an image name or id' } },
+  cleanRoomImage: { label: 'Sandbox image', help: 'The Docker image an agent in a sandbox runs in. Read at the next start of an agent in a sandbox.', input: { kind: 'text', placeholder: 'an image name or id' } },
   scrubEnv: {
     label: 'Scrubbed variables',
     help: 'Names of environment variables kept away from every agent, on top of the built-in list: names only, separated by commas (a name ending in _ is a prefix), never values. It can add to the list, not take from it.',
@@ -27,7 +27,7 @@ export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
     warning: 'A name left out of the scrub reaches every agent. Only your own signed-in session can change it.',
   },
   logLevel: { label: 'Log level', help: 'How much gonogo writes to its log. It is one setting for all rooms.', input: { kind: 'choice', options: ['debug', 'info', 'warn', 'error'] } },
-  station: { label: 'Station name', help: 'How this gonogo is named to the stations it docks with. It is one setting for all rooms.', input: { kind: 'text', placeholder: 'a name of up to 31 characters' } },
+  station: { label: 'Server name', help: 'How this gonogo is named to the servers it links to. It is one setting for all rooms.', input: { kind: 'text', placeholder: 'a name of up to 31 characters' } },
   updateCheck: { label: 'Update check', help: 'Whether gonogo asks the npm registry once a day for a newer version. It is one setting for all rooms.', input: { kind: 'choice', options: ['on', 'off'] } },
 };
 

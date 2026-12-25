@@ -10,8 +10,8 @@ export const PANELS: ReadonlyArray<{ id: PanelId; label: string }> = [
   { id: 'mission', label: 'Mission clock' },
   { id: 'sequence', label: 'Activity' },
   { id: 'tminus', label: 'Poll' },
-  { id: 'maxq', label: 'Max Q' },
-  { id: 'propellant', label: 'Propellant' },
+  { id: 'maxq', label: 'Working limit' },
+  { id: 'propellant', label: 'Budget' },
 ];
 
 export interface RoomPrefs {

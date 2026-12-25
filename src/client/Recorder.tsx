@@ -13,6 +13,7 @@ import { whenText } from './inbox.js';
 import { Review } from './Review.js';
 import { commitGate } from './reviewModel.js';
 import { commitProblem, diffLines, fileLabels, shortHash, stagedCount } from './changes.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './hangar.css';
 import './recorder.css';
@@ -298,8 +299,8 @@ export function Recorder(): ReactElement {
   useEffect(() => heading.current?.focus(), []);
   return (
     <section className="hg" aria-labelledby={id}>
-      <WorkspaceHead title="RECORDER" current="recorder" id={id} heading={heading} />
-      {agent === null ? <p className="hint hg-empty">Pick a console in the room, or an agent above.</p> : <Git key={agent} agent={agent} />}
+      <WorkspaceHead title={VIEW_NAMES.recorder} current="recorder" id={id} heading={heading} />
+      {agent === null ? <p className="hint hg-empty">Pick an agent in the room, or above.</p> : <Git key={agent} agent={agent} />}
     </section>
   );
 }

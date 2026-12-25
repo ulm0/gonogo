@@ -14,6 +14,7 @@ import type { FilterId } from './inbox.js';
 import { legendOf, subjectOf } from './loop.js';
 import { useStore } from './store.js';
 import { useRun } from './WallView.js';
+import { plainPrefix } from './wording.js';
 import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './downlink.css';
@@ -39,7 +40,7 @@ interface RowProps {
 
 function Row({ item, agents, now, open, stop, onToggle, onFocus, onRead, onArchive, onReplied }: RowProps): ReactElement {
   const unread = !item.read;
-  const title = item.type === 'message' ? subjectOf(item) : item.text;
+  const title = item.type === 'message' ? subjectOf(item) : plainPrefix(item.text);
   const label = `${unread ? 'Unread. ' : ''}${item.type === 'message' ? `From ${legendOf(item.from, agents)}` : EVENT_CHIPS[item.kind].text}: ${title}`;
   const lamp = <span className="led [grid-area:led] mt-[5px] max-[699px]:mt-0" data-on={unread} aria-hidden="true" />;
   return (
@@ -218,7 +219,7 @@ export function Downlink(): ReactElement {
         {rows.length === 0 ? (
           <p className="loop-empty">
             {view.items.length === 0
-              ? 'Nothing yet. What the agents send you, and what needs your eye (a Redline trip, a T-minus result, a schedule that failed, an Uplink refused, a task blocked or in review), lands here.'
+              ? 'Nothing yet. What the agents send you, and what needs your eye (an Auto-stop trip, the result of a poll, a schedule that failed, a webhook refused, a task blocked or in review), lands here.'
               : 'Nothing in this filter.'}
           </p>
         ) : (

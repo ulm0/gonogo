@@ -1,6 +1,7 @@
 import type { ActivityItem, AgentView, Budget, CostGauge, FuelGauge, FuelLimits, FuelWindow, GovernorView, Mission as MissionRecord, PollView } from '../shared/protocol.js';
 import { FUEL_WINDOWS, HISTORY_WINDOW_MS, MAX_AGENTS, providerInfo, STATIC_FIRE_POSITIONS } from '../shared/protocol.js';
 import { tokenText } from '../shared/fuel.js';
+import { plainPrefix } from './wording.js';
 
 // Pure logic of the wall (mission, sequence, T-minus, Max Q), kept out of Wall.tsx so that it can be tested without a DOM.
 
@@ -32,7 +33,7 @@ export function missionOf(activity: readonly ActivityItem[], boss: string | null
   const subject = item.subject.trim();
   const fromBody = firstLine(item.body);
   const text = subject === '' || subject.toLowerCase() === 'brief' ? fromBody || subject : subject;
-  return { text, at: item.at };
+  return { text: plainPrefix(text), at: item.at };
 }
 
 /**
@@ -144,8 +145,8 @@ export function fireTargets(agents: readonly AgentView[]): AgentView[] {
   return pollTargets(agents).filter((a) => (STATIC_FIRE_POSITIONS as readonly string[]).includes(a.position ?? ''));
 }
 
-/** The heading of the poll block: STATIC FIRE while one is on the wall, else T-MINUS. */
-export const pollHeading = (poll: PollView | null): string => (poll?.subject === undefined ? 'T-MINUS' : 'STATIC FIRE');
+/** The heading of the poll block: STRESS TEST while one is on the wall, else POLL. */
+export const pollHeading = (poll: PollView | null): string => (poll?.subject === undefined ? 'POLL' : 'STRESS TEST');
 
 export type Verdict = 'GO' | 'NO-GO' | 'WAIT' | 'READY';
 export interface VoteChip {
@@ -167,7 +168,7 @@ export function voteChips(poll: PollView | null, targets: readonly AgentView[], 
 export function noteLine(poll: PollView | null, targets: readonly AgentView[], legends: Legends): string {
   if (poll === null) {
     if (targets.length === 0) return 'No poll. Nobody to ask: no running Claude agent besides FLIGHT.';
-    return `No poll. ${targets.length} ${targets.length === 1 ? 'console' : 'consoles'} can be asked.`;
+    return `No poll. ${targets.length} ${targets.length === 1 ? 'agent' : 'agents'} can be asked.`;
   }
   const reasons = poll.entries.flatMap((e) => (e.vote !== null && e.reason !== '' ? [`${legendOf(legends, e.agent)}: ${e.reason}`] : []));
   return [poll.subject ?? '', poll.note, ...reasons].filter((part) => part !== '').join(' · ');
@@ -217,7 +218,7 @@ export function stepLimit(governor: GovernorView, direction: 'minus' | 'plus'): 
 
 /** The text of the live region for Max Q: the limit and what waits, not the working count (that changes too often to announce). */
 export function governorSummary(governor: GovernorView): string {
-  const limit = governor.limit === null ? 'Max Q off' : `Max Q limit ${governor.limit}`;
+  const limit = governor.limit === null ? 'Working limit off' : `Working limit ${governor.limit}`;
   return governor.holding > 0 ? `${limit}, holding ${governor.holding}` : limit;
 }
 

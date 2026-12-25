@@ -177,7 +177,7 @@ function card(r){
   }
   if(stopping===r.id){
     const box=el('div','flood rl-confirm');box.dataset.tone='nogo';box.setAttribute('role','group');box.setAttribute('aria-label','Stop '+name);
-    box.append(el('p','','Stop '+name+'? Its agents stop with it, and mail waiting for them is kept. '+(r.autostart?'It starts again when gonogo starts.':'It stays stopped until you start it.')));
+    box.append(el('p','','Stop '+name+'? Its agents stop with it, and the messages waiting for them are kept. '+(r.autostart?'It starts again when gonogo starts.':'It stays stopped until you start it.')));
     if(r.id==='main')box.append(el('p','','Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts, and alerts are held until then.'));
     const row=el('div','rl-keys');
     row.append(key('KEEP RUNNING','',()=>{stopping=null;draw();focus('stop:'+r.id)},'keep-running:'+r.id,'Keep '+name+' running'),key('STOP','danger',()=>power(path+'/stop'),'stop-go:'+r.id,'Stop '+name+' now'));
@@ -210,7 +210,7 @@ function allBox(){
   if(stopping!=='*')return null;
   const live=rooms.filter(r=>r.state!=='stopped').length;
   const box=el('div','flood rl-confirm');box.dataset.tone='nogo';box.setAttribute('role','group');box.setAttribute('aria-label','Stop every room');
-  box.append(el('p','','Stop every room? '+live+(live===1?' room':' rooms')+' and their agents stop, main last. Mail waiting for them is kept. Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts. A room that does not answer whether it is busy is skipped, not forced.'));
+  box.append(el('p','','Stop every room? '+live+(live===1?' room':' rooms')+' and their agents stop, main last. The messages waiting for them are kept. Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts. A room that does not answer whether it is busy is skipped, not forced.'));
   const row=el('div','rl-keys');
   row.append(key('KEEP RUNNING','',()=>{stopping=null;draw();focus('stop-all')},'keep-all','Keep every room running'),key('STOP ALL','danger',()=>power('/api/rooms/stop-all'),'stop-all-go','Stop every room now'));
   box.append(row);return box;

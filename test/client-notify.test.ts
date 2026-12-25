@@ -47,25 +47,25 @@ describe('messages to the Director', () => {
   });
 });
 
-describe('T-minus polls and Relief', () => {
+describe('polls and hire requests', () => {
   it('tells a poll that holds or comes out go, once per status, and not an open or aborted one', () => {
     let seen = seenIn(slice([], poll()));
     const hold = slice([], poll({ status: 'hold', note: 'no-go: simsup' }));
     const out = noticesFor(seen, hold);
-    expect(out.notices).toEqual([{ tag: 'gonogo-poll', title: 'T-minus: HOLD', body: 'no-go: simsup', open: 'room' }]);
+    expect(out.notices).toEqual([{ tag: 'gonogo-poll', title: 'Poll: HOLD', body: 'no-go: simsup', open: 'room' }]);
     seen = out.seen;
     expect(noticesFor(seen, hold).notices).toEqual([]);
-    expect(noticesFor(seen, slice([], poll({ status: 'go', note: 'all go' }))).notices[0]!.title).toBe('T-minus: GO');
+    expect(noticesFor(seen, slice([], poll({ status: 'go', note: 'all go' }))).notices[0]!.title).toBe('Poll: GO');
     expect(noticesFor(seen, slice([], poll({ status: 'aborted' }))).notices).toEqual([]);
-    expect(noticesFor(NOTHING_SEEN, slice([], poll({ status: 'hold', subject: 'the login form' }))).notices[0]!.title).toBe('Static fire: the login form: HOLD');
+    expect(noticesFor(NOTHING_SEEN, slice([], poll({ status: 'hold', subject: 'the login form' }))).notices[0]!.title).toBe('Stress test: the login form: HOLD');
   });
 
-  it('tells a new Relief request, and says how many when several came', () => {
+  it('tells a new hire request, and says how many when several came', () => {
     const seen = seenIn(slice([], null, [relief('h1')]));
     expect(noticesFor(seen, slice([], null, [relief('h1')])).notices).toEqual([]);
     const one = noticesFor(seen, slice([], null, [relief('h1'), relief('h2', 'flight', 'cleo')]));
-    expect(one.notices).toEqual([{ tag: 'gonogo-relief', title: 'Relief: flight asks to hire cleo', body: 'Waiting for your GO or NO-GO.', open: 'room' }]);
-    expect(noticesFor(seen, slice([], null, [relief('h1'), relief('h2'), relief('h3')])).notices[0]!.title).toBe('Relief: 2 hire requests wait');
+    expect(one.notices).toEqual([{ tag: 'gonogo-relief', title: 'flight asks to hire cleo', body: 'Waiting for your GO or NO-GO.', open: 'room' }]);
+    expect(noticesFor(seen, slice([], null, [relief('h1'), relief('h2'), relief('h3')])).notices[0]!.title).toBe('2 hire requests wait');
   });
 });
 

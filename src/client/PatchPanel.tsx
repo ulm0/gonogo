@@ -184,7 +184,7 @@ export function PatchPanel({ open, onClose, onBrief }: { open: boolean; onClose(
         }}
       >
         <div className="patch-head">
-          <DialogTitle className="label patch-title leading-normal">PATCH PANEL</DialogTitle>
+          <DialogTitle className="label patch-title leading-normal">Jump to</DialogTitle>
           {/* a touch screen has no Esc */}
           <Button type="button" data-kind="quiet" onClick={onClose}>
             Close
@@ -195,14 +195,14 @@ export function PatchPanel({ open, onClose, onBrief }: { open: boolean; onClose(
           className="patch-input"
           type="text"
           role="combobox"
-          aria-label="Console, view or action"
+          aria-label="An agent, a view or an action"
           aria-expanded="true"
           aria-controls={`${id}-list`}
           aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Type a console, a view or an action"
+          placeholder="Type an agent, a view or an action"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

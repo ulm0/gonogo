@@ -78,17 +78,17 @@ describe('the view', () => {
     expect(out).toContain('role="tablist"');
     expect(out.match(/role="tab"/g)).toHaveLength(3);
     // one name for each view: the tab says what its heading says
-    expect(out).toMatch(/aria-selected="true"[^>]*>COMM LOOP · TRAFFIC</);
-    expect(out).toMatch(/<h1 [^>]*>COMM LOOP · TRAFFIC<\/h1>/);
+    expect(out).toMatch(/aria-selected="true"[^>]*>All messages</);
+    expect(out).toMatch(/<h1 [^>]*>All messages<\/h1>/);
     expect(out).toContain('Everything the agents send each other and you.');
     expect(out).toContain('role="tabpanel"');
   });
 
-  it('shows the unread count on INBOX only', () => {
+  it('shows the unread count on Inbox only', () => {
     store.setState({ ...emptyState(), commsTab: 'inbox', downlink: { unread: 3, items: [] } });
     const out = renderToString(createElement(Comms));
-    expect(out).toContain('aria-label="DOWNLINK · INBOX, 3 unread"');
-    expect(out).toMatch(/DOWNLINK · INBOX<span [^>]*data-tone="amber" aria-hidden="true"[^>]*>3</);
-    expect(out).not.toMatch(/TRAFFIC<span class="chip"/);
+    expect(out).toContain('aria-label="Inbox, 3 unread"');
+    expect(out).toMatch(/Inbox<span [^>]*data-tone="amber" aria-hidden="true"[^>]*>3</);
+    expect(out).not.toMatch(/All messages<span class="chip"/);
   });
 });

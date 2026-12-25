@@ -344,7 +344,7 @@ describe('PR 2: update under the supervisor', () => {
     const body = JSON.parse(match?.[1] ?? '{}') as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(['busy', 'room']);
     expect(body.room).toBe('team');
-    expect(body.busy).toMatch(/poll or Static fire is open in room "Team B"/);
+    expect(body.busy).toMatch(/poll or stress test is open in room "Team B"/);
   }, 40_000);
 
   it('nothing is busy: the answer says null; the asker\'s own poll is not counted', async () => {
@@ -467,7 +467,7 @@ describe('PR 2: the room side of the question, and Update from main only', () =>
 
   it('the update asks the supervisor whether another room is busy, and names it; the question is put once per click', async () => {
     const asked: number[] = [];
-    const running = await start('main', { askBusy: async () => (asked.push(1), { busy: 'a T-minus poll or Static fire is open in room "Team B": wait for its answer, then update', room: 'team' }) });
+    const running = await start('main', { askBusy: async () => (asked.push(1), { busy: 'a poll or stress test is open in room "Team B": wait for its answer, then update', room: 'team' }) });
     // not the docker socket here: the room still builds its update from the install kind (docker without a socket: the hook or the commands)
     expect(asked).toEqual([]);
     await running.stop();

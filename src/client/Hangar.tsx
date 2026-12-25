@@ -14,6 +14,7 @@ import { drafts, gutterText, indentEdit, indentUnit, joinEol, joinPath, lineCoun
 import type { Edit, Eol } from './editor.js';
 import { selectConsole, showHangar, showRecorder, useFeature, useStore } from './store.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './hangar.css';
 import { NativeSelect } from '@/ui/native-select.js';
@@ -499,8 +500,8 @@ export function Hangar(): ReactElement {
   useEffect(() => heading.current?.focus(), []);
   return (
     <section className="hg" aria-labelledby={id}>
-      <WorkspaceHead title="HANGAR" current="hangar" id={id} heading={heading} />
-      {agent === null ? <p className="hint hg-empty">Pick a console in the room, or an agent above.</p> : <Files key={agent} agent={agent} />}
+      <WorkspaceHead title={VIEW_NAMES.hangar} current="hangar" id={id} heading={heading} />
+      {agent === null ? <p className="hint hg-empty">Pick an agent in the room, or above.</p> : <Files key={agent} agent={agent} />}
     </section>
   );
 }

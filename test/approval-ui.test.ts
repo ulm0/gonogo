@@ -38,7 +38,7 @@ describe('the trust toggle', () => {
 
 describe('the verified go chip', () => {
   it('names the station, the words and the message he answered, verbatim', () => {
-    expect(approvalText(approval)).toBe('Verified go: the Director of home said "go, merge it", answering flight: Merge #12 at lab?');
+    expect(approvalText(approval)).toBe('Verified go: the owner of home said "go, merge it", answering flight: Merge #12 at lab?');
   });
 
   it('is on a message that carries an approval, in the comm loop and under a console, and on no other', () => {

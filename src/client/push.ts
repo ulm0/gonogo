@@ -38,7 +38,7 @@ export const PUSH_TEXT: Record<PushStatus, string> = {
   insecure: 'Push needs https or localhost, and this address is plain http: a service worker is refused. Expose gonogo over https (see the docs) or use a private tunnel such as Tailscale Serve.',
   'install-first': 'On an iPhone or iPad, push works only for the app on the Home Screen. In Safari press Share, then Add to Home Screen, and open gonogo from its icon.',
   denied: 'The browser blocks notifications for this address. Allow them in its site settings, then come back.',
-  off: 'Off for this device. Turn it on to get a push when an agent needs you, a message arrives, a T-minus poll wants a call, a hire request waits or a limit trips, even with no tab open.',
+  off: 'Off for this device. Turn it on to get a push when an agent needs you, a message arrives, a poll wants a call, a hire request waits or a limit trips, even with no tab open.',
   on: 'On for this device. A tap opens gonogo at the ask; nothing is approved from the notification itself.',
 };
 

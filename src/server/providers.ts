@@ -394,7 +394,7 @@ export function formatDoctor(checks: readonly EngineCheck[], agentCmd: string | 
     }
     if (check.path !== null) {
       lines.push(`ok  ${check.label} (${check.bin})  ${check.version ?? 'no version printed'}  ${check.path}`);
-      if (check.effort === false) lines.push('    this claude does not list --effort: a console with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
+      if (check.effort === false) lines.push('    this claude does not list --effort: an agent with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
       continue;
     }
     lines.push(`--  ${check.label} (${check.bin})  not found`);

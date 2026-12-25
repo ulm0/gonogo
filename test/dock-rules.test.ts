@@ -37,7 +37,7 @@ describe('the GO on a handoff', () => {
     expect(askTitle(ask, 'FLIGHT')).toBe('FLIGHT wants to send a task to lab');
   });
   it('says what else goes with it, and that it may go onward', () => {
-    expect(askRows(ask)).toEqual([{ label: 'For', value: 'nobody yet: it lands with the boss there' }]);
+    expect(askRows(ask)).toEqual([{ label: 'For', value: 'nobody yet: it lands with FLIGHT there' }]);
     const rows = askRows({ ...ask, assignee: 'cara', due: '2026-12-01', priority: 'high', budget: 5, onward: true });
     expect(rows.map((r) => r.label)).toEqual(['For', 'Due', 'Priority', 'Budget', 'Onward']);
     expect(rows[0]?.value).toBe('cara at lab');
@@ -83,7 +83,7 @@ describe('share marks and the knowledge ask', () => {
     const { KnowledgeAsk } = await import('../src/client/KnowledgeAsk.js');
     const html = renderToString(createElement(KnowledgeAsk, { dock: { id: 'd1', name: 'lab' } as never }));
     expect(html.replace(/<!-- -->/g, '')).toContain('Ask lab what it knows');
-    expect(html.replace(/<!-- -->/g, '')).toContain('marked as shareable with this station');
+    expect(html.replace(/<!-- -->/g, '')).toContain('marked as shareable with this server');
     expect(html).not.toContain('role="status"');
   });
 });

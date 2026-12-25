@@ -65,7 +65,7 @@ export function AgentTelemetry({ name }: { name: string }): ReactElement {
   const [open, setOpen] = useState(false);
   return (
     <details className="panel-fuel" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="label">TELEMETRY</summary>
+      <summary className="label">TOOL CALLS</summary>
       {open && <Calls name={name} />}
     </details>
   );

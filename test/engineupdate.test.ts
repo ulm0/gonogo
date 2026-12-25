@@ -267,7 +267,7 @@ describe('an update from the page', () => {
       r.says.delete(join(copy, 'bin', 'claude'));
       await install(r);
       expect(r.installs).toHaveLength(1);
-      expect(claude(r)).toMatchObject({ current: '2.1.325', state: 'failed', reason: expect.stringContaining('running console') });
+      expect(claude(r)).toMatchObject({ current: '2.1.325', state: 'failed', reason: expect.stringContaining('running agent') });
       expect(existsSync(join(copy, 'bin', 'claude'))).toBe(true);
     });
   });

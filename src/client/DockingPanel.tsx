@@ -80,7 +80,7 @@ function Form({ mode, onDone, onMade, onNotice }: { mode: Mode; onDone(): void; 
     setBusy(true);
     try {
       if (mode === 'code') onMade(await api.createDockCode(address.trim()));
-      else onNotice(`Docked with ${(await api.pairDock(code.trim(), address.trim())).name}.`);
+      else onNotice(`Linked to ${(await api.pairDock(code.trim(), address.trim())).name}.`);
       onDone();
     } catch (e) {
       const field = (e as { field?: unknown }).field;
@@ -97,7 +97,7 @@ function Form({ mode, onDone, onMade, onNotice }: { mode: Mode; onDone(): void; 
   };
   const addressField = (
     <div className="field" data-invalid={problems.address !== undefined ? '' : undefined}>
-      <label htmlFor={`${id}-address`}>Address of this station</label>
+      <label htmlFor={`${id}-address`}>Address of this server</label>
       <Input
         id={`${id}-address`}
         ref={mode === 'code' ? first : undefined}
@@ -119,17 +119,17 @@ function Form({ mode, onDone, onMade, onNotice }: { mode: Mode; onDone(): void; 
         </p>
       )}
       <p className="hint" id={`${id}-address-hint`}>
-        How the other station reaches this one. Its name has to be allowed here (--allow-host). For a room other than main, end it with /r/&lt;room&gt;.{note === null ? '' : ` ${note}`}
+        How the other server reaches this one. Its name has to be allowed here (--allow-host). For a room other than main, end it with /r/&lt;room&gt;.{note === null ? '' : ` ${note}`}
       </p>
     </div>
   );
   return (
-    <form className="win-form module" aria-label={mode === 'code' ? 'Make a docking code' : 'Pair with a docking code'} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
+    <form className="win-form module" aria-label={mode === 'code' ? 'Make a link code' : 'Pair with a link code'} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
       <h3 className="label">{mode === 'code' ? 'Make a code' : 'Pair'}</h3>
       <fieldset className="win-fields" disabled={busy}>
         {mode === 'pair' && (
           <div className="field" data-invalid={problems.code !== undefined ? '' : undefined}>
-            <label htmlFor={`${id}-code`}>Code from the other station</label>
+            <label htmlFor={`${id}-code`}>Code from the other server</label>
             <Input
               id={`${id}-code`}
               ref={first}
@@ -177,12 +177,12 @@ function CodePanel({ made, now, onDone, onNotice }: { made: DockCode; now: numbe
     field.current?.select();
   }, []);
   return (
-    <div className="dk-code flood" data-tone="amber" role="group" aria-label="Docking code">
+    <div className="dk-code flood" data-tone="amber" role="group" aria-label="Link code">
       <p>
-        <strong>Docking code.</strong> {expiresText(made.expiresAt, now)} Give it to the Director of the other station: they paste it under Pair, with the address of their own station. gonogo will not show it again.
+        <strong>Link code.</strong> {expiresText(made.expiresAt, now)} Give it to the owner of the other server: they paste it under Pair, with the address of their own server. gonogo will not show it again.
       </p>
       {made.warning !== undefined && <p className="error">{made.warning}</p>}
-      <Input ref={field} readOnly className="up-value" aria-label="Docking code" value={made.code} spellCheck={false} onFocus={selectAll} />
+      <Input ref={field} readOnly className="up-value" aria-label="Link code" value={made.code} spellCheck={false} onFocus={selectAll} />
       <div className="up-keys">
         <Button type="button" onClick={() => void copyText(made.code).then((ok) => onNotice(ok ? 'Code copied.' : 'Could not copy. Select the code and copy it.'))}>
           Copy code
@@ -236,7 +236,7 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
                 <Badge data-tone={agent.state === 'working' ? 'go' : agent.state === 'needs_you' ? 'amber' : 'quiet'}>
                   {agent.state.replace('_', ' ')}
                 </Badge>
-                {agent.boss && <Badge data-tone="quiet">boss</Badge>}
+                {agent.boss && <Badge data-tone="quiet">FLIGHT</Badge>}
                 <span className="dk-role">{agent.role}</span>
               </li>
             ))}
@@ -250,8 +250,8 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
         <Button type="button" aria-label={`Change the address of ${dock.name}`} aria-disabled={busy || undefined} onClick={() => { setUrl(dock.url); setEditing(!editing); }}>
           Change address
         </Button>
-        <Button type="button" ref={key} data-kind="danger" aria-label={`Undock ${dock.name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
-          Undock
+        <Button type="button" ref={key} data-kind="danger" aria-label={`Unlink ${dock.name}`} aria-disabled={busy || undefined} onClick={() => setConfirming(true)}>
+          Unlink
         </Button>
       </div>
       {editing && (
@@ -259,7 +259,7 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
           <label htmlFor={`addr-${dock.id}`}>Address of {dock.name}</label>
           <Input id={`addr-${dock.id}`} value={url} spellCheck={false} aria-invalid={problem !== undefined} onChange={(e) => setUrl(e.target.value)} />
           {problem !== undefined && <p className="error">{problem}</p>}
-          <p className="hint">Where this station calls {dock.name}. The dock stays: its name and its secret do not change. If it lives in another room of that station, end the address with /r/&lt;room&gt;. Its name has to be allowed there (--allow-host).</p>
+          <p className="hint">Where this server calls {dock.name}. The link stays: its name and its secret do not change. If it lives in another room of that server, end the address with /r/&lt;room&gt;. Its name has to be allowed there (--allow-host).</p>
           <Button type="button" onClick={() => setEditing(false)}>
             Cancel
           </Button>
@@ -281,9 +281,9 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
         </div>
       )}
       {confirming && (
-        <div className="win-confirm flood" data-tone="nogo" role="group" aria-label={`Undock ${dock.name}?`}>
+        <div className="win-confirm flood" data-tone="nogo" role="group" aria-label={`Unlink ${dock.name}?`}>
           <p>
-            <strong>Undock {dock.name}?</strong> Its agents can no longer write to yours and yours cannot write to theirs. Dock again with a new code.
+            <strong>Unlink {dock.name}?</strong> Its agents can no longer write to yours and yours cannot write to theirs. Link again with a new code.
           </p>
           <Button type="button" ref={keep} onClick={() => setConfirming(false)}>
             Keep
@@ -297,7 +297,7 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
               run(async () => onNotice(undockedText(dock.name, await api.undock(dock.id))));
             }}
           >
-            Undock
+            Unlink
           </Button>
         </div>
       )}
@@ -329,7 +329,7 @@ export function DockingPanel(): ReactElement {
     <section className="dk" aria-labelledby={titleId}>
       <header className="loop-head">
         <h2 id={titleId} className="disp loop-title up-title">
-          DOCKING
+          LINKED SERVERS
         </h2>
         <Button type="button" ref={add} data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setMode('code')}>
           Make a code
@@ -340,14 +340,14 @@ export function DockingPanel(): ReactElement {
       </header>
       {docking.station !== '' && (
         <p className="dk-station">
-          This station is <strong>{docking.station}</strong>. Its agents are written to as name@{docking.station}. Dock only with people you trust: their agents can reach yours.
+          This server is <strong>{docking.station}</strong>. Its agents are written to as name@{docking.station}. Link only with people you trust: their agents can reach yours.
         </p>
       )}
       {mode !== null && <Form key={mode} mode={mode} onDone={() => closeTo(() => setMode(null))} onMade={setMade} onNotice={setNotice} />}
       {made !== null && <CodePanel made={made} now={now} onDone={() => closeTo(() => setMade(null))} onNotice={setNotice} />}
       <div className="win-list module">
         {docking.docks.length === 0 ? (
-          <p className="loop-empty">No station is docked. Docking connects this station to another gonogo so that their agents can message each other and hand off tasks. One side makes a code and the other pairs with it.</p>
+          <p className="loop-empty">No server is linked. A link connects this server to another gonogo so that their agents can message each other and hand off tasks. One side makes a code and the other pairs with it.</p>
         ) : (
           <ul className="win-rows">
             {docking.docks.map((d) => (
@@ -386,7 +386,7 @@ export function HandOff({ task, willMove, onNotice, onClose }: { task: Task; wil
   if (dock === undefined) {
     return (
       <p className="hint" role="status">
-        No station is docked any more.{' '}
+        No server is linked any more.{' '}
         <Button type="button" data-kind="quiet" onClick={onClose}>
           Close
         </Button>
@@ -411,7 +411,7 @@ export function HandOff({ task, willMove, onNotice, onClose }: { task: Task; wil
     <form className="dk-handoff" aria-label={`Hand off ${task.id}`} onSubmit={submit} onKeyDown={onKeyDown}>
       {docks.length > 1 && (
         <div className="field">
-          <label htmlFor={`${id}-station`}>Station</label>
+          <label htmlFor={`${id}-station`}>Server</label>
           <NativeSelect
             id={`${id}-station`}
             ref={first}
@@ -446,7 +446,7 @@ export function HandOff({ task, willMove, onNotice, onClose }: { task: Task; wil
       <Button type="button" data-kind="quiet" onClick={onClose}>
         Cancel
       </Button>
-      <p className="hint dk-hint">Copies the task to that station&rsquo;s board and marks it done here.</p>
+      <p className="hint dk-hint">Copies the task to that server&rsquo;s board and marks it done here.</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}

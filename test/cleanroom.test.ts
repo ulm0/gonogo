@@ -98,8 +98,8 @@ describe('parseCleanRoom', () => {
     for (const value of [null, undefined, 'x', 1, true, []]) expect(refused(value)).toBe('cleanRoom must be an object');
     expect(refused({ mount: '/' })).toBe('cleanRoom has no field "mount"');
     for (const image of ['', '-v', '--privileged', 'a b', 'a;b', 'a\nb', 'a'.repeat(201), 3, null]) expect(refused({ image }), String(image)).toMatch(/Docker image name/);
-    expect(refused({}, 'gemini')).toBe('a Clean Room runs Claude Code, pi and opencode agents only');
-    expect(refused({}, 'custom')).toBe('a Clean Room runs Claude Code, pi and opencode agents only');
+    expect(refused({}, 'gemini')).toBe('a sandbox runs Claude Code, pi and opencode agents only');
+    expect(refused({}, 'custom')).toBe('a sandbox runs Claude Code, pi and opencode agents only');
   });
 });
 
@@ -133,7 +133,7 @@ describe('the sandbox flavor', () => {
 
   it('a flavor whose runtime is missing is refused with its name; the microVM is refused on gonogo\'s network (the bridge mode is not built), whatever is installed', () => {
     expect(flavorProblem('docker', [], 'container:gng')).toBeNull();
-    expect(flavorProblem('gvisor', ['runc'], null)).toBe('the gvisor Clean Room needs the Docker runtime runsc, and "docker info" does not list it: not installed');
+    expect(flavorProblem('gvisor', ['runc'], null)).toBe('the gvisor sandbox needs the Docker runtime runsc, and "docker info" does not list it: not installed');
     expect(flavorProblem('gvisor', ['runsc'], 'container:gng')).toBeNull();
     expect(flavorProblem('microvm', ['runc'], null)).toMatch(/needs the Docker runtime io.containerd.kata.v2.*not installed/);
     for (const network of [null, 'host', 'container:gng']) expect(flavorProblem('microvm', ['io.containerd.kata.v2'], network), String(network)).toMatch(/bridge network mode.*not built/);
@@ -171,7 +171,7 @@ describe('the sandbox flavor', () => {
     await expect(createVerified(run, 'runsc', place.container, { ...base, FAKE_DOCKER_RUNTIMES: 'runc,runsc', FAKE_DOCKER_RUNTIME_ACTUAL: 'runc' })).rejects.toThrow('has the runtime "runc", not runsc: it was removed and nothing started');
     expect((await readFile(log, 'utf8')).trim().split('\n').map((l) => JSON.parse(l) as { verb?: string; argv: string[] }).at(-1)).toMatchObject({ verb: 'rm', argv: ['-f', place.container] });
     // Docker refuses the runtime outright (declared by the operator, not there): its words reach the message, and nothing is run by runc
-    await expect(createVerified(run, 'runsc', place.container, { ...base, FAKE_DOCKER_RUNTIMES: 'runc' })).rejects.toThrow(/could not create the Clean Room container with the runtime runsc: .*unknown or invalid runtime name: runsc/);
+    await expect(createVerified(run, 'runsc', place.container, { ...base, FAKE_DOCKER_RUNTIMES: 'runc' })).rejects.toThrow(/could not create the sandbox container with the runtime runsc: .*unknown or invalid runtime name: runsc/);
   });
 
   it('checkCleanRoom: a named flavor needs its runtime; docker and no flavor do not', async () => {
@@ -183,8 +183,8 @@ describe('the sandbox flavor', () => {
 
   it('prepare fails closed: a flavor with no runtime, and the microVM, stop the start with the reason, and nothing falls back to runc', async () => {
     const base = join(home, 'agents', 'ana');
-    await expect(prepareCleanRoom(record({ cleanRoom: { flavor: 'gvisor' } }), home, base, env)).rejects.toThrow(/gvisor Clean Room needs the Docker runtime runsc/);
-    await expect(prepareCleanRoom(record(), home, base, env, 'gvisor')).rejects.toThrow(/gvisor Clean Room needs the Docker runtime runsc/); // the room default
+    await expect(prepareCleanRoom(record({ cleanRoom: { flavor: 'gvisor' } }), home, base, env)).rejects.toThrow(/gvisor sandbox needs the Docker runtime runsc/);
+    await expect(prepareCleanRoom(record(), home, base, env, 'gvisor')).rejects.toThrow(/gvisor sandbox needs the Docker runtime runsc/); // the room default
     const kata = { ...env, FAKE_DOCKER_RUNTIMES: 'runc,io.containerd.kata.v2' };
     await expect(prepareCleanRoom(record({ cleanRoom: { flavor: 'microvm' } }), home, base, kata)).rejects.toThrow(/bridge network mode.*not built/);
     expect(await exists(join(home, 'cleanroom', 'ana'))).toBe(false); // refused before the worktree
@@ -351,7 +351,7 @@ describe('Docker and the repository', () => {
   });
 
   it('checkDocker says what docker said when the daemon does not answer', async () => {
-    await expect(checkDocker({ ...env, FAKE_DOCKER_FAIL: '1' })).rejects.toThrow(/Clean Room needs Docker, and "docker version" failed: Cannot connect to the Docker daemon/);
+    await expect(checkDocker({ ...env, FAKE_DOCKER_FAIL: '1' })).rejects.toThrow(/A sandbox needs Docker, and "docker version" failed: Cannot connect to the Docker daemon/);
   });
 
   it('checkDocker says docker is not on PATH when it is not', async () => {
@@ -696,7 +696,7 @@ describe('the launcher starts a Clean Room agent through docker', () => {
 
   it('refuses to start when Docker does not answer, with the reason, and leaves no token behind', async () => {
     const launcher = createLauncher({ homeDir: home, hubUrl: () => 'http://127.0.0.1:7777', seed: false, env: { ...env, FAKE_DOCKER_FAIL: '1' } });
-    await expect(launcher.prepareStart(record(), { generation: 1, flag: null })).rejects.toThrow(/Clean Room needs Docker, and "docker version" failed: Cannot connect/);
+    await expect(launcher.prepareStart(record(), { generation: 1, flag: null })).rejects.toThrow(/A sandbox needs Docker, and "docker version" failed: Cannot connect/);
     expect(await exists(join(home, 'agents', 'ana', 'token'))).toBe(false);
   });
 
@@ -794,7 +794,7 @@ describe("the room's Payload defaults and a Clean Room", () => {
 describe('Clean Room under the rooms supervisor', () => {
   it('is refused on Linux outside a container without a network to join, and only for a room of the supervisor', () => {
     const room = { GONOGO_SUPERVISOR_PID: '42' };
-    expect(cleanRoomHostProblem(room, 'linux', false, null)).toMatch(/Clean Room needs gonogo in Docker/);
+    expect(cleanRoomHostProblem(room, 'linux', false, null)).toMatch(/A sandbox needs gonogo in Docker/);
     expect(cleanRoomHostProblem(room, 'linux', true, null)).toBeNull();
     expect(cleanRoomHostProblem(room, 'linux', false, 'container:gonogo')).toBeNull();
     expect(cleanRoomHostProblem(room, 'darwin', false, null)).toBeNull();

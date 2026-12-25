@@ -214,7 +214,7 @@ const givesSecret = (kind: UplinkKind): boolean => UPLINK_GIVEN_SECRET_KINDS.inc
 /** The secret of a request must be there for the kinds that take the service's own, and not be there for the others. */
 function checkSecret(kind: UplinkKind, secret: string | undefined, required: boolean): void {
   if (secret === undefined && required && givesSecret(kind)) throw bad(`secret is required: it is the signing secret ${kind === 'slack' ? 'of the Slack app' : 'of the Linear webhook'}`, 'secret');
-  if (secret !== undefined && !givesSecret(kind)) throw bad(`a ${kind} uplink makes its own secret: only ${UPLINK_GIVEN_SECRET_KINDS.join(' and ')} take one`, 'secret');
+  if (secret !== undefined && !givesSecret(kind)) throw bad(`a ${kind} webhook makes its own secret: only ${UPLINK_GIVEN_SECRET_KINDS.join(' and ')} take one`, 'secret');
 }
 
 /** What a saved delivery has to look like; anything else in the array is dropped. */
@@ -262,7 +262,7 @@ export function createUplinks(options: UplinksOptions): Uplinks {
 
   const find = (id: string): Uplink => {
     const u = ID_RE.test(id) ? uplinks.find((x) => x.id === id) : undefined;
-    if (!u) throw new HubError('not_found', 'unknown uplink');
+    if (!u) throw new HubError('not_found', 'unknown webhook');
     return u;
   };
 
@@ -424,7 +424,7 @@ export function createUplinks(options: UplinksOptions): Uplinks {
 
     async rotate(id) {
       const u = find(id);
-      if (givesSecret(u.kind)) throw new HubError('conflict', `the secret of a ${u.kind} uplink is the one the service made: set it by editing the uplink`);
+      if (givesSecret(u.kind)) throw new HubError('conflict', `the secret of a ${u.kind} webhook is the one the service made: set it by editing the webhook`);
       u.secret = randomBytes(32).toString('hex');
       await changed();
       return { ...viewOf(u), secret: u.secret };

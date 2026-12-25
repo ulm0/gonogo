@@ -147,7 +147,7 @@ const SERVICES: Record<RelayService, Service> = {
   },
 };
 
-const LABEL: Record<RelayForwardKind, string> = { message: 'Message', redline: 'Redline', tminus: 'T-minus', 'flight-plan': 'Flight Plan' };
+const LABEL: Record<RelayForwardKind, string> = { message: 'Message', redline: 'Auto-stop', tminus: 'Poll', 'flight-plan': 'Task' };
 const bad = (message: string, field?: string): HubError => new HubError('bad_request', message, field);
 const serviceOf = (name: string): RelayService => {
   if (!(RELAY_SERVICES as readonly string[]).includes(name)) throw new HubError('not_found', 'unknown service');
@@ -373,7 +373,7 @@ export function createRelay(options: RelayOptions): Relay {
       const service = serviceOf(name);
       const target = targets[service];
       if (!target) throw new HubError('not_found', `no ${SERVICES[service].label} target`);
-      const sent = await post(service, target, 'gonogo relay test: this target is connected.', 1);
+      const sent = await post(service, target, 'gonogo test: this chat is connected.', 1);
       last[service] = { at: now(), ok: sent.ok, note: sent.ok ? 'test sent' : sent.note };
       return view();
     },

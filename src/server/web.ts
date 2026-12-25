@@ -1125,7 +1125,7 @@ export function createWebServer(options: WebOptions): WebServer {
           const outcome = q.get('outcome');
           const limit = q.get('limit');
           if (kind !== null && !(TRIGGER_KINDS as readonly string[]).includes(kind)) return sendApiError(res, 400, `kind is one of ${TRIGGER_KINDS.join(', ')}`, 'bad_request', 'kind');
-          if (source !== null && !/^[A-Za-z0-9_.:@-]{1,40}$/.test(source)) return sendApiError(res, 400, 'source is the id of an uplink, a schedule or a dock', 'bad_request', 'source');
+          if (source !== null && !/^[A-Za-z0-9_.:@-]{1,40}$/.test(source)) return sendApiError(res, 400, 'source is the id of a webhook, a schedule or a linked server', 'bad_request', 'source');
           if (outcome !== null && !/^[A-Za-z0-9_]{1,20}$/.test(outcome)) return sendApiError(res, 400, 'outcome is one word', 'bad_request', 'outcome');
           if (limit !== null && !(/^\d{1,3}$/.test(limit) && Number(limit) >= 1 && Number(limit) <= 500)) return sendApiError(res, 400, 'limit is a number from 1 to 500', 'bad_request', 'limit');
           sendJson(res, 200, { triggers: await triggers.list({ ...(kind === null ? {} : { kind: kind as (typeof TRIGGER_KINDS)[number] }), ...(source === null ? {} : { source }), ...(outcome === null ? {} : { outcome }), ...(limit === null ? {} : { limit: Number(limit) }) }) });
@@ -1255,7 +1255,7 @@ export function createWebServer(options: WebOptions): WebServer {
         allow: ['GET', 'PUT'],
         run: async (req, res) => {
           const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-          if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what is shared with a station is the Director's own login's to see and to set", 'forbidden');
+          if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what is shared with a linked server is seen and set from your own login", 'forbidden');
           if (req.method === 'GET') return sendJson(res, 200, { shares: docking.shares() });
           const body = await jsonObject(req, res);
           if (body) sendJson(res, 200, await docking.setShare(body.kind, body.id, body.docks));
@@ -1270,7 +1270,7 @@ export function createWebServer(options: WebOptions): WebServer {
         allow: s.length === 2 ? ['GET'] : ['POST'],
         run: async (req, res) => {
           const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-          if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what FLIGHT wants to send is shown to the Director's own login", 'forbidden');
+          if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what FLIGHT wants to send is shown to your own login", 'forbidden');
           if (s.length === 2) return sendJson(res, 200, { requests: docking.asks() });
           const body = await jsonObject(req, res);
           if (!body) return;
@@ -1292,7 +1292,7 @@ export function createWebServer(options: WebOptions): WebServer {
           allow: ['POST'],
           run: async (req, res) => {
             const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "a task is given back, recalled or accepted from the Director's own login", 'forbidden');
+            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "a task is given back, recalled or accepted from your own login", 'forbidden');
             const body = await jsonObject(req, res);
             if (!body) return;
             const view = action === 'accept' ? await docking.acceptDelivery(id) : action === 'return' ? await docking.returnTask(id, body.reason) : await docking.recallTask(id, body.reason);
@@ -1320,7 +1320,7 @@ export function createWebServer(options: WebOptions): WebServer {
           allow: ['GET'],
           run: (req, res) => {
             const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what left for a station is shown to the Director's own login", 'forbidden');
+            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what left for a linked server is shown to your own login", 'forbidden');
             const dock = new URL(req.url ?? '/', 'http://x').searchParams.get('dock') ?? '';
             sendJson(res, 200, { dock, entries: /^[0-9a-f]{32}$/.test(dock) ? docking.outbound(dock) : [] });
           },
@@ -1352,7 +1352,7 @@ export function createWebServer(options: WebOptions): WebServer {
           allow: ['POST'],
           run: async (req, res) => {
             const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "a request for another station's knowledge is made from the Director's own login", 'forbidden');
+            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "a request for another server's knowledge is made from your own login", 'forbidden');
             const body = await jsonObject(req, res);
             if (!body) return;
             const dockName = docking.view().docks.find((d) => d.id === id)?.name;
@@ -1366,7 +1366,7 @@ export function createWebServer(options: WebOptions): WebServer {
           allow: ['GET', 'PATCH'],
           run: async (req, res) => {
             const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what a docked station may do is set from the Director's own login", 'forbidden');
+            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "what a linked server may do is set from your own login", 'forbidden');
             if (req.method === 'GET') return sendJson(res, 200, { rules: docking.rules(id) });
             const body = await jsonObject(req, res);
             if (body) sendJson(res, 200, { rules: docking.setRules(id, body) });
@@ -1380,7 +1380,7 @@ export function createWebServer(options: WebOptions): WebServer {
             if (req.method === 'DELETE') return sendJson(res, 200, await docking.undock(id));
             // the address a dock is called at: the Director's own login, like pairing
             const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "the address of a docked station is changed from the Director's own login", 'forbidden');
+            if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "the address of a linked server is changed from your own login", 'forbidden');
             const body = await jsonObject(req, res);
             if (body) sendJson(res, 200, await docking.setAddress(id, body));
           },
@@ -1746,7 +1746,7 @@ export function createWebServer(options: WebOptions): WebServer {
             const probe = options.cleanRoomFlavors;
             if (typeof flavor === 'string' && flavor !== 'docker' && probe) {
               const have = await probe();
-              if ((CLEAN_ROOM_FLAVORS as readonly string[]).includes(flavor) && !have.available[flavor as CleanRoomFlavor]) return sendApiError(res, 400, `the ${flavor} Clean Room needs the Docker runtime ${String(CLEAN_ROOM_RUNTIMES[flavor as CleanRoomFlavor])}, and Docker does not list it: not installed`, 'bad_request', 'sandbox');
+              if ((CLEAN_ROOM_FLAVORS as readonly string[]).includes(flavor) && !have.available[flavor as CleanRoomFlavor]) return sendApiError(res, 400, `the ${flavor} sandbox needs the Docker runtime ${String(CLEAN_ROOM_RUNTIMES[flavor as CleanRoomFlavor])}, and Docker does not list it: not installed`, 'bad_request', 'sandbox');
             }
             sendJson(res, 200, await changed(models.setSandbox(flavor)));
           },
@@ -1762,7 +1762,7 @@ export function createWebServer(options: WebOptions): WebServer {
             // a mode that works without asking is set from the Director's own login, never by a key or a terminal
             if (body.mode === 'auto' || body.mode === 'bypassPermissions') {
               const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-              if (actorHeader !== 'session' && actorHeader !== 'token' && actorHeader !== 'socket') return sendApiError(res, 403, "a room default that works without asking is set from the Director's own login, not by a key or a terminal", 'forbidden');
+              if (actorHeader !== 'session' && actorHeader !== 'token' && actorHeader !== 'socket') return sendApiError(res, 403, "a room default that works without asking is set from your own login, not by a key or a terminal", 'forbidden');
             }
             sendJson(res, 200, await changed(models.setMode(body.mode, body.confirmBypass)));
           },
@@ -1844,7 +1844,7 @@ export function createWebServer(options: WebOptions): WebServer {
         run: async (req, res) => {
           const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
           const actor = typeof actorHeader === 'string' && /^(session|token|socket|tui|key:[0-9a-f]{1,12})$/.test(actorHeader) ? actorHeader : 'unknown';
-          if (SETTING_KEYS[key].sensitive && actor !== 'session') return sendApiError(res, 403, `${key} is changed from the Director's own login, not by a key or a terminal`, 'forbidden');
+          if (SETTING_KEYS[key].sensitive && actor !== 'session') return sendApiError(res, 403, `${key} is changed from your own login, not by a key or a terminal`, 'forbidden');
           const body = await jsonObject(req, res);
           if (!body) return;
           const scope = body.scope;
@@ -1876,7 +1876,7 @@ export function createWebServer(options: WebOptions): WebServer {
         run: (req, res) => {
           // it says whether a path exists on this computer: the Director's own (a session, or the browser token of an install with no account), not a key's to ask
           const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
-          if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "the folders of this computer are asked from the Director's own login", 'forbidden');
+          if (actorHeader !== 'session' && actorHeader !== 'token') return sendApiError(res, 403, "the folders of this computer are asked from your own login", 'forbidden');
           sendJson(res, 200, folder.store.check(new URL(req.url ?? '/', 'http://x').searchParams.get('dir') ?? ''));
         },
       };
@@ -1892,7 +1892,7 @@ export function createWebServer(options: WebOptions): WebServer {
           const actorHeader = viaSocket.has(req) ? req.headers['x-gonogo-actor'] : undefined;
           const actor = typeof actorHeader === 'string' && /^(session|token|socket|tui|key:[0-9a-f]{1,12})$/.test(actorHeader) ? actorHeader : 'unknown';
           // the Director: his login session, or the browser token of an install that has no account yet (the same two the Director's messages are taken from)
-          if (actor !== 'session' && actor !== 'token') return sendApiError(res, 403, "the project folder is changed from the Director's own login: agents start in it", 'forbidden');
+          if (actor !== 'session' && actor !== 'token') return sendApiError(res, 403, "the project folder is changed from your own login: agents start in it", 'forbidden');
           const body = await jsonObject(req, res);
           if (!body) return;
           if (body.dir !== null && typeof body.dir !== 'string') return sendApiError(res, 400, 'dir is the whole path of a folder, or null for the default', 'bad_request', 'dir');
@@ -1980,7 +1980,7 @@ export function createWebServer(options: WebOptions): WebServer {
         allow: ['POST'],
         run: async (req, res) => {
           if (s[4] === 'skip') {
-            await runner.end(id, 'skipped', 'skipped by the Director');
+            await runner.end(id, 'skipped', 'skipped by you');
             return sendJson(res, 200, { ok: true });
           }
           sendJson(res, 200, { job: await runner.post(id) });
@@ -2285,7 +2285,7 @@ export function createWebServer(options: WebOptions): WebServer {
     // a feature the Director switched off answers as a route that is not there, before its handler runs
     const owner = featureOfRoute(segments.slice(1));
     if (owner !== null && options.features?.isOn(owner) === false) {
-      sendApiError(res, 404, `${options.features.label(owner)} is off`, 'feature_off');
+      sendApiError(res, 404, `"${options.features.label(owner)}" is off`, 'feature_off');
       return;
     }
     const method = req.method ?? 'GET';

@@ -95,7 +95,7 @@ function Standby(): ReactElement {
         <p className="system-lead" role="status">
           Bringing up the room.
         </p>
-        <p className="system-text muted">No consoles are drawn until the server says who is staffed.</p>
+        <p className="system-text muted">No agents are drawn until the server says who is hired.</p>
       </section>
     </main>
   );

@@ -89,7 +89,7 @@ export function DockRulesBlock({ dock }: { dock: DockView }): ReactElement {
             </p>
           </div>
           <form className="field dk-stale" onSubmit={submitStale} noValidate>
-            <label htmlFor={`${id}-stale`}>Tell my boss when a task is quiet for (hours)</label>
+            <label htmlFor={`${id}-stale`}>Tell FLIGHT when a task is quiet for (hours)</label>
             <div className="dk-handoff">
               <Input id={`${id}-stale`} type="text" inputMode="numeric" value={stale} aria-invalid={staleError !== undefined} aria-describedby={`${id}-stale-h`} onChange={(e) => setStale(e.target.value)} />
               <Button type="submit" aria-label={`Set the quiet time for ${dock.name}`} aria-disabled={busy || undefined}>

@@ -27,7 +27,7 @@ function Row({ entry, onSaved }: { entry: RoomKeysView['keys'][number]; onSaved(
         SET {new Date(entry.at).toLocaleDateString()}
       </Badge>
       <label htmlFor={id}>
-        <Switch id={id} role="switch" checked={entry.cleanRoom} disabled={busy} onChange={(event) => run(async () => onSaved(await api.setRoomKey(entry.name, { cleanRoom: event.target.checked })))} /> Also in a Clean Room
+        <Switch id={id} role="switch" checked={entry.cleanRoom} disabled={busy} onChange={(event) => run(async () => onSaved(await api.setRoomKey(entry.name, { cleanRoom: event.target.checked })))} /> Also in a sandbox
       </label>
       <Button type="button" data-kind="danger" aria-label={`Remove ${entry.name}`} aria-disabled={busy || undefined} onClick={() => !busy && run(async () => onSaved(await api.removeRoomKey(entry.name)))}>
         Remove
@@ -67,8 +67,7 @@ export function RoomKeysBlock(): ReactElement {
         ROOM KEYS
       </h2>
       <p className="hint">
-        Environment variables every agent of this room gets, such as the settings of Amazon Bedrock (<code>CLAUDE_CODE_USE_BEDROCK</code>, <code>AWS_REGION</code>, <code>AWS_BEARER_TOKEN_BEDROCK</code>). A key an agent has of its own (its Clearance fold) wins over the room&apos;s of the same name. A
-        Clean Room agent gets only the keys switched on here for it: the container exists to keep keys out. Values are saved in plain text on this machine (mode 0600) and never shown again: set the same name again to change one. A change applies at each agent&apos;s next start: a running agent keeps what it started with. A value cannot contain a space.
+        Environment variables every agent of this room gets, such as the settings of Amazon Bedrock (<code>CLAUDE_CODE_USE_BEDROCK</code>, <code>AWS_REGION</code>, <code>AWS_BEARER_TOKEN_BEDROCK</code>). A key an agent has of its own (its Keys fold) wins over the room&apos;s of the same name. An agent in a sandbox gets only the keys switched on here for it: the container exists to keep keys out. Values are saved in plain text on this machine (mode 0600) and never shown again: set the same name again to change one. A change applies at each agent&apos;s next start: a running agent keeps what it started with. A value cannot contain a space.
       </p>
       {problem !== null && (
         <p className="error" role="alert">
@@ -96,7 +95,7 @@ export function RoomKeysBlock(): ReactElement {
             </label>
             <Input id={`${id}-value`} type="password" value={value} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(event) => setValue(event.target.value)} />
             <label>
-              <Switch role="switch" checked={clean} onChange={(event) => setClean(event.target.checked)} /> Also in a Clean Room
+              <Switch role="switch" checked={clean} onChange={(event) => setClean(event.target.checked)} /> Also in a sandbox
             </label>
             <Button
               type="button"

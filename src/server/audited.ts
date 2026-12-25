@@ -269,4 +269,6 @@ export function tripText(text: string): string {
 }
 
 /** A T-minus result is "<STATUS>: <note>", and the note is made of agent names and fixed words (hub.ts pollNote), never of a vote's reason. */
-export const pollText = (text: string): string => `T-minus poll ${text}`;
+export const pollText = (text: string): string =>
+  // the inbox reads "held by you" and "Stress test"; the record keeps the sentences it always had
+  `T-minus poll ${text.replace(/^Stress test on /, 'Static fire on ').replace(/: (held|aborted) by you(?= · |$)/, ': $1 by the Director')}`;

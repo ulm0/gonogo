@@ -10,6 +10,7 @@ import * as api from './api.js';
 import { copyText, countText, gitText, KIND_CHIPS, stampText } from './audit.js';
 import { useRefresh } from './refresh.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './records.css';
 import { Button } from '@/ui/button.js';
@@ -42,11 +43,11 @@ export function BlackBox(): ReactElement {
     <section className="rec" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
-          BLACK BOX
+          {VIEW_NAMES.blackbox}
         </h1>
         <BackToRoom />
       </header>
-      <p className="rec-lead">What happened in the room: hires, stops, polls, Redline trips, plan changes, uplink deliveries and configuration changes. Names and ids only, never a message or a secret. Only the server writes it.</p>
+      <p className="rec-lead">What happened in the room: hires, stops, polls, Auto-stop trips, plan changes, webhook deliveries and configuration changes. Names and ids only, never a message or a secret. Only the server writes it.</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}

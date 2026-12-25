@@ -13,6 +13,7 @@ import { boardMode, conflictText, countText, tidy, writtenText } from './board.j
 import { useRefresh } from './refresh.js';
 import { useStore } from './store.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './records.css';
 import { Textarea } from '@/ui/textarea.js';
@@ -82,11 +83,11 @@ export function PlotBoard(): ReactElement {
     <section className="rec" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rec-heading">
-          PLOT BOARD
+          {VIEW_NAMES.board}
         </h1>
         <BackToRoom />
       </header>
-      <p className="rec-lead">The one current plan of the room. Every agent can read it; only FLIGHT, the boss, and you can write it. It is not the Flight Plan (tasks) or the Mission Log (what agents learned).</p>
+      <p className="rec-lead">The one current plan of the room. Every agent can read it; only FLIGHT and you can write it. It is not Tasks (the task board) or Shared notes (what agents learned).</p>
       <form
         className="module rec-form"
         onSubmit={(event) => {

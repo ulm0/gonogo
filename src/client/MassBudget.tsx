@@ -43,9 +43,9 @@ export function MassBudget({ agent }: { agent: AgentView }): ReactElement | null
   const over = view === null ? null : overText(view);
   const asked = view === null ? null : askedText(view, now);
   return (
-    <section className="mass" aria-label="Memory file of this console">
+    <section className="mass" aria-label="Memory file of this agent">
       <div className="mass-row">
-        <h3 className="label" title={GLOSS.massBudget}>MASS BUDGET · MEMORY</h3>
+        <h3 className="label" title={GLOSS.massBudget}>MEMORY</h3>
         <p className="mass-size">
           <code>memory.md</code> {view === null ? (problem === null ? 'reading…' : 'unknown') : sizeLine(view)}
         </p>
@@ -64,12 +64,12 @@ export function MassBudget({ agent }: { agent: AgentView }): ReactElement | null
             });
           }}
         >
-          Reflect
+          Condense
         </Button>
       </div>
-      {over !== null && <p className="mass-over">{over}. Reflect asks {agent.name} to condense it.</p>}
+      {over !== null && <p className="mass-over">{over}. Condense asks {agent.name} to condense it.</p>}
       {asked !== null && <p className="hint">{asked}</p>}
-      {!asking && <p className="hint">Start the console to ask it.</p>}
+      {!asking && <p className="hint">Start the agent to ask it.</p>}
       <p className="hint mass-notice" role="status">
         {notice}
       </p>

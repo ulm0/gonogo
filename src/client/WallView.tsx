@@ -121,7 +121,7 @@ export function Sequence(): ReactElement {
   return (
     <div className="wall-block wall-sequence module">
       <div className="wall-head">
-        <Heading letter="B">SEQUENCE</Heading>
+        <Heading letter="B">ACTIVITY</Heading>
         <span className="seq-key">
           <span className="seq-swatch" data-kind="work" aria-hidden="true" />
           working
@@ -233,7 +233,7 @@ export function TMinus(): ReactElement {
             value={subject}
             maxLength={SUBJECT_MAX_CHARS - 'Static fire: '.length}
             autoComplete="off"
-            aria-label="What to static fire"
+            aria-label="What to stress test"
             aria-describedby={crew.length === 0 ? 'wall-fire-why' : undefined}
             placeholder="What to test"
             onChange={(event) => setSubject(event.target.value)}
@@ -244,11 +244,11 @@ export function TMinus(): ReactElement {
             aria-disabled={busy || subject.trim() === '' || undefined}
             title={crew.length === 0 ? undefined : `Ask ${crew.map((a) => legend(a.name)).join(' and ')} to break it and plan the rollback`}
           >
-            Static fire
+            Stress test
           </Button>
           {crew.length === 0 && (
             <p id="wall-fire-why" className="hint">
-              Static fire needs a running SIMSUP or RETRO.
+              The stress test needs a running SIMSUP or RETRO.
             </p>
           )}
         </form>
@@ -268,7 +268,7 @@ export function MaxQ(): ReactElement {
   const set = (limit: number | null): void => run(() => api.setGovernor({ limit }));
   return (
     <div className="wall-block wall-maxq module">
-      <Heading letter="D">MAX Q</Heading>
+      <Heading letter="D">WORKING LIMIT</Heading>
       {/* The knob: a ring of work colour over the track, as far round as the agents working are of the limit (270 degrees is all of them). */}
       <div
         className="knob"
@@ -314,7 +314,7 @@ export function MaxQ(): ReactElement {
 export function Propellant(): ReactElement {
   return (
     <div className="wall-block wall-fuel module">
-      <Heading letter="F">PROPELLANT</Heading>
+      <Heading letter="F">BUDGET</Heading>
       <RoomFuel />
     </div>
   );

@@ -33,8 +33,8 @@ function useValues(): Record<PanelId, string> {
     mission: mission === null ? 'No mission' : `Mission ${clockText(now - mission.at)}`,
     sequence: `Activity: ${governor.working} working`,
     tminus: `Poll: ${pollWord(poll).word}`,
-    maxq: `Max Q: ${governor.limit === null ? 'off' : `${governor.working}/${governor.limit}`}`,
-    propellant: `Propellant: ${fuelValue(fuel)}`,
+    maxq: `Working limit: ${governor.limit === null ? 'off' : `${governor.working}/${governor.limit}`}`,
+    propellant: `Budget: ${fuelValue(fuel)}`,
   };
 }
 

@@ -73,15 +73,15 @@ describe('walking through the notes', () => {
 
 describe('the actions', () => {
   const counts = { open: 1, addressed: 0, resolved: 0, outdated: 0 };
-  it('says why one cannot run: no open note, an agent without tools, a console that is gone, no repository', () => {
+  it('says why one cannot run: no open note, an agent without tools, an agent that is gone, no repository', () => {
     expect(actionProblems(agent('ana'), counts, true)).toEqual({ approve: null, changes: null, ask: null });
     expect(actionProblems(agent('ana'), { ...counts, open: 0 }, true).changes).toMatch(/No note is open/);
-    expect(actionProblems(agent('qwen', 'qwen'), counts, true)).toMatchObject({ approve: expect.stringContaining('cannot read mail'), ask: expect.stringContaining('cannot read mail') });
+    expect(actionProblems(agent('qwen', 'qwen'), counts, true)).toMatchObject({ approve: expect.stringContaining('cannot read messages'), ask: expect.stringContaining('cannot read messages') });
     expect(actionProblems(undefined, counts, true).ask).toMatch(/gone/);
     expect(actionProblems(agent('ana'), counts, false).approve).toMatch(/not a repository/);
   });
 
-  it('offers as reviewers the other agents that read mail', () => {
+  it('offers as reviewers the other agents that read messages', () => {
     expect(peerCandidates([agent('ana'), agent('ben'), agent('qwen', 'qwen'), agent('cmd', 'custom')], 'ana').map((a) => a.name)).toEqual(['ben']);
   });
 });

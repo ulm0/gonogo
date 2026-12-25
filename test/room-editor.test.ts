@@ -140,27 +140,27 @@ describe('the strips for a hidden block with something live', () => {
   const quiet: GovernorView = { limit: null, working: 0, holding: 0 };
   const hiddenAll = DEFAULT_BLOCKS.map((b) => (b.id === 'tminus' || b.id === 'maxq' ? { ...b, hidden: true } : { ...b }));
 
-  it('says that a poll is open and how many answered, and that mail waits for a slot', () => {
+  it('says that a poll is open and how many answered, and that messages wait for a slot', () => {
     expect(liveStrips(hiddenAll, poll, { limit: 2, working: 2, holding: 3 })).toEqual([
-      { block: 'tminus', text: 'T-MINUS: poll open, 2 of 4 answered.' },
-      { block: 'maxq', text: 'MAX Q: 3 messages wait for a free slot.' },
+      { block: 'tminus', text: 'POLL: poll open, 2 of 4 answered.' },
+      { block: 'maxq', text: 'WORKING LIMIT: 3 messages wait for a free slot.' },
     ]);
-    expect(liveStrips(hiddenAll, null, { ...quiet, holding: 1 })[0]?.text).toBe('MAX Q: 1 message waits for a free slot.');
-    expect(liveStrips(hiddenAll, { ...poll, subject: 'the login form' } as PollView, quiet)[0]?.text).toBe('T-MINUS: static fire open, 2 of 4 answered.');
+    expect(liveStrips(hiddenAll, null, { ...quiet, holding: 1 })[0]?.text).toBe('WORKING LIMIT: 1 message waits for a free slot.');
+    expect(liveStrips(hiddenAll, { ...poll, subject: 'the login form' } as PollView, quiet)[0]?.text).toBe('POLL: stress test open, 2 of 4 answered.');
     expect(liveStrips(hiddenAll, { ...poll, status: 'hold' } as PollView, quiet)[0]?.text).toContain('hold');
   });
 
-  it('says that a hidden PROPELLANT is at 80 % of a limit or a budget, or over it, and nothing below', () => {
+  it('says that a hidden BUDGET is at 80 % of a limit or a budget, or over it, and nothing below', () => {
     const gauge = (used: number, limit: number | undefined): PropellantView => ({ room: { used: { '5h': 0, day: used, week: 0, month: 0 }, limits: limit === undefined ? {} : { day: limit } }, agents: {}, cost: { room: { usd: { '5h': 0, day: 0, week: 0, month: 0 }, unpriced: { '5h': 0, day: 0, week: 0, month: 0 }, budget: {} }, agents: {}, days: [], pricedSince: null } });
     const hiddenFuel = DEFAULT_BLOCKS.map((b) => (b.id === 'propellant' ? { ...b, hidden: true } : { ...b }));
     expect(liveStrips(hiddenFuel, null, quiet, gauge(79, 100))).toEqual([]);
-    expect(liveStrips(hiddenFuel, null, quiet, gauge(80, 100))).toEqual([{ block: 'propellant', text: 'PROPELLANT: near the limit (day).' }]);
-    expect(liveStrips(hiddenFuel, null, quiet, gauge(100, 100))[0]?.text).toBe('PROPELLANT: over the limit (day).');
+    expect(liveStrips(hiddenFuel, null, quiet, gauge(80, 100))).toEqual([{ block: 'propellant', text: 'BUDGET: near the limit (day).' }]);
+    expect(liveStrips(hiddenFuel, null, quiet, gauge(100, 100))[0]?.text).toBe('BUDGET: over the limit (day).');
     expect(liveStrips(hiddenFuel, null, quiet, gauge(500, undefined))).toEqual([]);
     const dollars = gauge(0, undefined);
     dollars.cost.room.usd.week = 9;
     dollars.cost.room.budget.week = 10;
-    expect(liveStrips(hiddenFuel, null, quiet, dollars)[0]?.text).toBe('PROPELLANT: near the budget (week).');
+    expect(liveStrips(hiddenFuel, null, quiet, dollars)[0]?.text).toBe('BUDGET: near the budget (week).');
     // shown, the block says it itself
     expect(liveStrips(DEFAULT_BLOCKS.map((b) => ({ ...b })), null, quiet, gauge(100, 100))).toEqual([]);
   });
@@ -171,7 +171,7 @@ describe('the strips for a hidden block with something live', () => {
   });
 });
 
-describe('the Patch Panel', () => {
+describe('the Jump panel', () => {
   const input = { agents: [], legends: {}, poll: null, unread: 0, livery: defaultView() };
   const ids = (room?: RoomView): string[] => commands({ ...input, ...(room === undefined ? {} : { room }) }).map((c) => c.id);
 
@@ -181,7 +181,7 @@ describe('the Patch Panel', () => {
     const saved: RoomView = { rev: 2, layout: { blocks: hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'maxq'), desks: DEFAULT_DESKS } };
     expect(ids(saved)).toEqual(expect.arrayContaining(['edit-room', 'reset-room', 'show-block:maxq']));
     expect(ids(saved).filter((i) => i.startsWith('show-block'))).toEqual(['show-block:maxq']);
-    expect(commands({ ...input, room: saved }).find((c) => c.id === 'show-block:maxq')).toMatchObject({ label: 'Show max q', act: { kind: 'show-block', block: 'maxq' } });
+    expect(commands({ ...input, room: saved }).find((c) => c.id === 'show-block:maxq')).toMatchObject({ label: 'Show working limit', act: { kind: 'show-block', block: 'maxq' } });
   });
 });
 

@@ -241,9 +241,9 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   await page.locator('.topbar').waitFor({ timeout: 30_000 });
   await view(page, group, 'docking 2: a handoff waits for GO', () => page.locator('.relief-need', { hasText: 'send a task to lab' }).waitFor({ timeout: 10_000 }), true);
   await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click({ timeout: 3000 });
-  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Flight Rules', exact: true }).click({ timeout: 3000 });
+  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 3000 });
   await page.locator('.lay-group-nav a', { hasText: /Automation/ }).click({ timeout: 3000 });
-  await page.locator('.lay-row', { hasText: 'Docking: other stations' }).locator('summary').first().click({ timeout: 3000 });
+  await page.locator('.lay-row', { hasText: 'Linked servers' }).locator('summary').first().click({ timeout: 3000 });
   await view(page, group, 'docking 2: the docks', () => page.locator('.dk-rules').first().waitFor({ timeout: 5000 }), true);
   await view(page, group, 'docking 2: the rules of a dock', () => page.locator('.dk-rules > summary').first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: what left for a dock', () => page.locator('.dk-outbound > summary').first().click({ timeout: 3000 }), true);
@@ -255,25 +255,25 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
     await page.locator('.dk-ask-answer').waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: a verified go in the traffic', async () => {
-    await open(page, 'Comms');
-    await page.getByRole('tab', { name: /TRAFFIC/ }).click({ timeout: 3000 });
+    await open(page, 'Messages');
+    await page.getByRole('tab', { name: /All messages/ }).click({ timeout: 3000 });
     await page.getByText('verified go', { exact: true }).first().waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: a verified go, opened', () => page.getByRole('button', { name: /Merge #12/ }).first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: share marks on a Mission Log entry', async () => {
-    await open(page, 'Mission Log');
+    await open(page, 'Shared notes');
     await page.locator('.log-row').first().click({ timeout: 5000 });
     await page.locator('.dk-share').first().waitFor({ timeout: 5000 });
   }, true);
   await view(page, group, 'docking 2: the terms of a handoff', async () => {
-    await open(page, 'Flight Plan');
-    await page.getByRole('button', { name: /^Hand off t\d+ to another station/ }).first().click({ timeout: 5000 });
+    await open(page, 'Tasks');
+    await page.getByRole('button', { name: /^Hand off t\d+ to another server/ }).first().click({ timeout: 5000 });
     await page.locator('.dk-terms > summary').first().click({ timeout: 3000 });
   }, true);
   await view(page, group, 'docking 2: hand off a mission', async () => {
     await open(page, 'Missions');
     await page.getByRole('button', { name: /Ship the release/ }).first().click({ timeout: 5000 });
-    await page.getByRole('button', { name: 'Hand off to a station' }).click({ timeout: 3000 });
+    await page.getByRole('button', { name: 'Hand off to a linked server' }).click({ timeout: 3000 });
   }, true);
 }
 
@@ -347,7 +347,7 @@ async function needsYou(page: Page, group: string): Promise<void> {
   await view(page, group, 'room: needs you under the Brief box', () => page.locator('.needs-you[data-room]').waitFor({ timeout: 10_000 }), true);
   await measure(page, group, 'room: needs you under the Brief box', '.room');
   await view(page, group, 'comms: needs you', async () => {
-    await open(page, 'Comms');
+    await open(page, 'Messages');
     await page.locator('.needs-you').waitFor({ timeout: 10_000 });
   }, true);
   await measure(page, group, 'comms: needs you', '.comms');
@@ -449,9 +449,9 @@ async function view(page: Page, group: string, title: string, get: () => Promise
   await shoot(page, group, title, fullPage);
 }
 
-/** A named key of the bar if it is there (a desktop), else the Patch Panel with a query (a phone, or a key that is not in the bar). */
+/** A named key of the bar if it is there (a desktop), else the Jump panel with a query (a phone, or a key that is not in the bar). */
 async function open(page: Page, key: string, query = key): Promise<void> {
-  // a prefix: the Comms key says how many are unread, the Flight Plan key how many are active
+  // a prefix: the Messages key says how many are unread, the Tasks key how many are active
   const button = page.getByRole('button', { name: new RegExp('^' + key) });
   if (await button.first().isVisible().catch(() => false)) {
     await button.first().click({ timeout: 3000 });
@@ -461,7 +461,7 @@ async function open(page: Page, key: string, query = key): Promise<void> {
 }
 
 async function patch(page: Page, query: string): Promise<void> {
-  // the Jump key of the top bar: Ctrl+K typed while the terminal has the focus stays in the terminal (xterm takes it), and a room that has just loaded gives the boss's terminal the focus
+  // the Jump key of the top bar: Ctrl+K typed while the terminal has the focus stays in the terminal (xterm takes it), and a room that has just loaded gives FLIGHT's terminal the focus
   const jump = page.getByRole('button', { name: /^Jump to/ });
   if (await jump.isVisible().catch(() => false)) await jump.click({ timeout: 3000 });
   else await page.keyboard.press('Control+k');
@@ -587,10 +587,10 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.route('**/api/links', (route) => route.fulfill({ json: { links: LINKS } }));
   await page.route('**/api/links/*', (route) => route.fulfill({ json: { trail: TRAILS[route.request().url().split('/').pop() ?? ''] ?? [] } }));
   await view(page, group, t('comms inbox'), async () => {
-    await open(page, 'Comms');
+    await open(page, 'Messages');
     await page.getByRole('tab', { name: /inbox/i }).click({ timeout: 3000 });
   });
-  await view(page, group, t('comms traffic'), () => page.getByRole('tab', { name: /traffic/i }).click({ timeout: 3000 }));
+  await view(page, group, t('comms traffic'), () => page.getByRole('tab', { name: /all messages/i }).click({ timeout: 3000 }));
   await view(page, group, t('comms threads'), () => page.getByRole('tab', { name: /threads/i }).click({ timeout: 3000 }));
   // the shadcn pilot: an open thread shows the Nexus Thread of Messages and the PromptInput reply box
   if (full) {
@@ -605,14 +605,14 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     // the links are read when the view opens: wait for the line of the mission's link
     await page.locator('.dk-link').first().waitFor({ timeout: 5000 });
   }, true);
-  await view(page, group, t('launch window'), () => open(page, 'Launch Window'), true);
+  await view(page, group, t('launch window'), () => open(page, 'Schedules'), true);
   if (full) await view(page, group, 'launch window history', () => page.getByRole('button', { name: /^History of/ }).first().click({ timeout: 3000 }), true);
-  await view(page, group, t('flight plan'), () => open(page, 'Flight Plan'), true);
-  await view(page, group, t('mission log'), () => open(page, 'Mission Log'), true);
+  await view(page, group, t('flight plan'), () => open(page, 'Tasks'), true);
+  await view(page, group, t('mission log'), () => open(page, 'Shared notes'), true);
   await view(page, group, t('hangar'), () => patch(page, 'hangar'), true);
   await view(page, group, t('recorder'), () => patch(page, 'recorder'), true);
   if (!full) return;
-  await view(page, group, 'flight rules', () => open(page, 'Flight Rules', 'rules'), true);
+  await view(page, group, 'flight rules', () => open(page, 'Settings', 'rules'), true);
   await measure(page, group, 'flight rules');
   await measureDuplicates(page, group, 'flight rules', '.lay-rules');
   // every group opened with every one of its rows open: the controls and the labels of each must be there once
@@ -646,7 +646,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   // the Bypass pick was never saved: put the select back to the room's own value, so that the shots after it do not show it
   await page.getByLabel('Permission mode').selectOption('');
   // Engine Bay: the room's default sandbox of the Clean Room (a flavor whose runtime Docker does not list is shown as not installed and cannot be picked)
-  await view(page, group, 'engine bay: clean room sandbox', () => page.getByLabel('Clean Room sandbox').scrollIntoViewIfNeeded({ timeout: 3000 }), true);
+  await view(page, group, 'engine bay: clean room sandbox', () => page.getByLabel(/^Sandbox type/).scrollIntoViewIfNeeded({ timeout: 3000 }), true);
   await measure(page, group, 'engine bay: clean room sandbox', '.rules-models');
   // back to the System and update group with every row open, where the runtime settings views that follow expect to be
   await page.locator('.lay-group-nav a', { hasText: 'System and update' }).first().click({ timeout: 3000 });
@@ -693,7 +693,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     await page.getByLabel('Folder', { exact: true }).fill(tmpdir());
     await page.getByRole('button', { name: 'Set the project folder' }).click({ timeout: 3000 });
     await stepUpIfAsked(page);
-    await page.getByRole('button', { name: 'Restart the boss now' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Restart FLIGHT now' }).waitFor({ timeout: 5000 });
   }, true);
   await measure(page, group, 'project folder: set, the boss runs elsewhere', '.lay-rules');
   await measureDuplicates(page, group, 'project folder: set, the boss runs elsewhere', '.lay-rules');
@@ -701,7 +701,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.getByRole('button', { name: 'Change the project folder' }).click({ timeout: 3000 }).catch(() => undefined);
   await page.getByRole('button', { name: 'Reset the project folder' }).click({ timeout: 3000 }).catch(() => undefined);
   await stepUpIfAsked(page);
-  await view(page, group, 'livery', () => open(page, 'Livery'), true);
+  await view(page, group, 'livery', () => open(page, 'Theme'), true);
   await view(page, group, 'patch panel', async () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
@@ -719,10 +719,10 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.unroute('**/api/livery');
   // the banner of an insecure setup: the stand-in install has nothing open, so the list is stood in (the texts are the server's own kind: plain words, names and counts)
   const findings = [
-    { id: 'public-name-no-mfa', severity: 'high', text: 'gonogo.example.org is a public address and the login has no second factor.', fix: 'Turn on the second factor (TOTP) in Flight Rules, LOGIN.' },
+    { id: 'public-name-no-mfa', severity: 'high', text: 'gonogo.example.org is a public address and the login has no second factor.', fix: 'Turn on the second factor (TOTP) in Settings, LOGIN.' },
     { id: 'plain-http', severity: 'medium', text: 'You are on plain http: the password and the token travel in the clear on this network.', fix: 'On a network you trust that is acceptable. For anything wider, use a name with https (see Exposing gonogo safely).' },
-    { id: 'agent-unattended-aaaaaaaaaaaa', severity: 'medium', text: 'ana (room main) works without asking (bypassPermissions) outside a Clean Room: it can change anything its user can.', fix: 'Put ana in a Clean Room, or set its mode to ask first.' },
-    { id: 'update-checks-off', severity: 'info', text: 'The check for a newer gonogo is off.', fix: 'Turn it on in Flight Rules, System and update.' },
+    { id: 'agent-unattended-aaaaaaaaaaaa', severity: 'medium', text: 'ana (room main) works without asking (bypassPermissions) outside a sandbox: it can change anything its user can.', fix: 'Put ana in a sandbox, or set its mode to ask first.' },
+    { id: 'update-checks-off', severity: 'info', text: 'The check for a newer gonogo is off.', fix: 'Turn it on in Settings, System and update.' },
     { id: 'docker-socket', severity: 'info', text: 'The Docker socket is mounted in this container.', fix: 'Remove the mount if you do not use Update here.' },
   ];
   await page.route('**/api/exposure/findings', (route) => route.fulfill({ json: { findings } }));
@@ -736,17 +736,17 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
     // the key is in the room view now (it was in the top bar): go back to the room first
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').waitFor({ timeout: 30_000 });
-    await page.getByRole('button', { name: /staff a console/i }).first().click({ timeout: 3000 });
+    await page.getByRole('button', { name: /hire agent/i }).first().click({ timeout: 3000 });
   });
   await view(page, group, 'hire form: a position picked, the rest folded', () => page.getByRole('button', { name: /^FAO/ }).first().click({ timeout: 3000 }), true);
   await view(page, group, 'hire form: more settings open', () => page.locator('summary', { hasText: 'MORE SETTINGS' }).click({ timeout: 3000 }), true);
   // the Sandbox select appears with Clean Room (the labels say which flavors are not installed on this machine)
   await view(page, group, 'hire form: a Clean Room console picks its sandbox', async () => {
-    await page.getByLabel('Clean Room', { exact: true }).check({ timeout: 3000 });
-    await page.getByLabel('Sandbox').waitFor({ timeout: 3000 });
+    await page.getByLabel('Sandbox', { exact: true }).check({ timeout: 3000 });
+    await page.getByLabel('Sandbox type').waitFor({ timeout: 3000 });
   }, true);
   await page.keyboard.press('Escape');
-  // a fresh room page for what follows: the form must not be open when the Patch Panel is asked for
+  // a fresh room page for what follows: the form must not be open when the Jump panel is asked for
   await page.goto(`${base}/r/main/`);
   await page.locator('.topbar').waitFor({ timeout: 30_000 });
   await view(page, group, 'agent console', async () => {

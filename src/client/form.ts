@@ -167,19 +167,19 @@ export function engineOptions(installed: readonly Provider[]): EngineOption[] {
   const sorted = [...engines.filter((p) => installed.includes(p)), ...engines.filter((p) => !installed.includes(p))];
   return sorted.map((provider) => {
     const info = providerInfo(provider);
-    const notes = [installed.includes(provider) ? '' : 'not installed', info.check === 'docs' ? 'unverified' : '', info.mcp ? '' : 'no mail'];
+    const notes = [installed.includes(provider) ? '' : 'not installed', info.check === 'docs' ? 'unverified' : '', info.mcp ? '' : 'no messages'];
     return { provider, text: [info.label, ...notes.filter((n) => n !== '')].join(' · ') };
   });
 }
 
 const CHECK_WORDS = { run: '', local: 'Checked against the installed program, not run with a model.', docs: 'Written from its docs, not tried here.' } as const;
 
-/** The hint under the engine select: where its state comes from, whether it gets mail, how far it was checked. */
+/** The hint under the engine select: where its state comes from, whether it gets messages, how far it was checked. */
 export function engineHint(provider: Provider): string {
   const info = providerInfo(provider);
-  const state = info.hooks ? 'Its hooks report working, idle and needs you.' : 'Lit while it prints; no Max Q slot.';
-  const mail = info.mcp ? 'Gets mail through the gonogo tools.' : 'No mail and no votes.';
-  return [state, mail, CHECK_WORDS[info.check]].filter((t) => t !== '').join(' ');
+  const state = info.hooks ? 'Its hooks report working, idle and needs you.' : 'Lit while it prints; it takes no place in the working limit.';
+  const messages = info.mcp ? 'Gets messages through the gonogo tools.' : 'No messages and no votes.';
+  return [state, messages, CHECK_WORDS[info.check]].filter((t) => t !== '').join(' ');
 }
 
 /** What the staffing screen was opened for: a seat, a custom command, or an agent to edit. */
@@ -234,14 +234,14 @@ export const positionShort = (summary: string): string => summary.split(/[:,]/)[
 
 /** The tag under a position tile. */
 export function positionTag(position: Position, picked: boolean, seated: boolean): string {
-  if (position.id === BOSS_POSITION) return 'THE BOSS HOLDS IT';
+  if (position.id === BOSS_POSITION) return 'FLIGHT HOLDS IT';
   if (picked) return 'PICKED';
-  return seated ? 'STAFFED · ADD ANOTHER' : 'OPEN';
+  return seated ? 'HIRED · ADD ANOTHER' : 'OPEN';
 }
 
 /** Who the big button names: the call sign of the picked position, else the typed name in capitals. */
 export function callOf(values: Values): string {
-  return positionById(values.position)?.callSign ?? (values.name.trim().toUpperCase() || 'A CONSOLE');
+  return positionById(values.position)?.callSign ?? (values.name.trim().toUpperCase() || 'AN AGENT');
 }
 
 /** Bypass needs the owner's tick when it is being chosen, not when an agent that already bypasses is edited. */
@@ -255,8 +255,8 @@ const FIX_WORDS: ReadonlyArray<readonly [Field, string]> = [
   ['dir', 'DIRECTORY'],
   ['position', 'POSITION'],
   ['mode', 'PERMISSIONS'],
-  ['payload.mcpServers', 'PAYLOAD'],
-  ['payload.skills', 'PAYLOAD'],
+  ['payload.mcpServers', 'TOOLS'],
+  ['payload.skills', 'TOOLS'],
   ['model', 'MODEL'],
   ['effort', 'EFFORT'],
   ['keys', 'KEYS'],
@@ -265,9 +265,9 @@ const FIX_WORDS: ReadonlyArray<readonly [Field, string]> = [
 /** What the big button says: the action, or, while the form is invalid, the first thing to fix. */
 export function submitLabel(problems: Problems, call: string, unguarded: boolean): string {
   const fix = FIX_WORDS.find(([field]) => problems[field] !== undefined);
-  if (fix !== undefined) return `FIX THE ${fix[1]} TO STAFF ${call}`;
-  if (problems.confirmBypass !== undefined) return `TICK THE BOX TO STAFF ${call}`;
-  return unguarded ? `STAFF ${call} UNGUARDED` : `STAFF ${call}`;
+  if (fix !== undefined) return `FIX THE ${fix[1]} TO HIRE ${call}`;
+  if (problems.confirmBypass !== undefined) return `TICK THE BOX TO HIRE ${call}`;
+  return unguarded ? `HIRE ${call} UNGUARDED` : `HIRE ${call}`;
 }
 
 /** Mirrors parseAgentCmd in src/server/launcher.ts: a command starting with '[' is a JSON array of strings, else words. */

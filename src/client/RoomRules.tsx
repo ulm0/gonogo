@@ -125,7 +125,7 @@ export function RoomRulesBlock(): ReactElement {
       save={api.setRules}
       hint={
         <>
-          Your rules for every agent of this room: how you branch, how you report, what never to touch. They are added at the end of the role text, under &ldquo;Room rules, written by the Director&rdquo; (the system prompt on Claude Code and pi, the first prompt on the other engines), when an agent starts, so a console reads them as your own words: only you can change them here, and the
+          Your rules for every agent of this room: how you branch, how you report, what never to touch. They are added at the end of the role text, under &ldquo;Room rules, written by the Director&rdquo; (the system prompt on Claude Code and pi, the first prompt on the other engines), when an agent starts, so an agent reads them as your own words: only you can change them here, and the
           password is asked again. They reach the engines gonogo can give a role to (Claude Code, Gemini CLI, Codex, opencode, Antigravity, pi); the others, and a custom command, get nothing. A repo&apos;s own <code>AGENTS.md</code> is never copied into them: an agent is only told to read it, and the project&apos;s rules win over these.
         </>
       }
@@ -139,7 +139,7 @@ export function RitualTemplateBlock(): ReactElement {
       title="CLOSING CHECKLIST TEMPLATE"
       label="Template"
       trims={false}
-      placeholder={'Tests pass on main\nNotes written in the Mission Log\n# a line that starts with # is a comment'}
+      placeholder={'Tests pass on main\nNotes written in the Shared notes\n# a line that starts with # is a comment'}
       load={api.ritualTemplate}
       save={api.setRitualTemplate}
       hint={

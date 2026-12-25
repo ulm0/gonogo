@@ -81,7 +81,7 @@ describe('the design box', () => {
   });
 
   it('says what happened to the request', () => {
-    expect(askedText('FLIGHT', true, null)).toBe('Asked FLIGHT. The livery appears in the list when it submits one.');
+    expect(askedText('FLIGHT', true, null)).toBe('Asked FLIGHT. The theme appears in the list when it submits one.');
     expect(askedText('ANA', false, 'ana is stopped')).toBe('Not sent: ana is stopped');
     expect(askedText('ANA', false, null)).toBe('Not sent: the message was not delivered');
   });

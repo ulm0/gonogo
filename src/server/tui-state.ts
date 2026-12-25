@@ -7,7 +7,7 @@
  * sequences, control and bidi characters) before it is drawn.
  */
 import { isHoldReason } from '../shared/protocol.js';
-import type { AgentView, DownlinkItem, DownlinkView, ModelDefaults, PollView, ReliefRequest, ServerFrame, ServerInfo, TabNameView } from '../shared/protocol.js';
+import type { AgentView, DownlinkEventKind, DownlinkItem, DownlinkView, ModelDefaults, PollView, ReliefRequest, ServerFrame, ServerInfo, TabNameView } from '../shared/protocol.js';
 
 export type Link = 'connecting' | 'open' | 'reconnecting' | 'unauthorized';
 
@@ -95,7 +95,11 @@ export function inboxOf(s: TuiState): DownlinkItem[] {
   return [...live.filter(isUnread), ...live.filter((i) => !isUnread(i))];
 }
 
+/** The page's word of an event kind whose name on the wire is another one (EVENT_CHIPS in src/client/inbox.ts). */
+const KIND_WORDS: Partial<Record<DownlinkEventKind, string>> = { redline: 'auto-stop', tminus: 'poll', 'launch-window': 'schedule', uplink: 'webhook', 'flight-plan': 'task', livery: 'theme', relief: 'hire request', semantic: 'search' };
+export const kindWord = (kind: DownlinkEventKind): string => KIND_WORDS[kind] ?? kind;
+
 /** One line for an item of the inbox: who and what, never more than `max` characters. */
 export function itemLine(i: DownlinkItem, max = 120): string {
-  return i.type === 'message' ? clean(`${i.from}: ${i.subject === '' ? i.body : i.subject}`, max) : clean(`${i.kind}: ${i.text}`, max);
+  return i.type === 'message' ? clean(`${i.from}: ${i.subject === '' ? i.body : i.subject}`, max) : clean(`${kindWord(i.kind)}: ${i.text}`, max);
 }

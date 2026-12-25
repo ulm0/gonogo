@@ -1,6 +1,7 @@
 /** Flight Rules in groups: every block of the page is in exactly one group, so nothing was lost in the move to rows. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { STARTUP_TEXT } from '../src/client/StartupRules.js';
 
 const source = readFileSync('src/client/Rules.tsx', 'utf8');
 const grouped = source.slice(source.indexOf('<Group id="room"'), source.indexOf('</section>', source.indexOf('<Group id="system"')));
@@ -57,14 +58,19 @@ describe('long placeholders and selects are not cut', () => {
 });
 
 describe('Automation and connections holds the real controls', () => {
-  it('has the schedules, the webhooks, Relay and Docking in rows, each the component of its own, and no key that only opens another view', () => {
-    for (const row of ['Schedules', 'Uplink webhooks', 'Relay: Slack, Telegram, GitHub, Linear']) expect(source, row).toContain(`<Row name="${row}"`);
-    // the Docking row takes its name from the constant the docked chip also opens it by
+  it('has the schedules, the webhooks, the chat integrations and the linked servers in rows, each the component of its own, and no key that only opens another view', () => {
+    for (const row of ['Schedules', 'Webhooks', 'Chat integrations']) expect(source, row).toContain(`<Row name="${row}"`);
+    // the row of the linked servers takes its name from the constant the chip also opens it by
     expect(source).toContain('<Row name={DOCKING_ROW.row}');
-    expect(readFileSync('src/client/rulesTarget.ts', 'utf8')).toContain("row: 'Docking: other stations'");
+    expect(readFileSync('src/client/rulesTarget.ts', 'utf8')).toContain("row: 'Linked servers'");
     for (const block of ['<SchedulesBlock />', '<UplinkPanel />', '<RelayPanel />', '<DockingPanel />']) expect(source, block).toContain(block);
-    expect(source).not.toContain('Open Launch Window');
+    expect(source).not.toContain('Open Schedules');
     expect(source).not.toMatch(/onClick=\{showWindow\}/);
+  });
+
+  it('says who starts after a restart in the words of its choices, not by the id', () => {
+    expect(source).toContain('`after a restart: ${STARTUP_TEXT[x.policy]}`');
+    expect(STARTUP_TEXT.boss).toBe('FLIGHT only');
   });
 
   it('a row of a feature that is switched off is not drawn', () => {

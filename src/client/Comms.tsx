@@ -1,7 +1,7 @@
 /**
- * COMMS: one door for what is said in the room (docs/comms-analysis.md). Three tabs over the three views that were separate, each as it was:
- * INBOX is the Downlink (what needs the Director, read and archived kept on the server, the badge), TRAFFIC is the Loop (every message, with
- * an agent filter) and THREADS is Party Line. Nothing is merged underneath. The tab is remembered in this browser.
+ * MESSAGES: one door for what is said in the room (docs/comms-analysis.md). Three tabs over the three views that were separate, each as it was:
+ * Inbox is the Downlink of the server (what needs the Director, read and archived kept on the server, the badge), All messages is the Loop (every message, with
+ * an agent filter) and Threads is Party Line. Nothing is merged underneath. The tab is remembered in this browser.
  */
 import { lazy, Suspense, useId } from 'react';
 import type { KeyboardEvent, ReactElement } from 'react';
@@ -10,6 +10,7 @@ import { Downlink } from './Downlink.js';
 import { NeedsYou } from './NeedsYou.js';
 import { COMMS_NAMES, unreadText } from './inbox.js';
 import { useAgentList } from './RoomView.js';
+import { VIEW_NAMES } from './shell.js';
 import { chooseCommsTab, COMMS_TABS, openConsole, setCommsAgent, showRoom, useStore } from './store.js';
 import type { CommsTab } from './store.js';
 import { Button } from '@/ui/button.js';
@@ -46,7 +47,7 @@ export function Comms(): ReactElement {
     <div className="comms flex flex-[1_0_auto] flex-col">
       <NeedsYou />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-6 pt-3 max-[760px]:px-3 max-[760px]:pt-2">
-        <div className="tabs" role="tablist" aria-label="Comms" onKeyDown={move}>
+        <div className="tabs" role="tablist" aria-label={VIEW_NAMES.comms} onKeyDown={move}>
           {COMMS_TABS.map((t) => (
             <Button
               key={t}

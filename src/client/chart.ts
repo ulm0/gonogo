@@ -118,7 +118,7 @@ export function neighbours(chart: LogChart, id: string): Set<string> {
 
 /** "All 12 entries, 5 tags and 2 authors." or "The newest 150 of 400 entries, with 40 tags and 6 authors." */
 export function chartText(chart: LogChart): string {
-  if (chart.total === 0) return 'The log is empty: there is nothing to draw.';
+  if (chart.total === 0) return 'There are no shared notes yet: nothing to draw.';
   const count = (kind: ChartNode['kind'], word: string): string => {
     const n = chart.nodes.filter((node) => node.kind === kind).length;
     return `${n} ${n === 1 ? word : `${word}s`}`;

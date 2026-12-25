@@ -305,7 +305,7 @@ function makeHub(over: Partial<Hub> = {}): { hub: Hub; calls: Call[] } {
     resume: (name) => {
       rec('resume', name);
       if (name === 'ghost') throw new FakeHubError('not_found', 'unknown agent');
-      if (name === 'ben') throw new FakeHubError('conflict', 'ben has not tripped the redline');
+      if (name === 'ben') throw new FakeHubError('conflict', 'ben is not on hold');
       return agentView(name, { state: 'idle' });
     },
     answer: (name, req) => {
@@ -355,7 +355,7 @@ function makeHub(over: Partial<Hub> = {}): { hub: Hub; calls: Call[] } {
     holdPoll: () => {
       rec('holdPoll');
       if (!currentPoll) throw new FakeHubError('conflict', 'there is no poll');
-      currentPoll = { ...currentPoll, status: 'hold', note: 'held by the Director' };
+      currentPoll = { ...currentPoll, status: 'hold', note: 'held by you' };
       return currentPoll;
     },
     abortPoll: () => {
@@ -2540,7 +2540,7 @@ describe('relief', () => {
         },
         request: async (by, input) => {
           calls.push(['request', by, input]);
-          if ((input as { name?: unknown }).name === 'full') throw new FakeHubError('conflict', 'the operations room is full (24 agents)');
+          if ((input as { name?: unknown }).name === 'full') throw new FakeHubError('conflict', 'the room is full (24 agents)');
           return { id: 'h1', status: 'pending', note: 'waiting for the Director' };
         },
         decide: async (id, verdict, by) => {
@@ -2634,7 +2634,7 @@ describe('relief', () => {
     const ana = await connectMcp(port, ANA_TOKEN);
     expect(toolOutcome(await ana.callTool({ name: 'hire_agent', arguments: { name: 'full', role: 'r', dir: '/work' } }))).toMatchObject({
       isError: true,
-      text: '{"ok":false,"error":"the operations room is full (24 agents)"}',
+      text: '{"ok":false,"error":"the room is full (24 agents)"}',
     });
   });
 
@@ -3094,7 +3094,7 @@ describe('mcp', () => {
     expect((await api(port, 'POST', '/api/auto-review/jobs/rv3/skip')).json()).toEqual({ ok: true });
     expect((await api(port, 'GET', '/api/auto-review/jobs/..%2Fx')).status).toBe(404);
     expect((await api(port, 'POST', '/api/auto-review/jobs/rv1/approve')).status).toBe(404);
-    expect(seen).toEqual(['draft rv1', 'post rv2', 'end rv3 skipped skipped by the Director']);
+    expect(seen).toEqual(['draft rv1', 'post rv2', 'end rv3 skipped skipped by you']);
     const none = await startWeb();
     expect((await api(none.port, 'GET', '/api/auto-review/jobs/rv1')).status).toBe(404);
   });
@@ -3362,7 +3362,7 @@ describe('web: REST', () => {
     });
 
     it('answers 400 with the field cleanRoom for a setting the hub refuses (no Docker, no repository)', async () => {
-      const { port } = await startWeb({}, { edit: async () => { throw new FakeHubError('bad_request', 'Clean Room needs Docker, and "docker version" failed: nope', 'cleanRoom'); } });
+      const { port } = await startWeb({}, { edit: async () => { throw new FakeHubError('bad_request', 'A sandbox needs Docker, and "docker version" failed: nope', 'cleanRoom'); } });
       const res = await api(port, 'PATCH', '/api/agents/ana', { cleanRoom: {} });
       expect(res.status).toBe(400);
       expect(res.json()).toMatchObject({ code: 'bad_request', field: 'cleanRoom', error: expect.stringContaining('docker version') });
@@ -3515,7 +3515,7 @@ describe('web: REST', () => {
       expect(ok.status).toBe(200);
       expect(ok.json()).toMatchObject({ name: 'ana', state: 'idle' });
       expect((await api(port, 'POST', '/api/agents/ghost/resume')).status).toBe(404);
-      expect((await api(port, 'POST', '/api/agents/ben/resume')).json()).toEqual({ error: 'ben has not tripped the redline', code: 'conflict' });
+      expect((await api(port, 'POST', '/api/agents/ben/resume')).json()).toEqual({ error: 'ben is not on hold', code: 'conflict' });
       expect((await api(port, 'GET', '/api/agents/ana/resume')).status).toBe(405);
       expect(hubCalls.map((c) => [c.fn, ...c.args])).toStrictEqual([['resume', 'ana'], ['resume', 'ghost'], ['resume', 'ben']]);
     });
@@ -4379,7 +4379,7 @@ describe('web: REST', () => {
       await api(port, 'POST', '/api/poll', {});
       const held = await api(port, 'POST', '/api/poll/hold');
       expect(held.status).toBe(200);
-      expect(held.json()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+      expect(held.json()).toMatchObject({ status: 'hold', note: 'held by you' });
       const aborted = await api(port, 'POST', '/api/poll/abort');
       expect(aborted.status).toBe(200);
       expect(aborted.json()).toMatchObject({ status: 'aborted' });
@@ -7902,7 +7902,7 @@ describe('plot board', () => {
           calls.push(['write', by, input]);
           const body = input as { text?: unknown; revision?: unknown };
           if (typeof body.text !== 'string') throw new FakeHubError('bad_request', 'text is required', 'text');
-          if (body.revision !== 2) throw new FakeHubError('conflict', `the Plot Board is at revision 2, not ${String(body.revision)}: read it again, then write`, 'revision');
+          if (body.revision !== 2) throw new FakeHubError('conflict', `the plan is at revision 2, not ${String(body.revision)}: read it again, then write`, 'revision');
           return { ...view, text: body.text, revision: 3, author: by };
         },
       },
@@ -7918,7 +7918,7 @@ describe('plot board', () => {
     expect([put.status, put.json()]).toEqual([200, { text: 'new plan', revision: 3, author: 'user', updatedAt: 5 }]);
     expect(calls[1]).toEqual(['write', 'user', { text: 'new plan', revision: 2 }]);
     const stale = await api(port, 'PUT', '/api/board', { text: 'late', revision: 1 });
-    expect([stale.status, stale.json()]).toEqual([409, { error: 'the Plot Board is at revision 2, not 1: read it again, then write', code: 'conflict', field: 'revision' }]);
+    expect([stale.status, stale.json()]).toEqual([409, { error: 'the plan is at revision 2, not 1: read it again, then write', code: 'conflict', field: 'revision' }]);
     expect((await api(port, 'PUT', '/api/board', { revision: 2 })).json()).toEqual({ error: 'text is required', code: 'bad_request', field: 'text' });
     expect((await api(port, 'PUT', '/api/board', [1])).status).toBe(400);
   });
@@ -7963,7 +7963,7 @@ describe('plot board', () => {
     const ana = await connectMcp(port, ANA_TOKEN);
     expect(toolOutcome(await ana.callTool({ name: 'board_write', arguments: { text: 'x', revision: 1 } }))).toMatchObject({
       isError: true,
-      text: '{"ok":false,"error":"the Plot Board is at revision 2, not 1: read it again, then write"}',
+      text: '{"ok":false,"error":"the plan is at revision 2, not 1: read it again, then write"}',
     });
   });
 

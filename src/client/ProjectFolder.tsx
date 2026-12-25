@@ -94,7 +94,7 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
       <h2 className="label" id={`${id}-title`}>
         PROJECT FOLDER
       </h2>
-      <p className="hint">The folder your agents work in. The boss starts in it and the hire form offers it as the working directory; an agent can still choose another. A change is for agents hired or restarted after it.</p>
+      <p className="hint">The folder your agents work in. FLIGHT starts in it and the hire form offers it as the working directory; an agent can still choose another. A change is for agents hired or restarted after it.</p>
       {problem !== null && (
         <p className="error" role="alert">
           {problem}
@@ -120,7 +120,7 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
                 {view.boss.name} runs in <code>{view.boss.dir}</code>. A restart puts it in <code>{view.dir}</code>.
               </p>
               <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={restartBoss}>
-                Restart the boss now
+                Restart FLIGHT now
               </Button>
             </div>
           )}

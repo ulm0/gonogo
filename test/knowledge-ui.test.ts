@@ -92,7 +92,7 @@ describe('the repository card', () => {
     expect(html).not.toContain('Edit R-1');
     expect(html).not.toContain('Delete L-1');
     expect(html).toContain("Read from the repository&#x27;s own file");
-    expect(html).toContain('From a Mission Log entry');
+    expect(html).toContain('From an entry of the Shared notes');
     expect(html).toContain('log l17');
   });
   it('a store claim has Edit, Retire and Delete named with its id; a retired one offers Restore', () => {

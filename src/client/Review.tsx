@@ -381,9 +381,9 @@ export function Review({ agent }: { agent: string }): ReactElement {
   return (
     <AgentContext.Provider value={agent}>
       {/* the keys of the section are for a reader who has the focus inside it */}
-      <section ref={root} className="module rc-box rv" aria-label="Post-Flight Review" onKeyDown={onKeyDown}>
+      <section ref={root} className="module rc-box rv" aria-label="Review" onKeyDown={onKeyDown}>
         <div className="rc-head">
-          <h2 className="label">Post-Flight Review</h2>
+          <h2 className="label">Review</h2>
           <Badge data-tone={counts.open > 0 ? 'amber' : 'quiet'}>
             {`${counts.open} open`}
           </Badge>

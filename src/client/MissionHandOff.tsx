@@ -44,7 +44,7 @@ export function MissionHandOff({ mission }: { mission: Mission }): ReactElement 
     return (
       <div className="dk-handoff">
         <Button type="button" data-kind="quiet" onClick={() => { setNotice(''); setOpen(true); }}>
-          Hand off to a station
+          Hand off to a linked server
         </Button>
         {notice !== '' && (
           <p className="hint dk-hint" role="status">
@@ -57,7 +57,7 @@ export function MissionHandOff({ mission }: { mission: Mission }): ReactElement 
   return (
     <form className="dk-handoff" aria-label={`Hand off ${mission.name}`} onSubmit={submit}>
       <div className="field">
-        <label htmlFor={`${id}-s`}>Station</label>
+        <label htmlFor={`${id}-s`}>Server</label>
         <NativeSelect id={`${id}-s`} value={dock.id} onChange={(e) => setDockId(e.target.value)}>
           {docks.map((d) => (
             <option key={d.id} value={d.id}>

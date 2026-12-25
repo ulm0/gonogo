@@ -40,12 +40,12 @@ export function OfferTermsFields({ id, station, terms, problems, onChange }: { i
           <label htmlFor={`${id}-budget`}>Most it may spend (dollars)</label>
           <Input id={`${id}-budget`} type="text" inputMode="decimal" value={terms.budget} aria-invalid={problems.budget !== undefined} aria-describedby={`${id}-budget-h`} onChange={(e) => onChange({ ...terms, budget: e.target.value })} />
           <p className={problems.budget === undefined ? 'hint' : 'error'} id={`${id}-budget-h`}>
-            {problems.budget ?? `${station} enforces it with its own Propellant, and tells you the cost only if it has that rule on. An estimate, never a bill.`}
+            {problems.budget ?? `${station} enforces it with its own Budget, and tells you the cost only if it has that rule on. An estimate, never a bill.`}
           </p>
         </div>
         <div className="staff-check">
           <Checkbox id={`${id}-onward`} checked={terms.onward} onChange={(e) => onChange({ ...terms, onward: e.target.checked })} />
-          <label htmlFor={`${id}-onward`}>{station} may pass it on to another station, with this text</label>
+          <label htmlFor={`${id}-onward`}>{station} may pass it on to another server, with this text</label>
         </div>
       </div>
     </details>

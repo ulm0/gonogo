@@ -281,7 +281,7 @@ export const REGISTRY_WARNINGS = {
   runs: "Downloads and runs code with your agent's rights when the agent starts.",
   pin: 'The version is pinned, which fixes this package and not what it depends on: npx and uvx keep no lockfile.',
   descriptions: 'Its tool descriptions are read by your agent: a server you do not trust can instruct it.',
-  keys: 'Set the keys in Clearance (this console) or the room keys; the box holds only their names.',
+  keys: 'Set the keys under KEYS of this agent or in the room keys; the box holds only their names.',
 } as const;
 
 /** After this many days since `checked` the card warns that the entry may be out of date. */

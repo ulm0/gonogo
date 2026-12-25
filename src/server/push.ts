@@ -133,8 +133,8 @@ const cut = (text: string, max: number): string => cutText(oneLine(text), max);
 
 const GENERIC: Record<PushKind, { body: string; open: PushNotice['open'] }> = {
   message: { body: '1 new message', open: 'downlink' },
-  redline: { body: 'A limit tripped (Redline)', open: 'room' },
-  tminus: { body: 'A T-minus poll wants a call', open: 'room' },
+  redline: { body: 'An agent was auto-stopped', open: 'room' },
+  tminus: { body: 'A go or no-go poll wants your call', open: 'room' },
   relief: { body: 'A hire request waits for your GO', open: 'room' },
   permission: { body: 'An agent needs you', open: 'room' },
 };
@@ -161,10 +161,10 @@ export function pushNotice(room: PushRoom, ev: PushEvent, snippet: boolean): Pus
 /**
  * The kind of a Downlink event that is also pushed, or null. A T-minus event is pushed only for the results that want the Director, as the
  * page's own notifications do (notify.ts POLL_NEWS): HOLD and GO, not an abort. The hub words them `HOLD: ...`, `GO: ...`, and for a Static
- * fire `Static fire on <subject>: HOLD: ...`.
+ * fire `Stress test on <subject>: HOLD: ...`.
  */
 export const pushKindOf = (kind: string, text = ''): PushKind | null => {
-  if (kind === 'tminus') return /^(?:Static fire on [^\n]*?: )?(?:GO|HOLD):/.test(text) ? 'tminus' : null;
+  if (kind === 'tminus') return /^(?:Stress test on [^\n]*?: )?(?:GO|HOLD):/.test(text) ? 'tminus' : null;
   return kind === 'redline' || kind === 'relief' || kind === 'permission' ? kind : null;
 };
 

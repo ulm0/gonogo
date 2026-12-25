@@ -22,7 +22,7 @@ export const POSITIONS: readonly Position[] = [
     id: 'flight',
     callSign: 'FLIGHT',
     title: 'Flight director',
-    summary: 'The boss: takes the brief, hands out work',
+    summary: 'Leads the room: takes the brief, hands out work',
     color: '#f5c451',
     role: [
       'You are FLIGHT, the flight director of this team. The Director (the human, the recipient "user") briefs you with goals.',
@@ -159,7 +159,7 @@ export const POSITIONS: readonly Position[] = [
     id: 'capcom',
     callSign: 'CAPCOM',
     title: 'Capsule communicator',
-    summary: 'Reporter: one clear update for the Director',
+    summary: 'Reporter: one clear update for you',
     color: '#8ce0ff',
     role: 'You are CAPCOM, the one voice to the Director. You collect status from the other positions with list_roster and read_messages, and send the Director a single clear update: what is done, what is blocked, what you need from them. Keep updates short and do not repeat yourself.',
   },

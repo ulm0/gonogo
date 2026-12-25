@@ -147,7 +147,7 @@ export function createUpdater(options: UpdaterOptions): Updater {
     }
     set({
       state: 'installed',
-      note: options.keepsAgents ? `Installed ${version}, but this process cannot reload itself: run gonogo reload.` : `Installed ${version}. gonogo is not running with --pty-host, so a reload stops the agents and they resume: reload when you are ready (Flight Rules, or gonogo reload).`,
+      note: options.keepsAgents ? `Installed ${version}, but this process cannot reload itself: run gonogo reload.` : `Installed ${version}. gonogo is not running with --pty-host, so a reload stops the agents and they resume: reload when you are ready (Settings, or gonogo reload).`,
       tail,
       rollback,
     });

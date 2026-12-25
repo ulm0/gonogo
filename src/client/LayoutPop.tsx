@@ -9,8 +9,8 @@ import { ArrowDown01Icon, Menu01Icon } from '@hugeicons/core-free-icons';
 import { Button } from '@/ui/button.js';
 
 const DENSITY_TEXT: Readonly<Record<Density, { name: string; line: string }>> = {
-  focus: { name: 'Focus', line: 'Consoles and the terminal; the clock is the only chip.' },
-  standard: { name: 'Standard', line: 'A status strip, the consoles and the terminal.' },
+  focus: { name: 'Focus', line: 'Agents and the terminal; the clock is the only chip.' },
+  standard: { name: 'Standard', line: 'A status strip, the agents and the terminal.' },
   full: { name: 'Full wall', line: 'Every panel as a box, as before.' },
 };
 const MODES: ReadonlyArray<{ mode: PanelMode; label: string }> = [
@@ -58,8 +58,8 @@ export function LayoutPop({ icon = false }: { icon?: boolean }): ReactElement {
               </li>
             ))}
           </ul>
-          <p className="label">Open seats</p>
-          <span className="lay-modes" role="group" aria-label="Open seats">
+          <p className="label">Open positions</p>
+          <span className="lay-modes" role="group" aria-label="Open positions">
             <Button type="button" aria-pressed={seats === 'row'} data-kind={seats === 'row' ? 'primary' : 'quiet'} onClick={() => setRoomPrefs((s) => ({ ...s, seats: 'row' }))}>
               One row
             </Button>

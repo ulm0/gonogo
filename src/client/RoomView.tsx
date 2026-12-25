@@ -168,7 +168,7 @@ function Tile({ cell, selected, phone }: { cell: Cell; selected: boolean; phone:
           </Badge>
         ) : right === '' && (agent.cleanRoom || agent.worktree) ? (
           <Badge className="tile-right tile-chip" data-tone="quiet">
-            {agent.cleanRoom ? 'CLEAN ROOM' : 'WORKTREE'}
+            {agent.cleanRoom ? 'SANDBOX' : 'WORKTREE'}
           </Badge>
         ) : (
           <span className="tile-state tile-right">{right}</span>
@@ -189,13 +189,13 @@ export function Operations({ phone }: { phone: boolean }): ReactElement {
   const selected = useStore((s) => s.selected);
   const staffed = cells.filter((c) => c.type === 'agent').length;
   return (
-    <section className="operations module" aria-label="Operations">
+    <section className="operations module" aria-label="Agents">
       <div className="operations-head">
         <h2 className="label">
           <span className="label-letter" aria-hidden="true">
             E ·{' '}
           </span>
-          OPERATIONS
+          AGENTS
         </h2>
         <span className="hint">{staffedText(staffed)}</span>
         {!phone && <EditRoomKey />}
@@ -326,7 +326,7 @@ export function YourConsole(): ReactElement {
   const list = useAgentList();
   const boss = list.find((a) => a.boss) ?? null;
   return (
-    <section className="your-console" id="brief" aria-label="Your console">
+    <section className="your-console" id="brief" aria-label="Brief FLIGHT">
       <Brief boss={boss} />
     </section>
   );
@@ -391,7 +391,7 @@ function StopConfirm({ agent, legend, onKeep, onStop, busy }: { agent: AgentView
       <p id={`stop-${agent.name}`}>
         {agent.provider === 'custom'
           ? 'The command ends. Start runs it again.'
-          : `Its session ends now. Mail to a stopped console comes back to you undelivered; Start ${resumesSession(agent.provider) ? 'picks up its last session' : 'opens a new session'}.`}
+          : `Its session ends now. Messages to a stopped agent come back to you undelivered; Start ${resumesSession(agent.provider) ? 'picks up its last session' : 'opens a new session'}.`}
       </p>
       <div className="remove-buttons">
         {/* autoFocus: the safe answer has the keyboard. */}
@@ -428,7 +428,7 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
       <div className="flood foot-ask" data-tone="amber">
         <h3 className="disp">
           <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
-          {onHold(agent) ? 'ON HOLD' : tripped(agent) ? 'HIT THE REDLINE' : 'NEEDS YOU'}
+          {onHold(agent) ? 'ON HOLD' : tripped(agent) ? 'HIT AUTO-STOP' : 'NEEDS YOU'}
         </h3>
         <p className="need-detail">{askDetail(agent, now)}</p>
         {tripped(agent) ? <RedlineButtons agent={agent} size="row" /> : <p className="need-detail">Answer it in the terminal above.</p>}
@@ -443,7 +443,7 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
         <p className="hint">
           {agent.provider === 'custom'
             ? 'Start runs the command again.'
-            : `Mail to a stopped console comes back to you undelivered. Start ${resumesSession(agent.provider) ? 'picks up its last session' : 'opens a new session'}.`}
+            : `Messages to a stopped agent come back to you undelivered. Start ${resumesSession(agent.provider) ? 'picks up its last session' : 'opens a new session'}.`}
         </p>
         <Button type="button" data-kind="primary" data-size="big" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.restart(agent.name))}>
           Start
@@ -454,7 +454,7 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
   if (mode === 'starting') {
     return (
       <div className="foot">
-        <p className="hint">Mail waits until {agent.name} is idle. If Claude Code asks to trust the folder, it shows here as a go or no-go.</p>
+        <p className="hint">Messages wait until {agent.name} is idle. If Claude Code asks to trust the folder, it shows here as a go or no-go.</p>
         <Button type="button" data-kind="quiet" aria-disabled={locked || undefined} onClick={() => !locked && run(() => api.stopAgent(agent.name))}>
           Stop
         </Button>
@@ -465,7 +465,7 @@ function Foot({ agent, run, locked }: { agent: AgentView; run(action: () => Prom
     return (
       <div className="foot">
         <code className="foot-command">{agent.command ?? ''}</code>
-        <p className="hint">No hooks and no mail. Lit means it is printing. It takes no Max Q slot and is never polled.</p>
+        <p className="hint">No hooks and no messages. Lit means it is printing. It takes no place in the working limit and is never polled.</p>
       </div>
     );
   }
@@ -477,7 +477,7 @@ function Remove({ agent, legend, onKeep, onRemove, busy }: { agent: AgentView; l
   return (
     <section className="flood remove" data-tone="nogo" role="alertdialog" aria-label={`Remove ${legend}`} aria-describedby={`remove-${agent.name}`}>
       <h3 className="disp">REMOVE {legend}?</h3>
-      <p id={`remove-${agent.name}`}>The console and its session go. Its notes stay on disk until you delete them.</p>
+      <p id={`remove-${agent.name}`}>The agent and its session go. Its notes stay on disk until you delete them.</p>
       {agent.worktree && (
         <div className="staff-check">
           <Checkbox id={`remove-tree-${agent.name}`} checked={deleteTree} onChange={(event) => setDeleteTree(event.target.checked)} />
@@ -506,7 +506,7 @@ function CleanRoomLine({ agent }: { agent: AgentView }): ReactElement | null {
   return (
     <p className="panel-clean">
       <Badge data-tone="quiet">
-        CLEAN ROOM
+        SANDBOX
       </Badge>{' '}
       Branch <code>{place.branch}</code>, worktree <code>{place.worktree}</code>. Commit in the worktree, then merge the branch.
     </p>
@@ -540,7 +540,7 @@ function WorktreeLine({ agent }: { agent: AgentView }): ReactElement | null {
     };
   }, [agent.name, place === null, agent.stateSince]);
   if (place === null) return null;
-  const facts = status === null || !status.exists ? 'Not made yet: it is made when the console starts.' : `${status.dirty ? 'Unsaved changes' : 'Clean'}, ${status.ahead} ${status.ahead === 1 ? 'commit' : 'commits'} ahead${status.merged ? ', merged' : ''}.`;
+  const facts = status === null || !status.exists ? 'Not made yet: it is made when the agent starts.' : `${status.dirty ? 'Unsaved changes' : 'Clean'}, ${status.ahead} ${status.ahead === 1 ? 'commit' : 'commits'} ahead${status.merged ? ', merged' : ''}.`;
   return (
     <p className="panel-clean">
       <Badge data-tone="quiet">
@@ -569,7 +569,7 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
     setConfirming(null);
   };
   return (
-    <aside className="panel module" aria-label="Selected console" data-mode={mode}>
+    <aside className="panel module" aria-label="Selected agent" data-mode={mode}>
       <header className="panel-head">
         <div className="panel-id">
           <div className="panel-title">
@@ -623,7 +623,7 @@ function ConsolePanel({ agent, legend, position }: { agent: AgentView; legend: s
       <Foot agent={agent} run={run} locked={locked} />
       {reportsSpend(agent.provider) && (
         <details className="panel-fuel">
-          <summary className="label" title={GLOSS.propellant}>PROPELLANT</summary>
+          <summary className="label" title={GLOSS.propellant}>BUDGET</summary>
           <AgentFuel name={agent.name} />
         </details>
       )}
@@ -640,9 +640,9 @@ export function SelectedConsole(): ReactElement {
   const cell = cells.find((c) => c.type === 'agent' && c.agent.name === selected);
   if (cell === undefined || cell.type !== 'agent') {
     return (
-      <aside className="panel module panel-empty" aria-label="Selected console">
+      <aside className="panel module panel-empty" aria-label="Selected agent">
         <TerminalPane agent={null} />
-        <p className="hint">Pick a console in the room{cells.length - 1 < MAX_AGENTS ? ' or staff a new one' : ''}.</p>
+        <p className="hint">Pick an agent to open its console{cells.length - 1 < MAX_AGENTS ? ' or hire a new one' : ''}.</p>
       </aside>
     );
   }
@@ -836,28 +836,28 @@ export function PhoneConsoleScreen(): ReactElement | null {
   return <PhoneConsole key={cell.agent.name} agent={cell.agent} legend={legendOf(legends, cell.agent.name)} position={cell.position} n={cell.n} />;
 }
 
-/* ---- the consoles, staffed first (the room view of docs/ui-semantic.md) ---- */
+/* ---- the agents, hired first (the room view of docs/ui-semantic.md) ---- */
 
 /** The seats nobody holds: one row of names (and a way to staff one), or on a phone one key. */
 function OpenSeats({ cells, phone }: { cells: Cell[]; phone: boolean }): ReactElement {
   const shown = phone ? [] : cells.slice(0, 6);
   return (
-    <div className="lay-open-seats" role="group" aria-label="Open seats">
-      <span className="hint">{cells.length} open {cells.length === 1 ? 'seat' : 'seats'}</span>
+    <div className="lay-open-seats" role="group" aria-label="Open positions">
+      <span className="hint">{cells.length} open {cells.length === 1 ? 'position' : 'positions'}</span>
       {shown.map((cell) => (cell.type === 'open' ? (
-        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Staff a console: ${cell.position.callSign}, ${cell.position.title}`} title={cell.position.title} onClick={() => openHire(cell.position.id)}>
+        <Button key={cell.position.id} type="button" className="lay-seat" data-kind="quiet" aria-label={`Hire an agent: ${cell.position.callSign}, ${cell.position.title}`} title={cell.position.title} onClick={() => openHire(cell.position.id)}>
           {cell.position.callSign}
         </Button>
       ) : null))}
       {!phone && cells.length > shown.length && <span className="hint">+{cells.length - shown.length} more</span>}
       <Button type="button" data-kind="quiet" onClick={() => openHire()}>
-        Staff…
+        Hire…
       </Button>
     </div>
   );
 }
 
-/** CONSOLES: the agents that are staffed come first and big; an open seat is a name in a row, unless Layout asks for a tile each. */
+/** AGENTS: the hired ones come first and big; an open position is a name in a row, unless Layout asks for a tile each. */
 export function Consoles({ phone }: { phone: boolean }): ReactElement {
   const { cells } = useSeats();
   const selected = useStore((s) => s.selected);
@@ -866,13 +866,13 @@ export function Consoles({ phone }: { phone: boolean }): ReactElement {
   const open = cells.filter((c) => c.type !== 'agent');
   const tiles = seats === 'tiles' ? cells : staffed;
   return (
-    <section className="operations module lay-ops" aria-label="Consoles">
+    <section className="operations module lay-ops" aria-label="Agents">
       <div className="lay-ops-head">
-        <h2 className="label">CONSOLES</h2>
-        <span className="hint">{phone ? `${staffed.length} staffed` : `${staffed.length} staffed · ${open.length} open ${open.length === 1 ? 'seat' : 'seats'}`}</span>
+        <h2 className="label">AGENTS</h2>
+        <span className="hint">{phone ? `${staffed.length} hired` : `${staffed.length} hired · ${open.length} open ${open.length === 1 ? 'position' : 'positions'}`}</span>
         <span className="grow" />
-        <Button type="button" data-kind="primary" aria-label="Staff a console" onClick={() => openHire()}>
-          {phone ? '+' : '+ Staff a console'}
+        <Button type="button" data-kind="primary" aria-label="Hire agent" onClick={() => openHire()}>
+          {phone ? '+ Hire' : '+ Hire agent'}
         </Button>
         <LayoutPop icon={phone} />
       </div>
@@ -891,8 +891,8 @@ export function ConsoleRail(): ReactElement {
   const { cells, legends } = useSeats();
   const selected = useStore((s) => s.selected);
   return (
-    <nav className="lay-rail module" aria-label="Consoles">
-      <span className="label">CONSOLES</span>
+    <nav className="lay-rail module" aria-label="Agents">
+      <span className="label">AGENTS</span>
       {cells.map((cell) =>
         cell.type === 'agent' ? (
           <Button key={cell.agent.name} type="button" className="lay-rail-key" data-kind={cell.agent.name === selected ? 'primary' : 'quiet'} aria-current={cell.agent.name === selected ? 'true' : undefined} onClick={() => openConsole(cell.agent.name)}>

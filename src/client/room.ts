@@ -6,6 +6,7 @@ import type { Position } from '../shared/positions.js';
 import { reliefAnnouncement } from './relief.js';
 import { sinceText } from './wall.js';
 import type { Legends } from './wall.js';
+import { plainPrefix } from './wording.js';
 
 // Pure logic of the room (the matrix of consoles, the console panel, the needs-you floods and the live region), kept out of Room.tsx so that it can be tested without a DOM.
 
@@ -120,11 +121,11 @@ export function stateText(agent: AgentView, now: number, timed = true): string {
 
 const PERMISSION_PREFIX = 'permission request: ';
 
-/** What the agent needs, without the hub's `permission request: ` prefix. */
+/** What the agent needs, in the page's words and without the hub's `permission request: ` prefix. */
 export function reasonText(agent: AgentView): string | null {
   const reason = agent.needsReason;
   if (reason === null) return null;
-  return reason.startsWith(PERMISSION_PREFIX) ? reason.slice(PERMISSION_PREFIX.length) : reason;
+  return reason.startsWith(PERMISSION_PREFIX) ? reason.slice(PERMISSION_PREFIX.length) : plainPrefix(reason);
 }
 
 const waitingText = (n: number): string => `${n} waiting`;
@@ -167,15 +168,15 @@ export function voteOf(poll: PollView | null, name: string): Vote | null {
 
 /** The accessible name of a tile: who, which position, what state, what it needs. The time in state is left out: a screen reader would not hear it tick. */
 export function tileLabel(cell: Cell, vote: Vote | null): string {
-  if (cell.type === 'open') return `Staff a console: ${cell.position.callSign}, ${cell.position.title}`;
-  if (cell.type === 'spare') return 'Staff a console with no position';
+  if (cell.type === 'open') return `Hire an agent: ${cell.position.callSign}, ${cell.position.title}`;
+  if (cell.type === 'spare') return 'Hire an agent with no position';
   const { agent, position } = cell;
   const state = agent.transition ?? (agent.provider === 'custom' && agent.state === 'working' ? 'printing' : STATE_LABELS[agent.state]);
   const engine = agent.provider === 'claude' ? '' : `, ${providerInfo(agent.provider).label.toLowerCase()}`;
-  let label = `${agent.name}${agent.boss ? ' (boss)' : ''}${position === null ? '' : `, ${position.title}`}${engine}, ${state}`;
+  let label = `${agent.name}${agent.boss && agent.name !== 'flight' ? ' (FLIGHT)' : ''}${position === null ? '' : `, ${position.title}`}${engine}, ${state}`;
   const reason = reasonText(agent);
   if (reason !== null) label += `: ${reason}`;
-  if (agent.cleanRoom) label += ', clean room';
+  if (agent.cleanRoom) label += ', sandbox';
   else if (agent.worktree) label += ', own worktree';
   if (subagentChip(agent) !== '') label += `, ${subagentChip(agent).toLowerCase()}`;
   if (agent.queued > 0) label += `, ${agent.queued} ${agent.queued === 1 ? 'message' : 'messages'} waiting`;
@@ -201,9 +202,9 @@ export const onHold = (agent: AgentView): boolean => tripped(agent) && isHoldRea
 export const holdable = (agent: AgentView): boolean =>
   providerInfo(agent.provider).hooks && agent.transition === null && (agent.state === 'idle' || agent.state === 'working');
 
-/** `SURGEON ASKS FOR A GO`, `SURGEON IS ON HOLD`, `SURGEON HIT THE REDLINE`, or `SURGEON NEEDS YOU` for anything else. */
+/** `SURGEON ASKS FOR A GO`, `SURGEON IS ON HOLD`, `SURGEON HIT AUTO-STOP`, or `SURGEON NEEDS YOU` for anything else. */
 export const askTitle = (agent: AgentView, legend: string): string =>
-  asksForGo(agent) ? `${legend} ASKS FOR A GO` : onHold(agent) ? `${legend} IS ON HOLD` : tripped(agent) ? `${legend} HIT THE REDLINE` : `${legend} NEEDS YOU`;
+  asksForGo(agent) ? `${legend} ASKS FOR A GO` : onHold(agent) ? `${legend} IS ON HOLD` : tripped(agent) ? `${legend} HIT AUTO-STOP` : `${legend} NEEDS YOU`;
 
 /** The line under the title: the reason, how long it waits, how many messages wait for the answer. */
 export function askDetail(agent: AgentView, now: number): string {
@@ -239,7 +240,7 @@ export function chipTone(state: AgentState, flooded: boolean): 'lit' | 'amber' |
   return state === 'working' ? 'lit' : state === 'needs_you' ? 'amber' : 'quiet';
 }
 
-const NEEDS_WORDS = { startup_dialog: 'STARTUP DIALOG', permission: 'PERMISSION', dialog: 'DIALOG', input: 'INPUT', redline: 'REDLINE' } as const;
+const NEEDS_WORDS = { startup_dialog: 'STARTUP DIALOG', permission: 'PERMISSION', dialog: 'DIALOG', input: 'INPUT', redline: 'AUTO-STOP' } as const;
 
 /** The state chip of the panel: `NEEDS YOU 3 M · PERMISSION`, `PRINTING · CUSTOM COMMAND`. */
 export function chipText(agent: AgentView, now: number): string {
@@ -283,7 +284,7 @@ export function consoleSubtitle(agent: AgentView, position: Position | null): st
 }
 
 /** The count line above the matrix. */
-export const staffedText = (n: number): string => `${n} staffed · ${Math.max(0, MAX_AGENTS - n)} open`;
+export const staffedText = (n: number): string => `${n} hired · ${Math.max(0, MAX_AGENTS - n)} open positions`;
 
 /* ---- the live region ---- */
 
@@ -312,16 +313,16 @@ const pollKey = (poll: PollView | null): string => (poll === null ? 'none' : `${
 
 function pollAnnouncement(poll: PollView | null): string | null {
   if (poll === null) return null;
-  const what = poll.subject === undefined ? 'T-minus' : 'Static fire';
+  const what = poll.subject === undefined ? 'Poll' : 'Stress test';
   switch (poll.status) {
     case 'open':
-      return poll.subject === undefined ? 'T-minus: poll started' : `Static fire started: ${poll.subject}`;
+      return poll.subject === undefined ? 'Poll started' : `Stress test started: ${poll.subject}`;
     case 'go':
       return `${what}: GO`;
     case 'hold':
       return poll.entries.some((e) => e.vote === 'no-go') ? `${what}: NO-GO. ${poll.note}` : `${what}: HOLD`;
     case 'aborted':
-      return poll.subject === undefined ? 'T-minus: poll aborted' : 'Static fire: aborted';
+      return poll.subject === undefined ? 'Poll aborted' : 'Stress test: aborted';
   }
 }
 
@@ -363,13 +364,13 @@ export function createAnnouncer(write: (text: string) => void, gapMs = ANNOUNCE_
         if (a.state === 'needs_you') pending.push(`${who} ${asksForGo(a) ? 'asks for a go' : 'needs you'}${reasonText(a) === null ? '' : `: ${reasonText(a)}`}`);
         else if (a.state === 'stopped' && before !== undefined) pending.push(`${who} stopped`);
       }
-      if (facts.unread > memory.unread) pending.push(`${facts.unread} unread in the Downlink`);
+      if (facts.unread > memory.unread) pending.push(`${facts.unread} unread in the Inbox`);
       if (next.relief > memory.relief) pending.push(reliefAnnouncement(next.relief));
       if (next.poll !== memory.poll) {
         const text = pollAnnouncement(facts.poll);
         if (text !== null) pending.push(text);
       }
-      if (next.limit !== memory.limit) pending.push(next.limit === null ? 'Max Q off' : `Max Q limit ${next.limit}`);
+      if (next.limit !== memory.limit) pending.push(next.limit === null ? 'Working limit off' : `Working limit ${next.limit}`);
       memory = next;
       schedule();
     },

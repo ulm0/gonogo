@@ -69,7 +69,7 @@ export function authPage(input: AuthPageInput): string {
     return `${head}<section class="module lg-form"><h2 class="label">THE ACCOUNT FILE IS DAMAGED</h2><p>Page logins are refused until it is made again. On the machine gonogo runs on, run <code>gonogo auth reset</code>, then set the account up again.</p>${error}</section>${tail}`;
   }
   if (input.kind === 'locked') {
-    return `${head}<section class="module lg-form"><h2 class="label">REMOTE LOGINS ARE PAUSED</h2><p>gonogo saw its account file change outside gonogo. Remote logins stay refused until the Director confirms on the machine gonogo runs on (the account block in Flight Rules, or <code>gonogo auth confirm</code>).</p>${error}</section>${tail}`;
+    return `${head}<section class="module lg-form"><h2 class="label">REMOTE LOGINS ARE PAUSED</h2><p>gonogo saw its account file change outside gonogo. Remote logins stay refused until you confirm on the machine gonogo runs on (the account block in Settings, or <code>gonogo auth confirm</code>).</p>${error}</section>${tail}`;
   }
   if (input.kind === 'device') {
     return (
@@ -88,7 +88,7 @@ export function authPage(input: AuthPageInput): string {
       `${head}<form class="module lg-form" method="post" action="/login/device/decide"><h2 class="label">A TERMINAL ASKS TO SIGN IN</h2>` +
       `<table class="fuel-table"><tbody><tr><th scope="row">Name it gave</th><td>${esc(d.label || '(none)')}</td></tr><tr><th scope="row">Address</th><td>${esc(d.address)}</td></tr><tr><th scope="row">Program</th><td>${esc(d.agent || '(none)')}</td></tr><tr><th scope="row">Asked</th><td>${esc(d.asked)}</td></tr></tbody></table>` +
       `<p>The name and the program are what the terminal says about itself: nothing checked them.</p>` +
-      `<p><strong>Approve only if you started this on your own terminal just now.</strong> A terminal session can type into every console: it is as strong as this browser session.</p>` +
+      `<p><strong>Approve only if you started this on your own terminal just now.</strong> A terminal session can type into every agent's terminal: it is as strong as this browser session.</p>` +
       `${warn}${error}${buttons}</form>${tail}`
     );
   }
@@ -107,7 +107,7 @@ export function authPage(input: AuthPageInput): string {
   if (input.kind === 'setup') {
     return (
       `${head}<form class="module lg-form" method="post" action="/api/auth/setup" autocomplete="on"><h2 class="label">SET UP THE LOGIN</h2>` +
-      `<p>One account, for the Director. <strong>A logged-in session can run anything on this machine</strong>: it can type into every agent's terminal. Use a long password and keep this page off the internet unless you need it there.</p>` +
+      `<p>One account, for you. <strong>A logged-in session can run anything on this machine</strong>: it can type into every agent's terminal. Use a long password and keep this page off the internet unless you need it there.</p>` +
       `<label><span class="label">SETUP TOKEN</span><input class="${INPUT_CLASS}" data-slot="input" name="token" type="password" autocomplete="off" required spellcheck="false" aria-describedby="t"></label>` +
       `<p id="t" class="hint">It is in the file <code>setup-token</code> in gonogo's home folder (valid for one hour, used once), or the old browser token of this install.</p>` +
       `<label><span class="label">NAME</span><input class="${INPUT_CLASS}" data-slot="input" name="user" value="${esc(input.user ?? 'director')}" autocomplete="username" required maxlength="64"></label>` +

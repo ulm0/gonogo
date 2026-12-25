@@ -217,7 +217,7 @@ describe('tuiMain', () => {
     saveStored(path, 'https://s.example', { token: TOKEN, label: 'l', created: 1 });
     const down = deps(() => Promise.reject(new Error('down')));
     expect(await tuiMain(['--logout', '--url', 'https://s.example'], env, io(false), down.deps)).toBe(0);
-    expect(out.join('')).toContain('revoke it in Flight Rules');
+    expect(out.join('')).toContain('revoke it in Settings');
     expect(readStored(path, 'https://s.example')).toEqual({ stored: null });
   });
 

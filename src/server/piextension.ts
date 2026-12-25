@@ -181,7 +181,7 @@ export default function gonogo(pi: any): void {
     } catch {
       usable = 1;
     }
-    if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Clearance" });
+    if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Edit form" });
   });
   pi.on("before_agent_start", async (event: any, ctx: any) => {
     if (event.messageType !== "user") return;

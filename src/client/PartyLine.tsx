@@ -160,7 +160,7 @@ function Open({ thread, agents, now }: { thread: ThreadData; agents: Readonly<Re
         <ThreadScrollToBottom aria-label="Go to the newest message" />
       </Thread>
       {to === null ? (
-        <p className="hint">This thread is with another station. You cannot write to it from here.</p>
+        <p className="hint">This thread is with another server. You cannot write to it from here.</p>
       ) : (
         <div className="flex flex-col gap-2">
           {who.length > 1 && (

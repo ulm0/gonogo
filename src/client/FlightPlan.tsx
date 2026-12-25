@@ -21,6 +21,7 @@ import { useAgentList } from './RoomView.js';
 import { selectMission, showMissions, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { BackToRoom } from './BackToRoom.js';
+import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './plan.css';
 import './docking.css';
@@ -247,7 +248,7 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
             Detail and history <span className="plan-count">{task.notes.length}</span>
           </summary>
           {task.detail !== '' && <p className="plan-detail">{task.detail}</p>}
-          <p className="hint">Made by {task.createdBy === 'user' ? 'the Director' : task.createdBy}.</p>
+          <p className="hint">Made by {task.createdBy === 'user' ? 'you' : task.createdBy}.</p>
           <ol className="plan-notes">
             {task.notes.map((note, i) => (
               <li key={i}>{note}</li>
@@ -311,7 +312,7 @@ function Card({ task, willMove, onNotice }: CardProps): ReactElement {
           (handing ? (
             <HandOff task={task} willMove={willMove} onNotice={onNotice} onClose={() => setHanding(false)} />
           ) : (
-            <Button type="button" ref={hand} aria-label={`Hand off ${task.id} to another station`} aria-disabled={busy || undefined} onClick={() => setHanding(true)}>
+            <Button type="button" ref={hand} aria-label={`Hand off ${task.id} to another server`} aria-disabled={busy || undefined} onClick={() => setHanding(true)}>
               Hand off
             </Button>
           ))}
@@ -377,7 +378,7 @@ export function FlightPlan(): ReactElement {
     <section className="plan" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title plan-heading">
-          FLIGHT PLAN
+          {VIEW_NAMES.plan}
         </h1>
         <Button type="button" data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setCreating(true)}>
           New task

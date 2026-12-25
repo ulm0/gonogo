@@ -1,7 +1,7 @@
 import { SUBJECT_MAX_CHARS } from '../shared/protocol.js';
 import type { ActivityItem, AgentView, ReceivedApproval, UserMessageRequest } from '../shared/protocol.js';
 import { positionById } from '../shared/positions.js';
-import { plainActivityNote } from './wording.js';
+import { plainActivityNote, plainPrefix } from './wording.js';
 
 // What the comm loop shows, kept out of Activity.tsx so that it can be tested without a DOM.
 
@@ -47,9 +47,9 @@ export function chipOf(item: ActivityItem): Chip {
   }
 }
 
-/** What the room calls a name: DIRECTOR for the human, FLIGHT for the boss, the call sign of a seat, else the name in capitals. */
+/** What the room calls a name: YOU for the human, FLIGHT for the boss, the call sign of a seat, else the name in capitals. */
 export function legendOf(name: string, agents: Readonly<Record<string, AgentView>>): string {
-  if (name === 'user') return 'DIRECTOR';
+  if (name === 'user') return 'YOU';
   const agent = Object.hasOwn(agents, name) ? agents[name] : undefined;
   if (agent?.boss === true) return 'FLIGHT';
   return (positionById(agent?.position)?.callSign ?? name).toUpperCase();
@@ -58,9 +58,9 @@ export function legendOf(name: string, agents: Readonly<Record<string, AgentView
 export const routeText = (item: ActivityItem, agents: Readonly<Record<string, AgentView>>): string =>
   `${legendOf(item.from, agents)} › ${legendOf(item.to, agents)}`;
 
-/** The subject, or the first line of the body when the sender left it empty. */
+/** The subject in the page's words, or the first line of the body when the sender left it empty. */
 export function subjectOf(item: Pick<ActivityItem, 'subject' | 'body'>): string {
-  if (item.subject.trim() !== '') return item.subject;
+  if (item.subject.trim() !== '') return plainPrefix(item.subject);
   return item.body.trim().split('\n')[0] ?? '';
 }
 
@@ -84,5 +84,5 @@ export const ofAgent = (items: readonly ActivityItem[], name: string | null): re
  * answered, verbatim. Words only: it grants nothing here.
  */
 export function approvalText(a: ReceivedApproval): string {
-  return `Verified go: the Director of ${a.station} said "${a.words}", answering ${a.answering.from}: ${a.answering.subject}`;
+  return `Verified go: the owner of ${a.station} said "${a.words}", answering ${a.answering.from}: ${plainPrefix(a.answering.subject)}`;
 }

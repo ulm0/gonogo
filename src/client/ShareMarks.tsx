@@ -55,7 +55,7 @@ export function ShareMarks({ kind, id, label }: { kind: DockShare['kind']; id: s
           <label htmlFor={`${key}-${d.id}`}>{d.name}</label>
         </div>
       ))}
-      <p className="hint">{current.length === 0 ? 'Not shared with any station.' : 'A station that has the rule on can ask for this one, and gets a short snippet, never the whole text.'}</p>
+      <p className="hint">{current.length === 0 ? 'Not shared with any server.' : 'A server that has the rule on can ask for this one, and gets a short snippet, never the whole text.'}</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}

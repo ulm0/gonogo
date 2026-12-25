@@ -3,6 +3,8 @@ import { defaultView } from '../src/shared/livery.js';
 import type { AgentView, PollView } from '../src/shared/protocol.js';
 import { commands, commissioningSteps, fuzzyCost, isBriefKey, isPanelKey, matchCommands, readMarks, showCommissioning, stepIndex, VIEW_NAMES } from '../src/client/shell.js';
 import type { CommandInput } from '../src/client/shell.js';
+import { COMMS_NAMES, commsName } from '../src/client/inbox.js';
+import { plainPrefix } from '../src/client/wording.js';
 import { NO_PROPELLANT } from '../src/client/store.js';
 
 function agent(name: string, extra: Partial<AgentView> = {}): AgentView {
@@ -14,7 +16,7 @@ const ana = agent('ana', { position: 'fido' });
 const input = (extra: Partial<CommandInput> = {}): CommandInput => ({ agents: [flight, ana], legends: { flight: 'FLIGHT', ana: 'FIDO' }, poll: null, unread: 0, livery: defaultView(), ...extra });
 const ids = (extra: Partial<CommandInput> = {}): string[] => commands(input(extra)).map((c) => c.id);
 
-describe('Patch Panel lines', () => {
+describe('Jump panel lines', () => {
   it('has every console by its call sign, every view, and the actions that can run', () => {
     const list = commands(input());
     expect(list.find((c) => c.id === 'console:ana')?.label).toBe('Open FIDO');
@@ -54,19 +56,100 @@ describe('fuzzy match', () => {
 
   it('ranks word starts and runs first, keeps the panel order on a tie, and finds hidden words last', () => {
     const list = commands(input());
-    expect(matchCommands(list, 'fp')[0]?.label).toBe('Flight Plan');
-    expect(matchCommands(list, 'ml')[0]?.label).toBe('Mission Log');
-    expect(matchCommands(list, 'down')[0]?.label).toBe('Comms: inbox');
-    expect(matchCommands(list, 'party')[0]?.label).toBe('Comms: threads');
-    expect(matchCommands(list, 'loop')[0]?.label).toBe('Comms: traffic');
-    expect(matchCommands(list, 'settings')[0]?.label).toBe('Flight Rules');
+    expect(matchCommands(list, 'fp')[0]?.label).toBe('Tasks');
+    expect(matchCommands(list, 'ml')[0]?.label).toBe('Shared notes');
+    expect(matchCommands(list, 'down')[0]?.label).toBe('Inbox');
+    expect(matchCommands(list, 'party')[0]?.label).toBe('Threads');
+    expect(matchCommands(list, 'loop')[0]?.label).toBe('All messages');
+    expect(matchCommands(list, 'settings')[0]?.label).toBe('Settings');
     expect(matchCommands(list, 'ana')[0]?.label).toBe('Open FIDO');
     expect(matchCommands(list, '').length).toBe(list.length);
     expect(matchCommands(list, 'zzzz')).toEqual([]);
   });
+
+  // the names before 0.29: whoever learned one still gets where it led
+  it.each([
+    ['Downlink', 'Inbox'],
+    ['Comms', 'Inbox'],
+    ['Comm Loop', 'All messages'],
+    ['Traffic', 'All messages'],
+    ['Party Line', 'Threads'],
+    ['Plot Board', 'Plan'],
+    ['Black Box', 'Audit log'],
+    ['Hangar', 'Files'],
+    ['Recorder', 'Git'],
+    ['Post-Flight Review', 'Git'],
+    ['Launch Window', 'Schedules'],
+    ['Flight Plan', 'Tasks'],
+    ['Mission Log', 'Shared notes'],
+    ['Star Chart', 'Shared notes'],
+    ['Livery', 'Theme'],
+    ['Sequence', 'Room'],
+    ['Operations', 'Room'],
+    ['Consoles', 'Room'],
+    ['Flight Rules', 'Settings'],
+    ['Redline', 'Settings'],
+    ['Max Q', 'Settings'],
+    ['Payload', 'Settings'],
+    ['Uplink', 'Settings'],
+    ['Relay', 'Settings'],
+    ['Docking', 'Settings'],
+    ['Station', 'Settings'],
+    ['Relief', 'Settings'],
+    ['Clean Room', 'Settings'],
+    ['Clearance', 'Settings'],
+    ['Commissioning', 'Settings'],
+    ['Mass Budget', 'Settings'],
+    ['Reflect', 'Settings'],
+    ['Telemetry', 'Settings'],
+    ['Propellant', 'Budget: prices'],
+    ['Propellant: prices', 'Budget: prices'],
+    ['Propellant: budget', 'Budget: limits'],
+    ['T-minus', 'Start a go/no-go poll'],
+    ['Static fire', 'Start a go/no-go poll'],
+    ['Staff a console', 'Hire agent'],
+    ['Mark the Downlink read', 'Mark the inbox read'],
+    ['Apply livery', 'Apply theme Night Shift'],
+  ])('finds the old name %s first at %s', (old, label) => {
+    expect(matchCommands(commands(input({ unread: 1 })), old)[0]?.label).toBe(label);
+  });
+
+  it('finds every new name first too', () => {
+    const list = commands(input({ unread: 1 }));
+    for (const [view, name] of Object.entries(VIEW_NAMES)) if (view !== 'comms') expect(matchCommands(list, name)[0]?.id).toBe(`view:${view}`);
+    for (const [tab, name] of Object.entries(COMMS_NAMES)) expect(matchCommands(list, name)[0]?.id).toBe(`comms:${tab}`);
+    expect(matchCommands(list, 'hire')[0]?.label).toBe('Hire agent');
+  });
+
+  it('calls the Messages view the same on its key', () => {
+    expect(commsName(0)).toBe(VIEW_NAMES.comms);
+  });
 });
 
-describe('Patch Panel keys', () => {
+describe('names on the wire, in the words of the page', () => {
+  it.each([
+    ['Flight Plan: t1 assigned to you: Fix it', 'Task: t1 assigned to you: Fix it'],
+    ['Launch Window: nightly: report', 'Schedule: nightly: report'],
+    ['Uplink: ci', 'Webhook: ci'],
+    ['T-minus: all go', 'Poll: all go'],
+    ['Static fire: the login', 'Stress test: the login'],
+    ['Relief: guido is hired', 'Hire request: guido is hired'],
+    ['Mass Budget: condense your memory file', 'Memory: condense your memory file'],
+    ['Livery: design request', 'Theme: design request'],
+    ['Re: Fwd: Uplink: ci', 'Re: Fwd: Webhook: ci'],
+    ['redline: loop: Bash: ls 5 times in a row', 'loop: Bash: ls 5 times in a row'],
+    ['redline: room out of propellant: 2M of 1M tokens in day', 'room over budget: 2M of 1M tokens in day'],
+    ['ana: out of propellant: 2M of 1M tokens in 5h', 'ana: over budget: 2M of 1M tokens in 5h'],
+  ])('shows %s as %s', (wire, shown) => {
+    expect(plainPrefix(wire)).toBe(shown);
+  });
+
+  it('leaves any other text alone', () => {
+    for (const text of ['', 'Fix the Uplink: it is slow', 'Uplinks: three', 'The Livery is nice', 'Redline', 'we ran out of propellant', 'Re: hello', 'on hold']) expect(plainPrefix(text)).toBe(text);
+  });
+});
+
+describe('Jump panel keys', () => {
   const key = (k: string, mods: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }>) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
   it('opens on Cmd+K and Ctrl+K only', () => {
     expect(isPanelKey(key('k', { metaKey: true }))).toBe(true);
@@ -94,7 +177,7 @@ describe('Patch Panel keys', () => {
   });
 });
 
-describe('Commissioning', () => {
+describe('Get started', () => {
   it('reads only the marks it knows, and survives bad storage', () => {
     expect([...readMarks('["away","note","bogus"]')]).toEqual(['away', 'note']);
     expect(readMarks('{')).toEqual(new Set());

@@ -50,9 +50,28 @@ export function stoppedCardDetail(exit: ExitSummary | null): string | null {
   return exit.text;
 }
 
-/** The wire says "user"; the room says Director. Every name shown on the page goes through here. */
-export function displayName(name: string): string {
-  return name === 'user' ? 'Director' : name;
+/** The names the server and the agents write at the head of a subject, and the page's own word for each. */
+const WIRE_PREFIXES: ReadonlyArray<readonly [string, string]> = [
+  ['Flight Plan', 'Task'],
+  ['Launch Window', 'Schedule'],
+  ['Uplink', 'Webhook'],
+  ['T-minus', 'Poll'],
+  ['Static fire', 'Stress test'],
+  ['Relief', 'Hire request'],
+  ['Mass Budget', 'Memory'],
+  ['Livery', 'Theme'],
+];
+
+/**
+ * A subject, a reason or an event in the page's words, for display only: agents and saved messages keep the names on the wire, so an
+ * old message reads the same as a new one. Never use it on text that goes back to the server.
+ */
+export function plainPrefix(text: string): string {
+  const reply = /^(?:(?:re|fwd?): ?)*/i.exec(text)?.[0] ?? '';
+  const rest = text.slice(reply.length);
+  const found = WIRE_PREFIXES.find(([old]) => rest.startsWith(`${old}:`));
+  if (found !== undefined) return `${reply}${found[1]}${rest.slice(found[0].length)}`;
+  return text.replace(/^redline: /, '').replace(/^((?:[a-z0-9-]{1,32}: )?(?:room )?)out of propellant\b/, '$1over budget');
 }
 
 const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working(?:, (\d+) with no hook for (\d+) min: stale)?\)$/;
@@ -60,24 +79,24 @@ const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working(?:
 /** A note of the hub in the room's words; a note that is not listed is shown as it came. */
 export function plainActivityNote(note: string): string {
   const load = LOAD_LIMIT_NOTE.exec(note);
-  if (load !== null) return `waiting for Max Q: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
+  if (load !== null) return `waiting for the working limit: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
   return note;
 }
 
 /**
- * The plain words of a codename, for the title of the key or chip that shows it (a pointer's hover, and the description a screen reader
+ * What a word of the room means and what it was called before 0.29, for the title of the key or chip that shows it (a pointer's hover, and the description a screen reader
  * reads after the name). The glossary below has the long form.
  */
 export const GLOSS = {
-  maxq: 'Max Q: the most Claude agents that may work at the same time',
-  poll: 'T-minus poll: the agents vote go or no-go before you go ahead',
-  propellant: 'Propellant: the token budget of the room and its agents',
-  redline: 'Redline: the circuit breaker that stops an agent (a loop, an error storm, a Propellant limit)',
-  relief: 'Relief: FLIGHT asks to hire an agent; your GO hires it',
-  reflect: 'Reflect: asks the agent to condense its memory file',
-  massBudget: 'Mass budget: the size of this agent’s memory file',
-  staticFire: 'Static fire: the tester agents try to break what you name, before it ships',
+  maxq: 'Working limit: the most Claude agents that may work at the same time (was Max Q)',
+  poll: 'Poll: the agents vote go or no-go before you go ahead (was T-minus)',
+  propellant: 'Budget: how many tokens or dollars the room and its agents may use (was Propellant)',
+  redline: 'Auto-stop: stops an agent by itself after a loop, an error storm or a budget that is used up (was Redline)',
+  relief: 'Hire request: FLIGHT asks to hire an agent; your GO hires it (was Relief)',
+  reflect: 'Condense: asks the agent to make its memory file shorter (was Reflect)',
+  massBudget: 'Memory: the size of this agent’s memory file (was Mass Budget)',
+  staticFire: 'Stress test: the tester agents try to break what you name, before it ships (was Static fire)',
 } as const;
 
-/** The glossary of the words the first screens use (room, console, FLIGHT, brief, Downlink); a page of the docs. */
+/** The glossary of the words the first screens use (room, console, FLIGHT, brief, Inbox); a page of the docs. */
 export const GLOSSARY_URL = `${DOCS_URL}guide/glossary`;

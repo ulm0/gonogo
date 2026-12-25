@@ -29,7 +29,7 @@ export function noticeRows(view: EngineUpdatesView | null, dismissed: string | n
 export function rowText(row: EngineUpdateRow): string {
   const name = label(row.engine);
   if (row.state === 'installing') return `Installing ${name} ${row.target}...`;
-  if (row.state === 'done') return `${name} ${row.target} installed. Running consoles keep ${row.previous} until relaunched.`;
+  if (row.state === 'done') return `${name} ${row.target} installed. Running agents keep ${row.previous} until relaunched.`;
   if (row.state === 'failed') return `${name} ${row.target} did not install: ${row.reason}. ${row.previous} stays.`;
   return `${name} ${row.latest} is out (this is ${row.current}). ${row.usedBy} ${row.usedBy === 1 ? 'agent uses' : 'agents use'} it.`;
 }
@@ -144,7 +144,7 @@ function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
         Update these engines by itself
       </label>
       <p className="hint">
-        It installs a release once it has been out for a day, for engines your agents use, never a new major version. Running consoles keep the old copy. Going back to the image&apos;s copy turns this off. <strong>With it on, the publisher&apos;s code runs on this machine without you clicking.</strong>
+        It installs a release once it has been out for a day, for engines your agents use, never a new major version. Running agents keep the old copy. Going back to the image&apos;s copy turns this off. <strong>With it on, the publisher&apos;s code runs on this machine without you clicking.</strong>
       </p>
       {error !== null && (
         <p className="error" role="alert">

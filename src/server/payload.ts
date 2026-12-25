@@ -181,7 +181,7 @@ export function parsePayload(value: unknown): PayloadCheck {
       const found = skills(value.skills);
       if (found.length > 0) payload.skills = found;
     }
-    if (JSON.stringify(payload).length > PAYLOAD_MAX_CHARS) throw new Fault('payload', `payload must be at most ${PAYLOAD_MAX_CHARS} characters of JSON`);
+    if (JSON.stringify(payload).length > PAYLOAD_MAX_CHARS) throw new Fault('payload', `the tools and skills of one agent must be at most ${PAYLOAD_MAX_CHARS} characters of JSON`);
     return { ok: true, payload: Object.keys(payload).length === 0 ? undefined : payload };
   } catch (error) {
     if (error instanceof Fault) return { ok: false, field: error.field, error: error.message };
@@ -206,7 +206,7 @@ export function parsePayloadOff(value: unknown): PayloadOffCheck {
 /** Why `provider` cannot take `payload` (PROVIDER_INFO.payload), or null. */
 export function payloadRefusal(provider: Provider | undefined, payload: Payload): { field: PayloadField; error: string } | null {
   const info = providerInfo(provider);
-  if (info.payload === null) return { field: 'payload', error: `${info.label} takes no payload` };
+  if (info.payload === null) return { field: 'payload', error: `${info.label} takes no MCP servers or skills` };
   if (payload.skills !== undefined && info.payload !== 'all') {
     return { field: 'payload.skills', error: `skills need Claude Code, pi or opencode; ${info.label} takes MCP servers only` };
   }

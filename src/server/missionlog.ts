@@ -193,7 +193,7 @@ export function createMissionLog(options: MissionLogOptions): MissionLog {
   const anchorsOf = async (input: unknown, author: string): Promise<LogAnchor[] | undefined> => {
     const given = (input as Record<string, unknown>).anchors;
     if (given === undefined) return undefined;
-    if (!on() || !options.anchors) throw bad('knowledge anchors are off: the Director turns them on in FLIGHT RULES', 'anchors');
+    if (!on() || !options.anchors) throw bad('knowledge anchors are off: the Director turns them on in Settings', 'anchors');
     return options.anchors.validate(given, author);
   };
 
@@ -269,7 +269,7 @@ export function createMissionLog(options: MissionLogOptions): MissionLog {
 
     async recheck(id) {
       const entry = find(id);
-      if (!on() || !options.anchors) throw bad('knowledge anchors are off: the Director turns them on in FLIGHT RULES', 'anchors');
+      if (!on() || !options.anchors) throw bad('knowledge anchors are off: the Director turns them on in Settings', 'anchors');
       if (!entry.anchors) throw bad('this entry has no anchors', 'anchors');
       const kept = options.anchors.peek(entry.anchors, entry.author);
       const age = kept === undefined ? Infinity : options.now() - kept.checkedAt;
@@ -307,7 +307,7 @@ export function createMissionLog(options: MissionLogOptions): MissionLog {
       return locked(async () => {
         const fields = validate(input, true);
         const anchors = await anchorsOf(input, author);
-        if (entries.size >= LOG_ENTRIES_MAX) throw new HubError('conflict', `the Mission Log holds at most ${LOG_ENTRIES_MAX} entries: remove one first`, 'log');
+        if (entries.size >= LOG_ENTRIES_MAX) throw new HubError('conflict', `the shared notes hold at most ${LOG_ENTRIES_MAX} entries: remove one first`, 'log');
         const at = now();
         const entry: LogEntry = { id: `l${seq + 1}`, title: fields.title ?? '', body: fields.body ?? '', tags: fields.tags ?? [], author, createdAt: at, updatedAt: at };
         if (anchors?.length) entry.anchors = anchors;

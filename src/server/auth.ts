@@ -804,7 +804,7 @@ export function openAuth(options: AuthOptions): AuthStore {
     // record, lift the pause on remote logins.
     isLocked = true;
     save();
-    options.alert(`${what}: sessions, API keys and devices gonogo did not make are gone; remote logins are refused until the Director confirms on this machine`);
+    options.alert(`${what}: sessions, API keys and devices gonogo did not make are gone; remote logins are refused until you confirm on this machine`);
   };
 
   /** Makes the setup token when there is no account and none is valid; the token itself is returned only when it was just made. */
@@ -971,7 +971,7 @@ export function openAuth(options: AuthOptions): AuthStore {
       succeed(keys);
       const result = finish(who, false);
       for (const listener of madeListeners) listener();
-      options.alert('the Director account was created; the old browser token no longer works');
+      options.alert('your account was created; the old browser token no longer works');
       return result;
     },
 

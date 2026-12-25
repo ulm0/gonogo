@@ -310,10 +310,10 @@ describe('a review job', () => {
   it('a skip or a new head removes the reviewers and closes the work', async () => {
     await make();
     const id = await start();
-    await runner.end(id, 'skipped', 'skipped by the Director');
+    await runner.end(id, 'skipped', 'skipped by you');
     expect(fired).toEqual([`${id}-rso`, `${id}-retro`]);
     expect(closed).toEqual([`${id}:ended`]);
-    expect(review.view().jobs[0]).toMatchObject({ status: 'skipped', reason: 'skipped by the Director' });
+    expect(review.view().jobs[0]).toMatchObject({ status: 'skipped', reason: 'skipped by you' });
     await expect(runner.post(id)).rejects.toMatchObject({ code: 'conflict' });
   });
 

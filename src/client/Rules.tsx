@@ -20,7 +20,7 @@ import { RoomKeysBlock } from './RoomKeys.js';
 import { PermissionDefaultsBlock } from './PermissionDefaults.js';
 import { AccountBlock } from './AccountBlock.js';
 import { ReliefRulesBlock } from './ReliefRules.js';
-import { AllStopBlock, CoauthorBlock, StartupBlock, SubagentsBlock } from './StartupRules.js';
+import { AllStopBlock, CoauthorBlock, STARTUP_TEXT, StartupBlock, SubagentsBlock } from './StartupRules.js';
 import { EgressBlock } from './EgressRules.js';
 import { GlobalMcpBlock } from './GlobalMcp.js';
 import { AutoReviewBlock } from './AutoReview.js';
@@ -34,7 +34,7 @@ import { TabNameBlock } from './TabName.js';
 import { PHONE_MODES } from '../shared/protocol.js';
 import type { PhoneMode, RelayView } from '../shared/protocol.js';
 import { useAgentList, usePhone, useSeats } from './RoomView.js';
-import { commissioningSteps, loadMarks, saveMarks, showCommissioning } from './shell.js';
+import { commissioningSteps, loadMarks, saveMarks, showCommissioning, VIEW_NAMES } from './shell.js';
 import type { Mark, Step } from './shell.js';
 import { openConsole, openEdit, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
 import { legendOf } from './wall.js';
@@ -85,8 +85,8 @@ const PHONE_TEXT: Record<PhoneMode, string> = {
 };
 const PHONE_HINT: Record<PhoneMode, string> = {
   off: 'Nothing is sent to a phone.',
-  telegram: 'A pending permission or hire request goes to your Telegram chat with GO and NO-GO buttons. Needs a Telegram Relay target and a Telegram Uplink.',
-  'remote-control': 'Lets you start a Claude Code agent with --remote-control, so you approve in the Claude app. Needs a claude.ai login; not for Clean Room or API-key rooms.',
+  telegram: 'A pending permission or hire request goes to your Telegram chat with GO and NO-GO buttons. Needs a Telegram target in Chat integrations and a Telegram webhook.',
+  'remote-control': 'Lets you start a Claude Code agent with --remote-control, so you approve in the Claude app. Needs a claude.ai login; not for a sandbox or a room with an API key.',
   both: 'Both of the above; the first answer wins.',
 };
 
@@ -217,7 +217,7 @@ export function FlightRules(): ReactElement {
   const sub = useValue(() => api.subagentSettings().then((x) => (x.mode === 'limit' ? `at most ${x.limit}` : x.mode)));
   const coauthor = useValue(() => api.coauthorSettings().then((c) => (c.enabled ? 'co-author line on' : 'co-author line off') + (c.prFooter ? ', PR footer on' : '')));
   const reviewNow = useValue(() => api.getAutoReview().then((r) => (r.settings.enabled ? `on, ${r.settings.repos.length} repos, ${r.jobs.filter((j) => j.status === 'done').length} drafts` : 'off')));
-  const globalNow = useValue(() => api.globalMcp().then((g) => `${g.servers.length} found, ${g.host ? 'on' : 'off'} for agents${g.cleanRoom ? ', on for Clean Room' : ''}`));
+  const globalNow = useValue(() => api.globalMcp().then((g) => `${g.servers.length} found, ${g.host ? 'on' : 'off'} for agents${g.cleanRoom ? ', on in a sandbox' : ''}`));
   const egress = useValue(() => api.egressSettings().then((e) => (e.anthropic ? 'kept out of containers' : 'in the container')));
   const auto = useValue(() => api.autoUpdate().then((a) => (a.enabled ? 'on' : 'off')));
   const version = useStore((s) => s.info?.version ?? '');
@@ -228,7 +228,7 @@ export function FlightRules(): ReactElement {
   const docked = useStore((s) => s.docking.docks.length);
   const rules = useValue(() => api.rulesView().then((r) => (r.bytes === 0 ? 'none written' : `${r.bytes} bytes`)));
   const template = useValue(() => api.ritualTemplate().then((r) => (r.bytes === 0 ? 'none written' : `${r.bytes} bytes`)));
-  const startup = useValue(() => api.startupSettings().then((x) => `after a restart: ${x.policy}`));
+  const startup = useValue(() => api.startupSettings().then((x) => `after a restart: ${STARTUP_TEXT[x.policy]}`));
   const know = useValue(() => api.knowledge().then((k) => (k.enabled ? `on, ${k.repos.length} repositories` : 'off')));
   const folder = useValue(() => api.projectFolder().then(folderRowText));
   // the line of the row follows a change made in it (the value above was asked once, when the page opened)
@@ -240,21 +240,21 @@ export function FlightRules(): ReactElement {
   const liveryBlock = (
     <section className="module rules-block" aria-labelledby={`${titleId}-look`}>
       <h2 className="label" id={`${titleId}-look`}>
-        LIVERY
+        THEME
       </h2>
       <p className="rules-value">{currentEntry(livery).name}</p>
       <p className="hint">The look of every device.</p>
       <Button type="button" onClick={showLivery}>
-        Choose a livery
+        Choose a theme
       </Button>
     </section>
   );
   const consolesBlock = (
     <section className="module rules-block" aria-labelledby={`${titleId}-consoles`}>
       <h2 className="label" id={`${titleId}-consoles`}>
-        CONSOLES
+        AGENTS
       </h2>
-      <p className="hint">Each console's directory, role, engine, permission mode and payload are in its Edit form; its own Propellant limit is in its panel.</p>
+      <p className="hint">Each agent's directory, role, engine, permission mode, tools and skills are in its Edit form; its own budget is in its panel.</p>
       <ul className="rules-consoles">
         {list.map((a) => (
           <li key={a.name}>
@@ -276,9 +276,9 @@ export function FlightRules(): ReactElement {
       </h2>
       <Notifications />
       <PushBlock />
-      <p className="hint">The Commissioning checklist shows on an empty room until you put it away. Only this browser remembers that.</p>
+      <p className="hint">The Get started checklist shows on an empty room until you put it away. Only this browser remembers that.</p>
       <Button type="button" aria-disabled={current.size === 0 || undefined} onClick={() => current.size > 0 && setMarks(new Set())}>
-        Show Commissioning again
+        Show Get started again
       </Button>
     </section>
   );
@@ -289,7 +289,7 @@ export function FlightRules(): ReactElement {
     <section className="rules lay-rules" aria-labelledby={titleId}>
       <header className="loop-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rules-title">
-          FLIGHT RULES
+          {VIEW_NAMES.rules}
         </h1>
         <BackToRoom />
       </header>
@@ -310,34 +310,34 @@ export function FlightRules(): ReactElement {
         ))}
       </nav>
       <Group id="room" title="Room">
-        <Row name="Livery" now={currentEntry(livery).name}>{liveryBlock}</Row>
+        <Row name="Theme" now={currentEntry(livery).name}>{liveryBlock}</Row>
         <Row name="Project folder" now={folderNow ?? folder}><ProjectFolderBlock onChanged={(next) => setFolderNow(folderRowText(next))} /></Row>
         <Row name="Tab name" now={tabName.name ?? tabName.fallback ?? 'not set'}><TabNameBlock /></Row>
         <Row name="Room rules" now={rules}><RoomRulesBlock /></Row>
         <Row name="Closing checklist template" now={template}><RitualTemplateBlock /></Row>
-        <Row name="This browser" now="notifications, push, Commissioning">{browserBlock}</Row>
+        <Row name="This browser" now="notifications, push, Get started">{browserBlock}</Row>
       </Group>
       <Group id="agents" title="Agents">
-        <Row name="Consoles" now={`${list.length} staffed`}>{consolesBlock}</Row>
+        <Row name="Agents" now={`${list.length} hired`}>{consolesBlock}</Row>
         <Row name="Engine, model and effort" now={model}><ModelDefaultsBlock /></Row>
         <Row name="Tool permissions" now={perms}><PermissionDefaultsBlock /></Row>
-        <Row name="Payload: servers and skills" now={payload}><PayloadDefaultsBlock /></Row>
+        <Row name="Tools and skills" now={payload}><PayloadDefaultsBlock /></Row>
         <Row name="Global MCP servers" now={globalNow}><GlobalMcpBlock /></Row>
         <Row name="Auto-review" now={reviewNow}><AutoReviewBlock /></Row>
         <Row name="Skills registry" now="see Edit"><SkillsBlock /></Row>
         <Row name="Subagents" now={sub}><SubagentsBlock /></Row>
         <Row name="Co-author and PR footer" now={coauthor}><CoauthorBlock /></Row>
-        <Row name="Clean Room API key" now={egress}><EgressBlock /></Row>
+        <Row name="Sandbox API key" now={egress}><EgressBlock /></Row>
       </Group>
       <Group id="budget" title="Budget and limits">
-        {maxqOn && <Row name="Max Q: agents working at once" now={governor.limit === null ? 'no limit' : `at most ${governor.limit}`}><MaxQ /></Row>}
-        <Row name="Propellant: tokens and dollars" now="limits per window"><Propellant /></Row>
+        {maxqOn && <Row name="Working limit" now={governor.limit === null ? 'no limit' : `at most ${governor.limit}`}><MaxQ /></Row>}
+        <Row name="Budget: tokens and dollars" now="limits per window"><Propellant /></Row>
       </Group>
       <Group id="auto" title="Automation and connections">
         {!off.includes('launch-window') && <Row name="Schedules" now={`${schedules} ${schedules === 1 ? 'schedule' : 'schedules'}`}><SchedulesBlock /></Row>}
-        {!off.includes('uplink') && <Row name="Uplink webhooks" now={`${uplinks} ${uplinks === 1 ? 'uplink' : 'uplinks'}`}><UplinkPanel /></Row>}
-        {!off.includes('relay') && <Row name="Relay: Slack, Telegram, GitHub, Linear" now="chat in and out"><RelayPanel /></Row>}
-        {!off.includes('docking') && <Row name={DOCKING_ROW.row} now={`${docked} docked`}><DockingPanel /></Row>}
+        {!off.includes('uplink') && <Row name="Webhooks" now={`${uplinks} ${uplinks === 1 ? 'webhook' : 'webhooks'}`}><UplinkPanel /></Row>}
+        {!off.includes('relay') && <Row name="Chat integrations" now="Slack, Telegram, GitHub, Linear"><RelayPanel /></Row>}
+        {!off.includes('docking') && <Row name={DOCKING_ROW.row} now={`${docked} linked`}><DockingPanel /></Row>}
         <Row name="Start again after a restart" now={startup}><StartupBlock /></Row>
       </Group>
       <Group id="knowledge" title="Knowledge">
@@ -349,7 +349,7 @@ export function FlightRules(): ReactElement {
         <Row name="Room keys" now={keys}><RoomKeysBlock /></Row>
         <Row name="Phone approvals" now="see Edit"><PhoneApprovals /></Row>
         <Row name="Hold all agents" now="one key"><AllStopBlock /></Row>
-        <Row name="Hire on demand" now="see Edit"><ReliefRulesBlock /></Row>
+        <Row name="Hire requests" now="see Edit"><ReliefRulesBlock /></Row>
       </Group>
       <Group id="system" title="System and update">
         <Row name="Version and update check" now={version === '' ? null : `${version}`}><VersionCheckBlock /></Row>
@@ -392,10 +392,10 @@ function Notifications(): ReactElement {
 }
 
 const STEP_TEXT: Record<Step['id'], { title: string; detail: string }> = {
-  flight: { title: 'Staff FLIGHT', detail: 'FLIGHT is created at the first start. It is staffed once it is up and ready: answer a startup question, or sign in, in its terminal if it asks.' },
+  flight: { title: 'Start FLIGHT', detail: 'FLIGHT is created at the first start. It is ready once it is up: answer a startup question, or sign in, in its terminal if it asks.' },
   brief: { title: 'Brief FLIGHT', detail: 'Type what you want done in the Brief box at the top of the room (\u2318B or Ctrl+B goes there). The answer shows in FLIGHT\u2019s console.' },
-  propellant: { title: 'Set a Propellant limit', detail: 'A token budget for the room. Over it, Redline (the circuit breaker) stops the agents.' },
-  livery: { title: 'Pick a livery', detail: 'The look every device shows.' },
+  propellant: { title: 'Set a budget', detail: 'A token budget for the room. Over it, Auto-stop stops the agents.' },
+  livery: { title: 'Pick a theme', detail: 'The look every device shows.' },
   note: { title: 'Read the security note', detail: '' },
 };
 
@@ -435,8 +435,8 @@ export function Commissioning(): ReactElement | null {
       </Button>
     ),
     propellant: (
-      <Button type="button" data-kind="plain" aria-label="Flight Rules, to set the Propellant limit" onClick={showRules}>
-        Flight Rules
+      <Button type="button" data-kind="plain" aria-label="Settings, to set the budget" onClick={showRules}>
+        {VIEW_NAMES.rules}
       </Button>
     ),
     livery: (
@@ -448,7 +448,7 @@ export function Commissioning(): ReactElement | null {
           showLivery();
         }}
       >
-        Livery
+        {VIEW_NAMES.livery}
       </Button>
     ),
     note: null,
@@ -457,7 +457,7 @@ export function Commissioning(): ReactElement | null {
     <section className="module commission" aria-labelledby={`${id}-title`}>
       <div className="commission-head">
         <h2 className="label" id={`${id}-title`}>
-          COMMISSIONING
+          GET STARTED
         </h2>
         <span className="hint">{`${steps.filter((s) => s.done).length} of ${steps.length} done`}</span>
         <Button asChild><a data-kind="plain" href={GLOSSARY_URL} target="_blank" rel="noreferrer noopener">
@@ -495,7 +495,7 @@ export function Commissioning(): ReactElement | null {
                     Show the note
                   </summary></Button>
                   <p>The address with #token= is the password of this room, and the server runs shells as you. Keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
-                  <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Dock only with people you trust: their agents can write to yours.</p>
+                  <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Link only with people you trust: their agents can write to yours.</p>
                 </details>
               ) : (
                 <p className="hint">{STEP_TEXT[step.id].detail}</p>
@@ -510,7 +510,7 @@ export function Commissioning(): ReactElement | null {
           Read the docs
         </a></Button>
       </p>
-      <p className="hint commission-extra" hidden={!open}>Away from this tab a lot? Flight Rules can turn on notifications for messages to you, T-minus polls and Relief requests.</p>
+      <p className="hint commission-extra" hidden={!open}>Away from this tab a lot? Settings can turn on notifications for messages to you, polls and hire requests.</p>
     </section>
   );
 }

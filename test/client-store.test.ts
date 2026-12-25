@@ -39,7 +39,7 @@ import {
   writeStored,
 } from '../src/client/store.js';
 import type { ClientState } from '../src/client/store.js';
-import { briefSentText, displayName, plainActivityNote, stoppedCardDetail } from '../src/client/wording.js';
+import { briefSentText, plainActivityNote, stoppedCardDetail } from '../src/client/wording.js';
 import { choosePosition, editRequest, hireRequest, suggestName, validate } from '../src/client/form.js';
 import type { Values } from '../src/client/form.js';
 import { POSITION_IDS, positionById } from '../src/shared/positions.js';
@@ -843,20 +843,15 @@ describe('Max Q gauge', () => {
   });
 
   it('announces the limit and what waits, not the working count', () => {
-    expect(governorSummary(OFF)).toBe('Max Q off');
-    expect(governorSummary({ limit: 3, working: 2, holding: 1 })).toBe('Max Q limit 3, holding 1');
+    expect(governorSummary(OFF)).toBe('Working limit off');
+    expect(governorSummary({ limit: 3, working: 2, holding: 1 })).toBe('Working limit 3, holding 1');
   });
 });
 
 describe('words of the room', () => {
-  it('shows the wire name user as Director', () => {
-    expect(displayName('user')).toBe('Director');
-    expect(displayName('fido')).toBe('fido');
-  });
-
   it('words the load-limit note and leaves other notes as they came', () => {
-    expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for Max Q: 3 of 3 agents working');
-    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for Max Q: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for the working limit: 3 of 3 agents working');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for the working limit: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
     expect(plainActivityNote('waiting: ana is working')).toBe('waiting: ana is working');
   });
 });

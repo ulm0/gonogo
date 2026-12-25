@@ -18,12 +18,12 @@ export function DetailChips({ agent }: { agent: Pick<AgentView, 'model' | 'provi
         {d.engine}
       </Badge>
       {agent.hiredBy === 'boss' && (
-        <Badge data-tone="quiet" data-detail="hired-by" title="FLIGHT hired this agent on its own, inside the Relief rules">
+        <Badge data-tone="quiet" data-detail="hired-by" title="FLIGHT hired this agent on its own, inside the rules for hire requests">
           hired by flight
         </Badge>
       )}
       {d.model !== null && (
-        <Badge data-tone="quiet" data-detail="model" title={d.model.from === 'console' ? 'The model of this console' : d.model.from === 'position' ? "The default model of this console's position" : "The room's default model for this engine"}>
+        <Badge data-tone="quiet" data-detail="model" title={d.model.from === 'console' ? 'The model of this agent' : d.model.from === 'position' ? "The default model of this agent's position" : "The room's default model for this engine"}>
           {modelText(d.model)}
         </Badge>
       )}

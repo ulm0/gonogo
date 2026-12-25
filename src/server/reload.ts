@@ -113,7 +113,7 @@ export function requestReload(homeDir: string, docker: boolean): string {
  */
 export function rotateDirectorToken(homeDir: string): string {
   // once an account has existed the browser token is gone for good (docs/login-spec.md R1); a new one must not bring it back
-  if (authStateOf(homeDir) !== 'fresh') throw new Error('this home has a login account, so there is no browser token to rotate. Change the password in Flight Rules, or reset the account with `gonogo auth reset`.');
+  if (authStateOf(homeDir) !== 'fresh') throw new Error('this home has a login account, so there is no browser token to rotate. Change the password in Settings, or reset the account with `gonogo auth reset`.');
   mkdirSync(homeDir, { recursive: true, mode: 0o700 });
   const path = join(homeDir, 'token');
   const temp = `${path}.${process.pid}.tmp`;

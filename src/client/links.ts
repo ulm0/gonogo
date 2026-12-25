@@ -17,7 +17,7 @@ export function linkLine(link: LinkItem): string {
       case 'returned': return `${from}: you gave it back`;
       case 'recalled': return `${from}: they withdrew it`;
       case 'done': return `${from}: accepted`;
-      case 'detached': return `${from}: undocked`;
+      case 'detached': return `${from}: unlinked`;
       default: return link.chain === undefined || link.chain.length === 0 ? from : `${from} (${link.chain.map((h) => `${h.station} ${h.task}`).join(' → ')})`;
     }
   }
@@ -28,7 +28,7 @@ export function linkLine(link: LinkItem): string {
     case 'recalled': return `you withdrew it from ${peer}`;
     case 'done': return `accepted from ${peer}`;
     case 'refused': return `${peer} refused it`;
-    case 'detached': return `undocked from ${peer}${link.peerStatus === null ? '' : ` (last known: ${STATUS_WORDS[link.peerStatus as TaskStatus]})`}`;
+    case 'detached': return `unlinked from ${peer}${link.peerStatus === null ? '' : ` (last known: ${STATUS_WORDS[link.peerStatus as TaskStatus]})`}`;
     default: {
       // a station further on reported through this one: its own word comes after the arrow ("ops: doing")
       if (link.via !== undefined) return `at ${peer} → ${link.via}`;

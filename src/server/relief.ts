@@ -176,7 +176,7 @@ export function createRelief(options: ReliefOptions): Relief {
     if (hub.views().some((agent) => agent.name === name) || [...pending.values()].some(({ request }) => request.name === name)) {
       throw new HubError('conflict', `an agent or a request named "${name}" exists already: choose another name`, 'name');
     }
-    if (hub.views().length >= MAX_AGENTS) throw new HubError('conflict', `the operations room is full (${MAX_AGENTS} agents)`);
+    if (hub.views().length >= MAX_AGENTS) throw new HubError('conflict', `the room is full (${MAX_AGENTS} agents)`);
   };
 
   /** The request as the hire form would send it. No confirmBypass, no command, no payload: the tool cannot ask for them. */
@@ -207,27 +207,27 @@ export function createRelief(options: ReliefOptions): Relief {
     if (crew.length + staffing.size >= rules.maxCrew) return `maxCrew is ${rules.maxCrew}`;
     // the dollars the crew spent today: at the ceiling no rule hire is made (and the crew already running is held by Propellant); no ceiling set (null) is no daily ceiling, the room's budgets and Redline still apply
     const spent = rules.crewBudgetUsd === null ? 0 : (options.crewSpentToday?.([...new Set([...crew.map((a) => a.name), ...(options.ledger?.recentNames() ?? [])])]) ?? 0);
-    if (rules.crewBudgetUsd !== null && spent >= rules.crewBudgetUsd) return `the crew budget is reached ($${spent.toFixed(2)} of $${rules.crewBudgetUsd.toFixed(2)} today)`;
+    if (rules.crewBudgetUsd !== null && spent >= rules.crewBudgetUsd) return `the budget for hired agents is reached ($${spent.toFixed(2)} of $${rules.crewBudgetUsd.toFixed(2)} today)`;
     const since = now() - HOUR_MS;
     const hiredLastHour = options.ledger?.hiresLastHour() ?? crew.filter((a) => (a.hiredAt ?? 0) > since).length;
     if (hiredLastHour + [...staffing].length >= rules.ratePerHour) return `ratePerHour is ${rules.ratePerHour}`;
-    if (r.free || r.position === null) return 'a role written by the boss is never approved by a rule';
+    if (r.free || r.position === null) return 'a role written by FLIGHT is never approved by a rule';
     if (!rules.positions.includes(r.position)) return `the position ${r.position} is not in the rules`;
     const engines = rules.engines.length > 0 ? rules.engines : [options.defaultEngine?.() ?? 'claude'];
     if (!engines.includes(r.provider)) return `the engine ${r.provider} is not in the rules`;
     if (r.model !== undefined && !(rules.models[r.provider] ?? []).includes(r.model)) return `the model ${r.model} is not in the rules for ${r.provider}`;
-    if (!r.insideBoss) return "the folder is not the boss's own or inside it";
+    if (!r.insideBoss) return "the folder is not FLIGHT's own or inside it";
     // bypassPermissions: never by maxMode; only by its own switch, and only in a safe Clean Room (docs/hire-fire-spec.md F2)
     if (r.mode === 'bypassPermissions') {
-      if (!rules.bypassInCleanRoom) return 'mode bypassPermissions needs your GO (bypassInCleanRoom is off)';
-      if (r.cleanRoom === null) return 'mode bypassPermissions runs by rule in a Clean Room only';
+      if (!rules.bypassInCleanRoom) return 'mode bypassPermissions needs your GO (the rule for agents in a sandbox is off)';
+      if (r.cleanRoom === null) return 'mode bypassPermissions runs by rule in a sandbox only';
       const unsafe = options.cleanRoomUnsafe?.() ?? null;
-      if (unsafe !== null) return `mode bypassPermissions needs a safe Clean Room: ${unsafe}`;
+      if (unsafe !== null) return `mode bypassPermissions needs a safe sandbox: ${unsafe}`;
     } else if (modeRank(r.mode) < 0 || modeRank(r.mode) > modeRank(rules.maxMode)) return `mode ${r.mode} is above maxMode (${rules.maxMode})`;
     if (r.mode === 'auto') {
       if (r.cleanRoom === null && !rules.autoOnHost) return 'mode auto on the host needs autoOnHost';
       const unsafe = r.cleanRoom === null ? null : (options.cleanRoomUnsafe?.() ?? null);
-      if (unsafe !== null) return `mode auto needs a safe Clean Room: ${unsafe}`;
+      if (unsafe !== null) return `mode auto needs a safe sandbox: ${unsafe}`;
     }
     // the one judge of the hire form's step-up: whatever it names is the Director's, whatever the request carries (a request has no keys, payload, command or remote control; the function is asked anyway)
     const body: Record<string, unknown> = { name: r.name, dir: r.dir, mode: r.mode, provider: r.provider, ...(r.cleanRoom === null ? {} : { cleanRoom: r.cleanRoom }), ...(r.worktree ? { worktree: {} } : {}) };
@@ -333,7 +333,7 @@ export function createRelief(options: ReliefOptions): Relief {
           const hired = await hub.hire(hire, { hiredBy: 'boss' });
           await options.ledger?.hired(hired.name);
           // the line says which rule decided and the counts, never the role text
-          notify(`${hired.name} hired by ${requester.name} by rule: ${typeof position === 'string' ? position.toUpperCase() : ''} ${provider}, ${mode}, crew ${hub.views().filter((a) => a.hiredBy === 'boss').length} of ${rules.maxCrew}`.replace('  ', ' '));
+          notify(`${hired.name} hired by ${requester.name} by rule: ${typeof position === 'string' ? position.toUpperCase() : ''} ${provider}, ${mode}, hired by FLIGHT: ${hub.views().filter((a) => a.hiredBy === 'boss').length} of ${rules.maxCrew}`.replace('  ', ' '));
           return { id: `hired:${hired.name}`, status: 'hired', name: hired.name, note: `hired at once, inside the Director's rules (crew ${hub.views().filter((a) => a.hiredBy === 'boss').length} of ${rules.maxCrew}); brief it with send_message` };
         } finally {
           staffing.delete(name);
@@ -352,19 +352,19 @@ export function createRelief(options: ReliefOptions): Relief {
       pending.set(id, { request, timer: options.setTimer(sweep, RELIEF_TTL_MS + 1) });
       changed();
       if (typeof asks === 'string') notify(`${requester.name}'s hire of ${name} is outside the rules (${asks}): it waits for your GO`);
-      notify(`${requester.name} asks to hire ${name}${request.position === null ? '' : ` as ${request.position.toUpperCase()}`}: ${provider}, ${mode}${modeFromRoom ? " (the room's default)" : ''}, ${checked.path}${wantsWorktree ? ', in its own git worktree' : ''}${flavor === undefined ? '' : `, Clean Room sandbox ${flavor}${flavorBelowRoom ? " (below the room's default)" : ''}`}`, { kind: 'relief', id });
+      notify(`${requester.name} asks to hire ${name}${request.position === null ? '' : ` as ${request.position.toUpperCase()}`}: ${provider}, ${mode}${modeFromRoom ? " (the room's default)" : ''}, ${checked.path}${wantsWorktree ? ', in its own git worktree' : ''}${flavor === undefined ? '' : `, sandbox type ${flavor}${flavorBelowRoom ? " (below the room's default)" : ''}`}`, { kind: 'relief', id });
       return { id, status: 'pending', note: `${typeof asks === 'string' ? `needs the Director's GO: ${asks}; ` : ''}waiting for the Director; you get a message with his answer, and the request expires after ${MINUTES(RELIEF_TTL_MS)} minutes` };
     },
 
     view,
 
     async setRules(body) {
-      if (!options.rules?.set) throw new HubError('not_found', 'the Relief rules are not available');
+      if (!options.rules?.set) throw new HubError('not_found', 'the hire rules are not available');
       const before = options.rules.view();
       const after = await options.rules.set(body);
       const moved = Object.keys(after).filter((k) => JSON.stringify(after[k as keyof ReliefRules]) !== JSON.stringify(before[k as keyof ReliefRules]));
       // the line names the rules that moved and their new values (numbers, switches, positions), never any text somebody wrote
-      if (moved.length > 0) notify(`Relief rules changed: ${moved.map((k) => `${k} ${JSON.stringify(after[k as keyof ReliefRules])}`).join(', ')}`);
+      if (moved.length > 0) notify(`Hire rules changed: ${moved.map((k) => `${k} ${JSON.stringify(after[k as keyof ReliefRules])}`).join(', ')}`);
       changed();
       return view();
     },
@@ -416,8 +416,8 @@ export function createRelief(options: ReliefOptions): Relief {
       if (typeof name !== 'string' || !NAME_RE.test(name)) throw bad('name must be the name of an agent', 'name');
       if (typeof reason !== 'string' || reason.trim().length === 0 || reason.length > 200 || HIDDEN_RE.test(reason)) throw bad('reason is 1 to 200 plain characters: the Director reads it', 'reason');
       await options.rules?.check();
-      if (options.rules !== undefined && !options.rules.view().mayStop) throw new HubError('forbidden', 'the Director turned off "FLIGHT may stop agents" in Flight Rules');
-      if (remove && (options.rules === undefined || !options.rules.view().mayRemove)) throw new HubError('forbidden', 'removing an agent is off: the Director turns on "FLIGHT may remove agents" in Flight Rules');
+      if (options.rules !== undefined && !options.rules.view().mayStop) throw new HubError('forbidden', 'the Director turned off "FLIGHT may stop agents" in Settings');
+      if (remove && (options.rules === undefined || !options.rules.view().mayRemove)) throw new HubError('forbidden', 'removing an agent is off: the Director turns on "FLIGHT may remove agents" in Settings');
       if (remove && !hub.retireAgent) throw new HubError('not_found', 'removing an agent is not available');
       if (options.voteWaitsFor?.(name) === true) throw new HubError('conflict', `${name} has an open T-minus vote to cast: do not fire it now`);
       // the hub decides from the stored record (boss-hired, not protected, nothing waiting for the Director) and stops it without marking it the Director's stop
@@ -442,7 +442,7 @@ export function createRelief(options: ReliefOptions): Relief {
     },
 
     async stopCrew() {
-      if (!options.rules?.off || !hub.stop) throw new HubError('not_found', 'the Relief rules are not available');
+      if (!options.rules?.off || !hub.stop) throw new HubError('not_found', 'the hire rules are not available');
       // off first: whatever happens next, no new rule hire gets through
       await options.rules.off();
       const names = hub.views().filter((a) => a.hiredBy === 'boss').map((a) => a.name);
@@ -455,7 +455,7 @@ export function createRelief(options: ReliefOptions): Relief {
           log.warn(`STOP CREW could not stop ${name}`, error);
         }
       }
-      notify(`STOP CREW: ${stopped.length} of ${names.length} boss-hired agents stopped, automatic hires are off`);
+      notify(`STOP HIRED AGENTS: ${stopped.length} of ${names.length} agents hired by FLIGHT stopped, automatic hires are off`);
       changed();
       return { stopped, view: view() };
     },
@@ -478,12 +478,12 @@ export function createRelief(options: ReliefOptions): Relief {
         const requester = hub.views().find((agent) => agent.name === request.by);
         // the boss may have been edited since it asked: a Clean Room boss hires only Clean Room agents, inside its box
         if (requester) {
-          if (requester.cleanRoom !== null && request.cleanRoom === null) throw new HubError('forbidden', 'the boss runs in a Clean Room now: the agent it asked for would not, so ask again');
+          if (requester.cleanRoom !== null && request.cleanRoom === null) throw new HubError('forbidden', 'FLIGHT runs in a sandbox now and the agent it asked for would not: FLIGHT has to ask again');
           await confine(requester, request.dir);
         }
         const hired = await hub.hire(hireOf(request));
         notify(`${hired.name} hired (asked by ${request.by})`);
-        tell(request.by, `Relief: ${hired.name} is staffed`, `The Director said go. ${hired.name} is hired in ${hired.dir} and starting. Brief it with send_message.`);
+        tell(request.by, `Relief: ${hired.name} is hired`, `The Director said go. ${hired.name} is hired in ${hired.dir} and starting. Brief it with send_message.`);
       } catch (error) {
         const reason = error instanceof HubError ? error.message : 'an internal error';
         if (!(error instanceof HubError)) log.error('hire after a go failed', error);

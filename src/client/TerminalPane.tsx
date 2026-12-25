@@ -516,7 +516,7 @@ export function TerminalPane({ agent }: { agent: AgentView | null }): ReactEleme
           data-dim={frozen || stopped}
           data-scroll={sizeHint || stopped}
         />
-        {agent === null && connection !== 'connecting' && <p className="pane-empty">Pick a console in the room</p>}
+        {agent === null && connection !== 'connecting' && <p className="pane-empty">Pick an agent in the room</p>}
       </div>
       {agent !== null && <p className="pane-hint">Alt+Shift+T returns to the room</p>}
     </div>

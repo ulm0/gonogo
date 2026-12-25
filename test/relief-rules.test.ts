@@ -168,10 +168,10 @@ describe('hire_agent by rule', () => {
     const cases: Array<[Record<string, unknown>, RegExp]> = [
       [{ position: 'fido', mode: 'auto' }, /mode auto is above maxMode \(acceptEdits\)/],
       [{ mode: 'acceptEdits', position: 'fido' }, /^$/],
-      [{ role: 'my own persona' }, /role written by the boss/],
+      [{ role: 'my own persona' }, /role written by FLIGHT/],
       [{ position: 'retro' }, /position retro is not in the rules/],
       [{ engine: 'pi' }, /engine pi is not in the rules/],
-      [{ dir: root }, /folder is not the boss's/],
+      [{ dir: root }, /folder is not FLIGHT's/],
     ];
     for (const [extra, want] of cases) {
       const answer = await ask({ name: `n${hired.length}-${String(Math.random()).slice(2, 6)}`, ...extra });
@@ -192,7 +192,7 @@ describe('hire_agent by rule', () => {
     expect(await ask({ name: 'g2', mode: 'auto' })).toMatchObject({ status: 'hired' });
     expect(hired.at(-1)?.request.mode).toBe('auto');
     unsafe = 'egress is off';
-    expect((await ask({ name: 'g3', mode: 'auto' })).note).toMatch(/safe Clean Room: egress is off/);
+    expect((await ask({ name: 'g3', mode: 'auto' })).note).toMatch(/safe sandbox: egress is off/);
     // acceptEdits needs no such check
     expect(await ask({ name: 'g4', mode: 'acceptEdits' })).toMatchObject({ status: 'hired' });
     await rules.set({ maxMode: 'acceptEdits' });
@@ -226,7 +226,7 @@ describe('hire_agent by rule', () => {
   it('the symbolic link out of the boss folder asks', async () => {
     await on();
     await symlink(root, join(project, 'out'));
-    expect((await ask({ dir: join(project, 'out') })).note).toMatch(/folder is not the boss's/);
+    expect((await ask({ dir: join(project, 'out') })).note).toMatch(/folder is not FLIGHT's/);
   });
 
   it('only the boss asks, and a boss-hired agent cannot hire', async () => {
@@ -267,7 +267,7 @@ describe('the rules by the Director: the API and STOP CREW', () => {
   it('setRules changes the rules and tells the Downlink the moved ones; a bad body changes nothing', async () => {
     const view = await relief.setRules({ autoApprove: true, crewBudgetUsd: 3, positions: ['guido'] });
     expect(view.rules).toMatchObject({ autoApprove: true, crewBudgetUsd: 3, positions: ['guido'] });
-    expect(events.some(([, t]) => /Relief rules changed: .*autoApprove true/.test(t))).toBe(true);
+    expect(events.some(([, t]) => /Hire rules changed: .*autoApprove true/.test(t))).toBe(true);
     await expect(relief.setRules({ maxCrew: 0 })).rejects.toMatchObject({ field: 'rules.maxCrew' });
     expect(rules.view().maxCrew).toBe(3);
   });
@@ -285,7 +285,7 @@ describe('the rules by the Director: the API and STOP CREW', () => {
     expect(stopped).not.toContain('mine');
     expect(stopped).not.toContain('flight');
     expect(rules.view().autoApprove).toBe(false);
-    expect(events.some(([, t]) => /STOP CREW: 2 of 2/.test(t))).toBe(true);
+    expect(events.some(([, t]) => /STOP HIRED AGENTS: 2 of 2/.test(t))).toBe(true);
     now += 11 * 60_000;
     expect((await withStop.request(BOSS, { name: 'c3', position: 'guido', dir: project })).status).toBe('pending');
   });
@@ -299,7 +299,7 @@ describe('the crew budget and the models (PR3)', () => {
     expect(await metered.request(BOSS, { name: 'b1', position: 'guido', dir: project })).toMatchObject({ status: 'hired' });
     now += 11 * 60_000;
     spent = 5;
-    expect((await metered.request(BOSS, { name: 'b2', position: 'guido', dir: project })).note).toMatch(/the crew budget is reached \(\$5.00 of \$5.00 today\)/);
+    expect((await metered.request(BOSS, { name: 'b2', position: 'guido', dir: project })).note).toMatch(/the budget for hired agents is reached \(\$5.00 of \$5.00 today\)/);
   });
 
   it('a model not in the rules for the engine asks; a listed one, or none, hires and the model reaches the hire', async () => {
@@ -327,7 +327,7 @@ describe('the crew budget and the models (PR3)', () => {
     expect(await make(9999).request(BOSS, { name: 'n1', position: 'guido', dir: project })).toMatchObject({ status: 'hired' });
     now += 11 * 60_000;
     await rules.set({ crewBudgetUsd: 5 });
-    expect((await make(9999).request(BOSS, { name: 'n2', position: 'guido', dir: project })).note).toMatch(/the crew budget is reached/);
+    expect((await make(9999).request(BOSS, { name: 'n2', position: 'guido', dir: project })).note).toMatch(/the budget for hired agents is reached/);
     const base = RELIEF_RULES_DEFAULT;
   });
 });
@@ -362,7 +362,7 @@ describe('remove and bypass by rule (PR4)', () => {
     views[0] = agent('flight', { boss: true, desk: 0, dir: project, cleanRoom: CR });
     const answer = await ask({ mode: 'bypassPermissions' });
     expect(answer).toMatchObject({ status: 'pending' });
-    expect(answer.note).toMatch(/bypassInCleanRoom is off/);
+    expect(answer.note).toMatch(/the rule for agents in a sandbox is off/);
     expect(hired).toEqual([]);
     expect(relief.view().requests[0]).toMatchObject({ mode: 'bypassPermissions' });
   });
@@ -370,10 +370,10 @@ describe('remove and bypass by rule (PR4)', () => {
   it('with bypassInCleanRoom on: hired by rule in a safe Clean Room only; the host, an unsafe Clean Room and a weak wall ask', async () => {
     await on({ bypassInCleanRoom: true });
     // the host
-    expect((await ask({ name: 'b1', mode: 'bypassPermissions' })).note).toMatch(/runs by rule in a Clean Room only/);
+    expect((await ask({ name: 'b1', mode: 'bypassPermissions' })).note).toMatch(/runs by rule in a sandbox only/);
     views[0] = agent('flight', { boss: true, desk: 0, dir: project, cleanRoom: CR });
     unsafe = 'egress is off';
-    expect((await ask({ name: 'b2', mode: 'bypassPermissions' })).note).toMatch(/needs a safe Clean Room: egress is off/);
+    expect((await ask({ name: 'b2', mode: 'bypassPermissions' })).note).toMatch(/needs a safe sandbox: egress is off/);
     unsafe = null;
     expect(await ask({ name: 'b3', mode: 'bypassPermissions' })).toMatchObject({ status: 'hired' });
     expect(hired.at(-1)?.request).toMatchObject({ mode: 'bypassPermissions', confirmBypass: true });
@@ -383,7 +383,7 @@ describe('remove and bypass by rule (PR4)', () => {
     // maxMode does not matter to bypass, and turning the switch off asks again
     await rules.set({ bypassInCleanRoom: false });
     views[0] = agent('flight', { boss: true, desk: 0, dir: project, cleanRoom: CR });
-    expect((await ask({ name: 'b5', mode: 'bypassPermissions' })).note).toMatch(/bypassInCleanRoom is off/);
+    expect((await ask({ name: 'b5', mode: 'bypassPermissions' })).note).toMatch(/the rule for agents in a sandbox is off/);
   });
 });
 
@@ -399,7 +399,7 @@ describe('removing an agent resets nothing (RSO R2)', () => {
     now += 11 * 60_000;
     // the agent is removed: it is no longer in views, but the ledger remembers it
     views.splice(views.findIndex((v) => v.name === 'g1'), 1);
-    expect((await hire('g2')).note).toMatch(/the crew budget is reached \(\$2.00 of \$1.00 today\)/);
+    expect((await hire('g2')).note).toMatch(/the budget for hired agents is reached \(\$2.00 of \$1.00 today\)/);
     expect(spentOn).toContain('g1');
     // the name of a removed agent is not used again, by the ledger or by its archive folder
     await expect(hire('g1')).rejects.toMatchObject({ code: 'conflict', field: 'name' });

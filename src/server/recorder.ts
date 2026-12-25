@@ -75,8 +75,8 @@ export function createRecorder(roots: Roots, env: Env): Recorder {
       if (e instanceof GitFailure) return /not a git repository/i.test(e.message) ? 'this folder is not in a git repository' : `git said: ${e.message}`;
       throw e;
     }
-    if ((await realpath(top).catch(() => top)) !== at.root) return `this folder is inside the repository at ${top}: the Recorder works at the top of a repository`;
-    if (inside(at.root, at.home)) return 'gonogo\'s own folder is inside this repository, and the Recorder will not commit it';
+    if ((await realpath(top).catch(() => top)) !== at.root) return `this folder is inside the repository at ${top}: the Git view works at the top of a repository`;
+    if (inside(at.root, at.home)) return 'gonogo\'s own folder is inside this repository, and the Git view will not commit it';
     return null;
   }
 

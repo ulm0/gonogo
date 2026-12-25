@@ -26,7 +26,7 @@ export function briefProblem(brief: string): string {
 }
 
 /** What the page says after a request for a livery went out. */
-export const askedText = (to: string, ok: boolean, note: string | null): string => (ok ? `Asked ${to}. The livery appears in the list when it submits one.` : `Not sent: ${note ?? 'the message was not delivered'}`);
+export const askedText = (to: string, ok: boolean, note: string | null): string => (ok ? `Asked ${to}. The theme appears in the list when it submits one.` : `Not sent: ${note ?? 'the message was not delivered'}`);
 
 const part = (hex: string, at: number): number => parseInt(hex.slice(at, at + 2), 16);
 const blend = (a: string, b: string, t: number): string => `#${[1, 3, 5].map((i) => Math.round(part(a, i) * (1 - t) + part(b, i) * t).toString(16).padStart(2, '0')).join('')}`;

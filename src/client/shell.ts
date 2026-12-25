@@ -1,19 +1,20 @@
 import { DEFAULT_LIVERY } from '../shared/livery.js';
 import { isHoldReason } from '../shared/protocol.js';
 import { CATALOGUE } from '../shared/layout.js';
+import { COMMS_NAMES } from './inbox.js';
 import type { BlockId } from '../shared/layout.js';
 import type { AgentView, LiveryView, PollView, PropellantView, RoomView } from '../shared/protocol.js';
 import type { ClientState, CommsTab } from './store.js';
 import { readStored, writeStored } from './store.js';
 import { pollButtons, pollTargets } from './wall.js';
 
-// The Patch Panel (the command bar) and Commissioning (the first-run checklist), kept out of the .tsx files so that the tests can run them.
+// The Jump panel (the command bar) and Get started (the first-run checklist), kept out of the .tsx files so that the tests can run them.
 
-/* ---- Patch Panel ---- */
+/* ---- the Jump panel ---- */
 
 export type View = ClientState['view'];
 
-/** What a line of the Patch Panel does. The page maps each kind to a store or api call that already exists. */
+/** What a line of the Jump panel does. The page maps each kind to a store or api call that already exists. */
 export type Act =
   | { kind: 'console'; name: string }
   | { kind: 'view'; view: View }
@@ -36,7 +37,7 @@ export type Act =
 export interface Command {
   id: string;
   label: string;
-  group: 'Console' | 'View' | 'Action';
+  group: 'Agent' | 'View' | 'Action';
   /** More words that match but are not shown, such as an agent's own name under its call sign. */
   also: string;
   act: Act;
@@ -54,19 +55,34 @@ export const VIEW_FEATURE: Partial<Record<View, string>> = {
   missions: 'missions',
 };
 
+/** The one name of each view: its key in the menus, its title and its line in the Jump panel. */
 export const VIEW_NAMES: Record<View, string> = {
   room: 'Room',
-  comms: 'Comms',
+  comms: 'Messages',
   missions: 'Missions',
-  board: 'Plot Board',
-  blackbox: 'Black Box',
-  hangar: 'Hangar',
-  recorder: 'Recorder',
-  window: 'Launch Window',
-  plan: 'Flight Plan',
-  log: 'Mission Log',
-  livery: 'Livery',
-  rules: 'Flight Rules',
+  board: 'Plan',
+  blackbox: 'Audit log',
+  hangar: 'Files',
+  recorder: 'Git',
+  window: 'Schedules',
+  plan: 'Tasks',
+  log: 'Shared notes',
+  livery: 'Theme',
+  rules: 'Settings',
+};
+
+/** The names before 0.29, and other words for a view: they still find its line in the Jump panel. */
+const OLD_WORDS: Partial<Record<View, string>> = {
+  room: 'sequence operations consoles',
+  board: 'plot board',
+  blackbox: 'black box',
+  hangar: 'hangar editor tree',
+  recorder: 'recorder commits diff post-flight review',
+  window: 'launch window cron',
+  plan: 'flight plan board',
+  log: 'mission log memory star chart graph',
+  livery: 'livery look',
+  rules: 'flight rules redline max q payload uplink relay docking station relief clean room clearance commissioning mass budget reflect telemetry',
 };
 
 export interface CommandInput {
@@ -90,38 +106,38 @@ export function commands({ agents, legends, poll, unread, livery, room, off = []
   const on = (id: string | undefined): boolean => id === undefined || !off.includes(id);
   for (const a of agents) {
     const legend = Object.hasOwn(legends, a.name) ? legends[a.name] : a.name.toUpperCase();
-    out.push({ id: `console:${a.name}`, label: `Open ${legend}`, group: 'Console', also: `${a.name} console terminal`, act: { kind: 'console', name: a.name } });
+    out.push({ id: `console:${a.name}`, label: `Open ${legend}`, group: 'Agent', also: `${a.name} agent console terminal`, act: { kind: 'console', name: a.name } });
   }
-  // COMMS is three lines, one for each tab; the old words still find them
-  out.push({ id: 'comms:inbox', label: 'Comms: inbox', group: 'View', also: 'downlink messages events', act: { kind: 'comms', tab: 'inbox' } });
-  out.push({ id: 'comms:traffic', label: 'Comms: traffic', group: 'View', also: 'loop comm loop all messages', act: { kind: 'comms', tab: 'traffic' } });
-  out.push({ id: 'comms:threads', label: 'Comms: threads', group: 'View', also: 'party line conversations', act: { kind: 'comms', tab: 'threads' } });
+  // Messages is three lines, one for each tab; the old words still find them
+  out.push({ id: 'comms:inbox', label: COMMS_NAMES.inbox, group: 'View', also: 'downlink comms messages events', act: { kind: 'comms', tab: 'inbox' } });
+  out.push({ id: 'comms:traffic', label: COMMS_NAMES.traffic, group: 'View', also: 'comm loop comms traffic', act: { kind: 'comms', tab: 'traffic' } });
+  out.push({ id: 'comms:threads', label: COMMS_NAMES.threads, group: 'View', also: 'party line comms conversations messages', act: { kind: 'comms', tab: 'threads' } });
   for (const view of Object.keys(VIEW_NAMES) as View[]) {
     if (view === 'comms' || !on(VIEW_FEATURE[view])) continue;
-    out.push({ id: `view:${view}`, label: VIEW_NAMES[view], group: 'View', also: view === 'rules' ? 'settings' : '', act: { kind: 'view', view } });
+    out.push({ id: `view:${view}`, label: VIEW_NAMES[view], group: 'View', also: OLD_WORDS[view] ?? '', act: { kind: 'view', view } });
   }
-  out.push({ id: 'propellant:prices', label: 'Propellant: prices', group: 'Action', also: 'cost model dollars', act: { kind: 'propellant', part: 'prices' } });
-  out.push({ id: 'propellant:budget', label: 'Propellant: budget', group: 'Action', also: 'cost dollars limit spend', act: { kind: 'propellant', part: 'budget' } });
+  out.push({ id: 'propellant:prices', label: 'Budget: prices', group: 'Action', also: 'propellant: prices cost model dollars', act: { kind: 'propellant', part: 'prices' } });
+  out.push({ id: 'propellant:budget', label: 'Budget: limits', group: 'Action', also: 'propellant: budget cost dollars spend', act: { kind: 'propellant', part: 'budget' } });
   out.push({ id: 'docs', label: 'Docs', group: 'Action', also: 'documentation help manual website online', act: { kind: 'docs' } });
   if (inRoom) out.push({ id: 'rooms', label: 'Rooms', group: 'Action', also: 'switch list other room supervisor', act: { kind: 'rooms' } });
-  out.push({ id: 'edit-room', label: 'Edit room', group: 'Action', also: 'layout blocks move resize arrange desks', act: { kind: 'edit-room' } });
+  out.push({ id: 'edit-room', label: 'Edit room', group: 'Action', also: 'layout blocks move resize arrange agents desks', act: { kind: 'edit-room' } });
   if (room?.layout !== null && room?.layout !== undefined) {
     out.push({ id: 'reset-room', label: 'Reset the room layout', group: 'Action', also: 'default blocks', act: { kind: 'reset-room' } });
     for (const b of room.layout.blocks) {
-      if (b.hidden === true) out.push({ id: `show-block:${b.id}`, label: `Show ${CATALOGUE[b.id].label.toLowerCase()}`, group: 'Action', also: 'block room restore', act: { kind: 'show-block', block: b.id } });
+      if (b.hidden === true) out.push({ id: `show-block:${b.id}`, label: `Show ${CATALOGUE[b.id].label.toLowerCase()}`, group: 'Action', also: `block room restore show ${b.id}`, act: { kind: 'show-block', block: b.id } });
     }
   }
   if (on('missions')) out.push({ id: 'new-mission', label: 'New mission', group: 'Action', also: 'goal plan start', act: { kind: 'new-mission' } });
-  out.push({ id: 'hire', label: 'Staff a console', group: 'Action', also: 'hire new agent', act: { kind: 'hire' } });
+  out.push({ id: 'hire', label: 'Hire agent', group: 'Action', also: 'staff a console new', act: { kind: 'hire' } });
   if (agents.some((a) => a.boss)) out.push({ id: 'brief', label: 'Brief FLIGHT', group: 'Action', also: 'mission message', act: { kind: 'brief' } });
   if (on('tminus') && pollButtons(poll).includes('poll') && pollTargets(agents).length > 0) {
-    out.push({ id: 'poll', label: 'Start a T-minus poll', group: 'Action', also: 'go no-go', act: { kind: 'poll' } });
+    out.push({ id: 'poll', label: 'Start a go/no-go poll', group: 'Action', also: 't-minus static fire stress test vote', act: { kind: 'poll' } });
   }
-  if (agents.some((a) => a.state !== 'stopped')) out.push({ id: 'all-stop', label: 'ALL STOP: hold every console', group: 'Action', also: 'hold interrupt freeze', act: { kind: 'all-stop' } });
-  if (agents.some((a) => a.state === 'needs_you' && isHoldReason(a.needsReason))) out.push({ id: 'all-resume', label: 'ALL RESUME: resume every held console', group: 'Action', also: 'hold continue', act: { kind: 'all-resume' } });
-  if (unread > 0) out.push({ id: 'read', label: 'Mark the Downlink read', group: 'Action', also: 'inbox all', act: { kind: 'read' } });
+  if (agents.some((a) => a.state !== 'stopped')) out.push({ id: 'all-stop', label: 'ALL STOP: hold every agent', group: 'Action', also: 'hold interrupt freeze', act: { kind: 'all-stop' } });
+  if (agents.some((a) => a.state === 'needs_you' && isHoldReason(a.needsReason))) out.push({ id: 'all-resume', label: 'ALL RESUME: resume every held agent', group: 'Action', also: 'hold continue', act: { kind: 'all-resume' } });
+  if (unread > 0) out.push({ id: 'read', label: 'Mark the inbox read', group: 'Action', also: 'mark the downlink read all', act: { kind: 'read' } });
   for (const l of livery.liveries) {
-    if (l.slug !== livery.current) out.push({ id: `livery:${l.slug}`, label: `Apply livery ${l.name}`, group: 'Action', also: 'theme look', act: { kind: 'livery', slug: l.slug } });
+    if (l.slug !== livery.current) out.push({ id: `livery:${l.slug}`, label: `Apply theme ${l.name}`, group: 'Action', also: `apply livery ${l.name} look`, act: { kind: 'livery', slug: l.slug } });
   }
   return out;
 }
@@ -176,7 +192,7 @@ export function stepIndex(current: number, count: number, key: string): number {
   return (((current + step) % count) + count) % count;
 }
 
-/* ---- Commissioning ---- */
+/* ---- Get started ---- */
 
 /**
  * What this browser remembers of the checklist: that it was put away, that the security note was read, that the Livery was

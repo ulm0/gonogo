@@ -373,6 +373,12 @@ describe('what a Redline trip and a poll say', () => {
   it('puts the result of a poll after its name', () => {
     expect(pollText('HOLD: no-go: ana')).toBe('T-minus poll HOLD: no-go: ana');
   });
+
+  it('keeps the sentences of the record when the inbox says it in plain words', () => {
+    expect(pollText('HOLD: held by you')).toBe('T-minus poll HOLD: held by the Director');
+    expect(pollText('ABORTED: aborted by you')).toBe('T-minus poll ABORTED: aborted by the Director');
+    expect(pollText('Stress test on the login: HOLD: held by you · sim: ok')).toBe('T-minus poll Static fire on the login: HOLD: held by the Director · sim: ok');
+  });
 });
 
 describe('what the Director answers to Relief', () => {

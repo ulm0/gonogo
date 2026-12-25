@@ -126,7 +126,7 @@ describe('a hire below the room sandbox', () => {
 
 describe('the room default sandbox', () => {
   it('changing it asks for the password again, whatever the value (toward docker is a downgrade)', () => {
-    for (const sandbox of ['docker', 'gvisor', 'microvm', null]) expect(stepUpReason('PUT', '/api/models/sandbox', { sandbox })).toBe("changing the sandbox of the room's Clean Room agents");
+    for (const sandbox of ['docker', 'gvisor', 'microvm', null]) expect(stepUpReason('PUT', '/api/models/sandbox', { sandbox })).toBe('changing the sandbox type of the room');
     expect(stepUpReason('GET', '/api/cleanroom/flavors', null)).toBeNull();
   });
 });
@@ -213,7 +213,7 @@ describe('stopping and starting rooms', () => {
 describe('protecting an agent from the boss', () => {
   it('protecting is free; clearing the mark asks for the password', () => {
     expect(stepUpReason('PATCH', '/api/agents/rt1', { protected: true })).toBeNull();
-    expect(stepUpReason('PATCH', '/api/agents/rt1', { protected: false })).toBe('letting the boss stop an agent');
+    expect(stepUpReason('PATCH', '/api/agents/rt1', { protected: false })).toBe('letting FLIGHT stop an agent');
     expect(stepUpReason('PATCH', '/api/agents/rt1', { protected: true, mode: 'auto' })).toBe('changing what an agent may do');
   });
 });
@@ -234,7 +234,7 @@ describe('the rules of a dock: trust in its Director approvals is cut without a 
 describe('the rules of the boss\'s hires (docs/hire-fire-spec.md)', () => {
   it('turning them up asks; only autoApprove off and autoOnHost off, and STOP CREW, never do', () => {
     for (const body of [{ autoApprove: true }, { maxCrew: 5 }, { maxMode: 'auto' }, { positions: ['guido'] }, { autoApprove: false, maxCrew: 1 }, {}, { autoOnHost: true }]) {
-      expect(stepUpReason('PUT', '/api/relief/rules', body), JSON.stringify(body)).toBe('changing what the boss may hire without asking');
+      expect(stepUpReason('PUT', '/api/relief/rules', body), JSON.stringify(body)).toBe('changing what FLIGHT may hire without asking');
     }
     expect(stepUpReason('PUT', '/api/relief/rules', null)).not.toBeNull();
     expect(stepUpReason('PUT', '/api/relief/rules', { autoApprove: false })).toBeNull();

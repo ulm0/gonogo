@@ -78,12 +78,12 @@ describe('the room and the Comms key', () => {
     expect(screen).toContain('<StatusStrip phone />\n        <NeedsYou room />');
     expect(readFileSync('src/client/RoomView.tsx', 'utf8')).not.toContain('needs-dock');
   });
-  it('names the Comms key with what needs you first, then what is unread', async () => {
+  it('names the Messages key with what needs you first, then what is unread', async () => {
     const { commsName } = await import('../src/client/inbox.js');
-    expect(commsName(0)).toBe('Comms');
-    expect(commsName(3)).toBe('Comms, 3 unread');
-    expect(commsName(3, 1)).toBe('Comms, 1 needs you, 3 unread');
-    expect(commsName(0, 2)).toBe('Comms, 2 need you');
+    expect(commsName(0)).toBe('Messages');
+    expect(commsName(3)).toBe('Messages, 3 unread');
+    expect(commsName(3, 1)).toBe('Messages, 1 needs you, 3 unread');
+    expect(commsName(0, 2)).toBe('Messages, 2 need you');
   });
   it('counts every kind in the badge, from the same state as the list', () => {
     const ben = { name: 'ben', role: 'r', dir: '/w', mode: 'default', provider: 'claude', boss: false, state: 'needs_you', needsKind: 'permission', needsReason: 'Run: git push', transition: null } as never;

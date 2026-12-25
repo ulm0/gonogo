@@ -64,7 +64,7 @@ export function FeaturesBlock(): ReactElement {
         FEATURES
       </h2>
       <p className="hint">
-        Switch off what you do not use. It is off everywhere: the keys, the Patch Panel, the agents&apos; tools and the server. Nothing is deleted; turning it on again brings the data back.
+        Switch off what you do not use. It is off everywhere: the keys, Jump to, the agents&apos; tools and the server. Nothing is deleted; turning it on again brings the data back.
       </p>
       {FEATURE_GROUPS.map((group) => (
         <div key={group} className="feat-group">

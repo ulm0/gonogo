@@ -22,7 +22,7 @@ describe('effectiveModel', () => {
 describe('modelNote', () => {
   const room = { models: { claude: 'sonnet' } };
   it('says where the model comes from, and that /model in the console is not kept', () => {
-    expect(modelNote('opus', room, 'claude', 'Claude Code')).toContain('This console runs opus.');
+    expect(modelNote('opus', room, 'claude', 'Claude Code')).toContain('This agent runs opus.');
     expect(modelNote('', room, 'claude', 'Claude Code')).toContain("the room's default sonnet applies");
     expect(modelNote('', null, 'claude', 'Claude Code')).toContain('Claude Code uses its own default');
     // the position's default comes before the room's, as at the start
@@ -119,10 +119,10 @@ describe('Amazon Bedrock with pi and opencode (t144)', () => {
     expect(bedrockModelWarning('pi', '', ['AWS_PROFILE'], false)).toContain('with no model pi picks its own default');
   });
 
-  it('an amazon-bedrock/ model: a credential among the keys, and in a Clean Room not a profile alone', () => {
+  it('an amazon-bedrock/ model: a credential among the keys, and in a sandbox not a profile alone', () => {
     expect(bedrockModelWarning('pi', 'amazon-bedrock/anthropic.claude-fable-5', ['AWS_PROFILE', 'AWS_REGION'], false)).toBeNull();
     expect(bedrockModelWarning('pi', 'amazon-bedrock/anthropic.claude-fable-5', [], false)).toContain('needs an AWS credential for this agent');
-    expect(bedrockModelWarning('pi', 'amazon-bedrock/anthropic.claude-fable-5', ['AWS_PROFILE'], true)).toContain('In a Clean Room AWS_PROFILE does not work');
+    expect(bedrockModelWarning('pi', 'amazon-bedrock/anthropic.claude-fable-5', ['AWS_PROFILE'], true)).toContain('In a sandbox AWS_PROFILE does not work');
     expect(bedrockModelWarning('opencode', 'amazon-bedrock/anthropic.claude-fable-5', ['AWS_PROFILE', 'AWS_BEARER_TOKEN_BEDROCK'], true)).toBeNull();
     // other engines and other models are not this check's
     expect(bedrockModelWarning('claude', 'anthropic/x', ['AWS_PROFILE'], false)).toBeNull();

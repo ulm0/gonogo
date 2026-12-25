@@ -61,7 +61,7 @@ export interface Assignee {
 export function assignees(agents: readonly AgentView[], all: Readonly<Record<string, AgentView>>, keep: string | null): Assignee[] {
   const out: Assignee[] = [{ value: '', label: 'Nobody' }];
   for (const a of agents) if (providerInfo(a.provider).mcp) out.push({ value: a.name, label: legendOf(a.name, all) });
-  if (keep !== null && !out.some((o) => o.value === keep)) out.push({ value: keep, label: `${keep} (${Object.hasOwn(all, keep) ? 'cannot read mail' : 'not in the room'})` });
+  if (keep !== null && !out.some((o) => o.value === keep)) out.push({ value: keep, label: `${keep} (${Object.hasOwn(all, keep) ? 'cannot read messages' : 'not in the room'})` });
   return out;
 }
 

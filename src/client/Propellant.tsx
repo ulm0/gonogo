@@ -405,7 +405,7 @@ export function CostDays({ cost }: { cost: CostView }): ReactElement {
         </tbody>
       </table>
       <p className="hint">
-        An API-equivalent estimate, not a bill. Subagent (Task tool) spend is counted with its agent; Clean Room agents are not.
+        An API-equivalent estimate, not a bill. Subagent (Task tool) spend is counted with its agent; agents in a sandbox are not.
         {unpriced > 0 && ` ${tokenText(unpriced)} tokens in these days are unpriced.`}
       </p>
     </div>

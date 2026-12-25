@@ -77,9 +77,9 @@ describe('the cost screens', () => {
     expect(html).toContain('NO LIMIT');
   });
 
-  it('puts two Propellant lines in the Patch Panel', () => {
+  it('puts two Budget lines in the Jump panel', () => {
     const lines = commands({ agents: [], legends: {}, poll: null, unread: 0, livery: { current: '', liveries: [] } as never });
-    expect(lines.filter((c) => c.label.startsWith('Propellant:')).map((c) => c.label)).toEqual(['Propellant: prices', 'Propellant: budget']);
+    expect(lines.filter((c) => c.label.startsWith('Budget:')).map((c) => c.label)).toEqual(['Budget: prices', 'Budget: limits']);
   });
 });
 

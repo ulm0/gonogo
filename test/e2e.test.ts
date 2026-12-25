@@ -1408,7 +1408,7 @@ describe('end to end with the stand-in agent', () => {
     const boss = await api<ApiError>(h, 'DELETE', '/api/agents/flight');
     expect(boss.status).toBe(409);
     expect(boss.body.code).toBe('conflict');
-    expect(boss.body.error).toBe('the boss cannot be removed');
+    expect(boss.body.error).toBe('FLIGHT cannot be removed');
     expect((await api(h, 'DELETE', '/api/agents/nobody')).status).toBe(404);
   }, 90_000);
 
@@ -1645,7 +1645,7 @@ describe('end to end with the stand-in agent', () => {
     expect((await api<ApiError>(h, 'POST', '/api/poll', { agents: ['ghost'] })).body).toMatchObject({ code: 'bad_request', field: 'agents' });
     await api(h, 'POST', '/api/poll', { agents: ['ben'] });
     const held = await api<PollView>(h, 'POST', '/api/poll/hold');
-    expect(held).toMatchObject({ status: 200, body: { status: 'hold', note: 'held by the Director' } });
+    expect(held).toMatchObject({ status: 200, body: { status: 'hold', note: 'held by you' } });
     // a second hold says so, instead of "no poll is open"
     expect(await api<ApiError>(h, 'POST', '/api/poll/hold')).toMatchObject({ status: 409, body: { code: 'conflict', error: 'the poll is already on hold' } });
     await waitQuiet(h);
@@ -1937,7 +1937,7 @@ describe('end to end with the stand-in agent', () => {
     const events = (await waitFor(async () => ((await inbox()).items.filter((i) => i.type === 'event').length === 2 ? await inbox() : undefined), 15_000, 'two events')).items.filter((i) => i.type === 'event');
     expect(events.map((e) => (e.type === 'event' ? [e.kind, e.text] : null))).toEqual([
       ['flight-plan', 'ana moved t1 to blocked: Write the spec'],
-      ['tminus', 'ABORTED: aborted by the Director'],
+      ['tminus', 'ABORTED: aborted by you'],
     ]);
     expect((await inbox()).unread).toBe(3);
 
@@ -2112,7 +2112,7 @@ describe('end to end with the stand-in agent', () => {
     await api(h, 'POST', '/api/poll', { agents: ['ana'] });
     await api(h, 'POST', '/api/poll/abort');
     await waitFor(() => posts.length === 4, 15_000, 'the T-minus posts');
-    expect(posts.slice(2).map((p) => p.body.text)).toEqual(['T-minus: ABORTED: aborted by the Director', 'T-minus: ABORTED: aborted by the Director']);
+    expect(posts.slice(2).map((p) => p.body.text)).toEqual(['Poll: ABORTED: aborted by you', 'Poll: ABORTED: aborted by you']);
     const tested = await api<{ slack: { last: { ok: boolean; note: string } } }>(h, 'POST', '/api/relay/slack/test');
     expect(tested.body.slack.last).toMatchObject({ ok: true, note: 'test sent' });
     expect(posts).toHaveLength(5);
@@ -2163,7 +2163,7 @@ describe('end to end with the stand-in agent', () => {
     expect(liveryFrames()[0]).toMatchObject({ current: 'instrument' });
     expect(liveryFrames()[0]!.liveries.at(-1)).toMatchObject({ slug: 'dusk', name: 'Dusk', author: 'ana', builtin: false });
     const inbox = (await api<DownlinkView>(h, 'GET', '/api/downlink')).body;
-    expect(inbox.items.find((item) => item.type === 'event' && item.kind === 'livery')).toMatchObject({ text: 'ana submitted the livery "Dusk". Pick it in the Livery view to try it.', read: false });
+    expect(inbox.items.find((item) => item.type === 'event' && item.kind === 'livery')).toMatchObject({ text: 'ana submitted the theme "Dusk". Pick it in the Theme view to try it.', read: false });
     const file = join(h.home, 'liveries', 'dusk.json');
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(join(h.home, 'liveries')).mode & 0o777).toBe(0o700);
@@ -2392,7 +2392,7 @@ describe('end to end with the stand-in agent', () => {
     const guido = await waitState(h, 'guido-1', 'idle');
     expect(guido).toMatchObject({ name: 'guido-1', position: 'guido', dir: h.work, mode: 'acceptEdits', provider: 'claude', boss: false });
     expect((JSON.parse(readFileSync(join(h.home, 'agents.json'), 'utf8')) as RosterFile).agents.find((a) => a.name === 'guido-1')).toMatchObject({ mode: 'acceptEdits', position: 'guido' });
-    const told = (await getState(h)).activity.find((item) => item.to === 'flight' && item.subject === 'Relief: guido-1 is staffed');
+    const told = (await getState(h)).activity.find((item) => item.to === 'flight' && item.subject === 'Relief: guido-1 is hired');
     expect(told).toMatchObject({ from: 'user' });
     await waitFor(() => reliefFrames().at(-1)?.requests.length === 0, 5000, 'the frame of the answer');
     expect((await api(h, 'POST', '/api/relief/h1/go')).status).toBe(404);
@@ -2926,9 +2926,9 @@ describe('end to end with the stand-in agent', () => {
     expect(JSON.parse(readFileSync(join(h.home, 'features.json'), 'utf8'))).toEqual({ version: 1, off: ['maxq', 'tminus', 'static-fire', 'flight-plan', 'missions'], on: ['knowledge-anchors', 'semantic-search'] });
 
     // routes: an off feature answers feature_off, the core and the features that are on still work
-    expect(await api<ApiError>(h, 'POST', '/api/poll')).toMatchObject({ status: 404, body: { code: 'feature_off', error: 'T-minus poll is off' } });
+    expect(await api<ApiError>(h, 'POST', '/api/poll')).toMatchObject({ status: 404, body: { code: 'feature_off', error: '"Poll" is off' } });
     expect(await api<ApiError>(h, 'GET', '/api/tasks')).toMatchObject({ status: 404, body: { code: 'feature_off' } });
-    expect(await api<ApiError>(h, 'GET', '/api/missions')).toMatchObject({ status: 404, body: { code: 'feature_off', error: 'Missions is off' } });
+    expect(await api<ApiError>(h, 'GET', '/api/missions')).toMatchObject({ status: 404, body: { code: 'feature_off', error: '"Missions" is off' } });
     expect((await api(h, 'GET', '/api/state')).status).toBe(200);
     expect((await api(h, 'GET', '/api/log')).status).toBe(200);
     expect((await api(h, 'GET', '/api/agents/ana/memory')).status).toBe(200);
@@ -3076,11 +3076,11 @@ describe('end to end with the stand-in agent', () => {
     expect((await api<{ off: string[] }>(h, 'PUT', '/api/features', { off: ['uplink'], expect: ['uplink', 'relay'], confirm: true })).body.off).toEqual(['uplink', 'relay']);
     expect((await post()).status).toBe(404);
     expect((await api<ApiError>(h, 'GET', '/api/uplinks')).body).toMatchObject({ code: 'feature_off' });
-    expect((await api<ApiError>(h, 'GET', '/api/relay')).body).toMatchObject({ code: 'feature_off', error: 'Relay is off' });
+    expect((await api<ApiError>(h, 'GET', '/api/relay')).body).toMatchObject({ code: 'feature_off', error: '"Chat integrations" is off' });
     // Phone approvals has its own switch of the path in Relay, which stays reachable
     expect((await api(h, 'PUT', '/api/governor', { limit: 2 })).status).toBe(200);
     expect((await api(h, 'PUT', '/api/features', { off: ['uplink', 'relay', 'maxq'], expect: ['maxq', 'uplink', 'relay'], confirm: true })).status).toBe(200);
-    expect((await api<ApiError>(h, 'PUT', '/api/governor', { limit: 2 })).body).toMatchObject({ code: 'feature_off', error: 'Max Q is off' });
+    expect((await api<ApiError>(h, 'PUT', '/api/governor', { limit: 2 })).body).toMatchObject({ code: 'feature_off', error: '"Working limit" is off' });
     expect(((await getState(h)).features as { off: string[] }).off).toEqual(['maxq', 'uplink', 'relay']);
   }, 120_000);
 

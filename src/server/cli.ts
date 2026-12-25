@@ -226,7 +226,7 @@ export const USAGE = `Usage: gonogo [options]
        gonogo rooms add <id> [--name <text>] [--dir <project folder>] | list | remove <id> [--home <dir>]
       gonogo rooms migrate-main [--dry-run | --undo] [--home <dir>]
        gonogo token rotate [--home <dir>]
-       gonogo knowledge list | export | import <file> | alias | move | keep  (the Director's claims: docs/features/knowledge.md)
+       gonogo knowledge list | export | import <file> | alias | move | keep  (your claims about a repository: docs/features/knowledge.md)
        gonogo auth reset | status | key add|list|revoke | confirm [--home <dir>]
        gonogo expose <tailscale|cloudflare|caddy|funnel|ngrok> --public-url https://<name> [--write]  |  gonogo expose check
 
@@ -251,7 +251,7 @@ Options:
   --seed-claude         record Claude's folder trust and skip its startup dialogs (env GONOGO_SEED_CLAUDE=1)
   --trusted-proxy <ip>  believe X-Forwarded-For from this reverse proxy's address; repeatable (env GONOGO_TRUSTED_PROXY, comma list)
   --allow-host <name>   accept this Host name too, for a reverse proxy; repeatable (env GONOGO_ALLOWED_HOSTS, comma list).
-                        "name:hooks" serves only the webhooks (/uplink, /dock) there: no page, no login
+                        "name:hooks" serves only the webhooks and linked servers (/uplink, /dock) there: no page, no login
   --public-url <url>    the address other machines reach this gonogo by: its page, or for a name:hooks host its webhooks; https for a public name (env GONOGO_PUBLIC_URL)
   --client-ip-header <h>  x-forwarded-for (default) or cf-connecting-ip: the header a trusted proxy puts the client address in (env GONOGO_CLIENT_IP_HEADER)
   --no-update-check     do not ask the npm registry once a day whether a newer gonogo exists (env GONOGO_UPDATE_CHECK=0)
@@ -262,10 +262,10 @@ Docs: ${DOCS_URL}
 
 Environment:
   GONOGO_MAX_HOPS         hop cap for messages between agents (default ${DEFAULT_MAX_HOPS})
-  GONOGO_MAX_WORKING      Max Q: at most this many Claude agents work at once, 1 to ${MAX_AGENTS} (default off)
-  GONOGO_STATION          this station's name for Docking (default: the host name)
+  GONOGO_MAX_WORKING      working limit: at most this many Claude agents work at once, 1 to ${MAX_AGENTS} (default off)
+  GONOGO_STATION          this server's name for linked servers (default: the host name)
   GONOGO_AGENT_CMD        command that replaces claude
-  GONOGO_CLEANROOM_IMAGE  Docker image of a Clean Room console (default ghcr.io/ulm0/gonogo)
+  GONOGO_CLEANROOM_IMAGE  Docker image of an agent in a sandbox (default ghcr.io/ulm0/gonogo)
   GONOGO_LOG_LEVEL        debug, info, warn or error (default info)
   GONOGO_SCRUB_ENV        extra variables to keep out of the agents (comma list; a name ending in _ is a prefix)
   GONOGO_UPDATE_CHECK     0, off, false or no: do not check for a newer gonogo (default on)
@@ -1003,7 +1003,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         }
         if (over.link !== undefined && !linkCapTold.has(over.link)) {
           linkCapTold.add(over.link);
-          tell('flight-plan', `${over.reason}: its agents are held; raise or clear the cap in Propellant, or return the task`);
+          tell('flight-plan', `${over.reason}: its agents are held; raise or clear the cap in Budget, or return the task`);
         }
         return;
       }
@@ -1020,7 +1020,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         const holdKey = `${(over.names ?? []).join(',')}|${reliefRules.view().crewBudgetUsd ?? ''}`;
         if (!crewCapTold.has(holdKey)) {
           crewCapTold.add(holdKey);
-          tell('redline', `${over.reason}: the crew is held and no hire by rule is made; raise the ceiling in Flight Rules or resume the agents`);
+          tell('redline', `${over.reason}: the agents FLIGHT hired are held and no hire by rule is made; raise their budget in Settings or resume the agents`);
         }
         return;
       }
@@ -1404,7 +1404,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     // the rules come back from disk: when they say automatic hires are ON, the Director is told at once (a file nobody of ours wrote would otherwise switch it on silently)
     if (reliefRules.view().autoApprove) {
       const r = reliefRules.view();
-      tell('relief', `Relief rules loaded from disk: automatic hires ON, maxMode ${r.maxMode}, autoOnHost ${r.autoOnHost ? 'ON' : 'off'}, mayRemove ${r.mayRemove ? 'ON' : 'off'}, bypassInCleanRoom ${r.bypassInCleanRoom ? 'ON' : 'off'}, autoscale ${r.autoscale}`);
+      tell('relief', `Hire rules loaded from disk: automatic hires ON, maxMode ${r.maxMode}, autoOnHost ${r.autoOnHost ? 'ON' : 'off'}, mayRemove ${r.mayRemove ? 'ON' : 'off'}, bypassInCleanRoom ${r.bypassInCleanRoom ? 'ON' : 'off'}, autoscale ${r.autoscale}`);
     }
     // Propellant holds the boss-hired crew at its daily ceiling (relief.json crewBudgetUsd); with the budget empty there is no ceiling
     crewBudget = () => {
@@ -1435,7 +1435,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         return poll !== null && poll.status === 'open' && poll.entries.some((e) => e.agent === name && e.vote === null);
       },
       // a hire by rule in `auto` runs every tool without a check: the API key must stay out of its container and no global MCP server may reach it (the room's keys marked for the Clean Room are all it gets)
-      cleanRoomUnsafe: () => (!egressSettings.view().anthropic ? 'egress is off: the API key would enter the container' : globalMcp.enabled(true) ? 'the global MCP servers reach Clean Room agents' : null),
+      cleanRoomUnsafe: () => (!egressSettings.view().anthropic ? 'egress is off: the API key would enter the container' : globalMcp.enabled(true) ? 'the global MCP servers reach agents in a sandbox' : null),
       defaultEngine: () => modelDefaults.engine(),
       defaultMode: () => modelDefaults.mode(),
       defaultSandbox: () => modelDefaults.sandbox(),
@@ -1578,7 +1578,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       reload: triggerReload,
       keepsAgents: remote !== null,
       notify: (text) => tell('update', text),
-      ...(dockerCall === null || dockerStatus?.ready !== true ? {} : { docker: { call: dockerCall, hostname: hostname(), home: home.dir, mainInRooms: mainLivesInRooms(home.dir), ready: true, verify: (prepared, target) => verifyImage(prepared.repo, prepared.repoDigests, { version: target, fetch: (url, init) => fetch(url, init), ...(existsSync(join(home.dir, 'gh')) ? { configDir: join(home.dir, 'gh') } : {}) }), busy: async () => (hubInstance.poll()?.status === 'open' ? 'a T-minus poll or Static fire is running: wait for its answer, then update' : supervised && options.askBusy !== undefined ? (await options.askBusy()).busy : null) } }),
+      ...(dockerCall === null || dockerStatus?.ready !== true ? {} : { docker: { call: dockerCall, hostname: hostname(), home: home.dir, mainInRooms: mainLivesInRooms(home.dir), ready: true, verify: (prepared, target) => verifyImage(prepared.repo, prepared.repoDigests, { version: target, fetch: (url, init) => fetch(url, init), ...(existsSync(join(home.dir, 'gh')) ? { configDir: join(home.dir, 'gh') } : {}) }), busy: async () => (hubInstance.poll()?.status === 'open' ? 'a poll or stress test is running: wait for its answer, then update' : supervised && options.askBusy !== undefined ? (await options.askBusy()).busy : null) } }),
       hook: /^https?:\/\//.test(hookUrl) ? { url: hookUrl, token: (env.GONOGO_UPDATE_HOOK_TOKEN ?? '').trim() || null } : null,
       fetch: options.fetch ?? ((url, init) => fetch(url, init)),
       log: log.child('update'),
@@ -1587,9 +1587,9 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     const autoStore = createAutoUpdateStore({ dir: home.dir, env, log: log.child('autoupdate') });
     await autoStore.load();
     const hubBusy = (): string | null => {
-      if (hubInstance.poll()?.status === 'open') return 'a T-minus poll or Static fire is open';
+      if (hubInstance.poll()?.status === 'open') return 'a poll or stress test is open';
       const active = hubInstance.views().find((v) => v.state === 'working' || v.state === 'needs_you' || v.state === 'starting' || v.transition !== null || v.queued > 0);
-      return active === undefined ? null : `${active.name} is ${active.state === 'needs_you' ? 'waiting for you' : active.state === 'working' ? 'working' : 'starting or has mail queued'}`;
+      return active === undefined ? null : `${active.name} is ${active.state === 'needs_you' ? 'waiting for you' : active.state === 'working' ? 'working' : 'starting or has messages waiting'}`;
     };
     const autoUpdater: AutoUpdater = createAutoUpdater({
       store: autoStore,

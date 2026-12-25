@@ -159,7 +159,7 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
             ))}
           </ul>
         ))}
-      <ShareMarks kind="claim" id={`${repo.repoId}/${claim.id}`} label="Stations that may ask for this claim" />
+      <ShareMarks kind="claim" id={`${repo.repoId}/${claim.id}`} label="Servers that may ask for this claim" />
       {mine ? (
         <div className="know-keys">
           <Button type="button" data-kind="quiet" aria-label={`Edit ${claim.id}`} aria-disabled={busy || undefined} onClick={() => setEditing(true)}>
@@ -173,7 +173,7 @@ function ClaimRow({ repo, claim, onSaved }: { repo: KnowledgeRepo; claim: Claim;
           </Button>
         </div>
       ) : (
-        <p className="hint">{claim.source === 'repo' ? "Read from the repository's own file: change it there." : 'From a Mission Log entry: change it there.'}</p>
+        <p className="hint">{claim.source === 'repo' ? "Read from the repository's own file: change it there." : 'From an entry of the Shared notes: change it there.'}</p>
       )}
       {confirming && (
         <div className="flood" data-tone="nogo" role="group" aria-label={`Delete ${claim.id}`}>

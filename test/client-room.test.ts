@@ -231,16 +231,16 @@ describe('a tile', () => {
       agent('logs', 1, { provider: 'custom', state: 'working' }),
     ]);
     const labels = cells.map((c) => tileLabel(c, null));
-    expect(labels[0]).toBe('flight (boss), Flight director, needs you: Bash: ls, 1 message waiting');
-    expect(labels[1]).toBe('Staff a console: FAO, Flight activities officer');
+    expect(labels[0]).toBe('flight, Flight director, needs you: Bash: ls, 1 message waiting');
+    expect(labels[1]).toBe('Hire an agent: FAO, Flight activities officer');
     expect(labels.at(-2)).toBe('logs, custom command, printing');
-    expect(labels.at(-1)).toBe('Staff a console with no position');
+    expect(labels.at(-1)).toBe('Hire an agent with no position');
     expect(tileLabel(cells[0] as Cell, 'WAIT')).toContain(', vote wait');
   });
 
-  it('says clean room in the accessible name of a Clean Room tile, and only there', () => {
+  it('says sandbox in the accessible name of a sandbox tile, and only there', () => {
     const labels = seat([agent('ana', 1, { cleanRoom: {}, state: 'idle' }), agent('ben', 2)]).map((c) => tileLabel(c, null));
-    expect(labels).toContain('ana, idle, clean room');
+    expect(labels).toContain('ana, idle, sandbox');
     expect(labels).toContain('ben, idle');
   });
 
@@ -311,9 +311,9 @@ describe('the console panel', () => {
     expect(onHold(held)).toBe(true);
     expect(onHold({ ...held, needsReason: 'redline: loop: Bash: ls 5 times in a row' })).toBe(false);
     expect(askTitle(held, 'FIDO')).toBe('FIDO IS ON HOLD');
-    expect(askTitle({ ...held, needsReason: 'redline: loop' }, 'FIDO')).toBe('FIDO HIT THE REDLINE');
+    expect(askTitle({ ...held, needsReason: 'redline: loop' }, 'FIDO')).toBe('FIDO HIT AUTO-STOP');
     expect(chipText(held, 60_000)).toBe('NEEDS YOU 1 M · HOLD');
-    expect(chipText({ ...held, needsReason: 'redline: loop' }, 60_000)).toBe('NEEDS YOU 1 M · REDLINE');
+    expect(chipText({ ...held, needsReason: 'redline: loop' }, 60_000)).toBe('NEEDS YOU 1 M · AUTO-STOP');
   });
 
   it('tells about waiting mail and edits that need a restart', () => {
@@ -427,12 +427,12 @@ describe('T-minus', () => {
   it('puts the reasons after the server note, and says who can be asked when there is no poll', () => {
     const legends = legendsOf(seat([agent('f', 1, { position: 'fido' })]));
     expect(noteLine(poll({ entries: [{ agent: 'f', vote: 'go', reason: 'fine', at: 1 }] }), [], legends)).toBe('waiting for ana · FIDO: fine');
-    expect(noteLine(null, [agent('a', 1)], legends)).toBe('No poll. 1 console can be asked.');
-    expect(noteLine(null, [agent('a', 1), agent('b', 2)], legends)).toBe('No poll. 2 consoles can be asked.');
+    expect(noteLine(null, [agent('a', 1)], legends)).toBe('No poll. 1 agent can be asked.');
+    expect(noteLine(null, [agent('a', 1), agent('b', 2)], legends)).toBe('No poll. 2 agents can be asked.');
     expect(noteLine(null, [], legends)).toMatch(/Nobody to ask/);
   });
 
-  it('static fire: SIMSUP and RETRO are the crew, the heading and the note name it', () => {
+  it('stress test: SIMSUP and RETRO are the testers, the heading and the note name it', () => {
     const list = [
       agent('flight', 0, { boss: true }),
       agent('sim', 1, { position: 'simsup' }),
@@ -442,9 +442,9 @@ describe('T-minus', () => {
     ];
     expect(fireTargets(list).map((a) => a.name)).toEqual(['sim', 'ret-2']);
     expect(fireTargets([agent('g', 1, { position: 'guido' })])).toEqual([]);
-    expect(pollHeading(null)).toBe('T-MINUS');
-    expect(pollHeading(poll())).toBe('T-MINUS');
-    expect(pollHeading(poll({ subject: 'login' }))).toBe('STATIC FIRE');
+    expect(pollHeading(null)).toBe('POLL');
+    expect(pollHeading(poll())).toBe('POLL');
+    expect(pollHeading(poll({ subject: 'login' }))).toBe('STRESS TEST');
     const legends = legendsOf(seat([agent('f', 1, { position: 'fido' })]));
     expect(noteLine(poll({ subject: 'login', entries: [{ agent: 'f', vote: 'no-go', reason: 'broke', at: 1 }] }), [], legends)).toBe('login · waiting for ana · FIDO: broke');
   });
@@ -492,22 +492,22 @@ describe('live region announcer', () => {
     expect(writes).toEqual([]);
   });
 
-  it('announces a stop, more unread items in the Downlink, a poll result and a new Max Q limit, joined in one write', () => {
+  it('announces a stop, more unread items in the Inbox, a poll result and a new working limit, joined in one write', () => {
     const { writes, announcer } = setup();
     announcer.update(facts([agent('a', 1, { state: 'working' })]), {});
     announcer.update(facts([agent('a', 1, { state: 'stopped' })], { unread: 2, poll: poll({ status: 'go' }), limit: 3 }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['A stopped. 2 unread in the Downlink. T-minus: GO. Max Q limit 3']);
+    expect(writes).toEqual(['A stopped. 2 unread in the Inbox. Poll: GO. Working limit 3']);
   });
 
-  it('names a static fire: its start with the subject, its result', () => {
+  it('names a stress test: its start with the subject, its result', () => {
     const { writes, announcer } = setup();
     announcer.update(facts([agent('a', 1)]), {});
     announcer.update(facts([agent('a', 1)], { poll: poll({ subject: 'login' }) }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
     announcer.update(facts([agent('a', 1)], { poll: poll({ subject: 'login', status: 'go' }) }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['Static fire started: login', 'Static fire: GO']);
+    expect(writes).toEqual(['Stress test started: login', 'Stress test: GO']);
   });
 
   it('waits the gap since the last write before the next one', () => {
@@ -516,9 +516,9 @@ describe('live region announcer', () => {
     announcer.update(facts([agent('a', 1)], { unread: 1 }), {});
     vi.advanceTimersByTime(0);
     announcer.update(facts([agent('a', 1)], { unread: 2 }), {});
-    expect(writes).toEqual(['1 unread in the Downlink']);
+    expect(writes).toEqual(['1 unread in the Inbox']);
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['1 unread in the Downlink', '2 unread in the Downlink']);
+    expect(writes).toEqual(['1 unread in the Inbox', '2 unread in the Inbox']);
   });
 
   it('stops its pending write and resumes it', () => {
@@ -530,6 +530,6 @@ describe('live region announcer', () => {
     expect(writes).toEqual([]);
     announcer.resume();
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['1 unread in the Downlink']);
+    expect(writes).toEqual(['1 unread in the Inbox']);
   });
 });

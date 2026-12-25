@@ -40,7 +40,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 /** The one reader of a Clean Room setting: the hub uses it for hire and edit, home.ts for the roster file. `{}` is the default image. */
 export function parseCleanRoom(value: unknown, provider: Provider | undefined): CleanRoomCheck {
   if (!isRecord(value)) return { ok: false, error: 'cleanRoom must be an object' };
-  if (!takesCleanRoom(provider)) return { ok: false, error: 'a Clean Room runs Claude Code, pi and opencode agents only' };
+  if (!takesCleanRoom(provider)) return { ok: false, error: 'a sandbox runs Claude Code, pi and opencode agents only' };
   const unknown = Object.keys(value).find((key) => key !== 'image' && key !== 'flavor' && key !== 'egress');
   if (unknown !== undefined) return { ok: false, error: `cleanRoom has no field "${unknown}"` };
   const { image, flavor, egress } = value;
@@ -75,8 +75,8 @@ export async function cleanRoomFlavors(env: Env, roomDefault: CleanRoomFlavor | 
 export function flavorProblem(flavor: CleanRoomFlavor, runtimes: readonly string[], network: string | null): string | null {
   const runtime = CLEAN_ROOM_RUNTIMES[flavor];
   if (runtime === null) return null;
-  if (!runtimes.includes(runtime)) return `the ${flavor} Clean Room needs the Docker runtime ${runtime}, and "docker info" does not list it: not installed`;
-  if (flavor === 'microvm' && (network === null || network === 'host' || network.startsWith('container:'))) return 'the microvm Clean Room cannot start yet: Kata cannot join gonogo\'s network (GONOGO_CLEANROOM_NETWORK=container:<gonogo>), and the bridge network mode it needs (GONOGO_CLEANROOM_NETWORK=bridge:<network>) is not built';
+  if (!runtimes.includes(runtime)) return `the ${flavor} sandbox needs the Docker runtime ${runtime}, and "docker info" does not list it: not installed`;
+  if (flavor === 'microvm' && (network === null || network === 'host' || network.startsWith('container:'))) return 'the microvm sandbox cannot start yet: Kata cannot join gonogo\'s network (GONOGO_CLEANROOM_NETWORK=container:<gonogo>), and the bridge network mode it needs (GONOGO_CLEANROOM_NETWORK=bridge:<network>) is not built';
   return null;
 }
 
@@ -91,18 +91,18 @@ export async function createVerified(args: readonly string[], runtime: string, c
     await run(DOCKER_BIN, ['create', ...args.slice(1)], env);
   } catch (error) {
     await removeContainer(container, env);
-    throw new Error(`Docker could not create the Clean Room container with the runtime ${runtime}: ${messageOf(error)}`);
+    throw new Error(`Docker could not create the sandbox container with the runtime ${runtime}: ${messageOf(error)}`);
   }
   let got = '';
   try {
     got = (await run(DOCKER_BIN, ['inspect', '--format', '{{.HostConfig.Runtime}}', container], env)).trim();
   } catch (error) {
     await removeContainer(container, env);
-    throw new Error(`could not check the runtime of the Clean Room container: ${messageOf(error)}`);
+    throw new Error(`could not check the runtime of the sandbox container: ${messageOf(error)}`);
   }
   if (got !== runtime) {
     await removeContainer(container, env);
-    throw new Error(`the Clean Room container has the runtime ${JSON.stringify(got)}, not ${runtime}: it was removed and nothing started`);
+    throw new Error(`the sandbox container has the runtime ${JSON.stringify(got)}, not ${runtime}: it was removed and nothing started`);
   }
   return ['start', '-a', '-i', container];
 }
@@ -169,7 +169,7 @@ export function sameMountError(mounts: unknown, homeDir: string, container: stri
     .filter((m) => typeof m.Destination === 'string' && covers(m.Destination))
     .sort((a, b) => String(b.Destination).length - String(a.Destination).length)[0];
   if (mount?.Type === 'bind' && mount.Source === mount.Destination) return null;
-  return `gonogo's home ${homeDir} is not mounted into the container ${container} from the same path of the host: the host's Docker mounts a Clean Room's folders by their host paths, so mount it as -v ${homeDir}:${homeDir}`;
+  return `gonogo's home ${homeDir} is not mounted into the container ${container} from the same path of the host: the host's Docker mounts a sandbox's folders by their host paths, so mount it as -v ${homeDir}:${homeDir}`;
 }
 
 /** Docker is there and its daemon answers: `docker version` exits 0 only then. */
@@ -177,12 +177,12 @@ export async function checkDocker(env: Env): Promise<void> {
   try {
     await run(DOCKER_BIN, ['version'], env);
   } catch (error) {
-    throw new Error(`Clean Room needs Docker, and "docker version" failed: ${messageOf(error)}`);
+    throw new Error(`A sandbox needs Docker, and "docker version" failed: ${messageOf(error)}`);
   }
 }
 
 /** The top folder of the git repository that holds `dir`. */
-export const repoRoot = (dir: string, env: Env): Promise<string> => topOf(dir, env, 'Clean Room needs');
+export const repoRoot = (dir: string, env: Env): Promise<string> => topOf(dir, env, 'A sandbox needs');
 
 /** What the hub asks at hire and edit: null when Docker works and `dir` is in a repository, else why not. */
 export async function checkCleanRoom(dir: string, env: Env, flavor?: CleanRoomFlavor): Promise<string | null> {
@@ -191,7 +191,7 @@ export async function checkCleanRoom(dir: string, env: Env, flavor?: CleanRoomFl
     await checkDocker(env);
     // a flavor asked for by name: its runtime must be there (the room's default is checked when it is set, and again at every start, where the microVM's missing network mode is refused too)
     const runtime = flavor === undefined ? null : CLEAN_ROOM_RUNTIMES[flavor];
-    if (flavor !== undefined && runtime !== null && !(await dockerRuntimes(env)).names.includes(runtime)) return `the ${flavor} Clean Room needs the Docker runtime ${runtime}, and "docker info" does not list it: not installed`;
+    if (flavor !== undefined && runtime !== null && !(await dockerRuntimes(env)).names.includes(runtime)) return `the ${flavor} sandbox needs the Docker runtime ${runtime}, and "docker info" does not list it: not installed`;
     await repoRoot(dir, env);
     return null;
   } catch (error) {
@@ -232,7 +232,7 @@ export async function removeContainer(name: string, env: Env): Promise<void> {
  */
 export function cleanRoomHostProblem(env: Env, platform: string, inContainer: boolean, network: string | null): string | null {
   if (env.GONOGO_SUPERVISOR_PID === undefined || network !== null || inContainer || platform !== 'linux') return null;
-  return 'Clean Room needs gonogo in Docker (it joins gonogo\'s network), or Docker Desktop: a room listens on loopback only, which the Docker bridge on Linux cannot reach';
+  return 'A sandbox needs gonogo in Docker (it joins gonogo\'s network), or Docker Desktop: a room listens on loopback only, which the Docker bridge on Linux cannot reach';
 }
 
 /** Everything a start needs on disk: Docker checked, the worktree there, the container's home made. `base` is agents/<name>. */
@@ -275,7 +275,7 @@ export async function prepareCleanRoom(agent: AgentRecord, homeDir: string, base
   await mkdir(home, { recursive: true, mode: DIR_MODE });
   // The container can write the agent's folder: a link planted there would make gonogo write trust into a file outside it.
   for (const path of [home, join(home, '.claude.json')]) {
-    if ((await lstat(path).catch(() => null))?.isSymbolicLink()) throw new Error(`${path} is a symbolic link, and a Clean Room never follows one out of its folder: delete it`);
+    if ((await lstat(path).catch(() => null))?.isSymbolicLink()) throw new Error(`${path} is a symbolic link, and a sandbox never follows one out of its folder: delete it`);
   }
   return { worktree, cwd, home, container, network: hostNet ? 'host' : network };
 }

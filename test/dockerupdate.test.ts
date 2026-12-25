@@ -802,7 +802,7 @@ describe('the updater in a container with the socket', () => {
 
   it('is refused while a poll or Static fire is running, and when a label mismatch stops it nothing is created', async () => {
     const f = fake();
-    await expect(Promise.resolve().then(() => build(f, 'a T-minus poll or Static fire is running').updater.start('0.4.0'))).rejects.toThrow(UpdateError);
+    await expect(Promise.resolve().then(() => build(f, 'a poll or stress test is running').updater.start('0.4.0'))).rejects.toThrow(UpdateError);
     expect(f.log).toEqual([]);
     f.script.pullLabel = '0.3.9';
     const { updater, seen } = build(f);
@@ -877,7 +877,7 @@ describe('the dialog words', () => {
     expect(UPDATE_TRUST_TEXT).toContain('publisher\u2019s code');
     expect(text.length).toBeLessThan(330);
     expect(updateDialogText('0.4.0', { working: 0, idle: 0 }, 'off')).toContain('No agent is running.');
-    expect(updateDialogText('0.4.0', { working: 1, idle: 0 }, 'boss')).toContain('only the boss');
+    expect(updateDialogText('0.4.0', { working: 1, idle: 0 }, 'boss')).toContain('only FLIGHT');
   });
 });
 

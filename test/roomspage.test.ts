@@ -361,7 +361,7 @@ describe('stopping and starting rooms', () => {
     await settle();
     cardOf(byId, 'docs').querySelector('[data-f="stop:docs"]')?.fire('click');
     const box = cardOf(byId, 'docs').querySelector('[data-f="keep-running:docs"]');
-    expect(text(cardOf(byId, 'docs'))).toContain('Its agents stop with it, and mail waiting for them is kept. It starts again when gonogo starts.');
+    expect(text(cardOf(byId, 'docs'))).toContain('Its agents stop with it, and the messages waiting for them are kept. It starts again when gonogo starts.');
     box?.fire('click');
     expect(cardOf(byId, 'docs').querySelector('[data-f="stop-go:docs"]')).toBeNull();
     expect(calls.filter((c) => c.method === 'POST')).toEqual([]);

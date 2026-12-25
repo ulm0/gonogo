@@ -10,7 +10,7 @@ export function agentCounts(states: readonly AgentState[]): { working: number; i
 
 const AFTER: Record<StartupPolicy, string> = {
   running: 'Autostart is on (all that were running): they start again by themselves in waves, and one that was mid-turn is told to carry on.',
-  boss: 'Autostart brings back only the boss: the others wait for you to start them.',
+  boss: 'Autostart brings back only FLIGHT: the others wait for you to start them.',
   off: 'Autostart is off: they stay stopped until you start them.',
 };
 
@@ -30,7 +30,7 @@ export function verifyPanel(verify: 'unattested' | 'unchecked'): { problem: stri
   return verify === 'unchecked'
     ? {
         problem: 'Can\u2019t verify this image\u2019s signature right now.',
-        fix: 'GitHub may have refused the check without a login (it answers only so many an hour), the network may be down, or gh has no login. Try again in a while, or log in once from a console of room main with `gh auth login` (or set GH_TOKEN in the container).',
+        fix: 'GitHub may have refused the check without a login (it answers only so many an hour), the network may be down, or gh has no login. Try again in a while, or log in once from an agent’s terminal in room main with `gh auth login` (or set GH_TOKEN in the container).',
         button: 'Update without checking',
       }
     : { problem: 'This image has no signature to check: it was published before they were made.', fix: null, button: 'Update without checking' };

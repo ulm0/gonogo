@@ -90,7 +90,7 @@ describe('plan', () => {
   });
 
   it('puts the lines of a plan in words', () => {
-    expect(planText(planFeatures([], ['tminus']), false)).toEqual(['Turning off T-minus poll also turns off Static fire, which needs it.']);
+    expect(planText(planFeatures([], ['tminus']), false)).toEqual(['Turning off Poll also turns off Stress test, which needs it.']);
     expect(planText(planFeatures([], ['redline']), false)[0]).toContain('core');
   });
 });
@@ -154,7 +154,7 @@ describe('the store', () => {
     const again = createFeatureStore({ dir });
     await again.load();
     expect(again.view()).toEqual({ off: ['tminus', 'static-fire', KA, SS] });
-    expect(store.label('tminus')).toBe('T-minus poll');
+    expect(store.label('tminus')).toBe('Poll');
   });
 
   it('applies only the plan that was read: another one is a 409 and changes nothing, and a missing expect is a 400', async () => {

@@ -87,12 +87,12 @@ export function hireStepUpReason(body: Record<string, unknown> | null, context: 
   const flavor = typeof body.cleanRoom === 'object' && body.cleanRoom !== null ? (body.cleanRoom as Record<string, unknown>).flavor : undefined;
   if (typeof flavor === 'string' && FLAVOR_RANK.indexOf(flavor) < FLAVOR_RANK.indexOf(context.roomSandbox ?? 'docker')) return "hiring below the room's sandbox";
   // outside a Clean Room, with a remote control or with keys of its own: more than a plain hire
-  if (body.cleanRoom === false) return 'hiring an agent outside a Clean Room';
+  if (body.cleanRoom === false) return 'hiring an agent outside a sandbox';
   // a Clean Room that keeps its API key inside its container, against the room's setting
-  if (typeof body.cleanRoom === 'object' && body.cleanRoom !== null && (body.cleanRoom as Record<string, unknown>).egress === false) return 'hiring a Clean Room agent that holds its own API key';
+  if (typeof body.cleanRoom === 'object' && body.cleanRoom !== null && (body.cleanRoom as Record<string, unknown>).egress === false) return 'hiring an agent in a sandbox that holds its own API key';
   if (given(body.remoteControl)) return 'hiring an agent with remote control';
   if (given(body.keys)) return 'hiring an agent with keys of its own';
-  if (given(body.payload) || given(body.permissions) || given(body.payloadOff)) return 'hiring an agent with a payload or permissions of its own';
+  if (given(body.payload) || given(body.permissions) || given(body.payloadOff)) return 'hiring an agent with tools, skills or permissions of its own';
   return null;
 }
 
@@ -105,17 +105,17 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   if ((method === 'PATCH' || method === 'PUT') && /^\/api\/agents\/[^/]+$/.test(path)) {
     if (body === null) return 'editing an agent';
     // protecting an agent from the boss's fire_agent only removes power; clearing the mark gives it back
-    if (body.protected === false) return 'letting the boss stop an agent';
+    if (body.protected === false) return 'letting FLIGHT stop an agent';
     return Object.keys(body).some((field) => body[field] !== undefined && !PLAIN_EDIT_FIELDS.has(field)) ? 'changing what an agent may do' : null;
   }
   // the room's default mode: auto or bypass makes every hire from the form start without asking; clearing it or a milder mode stays free
   if (method === 'PUT' && path === '/api/models/mode') return body !== null && typeof body.mode === 'string' && UNATTENDED.has(body.mode) ? 'setting the room to work without asking' : body === null ? 'setting the room to work without asking' : null;
   // the rules of the boss's hires (docs/hire-fire-spec.md): turning them up asks; the two changes that only take power away (autoApprove off, autoOnHost off) never do, and STOP CREW is not a change of rules
-  if (method === 'PUT' && path === '/api/relief/rules') return body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => (k === 'autoApprove' || k === 'autoOnHost') && v === false) ? null : 'changing what the boss may hire without asking';
+  if (method === 'PUT' && path === '/api/relief/rules') return body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => (k === 'autoApprove' || k === 'autoOnHost') && v === false) ? null : 'changing what FLIGHT may hire without asking';
   // marking a note or a claim shareable is publishing it to a docked station
-  if (method === 'PUT' && path === '/api/dock-shares') return 'sharing with a docked station';
+  if (method === 'PUT' && path === '/api/dock-shares') return 'sharing with a linked server';
   // the room's default sandbox: a weaker wall for the Clean Room agents of the room (toward docker), or a stronger one the Director may not have asked for; the password again either way
-  if (method === 'PUT' && path === '/api/models/sandbox') return 'changing the sandbox of the room\'s Clean Room agents';
+  if (method === 'PUT' && path === '/api/models/sandbox') return 'changing the sandbox type of the room';
   // Hangar writes and Recorder commits, per agent
   if (/^\/api\/agents\/[^/]+\/file$/.test(path)) return 'writing a file in an agent\'s folder';
   if (/^\/api\/agents\/[^/]+\/git\/commit$/.test(path)) return 'making a commit';
@@ -124,19 +124,19 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   // a key every agent of the room gets (a cloud login, say)
   if (/^\/api\/room-keys(\/|$)/.test(path)) return 'the keys of the room';
   // a default server is a program every agent of the room starts, with the keys in its env
-  if (/^\/api\/payload-defaults(\/|$)/.test(path)) return 'the Payload defaults of the room';
+  if (/^\/api\/payload-defaults(\/|$)/.test(path)) return 'the default tools and skills of the room';
   if (/^\/api\/features(\/|$)/.test(path)) return 'the feature switches';
   // the user-scope MCP servers become tools of every agent (a program started with its rights, with its keys): turning them on asks, turning them off does not
   if (method === 'PUT' && path === '/api/global-mcp') return body === null || body.host === true || body.cleanRoom === true ? 'adding the global MCP servers to the agents' : null;
   // auto-review: reads pull requests of the linked repos and (with a click, or autoPost) comments on them as the Director; only turning it off asks for nothing
   if (method === 'PUT' && path === '/api/auto-review') return body === null || !onlyOff(body) ? 'turning on auto-review, or changing what it watches' : null;
   // where a Clean Room's API key is held: turning it off puts the key back in the container
-  if (/^\/api\/egress(\/|$)/.test(path)) return 'where a Clean Room keeps its API key';
+  if (/^\/api\/egress(\/|$)/.test(path)) return 'where a sandbox keeps its API key';
   // the rules of the room reach every agent at the authority of a system prompt
   if (/^\/api\/rules(\/|$)/.test(path)) return 'the rules of the room';
   // trust in a station's Director approvals can be cut at once (docs/director-approval-spec.md): a PATCH of only trustApprovals: false asks for nothing; anything else with it asks
   if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path) && body !== null && Object.keys(body).length > 0 && Object.entries(body).every(([k, v]) => k === 'trustApprovals' && v === false)) return null;
-  if (/^\/api\/(uplinks|relay|docking)(\/|$)/.test(path)) return 'a secret of Uplink, Relay or Docking';
+  if (/^\/api\/(uplinks|relay|docking)(\/|$)/.test(path)) return 'a secret of a webhook, a chat integration or a linked server';
   // an engine from npm, which the agents run from their next start; going back to the image's copy, or turning updates by themselves off, only does less
   if (path === '/api/engines/auto') return body !== null && body.enabled === false ? null : 'turning on automatic engine updates';
   if (/^\/api\/engines\/[^/]+\/update$/.test(path)) return 'updating an engine';
@@ -147,8 +147,8 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   // a room made with a project folder starts its agents there
   if (method === 'POST' && path === '/api/rooms') return body !== null && body.dir !== undefined && body.dir !== null ? 'adding a room with a project folder' : null;
   // what a docked station may do: FLIGHT sending without asking is the new way out for text
-  if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path)) return 'changing what a docked station may do';
-  if (method === 'POST' && /^\/api\/handoff-requests\/ha\d+\/answer$/.test(path) && body !== null && body.always === true) return 'letting FLIGHT send tasks to a station without asking';
+  if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path)) return 'changing what a linked server may do';
+  if (method === 'POST' && /^\/api\/handoff-requests\/ha\d+\/answer$/.test(path) && body !== null && body.always === true) return 'letting FLIGHT send tasks to a linked server without asking';
   // the project folder: every agent that starts afterwards starts there
   if (method === 'PUT' && path === '/api/project-folder') return 'changing the project folder of the room';
   // the runtime settings (hops, Max Q, the agent command, what is scrubbed, ...): every write asks again, like the keys of the room

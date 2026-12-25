@@ -3323,7 +3323,7 @@ describe('hire (4.9)', () => {
     const h = await started();
     for (let count = 1; h.hub.views().length < MAX_AGENTS; count += 1) await h.hireRaw(`a${count}`);
     expect(h.hub.views()).toHaveLength(MAX_AGENTS);
-    await expectHubReject(hireWith(h, { name: 'extra', role: '' }), 'conflict', `the operations room is full (${MAX_AGENTS} agents)`);
+    await expectHubReject(hireWith(h, { name: 'extra', role: '' }), 'conflict', `the room is full (${MAX_AGENTS} agents)`);
     await h.hub.remove('a1');
     expect((await hireWith(h, { name: 'extra' })).state).toBe('starting');
   });
@@ -3726,7 +3726,7 @@ describe('stop and restart (4.9)', () => {
 describe('remove (4.9)', () => {
   it('refuses the boss', async () => {
     const h = await withAna();
-    await expectHubReject(h.hub.remove('flight'), 'conflict', 'the boss cannot be removed');
+    await expectHubReject(h.hub.remove('flight'), 'conflict', 'FLIGHT cannot be removed');
     expect(h.hub.views().map((agent) => agent.name)).toEqual(['flight', 'ana']);
   });
 
@@ -5114,8 +5114,8 @@ describe('T-minus', () => {
     h.hub.holdPoll();
     h.hub.abortPoll();
     expect(h.notices.slice(2)).toEqual([
-      ['tminus', 'HOLD: held by the Director'],
-      ['tminus', 'ABORTED: aborted by the Director'],
+      ['tminus', 'HOLD: held by you'],
+      ['tminus', 'ABORTED: aborted by you'],
     ]);
   });
 
@@ -5142,10 +5142,10 @@ describe('T-minus', () => {
     h.hub.startPoll({});
     h.hub.holdPoll();
     vote(h, 'ana', 'no-go', 'not ready');
-    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by you' });
     vote(h, 'ana', 'go', 'now ready');
     expect(vote(h, 'bob', 'go', 'ready')).toEqual({ ok: true, note: 'vote recorded: go' });
-    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+    expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'held by you' });
     expect(h.hub.poll()?.entries.map((entry) => entry.vote)).toEqual(['go', 'go']);
     expect(messagesTo(h, 'flight')).toHaveLength(0);
   });
@@ -5207,7 +5207,7 @@ describe('T-minus', () => {
     expect(h.notices).toEqual([]);
     vote(h, 'ret', 'go', 'revert the merge');
     expect(h.hub.poll()).toMatchObject({ status: 'hold', note: 'no-go: sim' });
-    expect(h.notices).toEqual([['tminus', 'Static fire on the login form: HOLD: no-go: sim · sim: empty password accepted · ret: revert the merge']]);
+    expect(h.notices).toEqual([['tminus', 'Stress test on the login form: HOLD: no-go: sim · sim: empty password accepted · ret: revert the merge']]);
     vote(h, 'sim', 'go', 'fixed now');
     expect(h.hub.poll()).toMatchObject({ status: 'go', note: 'all go' });
     expect(messagesTo(h, 'flight')).toHaveLength(0);
@@ -5220,7 +5220,7 @@ describe('T-minus', () => {
     expectHubError(() => h.hub.holdPoll(), 'conflict');
     expectHubError(() => h.hub.abortPoll(), 'conflict');
     h.hub.startPoll({});
-    expect(h.hub.holdPoll()).toMatchObject({ status: 'hold', note: 'held by the Director' });
+    expect(h.hub.holdPoll()).toMatchObject({ status: 'hold', note: 'held by you' });
     expectHubError(() => h.hub.holdPoll(), 'conflict');
     expect(pollFrames(h)).toHaveLength(2);
   });
@@ -5851,8 +5851,8 @@ describe('Redline', () => {
     expect(h.view('ana')).toMatchObject({ state: 'needs_you', needsKind: 'redline', needsReason: 'redline: loop: Bash: npm test 5 times in a row' });
     expect(h.pressed).toEqual([{ name: 'ana', generation: h.gen('ana'), data: '\x1b' }]);
     h.send('user', 'ana', 'are you there?');
-    expect(h.view('ana').held).toEqual({ kind: 'redline', text: 'held: redline on ana' });
-    expect(h.msg('m1')).toMatchObject({ status: 'held', note: 'held: redline on ana' });
+    expect(h.view('ana').held).toEqual({ kind: 'redline', text: 'held: auto-stop on ana' });
+    expect(h.msg('m1')).toMatchObject({ status: 'held', note: 'held: auto-stop on ana' });
     await h.advance(DELIVERY_COALESCE_MS * 4);
     expect(h.typed).toHaveLength(0);
   });
@@ -5911,7 +5911,7 @@ describe('Redline', () => {
 
   it('resume of an agent that did not trip is a conflict; an unknown name is not_found', async () => {
     const h = await withAna();
-    expectHubError(() => h.hub.resume('ana'), 'conflict', 'ana has not tripped the redline');
+    expectHubError(() => h.hub.resume('ana'), 'conflict', 'ana is not on hold');
     expectHubError(() => h.hub.resume('ghost'), 'not_found');
     expectHubError(() => h.hub.trip('ghost', 'x'), 'not_found');
   });
@@ -5961,7 +5961,7 @@ describe('Redline', () => {
     h.hub.resume('ana');
     h.work('ana');
     loop(h, 'ana', REDLINE_REPEATS);
-    expectHubError(() => h.hub.hold('ana'), 'conflict', 'ana has tripped the redline: resume or stop it');
+    expectHubError(() => h.hub.hold('ana'), 'conflict', 'ana was auto-stopped: resume or stop it');
     h.hub.resume('ana');
     h.work('ana');
     h.hook('ana', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
@@ -6143,8 +6143,8 @@ describe('Payload: MCP servers and skills per agent (hire and edit)', () => {
     await hireWith(h, { mcpServers: { files } }, { name: 'gem', dir: '/work/gem', provider: 'gemini' });
     expect(h.view('gem').payload).toEqual({ mcpServers: { files } });
     await expectHubReject(hireWith(h, { skills: ['/skills/review'] }, { name: 'gem2', dir: '/work/gem2', provider: 'gemini' }), 'bad_request', /skills need Claude Code/, 'payload.skills');
-    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'cdx', dir: '/work/cdx', provider: 'codex' }), 'bad_request', 'Codex takes no payload', 'payload');
-    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'tail', dir: '/work/tail', provider: 'custom', command: 'htop' }), 'bad_request', 'Custom command takes no payload', 'payload');
+    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'cdx', dir: '/work/cdx', provider: 'codex' }), 'bad_request', 'Codex takes no MCP servers or skills', 'payload');
+    await expectHubReject(hireWith(h, { mcpServers: { files } }, { name: 'tail', dir: '/work/tail', provider: 'custom', command: 'htop' }), 'bad_request', 'Custom command takes no MCP servers or skills', 'payload');
   });
 
   it('edit replaces the whole payload, null removes it, and either one is dirty until the restart', async () => {
@@ -6177,7 +6177,7 @@ describe('Payload: MCP servers and skills per agent (hire and edit)', () => {
   it('a custom agent cannot be given a payload by an edit either', async () => {
     const h = await started();
     await h.hub.hire({ name: 'tail', role: 'x', dir: '/work/tail', mode: 'default', provider: 'custom', command: 'htop' });
-    await expectHubReject(h.hub.edit('tail', { payload: { mcpServers: { files } } }), 'bad_request', 'Custom command takes no payload', 'payload');
+    await expectHubReject(h.hub.edit('tail', { payload: { mcpServers: { files } } }), 'bad_request', 'Custom command takes no MCP servers or skills', 'payload');
   });
 });
 
@@ -6212,8 +6212,8 @@ describe('Clean Room: a container on its own worktree (hire and edit)', () => {
     await refuse({ image: 'a b' }, /Docker image name/);
     await refuse({ image: 3 }, /Docker image name/);
     await refuse({ imag: 'x' }, 'cleanRoom has no field "imag"');
-    await refuse({}, 'a Clean Room runs Claude Code, pi and opencode agents only', { provider: 'gemini' });
-    h.script.cleanRoomProblem = 'Clean Room needs Docker, and "docker version" failed: Cannot connect';
+    await refuse({}, 'a sandbox runs Claude Code, pi and opencode agents only', { provider: 'gemini' });
+    h.script.cleanRoomProblem = 'A sandbox needs Docker, and "docker version" failed: Cannot connect';
     await refuse({}, /docker version/);
     expect(h.hub.views().map((agent) => agent.name)).toEqual(['flight']);
     expect(h.spawns.filter((spawn) => spawn.agent.name === 'ana')).toEqual([]);
@@ -6264,7 +6264,7 @@ describe('Clean Room: a container on its own worktree (hire and edit)', () => {
     expect((await hireWith(h, { flavor: 'gvisor' })).cleanRoom).toEqual({ flavor: 'gvisor' });
     expect(h.cleanRoomFlavorsAsked).toEqual(['gvisor']);
     await expectHubReject(hireWith(h, { flavor: 'kata' }, { name: 'ben', dir: '/work/ben' }), 'bad_request', /the flavor must be one of: docker, gvisor, microvm/, 'cleanRoom');
-    h.script.cleanRoomProblem = 'the microvm Clean Room needs the Docker runtime io.containerd.kata.v2, and "docker info" does not list it: not installed';
+    h.script.cleanRoomProblem = 'the microvm sandbox needs the Docker runtime io.containerd.kata.v2, and "docker info" does not list it: not installed';
     await expectHubReject(hireWith(h, { flavor: 'microvm' }, { name: 'cat', dir: '/work/cat' }), 'bad_request', /not installed/, 'cleanRoom');
     h.script.cleanRoomProblem = null;
   });
@@ -6414,7 +6414,7 @@ describe('docking', () => {
     expectHubError(() => h.send('ana', 'Bob@lab'), 'bad_request', /name@station/, 'to');
     expectHubError(() => h.send('ana', 'bob@LAB'), 'bad_request', /name@station/, 'to');
     expectHubError(() => h.send('ana', '@lab'), 'bad_request', /name@station/, 'to');
-    expectHubError(() => h.send('user', 'bob@lab'), 'bad_request', 'only an agent writes to another station: ask one to', 'to');
+    expectHubError(() => h.send('user', 'bob@lab'), 'bad_request', 'only an agent writes to another server: ask one to', 'to');
     expect(dock.sent).toEqual([]);
     h.io.dock = fakeDock([]).link;
     expectHubError(() => h.send('ana', 'bob@lab'), 'not_found', 'unknown station "lab". No station is docked', 'to');
@@ -6771,7 +6771,7 @@ describe('Remote Control: an agent approved in the Claude app (hire and edit)', 
     await refuse([], 'remoteControl must be an object');
     await refuse({ a: 1 }, 'remoteControl has no field "a"');
     await refuse({}, /Claude Code agents only/, { provider: 'gemini' });
-    await refuse({}, /Clean Room/, { cleanRoom: {} });
+    await refuse({}, /an agent in a sandbox cannot use Remote Control/, { cleanRoom: {} });
   });
 
   it('is turned on and off by an edit and the console is dirty until the restart', async () => {
@@ -7318,7 +7318,7 @@ describe('Feature toggles at the hub', () => {
     const h = await withAna();
     h.io.featureOn = (id) => id !== 'static-fire';
     await h.hire('sim');
-    expect(() => h.hub.startPoll({ subject: 'the new build' } as never)).toThrow(/Static fire is off/);
+    expect(() => h.hub.startPoll({ subject: 'the new build' } as never)).toThrow(/Stress test is off/);
     expect(h.hub.startPoll({}).status).toBe('open');
   });
 });

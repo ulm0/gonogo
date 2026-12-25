@@ -136,7 +136,7 @@ export async function deviceFlow(origin: string, io: FlowIo, label = deviceLabel
       interval += 5;
       continue;
     }
-    if (error === 'access_denied') return { error: 'the Director denied it in the browser' };
+    if (error === 'access_denied') return { error: 'you denied it in the browser' };
     if (error === 'expired_token') return { error: 'the code expired: start again' };
     if (polled.status === 429) return { error: 'too many polls: wait, then start again' };
     return { error: `${origin} answered ${polled.status}` };

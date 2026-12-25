@@ -75,10 +75,10 @@ describe('who a task can be given to', () => {
     ]);
   });
 
-  it('keeps the current assignee in the list when it is gone or cannot read mail', () => {
+  it('keeps the current assignee in the list when it is gone or cannot read messages', () => {
     expect(assignees(list, all, 'ana').map((a) => a.value)).toEqual(['', 'flight', 'ana']);
     expect(assignees(list, all, 'gone').at(-1)).toEqual({ value: 'gone', label: 'gone (not in the room)' });
-    expect(assignees(list, all, 'dev').at(-1)).toEqual({ value: 'dev', label: 'dev (cannot read mail)' });
+    expect(assignees(list, all, 'dev').at(-1)).toEqual({ value: 'dev', label: 'dev (cannot read messages)' });
   });
 });
 

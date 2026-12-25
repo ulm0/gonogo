@@ -256,7 +256,7 @@ describe('the loop', () => {
     token = TOKEN;
     uplink = true;
     await until(() => poll.state().mode === 'uplink');
-    expect(poll.state().note).toMatch(/uplink.*webhook.*polling is off/);
+    expect(poll.state().note).toMatch(/Telegram webhook is set.*polling is off/);
     await new Promise((r) => setTimeout(r, 30));
     expect(t.calls.length).toBe(count);
   });

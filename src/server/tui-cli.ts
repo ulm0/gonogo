@@ -15,7 +15,7 @@ type Env = Record<string, string | undefined>;
 export const TUI_USAGE = `Usage: gonogo tui [--room <id>] [--url <address>] [--token <token>] [--home <dir>]
        gonogo tui --logout [--url <address>]
 
-A terminal client of a running gonogo: the room, the Downlink with replies, the go and no-go
+A terminal client of a running gonogo: the room, the inbox with replies, the go and no-go
 questions, and a console you type into. It uses the same server as the page, and both can be open.
 
 Options:
@@ -173,7 +173,7 @@ async function logout(address: string, env: Env, io: TuiIo, deps: TuiDeps): Prom
     ended = false;
   }
   deleteStored(path, origin);
-  io.stdout.write(ended ? `Signed out of ${origin}.\n` : `Forgot the session for ${origin}, but could not reach it to end it there: revoke it in Flight Rules, LOGIN.\n`);
+  io.stdout.write(ended ? `Signed out of ${origin}.\n` : `Forgot the session for ${origin}, but could not reach it to end it there: revoke it in Settings, LOGIN.\n`);
   return 0;
 }
 

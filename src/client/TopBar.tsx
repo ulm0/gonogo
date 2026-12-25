@@ -17,6 +17,7 @@ import { CHANGELOG_URL, inMain, ROLLOUT_SHOW, useNewer, useRolloutDismissed } fr
 import { activeOf, activeText } from './plan.js';
 import { showComms, showLivery, showLog, showLoop, showMissions, showPlan, showRoom, showRules, showWindow, useStore } from './store.js';
 import { noStripFor } from './selfupdate.js';
+import { VIEW_NAMES } from './shell.js';
 import { versionLabel } from './topbarModel.js';
 import logo from '../../docs/brand/lockup.svg';
 import { Badge } from '@/ui/badge.js';
@@ -203,11 +204,11 @@ function WorkMenu({ phone, up = false }: { phone: boolean; up?: boolean }): Reac
     <Pop label={<>Work <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5" aria-hidden="true" /></>} name="Work" up={up} align="start">
       {(close) => (
         <div className="flex flex-col gap-1" role="group" aria-label="Work">
-          {phone && <Item label="Brief" aria="Brief the boss" run={goBrief} close={close} />}
-          {!off.includes('missions') && <Item label="Missions" run={showMissions} close={close} />}
-          {!off.includes('flight-plan') && <Item label="Flight Plan" run={showPlan} close={close} count={<PlanCount />} />}
-          {!off.includes('mission-log') && <Item label="Mission Log" run={showLog} close={close} />}
-          {!off.includes('launch-window') && <Item label="Schedules" aria="Schedules (Launch Window)" run={showWindow} close={close} />}
+          {phone && <Item label="Brief" aria="Brief FLIGHT" run={goBrief} close={close} />}
+          {!off.includes('missions') && <Item label={VIEW_NAMES.missions} run={showMissions} close={close} />}
+          {!off.includes('flight-plan') && <Item label={VIEW_NAMES.plan} run={showPlan} close={close} count={<PlanCount />} />}
+          {!off.includes('mission-log') && <Item label={VIEW_NAMES.log} run={showLog} close={close} />}
+          {!off.includes('launch-window') && <Item label={VIEW_NAMES.window} run={showWindow} close={close} />}
         </div>
       )}
     </Pop>
@@ -220,8 +221,8 @@ function MoreMenu({ up = false }: { up?: boolean }): ReactElement {
     <Pop label={up ? 'More' : <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More" up={up} align="end">
       {(close) => (
         <div className="flex flex-col gap-1" role="group" aria-label="More">
-          <Item label="Flight Rules" run={showRules} close={close} />
-          {!off.includes('livery') && <Item label="Livery" run={showLivery} close={close} />}
+          <Item label={VIEW_NAMES.rules} run={showRules} close={close} />
+          {!off.includes('livery') && <Item label={VIEW_NAMES.livery} run={showLivery} close={close} />}
           <Button asChild><a className="w-full justify-start text-left" data-kind="quiet" href={DOCS_URL} target="_blank" rel="noreferrer noopener">
             Docs
           </a></Button>
@@ -254,13 +255,13 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
             Rooms
           </a></Button>
           <Button type="button" data-kind="quiet" aria-label={commsName(unread, needs)} aria-current={view === 'comms' ? 'page' : undefined} onClick={() => showComms()}>
-            Comms
+            {VIEW_NAMES.comms}
             <UnreadCount />
           </Button>
           <WorkMenu phone={false} />
         </>
       )}
-      <Button type="button" className="min-w-[200px] justify-start max-[700px]:min-w-0" data-kind="quiet" aria-label="Jump to… a console, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
+      <Button type="button" className="min-w-[200px] justify-start max-[700px]:min-w-0" data-kind="quiet" aria-label="Jump to… an agent, a view or an action" aria-keyshortcuts="Meta+K Control+K" onClick={onPanel}>
         <HugeiconsIcon icon={Search01Icon} className="size-3.5" aria-hidden="true" />
         <span className="flex-1 text-left">{phone ? 'Jump' : 'Jump to…'}</span>
         <kbd className="[font:inherit] text-[11px] text-muted-foreground max-[700px]:hidden">⌘K</kbd>
@@ -279,10 +280,10 @@ export function PhoneBar(): ReactElement {
   return (
     <nav className="phone-bar sticky bottom-0 mt-auto flex gap-[3px] bg-background px-1.5 pt-2 pb-3 [&>*]:flex-1 [&>[data-slot=button]]:relative [&>[data-slot=button]]:min-h-12 [&>[data-slot=button]]:min-w-11 [&>[data-slot=button]]:flex-[1_1_0] [&>[data-slot=button]]:gap-1 [&>[data-slot=button]]:rounded-[9px] [&>[data-slot=button]]:px-px [&>[data-slot=button]]:text-[11px] [&>[data-slot=button]]:tracking-normal [&>.lay-anchor>[data-slot=button]]:relative [&>.lay-anchor>[data-slot=button]]:min-h-12 [&>.lay-anchor>[data-slot=button]]:min-w-11 [&>.lay-anchor>[data-slot=button]]:flex-[1_1_0] [&>.lay-anchor>[data-slot=button]]:gap-1 [&>.lay-anchor>[data-slot=button]]:rounded-[9px] [&>.lay-anchor>[data-slot=button]]:px-px [&>.lay-anchor>[data-slot=button]]:text-[11px] [&>.lay-anchor>[data-slot=button]]:tracking-normal [&>.lay-anchor>[data-slot=button]]:w-full [&>[data-slot=button]>[data-slot=badge]]:absolute [&>[data-slot=button]>[data-slot=badge]]:m-0 [&>[data-slot=button]>[data-slot=badge]]:px-1.5 [&>[data-slot=button]>[data-slot=badge]]:py-px [&>[data-slot=button]>[data-slot=badge]]:top-[-8px] [&>[data-slot=button]>[data-slot=badge]]:right-1.5" aria-label="Sections">
       <Button type="button" data-kind={view === 'room' ? 'primary' : undefined} aria-current={view === 'room' ? 'page' : undefined} onClick={showRoom}>
-        Room
+        {VIEW_NAMES.room}
       </Button>
       <Button type="button" data-kind={view === 'comms' ? 'primary' : undefined} aria-label={commsName(unread, needs)} aria-current={view === 'comms' ? 'page' : undefined} onClick={() => showComms()}>
-        Comms
+        {VIEW_NAMES.comms}
         <UnreadCount />
       </Button>
       <WorkMenu phone up />

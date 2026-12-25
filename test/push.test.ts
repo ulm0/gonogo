@@ -275,8 +275,8 @@ describe('what is pushed', () => {
     await settle();
     expect(h.sent).toHaveLength(4);
     // a T-minus result is pushed when it wants a call (HOLD or GO), not when the Director aborted it
-    for (const text of ['HOLD: no-go: ana', 'GO: all go', 'Static fire on the deploy: GO: all go · ana: ok', 'Static fire on x: HOLD: held by the Director']) expect(pushKindOf('tminus', text), text).toBe('tminus');
-    for (const text of ['ABORTED: aborted by the Director', 'Static fire on x: ABORTED: aborted by the Director', 'OPEN: waiting', '', 'GOING: x']) expect(pushKindOf('tminus', text), text).toBeNull();
+    for (const text of ['HOLD: no-go: ana', 'GO: all go', 'Stress test on the deploy: GO: all go · ana: ok', 'Stress test on x: HOLD: held by you']) expect(pushKindOf('tminus', text), text).toBe('tminus');
+    for (const text of ['ABORTED: aborted by you', 'Stress test on x: ABORTED: aborted by you', 'OPEN: waiting', '', 'GOING: x']) expect(pushKindOf('tminus', text), text).toBeNull();
     for (const kind of ['launch-window', 'uplink', 'flight-plan', 'livery', 'mission', 'review', 'startup', 'nope']) expect(pushKindOf(kind), kind).toBeNull();
     expect(pushEventOfHub({ ...message('ana', 's', 'b'), item: { ...(message('ana', 's', 'b') as unknown as { item: object }).item, to: 'ben' } } as unknown as ActivityFrame)).toBeNull();
     expect(pushEventOfHub({ t: 'tabname' } as never)).toBeNull();
@@ -322,8 +322,8 @@ describe('what is pushed', () => {
     const n = (kind: PushEvent['kind'], text: string, snippet: boolean) => pushNotice(MAIN, { kind, text }, snippet);
     expect(n('permission', 'ana: Bash: rm -rf /', false)).toMatchObject({ title: 'gonogo', body: 'An agent needs you', open: 'room' });
     expect(n('permission', 'ana: Bash: rm -rf /', true)).toMatchObject({ body: 'ana: Bash: rm -rf /' });
-    expect(n('tminus', 'x', false).body).toBe('A T-minus poll wants a call');
-    expect(n('redline', 'x', false).body).toBe('A limit tripped (Redline)');
+    expect(n('tminus', 'x', false).body).toBe('A go or no-go poll wants your call');
+    expect(n('redline', 'x', false).body).toBe('An agent was auto-stopped');
     expect(n('relief', 'x', false).body).toBe('A hire request waits for your GO');
     expect(n('message', 'x', false).open).toBe('downlink');
   });

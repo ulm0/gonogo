@@ -19,7 +19,7 @@ describe('the line of a card', () => {
     expect(linkLine(link({ state: 'offered', peerStatus: null }))).toBe('offered to lab, not taken yet');
     expect(linkLine(link({ state: 'delivered' }))).toContain('ready for you to accept');
     expect(linkLine(link({ state: 'returned' }))).toBe('returned by lab');
-    expect(linkLine(link({ state: 'detached' }))).toBe('undocked from lab (last known: doing)');
+    expect(linkLine(link({ state: 'detached' }))).toBe('unlinked from lab (last known: doing)');
     expect(linkLine(link({ role: 'receiver', state: 'accepted' }))).toBe('from lab');
     expect(linkLine(link({ role: 'receiver', state: 'accepted', chain: [{ station: 'a', task: 't4' }, { station: 'b', task: 't9' }] }))).toBe('from lab (a t4 → b t9)');
   });

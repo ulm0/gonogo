@@ -12,9 +12,9 @@ const dock = (name: string, status: DockView['status'] = 'ok'): DockView => ({ i
 afterEach(() => store.setState((s) => ({ ...s, docking: { station: 'main', docks: [] } }) as never));
 
 describe('the words of the chip', () => {
-  it('names the stations, and counts them on a phone', () => {
-    expect(dockChipText([dock('lab'), dock('ops')], false)).toBe('Docked: lab, ops');
-    expect(dockChipText([dock('lab'), dock('ops')], true)).toBe('Docked 2');
+  it('names the servers, and counts them on a phone', () => {
+    expect(dockChipText([dock('lab'), dock('ops')], false)).toBe('Linked: lab, ops');
+    expect(dockChipText([dock('lab'), dock('ops')], true)).toBe('Linked 2');
     expect(dockChipText([], false)).toBeNull();
   });
   it('says which one does not answer', () => {
@@ -22,18 +22,18 @@ describe('the words of the chip', () => {
     expect(dockChipText([dock('lab', 'down'), dock('ops', 'down')], false)).toBe('lab, ops down');
     expect(dockChipText([dock('lab', 'down'), dock('ops')], true)).toBe('1 down');
   });
-  it('tells a screen reader every station and its state', () => {
-    expect(dockChipName([dock('lab'), dock('ops', 'new')])).toBe('Docked with lab, answering; ops, waiting for the first answer. Open Docking in Flight Rules');
+  it('tells a screen reader every server and its state', () => {
+    expect(dockChipName([dock('lab'), dock('ops', 'new')])).toBe('Linked to lab, answering; ops, waiting for the first answer. Open Linked servers in Settings');
   });
 });
 
 describe('the strip', () => {
   const html = (): string => renderToString(createElement(StatusStrip, { phone: false }));
-  it('has no chip without a dock, and one with: amber when a station is down', () => {
+  it('has no chip without a dock, and one with: amber when a server is down', () => {
     expect(html()).not.toContain('dock-chip');
     store.setState((s) => ({ ...s, docking: { station: 'main', docks: [dock('lab'), dock('ops')] } }) as never);
     expect(html()).toContain('dock-chip');
-    expect(html()).toContain('Docked: lab, ops');
+    expect(html()).toContain('Linked: lab, ops');
     expect(html()).not.toContain('data-tone="amber"');
     store.setState((s) => ({ ...s, docking: { station: 'main', docks: [dock('lab', 'down')] } }) as never);
     expect(html()).toContain('data-tone="amber"');
@@ -45,6 +45,6 @@ describe('the name of the chip', () => {
   it('starts with the words on the key (WCAG label in name)', () => {
     store.setState((s) => ({ ...s, docking: { station: 'main', docks: [dock('lab'), dock('ops')] } }) as never);
     const html = renderToString(createElement(StatusStrip, { phone: false }));
-    expect(html).toContain('aria-label="Docked: lab, ops. Docked with lab, answering; ops, answering.');
+    expect(html).toContain('aria-label="Linked: lab, ops. Linked to lab, answering; ops, answering.');
   });
 });

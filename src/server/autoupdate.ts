@@ -277,7 +277,7 @@ export function createAutoUpdater(options: AutoUpdaterOptions): AutoUpdater {
         plan = { version: latest, since: now };
         if (!announced.has(latest)) {
           announced.add(latest);
-          options.notify(`Auto-update to ${latest} starts at about ${clock(now + AUTO_LEAD_MS)} if nothing starts working before then. Nothing is working now. To stop it: SKIP THIS VERSION or turn auto-update off in Flight Rules.`);
+          options.notify(`Auto-update to ${latest} starts at about ${clock(now + AUTO_LEAD_MS)} if nothing starts working before then. Nothing is working now. To stop it: SKIP THIS VERSION or turn auto-update off in Settings.`);
         }
         return;
       }

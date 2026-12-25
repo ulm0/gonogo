@@ -270,15 +270,15 @@ export function ConsoleTraffic({
   const rows = trafficOf(items, name);
   const who = legendOf(name, agents);
   return (
-    <section className="flex flex-col gap-0.5 border-t border-border px-[var(--panel-pad,14px)] pt-1 pb-1.5" aria-label={`Comm loop of ${who}`}>
+    <section className="flex flex-col gap-0.5 border-t border-border px-[var(--panel-pad,14px)] pt-1 pb-1.5" aria-label={`Messages of ${who}`}>
       <div className="flex items-center justify-between gap-2.5">
-        <h2 className="label">Comm loop · {who}</h2>
+        <h2 className="label">Messages · {who}</h2>
         <Button type="button" className="loop-link" data-kind="quiet" onClick={onOpenLoop}>
-          All traffic
+          All messages
         </Button>
       </div>
       {rows.length === 0 ? (
-        <p className="pt-1 pb-2 text-[12px] text-muted-foreground">No traffic yet.</p>
+        <p className="pt-1 pb-2 text-[12px] text-muted-foreground">No messages yet.</p>
       ) : (
         <ol className="m-0 list-none p-0">
           {rows.map((item) => {

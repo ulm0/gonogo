@@ -613,7 +613,7 @@ describe('the managed mode and the remote key', () => {
     await s.load();
     const refused = await s.setConfig({ mode: 'managed', model: 'nomic-embed-text' }).then(() => null, (e: unknown) => e as { field?: string; message: string });
     expect(refused?.field).toBe('acknowledge');
-    expect(refused?.message).toMatch(/Clean Room/);
+    expect(refused?.message).toMatch(/an agent in a sandbox can reach the Ollama/);
     expect(refused?.message).toMatch(/no login/);
     await expect(s.setConfig({ mode: 'managed', model: 'nomic-embed-text', acknowledge: 'yes' })).rejects.toMatchObject({ field: 'acknowledge' });
     expect(s.status()).toMatchObject({ configured: false, acknowledged: false });
@@ -636,7 +636,7 @@ describe('the managed mode and the remote key', () => {
     expect(s.status()).toMatchObject({ mode: 'managed', acknowledged: false });
     await s.idle();
     expect(managedCalls).toEqual([]);
-    expect(s.status()).toMatchObject({ state: 'error', reason: expect.stringContaining('accept that a Clean Room can reach it') });
+    expect(s.status()).toMatchObject({ state: 'error', reason: expect.stringContaining('accept that a sandbox can reach it') });
     await expect(s.managedAction('start')).rejects.toMatchObject({ field: 'acknowledge' });
     // stop only does less: it is always allowed
     await expect(s.managedAction('stop')).resolves.toMatchObject({ mode: 'managed' });

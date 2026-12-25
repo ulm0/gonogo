@@ -163,7 +163,7 @@ describe('the store', () => {
   });
 
   it('a change asks for the password again', () => {
-    for (const method of ['PUT', 'DELETE', 'POST']) expect(stepUpReason(method, '/api/payload-defaults/servers/files', {}), method).toBe('the Payload defaults of the room');
+    for (const method of ['PUT', 'DELETE', 'POST']) expect(stepUpReason(method, '/api/payload-defaults/servers/files', {}), method).toBe('the default tools and skills of the room');
     expect(stepUpReason('GET', '/api/payload-defaults', null)).toBeNull();
   });
 });

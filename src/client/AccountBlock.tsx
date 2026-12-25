@@ -102,7 +102,7 @@ export function AccountBlock(): ReactElement {
         LOGIN
       </h2>
       <p className="hint">
-        A signed-in session can run anything on this machine: it can type into every agent&apos;s terminal, including one that is allowed to do anything. Use a long password, keep the page off the internet unless you need it there, and run agents in a Clean Room when it is.
+        A signed-in session can run anything on this machine: it can type into every agent&apos;s terminal, including one that is allowed to do anything. Use a long password, keep the page off the internet unless you need it there, and run agents in a sandbox when it is.
       </p>
       {mode === 'fresh' && (
         <p>

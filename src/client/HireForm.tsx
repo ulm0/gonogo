@@ -192,7 +192,7 @@ function RoomFull(): ReactElement {
         <span className="led" data-on="true" aria-hidden="true" />
         ROOM FULL
       </h2>
-      <p>All {MAX_AGENTS} consoles are staffed. Remove one to staff another.</p>
+      <p>All {MAX_AGENTS} agents are hired. Remove one to hire another.</p>
     </section>
   );
 }
@@ -216,7 +216,7 @@ function Page({ title, count, children }: { title: string; count: number | null;
             <span className="lcd staff-lcd">
               <span className="lcd-num">{count}</span>
             </span>{' '}
-            of {MAX_AGENTS} consoles staffed
+            of {MAX_AGENTS} agents hired
           </p>
         )}
         <Button type="button" data-kind="quiet" onClick={closeForm}>
@@ -332,7 +332,7 @@ function Staff({ form }: { form: Target }): ReactElement {
 
   if (editing && original === null) {
     return (
-      <Page title="NO SUCH CONSOLE" count={null}>
+      <Page title="NO SUCH AGENT" count={null}>
         <section className="staff-full module" role="alert">
           <p>{form.mode === 'edit' ? form.name : ''} no longer exists.</p>
         </section>
@@ -342,7 +342,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   const count = Object.keys(agents).length;
   if (!editing && count >= MAX_AGENTS) {
     return (
-      <Page title="STAFF A CONSOLE" count={count}>
+      <Page title="Hire an agent" count={count}>
         <RoomFull />
       </Page>
     );
@@ -491,13 +491,13 @@ function Staff({ form }: { form: Target }): ReactElement {
     change({ keysRemoved: values.keysRemoved.includes(name) ? values.keysRemoved.filter((n) => n !== name) : [...values.keysRemoved, name] }, 'keys');
   const payloadKind = providerInfo(values.provider).payload;
   const roleLength = values.role.trim().length;
-  const title = editing ? `EDIT ${legendOf(original?.name ?? '', agents)}` : 'STAFF A CONSOLE';
+  const title = editing ? `Edit ${legendOf(original?.name ?? '', agents)}` : 'Hire an agent';
 
   const nameField = (
     <Control
       id={`${id}-name`}
       label="Name"
-      hint={nameLocked ? 'Stop the console to rename it.' : 'A short name. You and the other agents reach this console by it: lowercase letters, digits and hyphens.'}
+      hint={nameLocked ? 'Stop the agent to rename it.' : 'A short name. You and the other agents reach this agent by it: lowercase letters, digits and hyphens.'}
       error={nameError}
     >
       <Input
@@ -701,7 +701,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         BYPASS PERMISSIONS?
       </h2>
       <p id={`${id}-bypass-text`}>
-        {call === 'A CONSOLE' ? 'This console' : call} will run every tool without asking: shell commands, file edits, the network. It runs as you, with your {providerInfo(values.provider).label} login.
+        {call === 'AN AGENT' ? 'This agent' : call} will run every tool without asking: shell commands, file edits, the network. It runs as you, with your {providerInfo(values.provider).label} login.
       </p>
       <div className="staff-check">
         <Checkbox
@@ -726,7 +726,7 @@ function Staff({ form }: { form: Target }): ReactElement {
     </section>
   );
   const sandboxSelect = values.cleanRoom && (
-    <Control id={`${id}-sandbox`} label="Sandbox" hint={`How the container is walled off. Docker is the default wall; gVisor and a microVM need their runtime installed in Docker (docker info lists it). The room's default is ${FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']}. gVisor with gonogo's container network is not verified yet. The microVM cannot start yet: it needs a network mode gonogo does not have.`}>
+    <Control id={`${id}-sandbox`} label="Sandbox type" hint={`How the container is walled off. Docker is the default wall; gVisor and a microVM need their runtime installed in Docker (docker info lists it). The room's default is ${FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']}. gVisor with gonogo's container network is not verified yet. The microVM cannot start yet: it needs a network mode gonogo does not have.`}>
       <NativeSelect id={`${id}-sandbox`} value={values.sandbox} onChange={(event) => change({ sandbox: event.target.value as Values['sandbox'] }, 'cleanRoom')}>
         <option value="">Room default ({FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']})</option>
         {CLEAN_ROOM_FLAVORS.map((flavor) => {
@@ -751,7 +751,7 @@ function Staff({ form }: { form: Target }): ReactElement {
           aria-describedby={describedBy(`${id}-clean`, true, cleanError !== undefined)}
           onChange={(event) => change({ cleanRoom: event.target.checked }, 'cleanRoom')}
         />
-        <label htmlFor={`${id}-clean`}>Clean Room</label>
+        <label htmlFor={`${id}-clean`}>Sandbox</label>
       </div>
       {cleanError !== undefined && (
         <p className="error" id={`${id}-clean-error`}>
@@ -769,8 +769,8 @@ function Staff({ form }: { form: Target }): ReactElement {
         </div>
       )}
       <p className="hint" id={`${id}-clean-hint`}>
-        Runs in a Docker container that holds only a copy of the project (a git worktree on the branch gonogo/{values.name === '' ? 'name' : values.name}) and this console's own files. Docker must be running and the folder must be inside a git repository. To
-        take the work back, commit in the worktree and merge the branch. Use it for a console you do not trust: one outside a Clean Room runs as you and can type as the Director.
+        Runs in a Docker container that holds only a copy of the project (a git worktree on the branch gonogo/{values.name === '' ? 'name' : values.name}) and this agent's own files. Docker must be running and the folder must be inside a git repository. To
+        take the work back, commit in the worktree and merge the branch. Use it for an agent you do not trust: one outside a sandbox runs as you and can type as you.
       </p>
       {sandboxSelect}
     </div>
@@ -794,7 +794,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         </p>
       )}
       <p className="hint" id={`${id}-worktree-hint`}>
-        Starts in its own copy of the project on the branch gonogo/{values.name === '' ? 'name' : values.name}, so it does not step on other consoles. The folder must be inside a git repository. Commit in the worktree, then merge the branch.
+        Starts in its own copy of the project on the branch gonogo/{values.name === '' ? 'name' : values.name}, so it does not step on other agents. The folder must be inside a git repository. Commit in the worktree, then merge the branch.
       </p>
     </div>
   );
@@ -805,7 +805,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-autostart`}>Start with gonogo</label>
       </div>
       <p className="hint" id={`${id}-autostart-hint`}>
-        After a restart of gonogo, start this console again if it was running (Flight Rules sets the policy). Unticked: it stays stopped.
+        After a restart of gonogo, start this agent again if it was running (Settings has the policy). Unticked: it stays stopped.
       </p>
     </div>
   );
@@ -817,7 +817,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-coauthor`}>Co-author line in its commits</label>
       </div>
       <p className="hint" id={`${id}-coauthor-hint`}>
-        Its commits end with a Co-Authored-By line naming this console (gonogo), so you can tell its work in the history. Flight Rules turns it off for the room. Applies at its next start.
+        Its commits end with a Co-Authored-By line naming this agent (gonogo), so you can tell its work in the history. Settings turns it off for the room. Applies at its next start.
       </p>
     </div>
   );
@@ -828,7 +828,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         <label htmlFor={`${id}-protected`}>Protect it from FLIGHT's fire_agent</label>
       </div>
       <p className="hint" id={`${id}-protected-hint`}>
-        FLIGHT may stop this console (only FLIGHT is fixed). Ticked: it never will; mark the consoles that gate your work (a reviewer, say) protected. Unticking asks for the password again.
+        FLIGHT may stop this agent (only FLIGHT is fixed). Ticked: it never will; mark the agents that gate your work (a reviewer, say) protected. Unticking asks for the password again.
       </p>
     </div>
   );
@@ -872,9 +872,9 @@ function Staff({ form }: { form: Target }): ReactElement {
     change({ [key]: on ? rest : [...rest, row.name] }, 'payload.mcpServers');
   };
   const roomPayload = rows.length > 0 && (
-    <div className="staff-room" role="group" aria-label="In this console's Payload">
+    <div className="staff-room" role="group" aria-label="This agent's tools and skills">
       <p className="hint">
-        What this console starts with, and where each item comes from. The room&apos;s defaults (Flight Rules) are in it unless you switch one off here; an item of this console&apos;s own with the same name replaces the room&apos;s. This console wins.
+        What this agent starts with, and where each item comes from. The room&apos;s defaults (Settings) are in it unless you switch one off here; an item of this agent&apos;s own with the same name replaces the room&apos;s. This agent wins.
       </p>
       <ul className="staff-room-list">
         {rows.map((row) => (
@@ -887,7 +887,7 @@ function Staff({ form }: { form: Target }): ReactElement {
               <span>{row.name}</span>
             )}{' '}
             <Badge data-tone="quiet">
-              {row.from === 'global' ? 'GLOBAL' : row.from === 'room' ? 'ROOM' : 'THIS CONSOLE'} · {row.kind}
+              {row.from === 'global' ? 'GLOBAL' : row.from === 'room' ? 'ROOM' : 'THIS AGENT'} · {row.kind}
             </Badge>
             {row.note !== '' && <span className="hint"> {row.note}</span>}
           </li>
@@ -897,9 +897,9 @@ function Staff({ form }: { form: Target }): ReactElement {
   );
   const payloadFold = payloadKind !== null && (
     <details className="staff-fold" open={foldOpen} onToggle={(event) => setFoldOpen(event.currentTarget.open)}>
-      <summary className="label">PAYLOAD</summary>
+      <summary className="label">TOOLS AND SKILLS</summary>
       <div className="staff-fold-body">
-        {takesCleanRoom(values.provider) && values.cleanRoom && roomDefaults !== null && (roomDefaults.mcpServers.length > 0 || roomDefaults.skills.length > 0) && <p className="hint">A Clean Room console gets none of the room's Payload defaults: their env and headers hold keys. Only what is written below.</p>}
+        {takesCleanRoom(values.provider) && values.cleanRoom && roomDefaults !== null && (roomDefaults.mcpServers.length > 0 || roomDefaults.skills.length > 0) && <p className="hint">An agent in a sandbox gets none of the room's tools and skills: their env and headers hold keys. Only what is written below.</p>}
         {roomPayload}
         <Control
           id={`${id}-servers`}
@@ -934,7 +934,7 @@ function Staff({ form }: { form: Target }): ReactElement {
           <Control
             id={`${id}-skills`}
             label="Skill folders"
-            hint={`One absolute folder per line, each with a SKILL.md. ${providerInfo(values.provider).label} loads them for this console only.`}
+            hint={`One absolute folder per line, each with a SKILL.md. ${providerInfo(values.provider).label} loads them for this agent only.`}
             error={skillsError}
           >
             <Textarea variant="field"
@@ -957,11 +957,11 @@ function Staff({ form }: { form: Target }): ReactElement {
   );
   const keysFold = (
     <details className="staff-fold" open={keysOpen} onToggle={(event) => setKeysOpen(event.currentTarget.open)}>
-      <summary className="label">CLEARANCE · KEYS{storedKeys.length > 0 ? ` · ${storedKeys.length} SET` : ''}</summary>
+      <summary className="label">KEYS{storedKeys.length > 0 ? ` · ${storedKeys.length} SET` : ''}</summary>
       <div className="staff-fold-body">
         <p className="hint" id={`${id}-keys-hint`}>
-          Environment variables for this console only, such as an API key. They are saved on the gonogo machine (keys.json, mode 0600), given only to this console's process and never shown again: a saved key says SET. A name typed again
-          replaces its value; the console picks changes up at its next start. At most {KEYS_MAX}.
+          Environment variables for this agent only, such as an API key. They are saved on the gonogo machine (keys.json, mode 0600), given only to this agent's process and never shown again: a saved key says SET. A name typed again
+          replaces its value; the agent picks changes up at its next start. At most {KEYS_MAX}.
         </p>
         {storedKeys.length > 0 && (
           <ul className="staff-keys" aria-label="Keys that are set">
@@ -1066,8 +1066,8 @@ function Staff({ form }: { form: Target }): ReactElement {
     return (
       <Page title={title} count={null}>
         <div className="staff-body">
-          <form className="staff-form module" data-edit="" aria-label="Edit a console" noValidate ref={formRef} onSubmit={onSubmit}>
-            <h2 className="label">A · Console</h2>
+          <form className="staff-form module" data-edit="" aria-label="Edit an agent" noValidate ref={formRef} onSubmit={onSubmit}>
+            <h2 className="label">A · Agent</h2>
             {running && (
               <p className="staff-notice" data-lit="">
                 <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
@@ -1079,7 +1079,7 @@ function Staff({ form }: { form: Target }): ReactElement {
             )}
             {original.pendingEngine != null && (
               <p className="staff-notice" data-lit="">
-                <span>{`Switches to ${providerInfo(original.pendingEngine).label} when its turn ends; its mail waits until then.`}</span>
+                <span>{`Switches to ${providerInfo(original.pendingEngine).label} when its turn ends; its messages wait until then.`}</span>
                 <Button type="button" disabled={busy} onClick={() => void switchPending(true)}>
                   SWITCH NOW
                 </Button>
@@ -1176,11 +1176,11 @@ function Staff({ form }: { form: Target }): ReactElement {
                 <span className="led" data-on={custom ? 'true' : undefined} aria-hidden="true" />
                 <span className="tile-legend">CUSTOM COMMAND</span>
               </span>
-              <span className="tile-sub">Any program in a terminal. No hooks, no mail.</span>
+              <span className="tile-sub">Any program in a terminal. No hooks, no messages.</span>
             </button>
           </div>
           {custom ? (
-            <p className="staff-notice">Any program in a terminal. No position, no permissions, no hooks and no mail.</p>
+            <p className="staff-notice">Any program in a terminal. No position, no permissions, no hooks and no messages.</p>
           ) : (
             position !== null && (
               <section className="staff-picked ink flood" data-tone="lit" aria-label="Picked position">
@@ -1192,8 +1192,8 @@ function Staff({ form }: { form: Target }): ReactElement {
             )
           )}
         </section>
-        <form className="staff-form module" aria-label="Console" noValidate ref={formRef} onSubmit={onSubmit}>
-          <h2 className="label">B · Console</h2>
+        <form className="staff-form module" aria-label="Agent" noValidate ref={formRef} onSubmit={onSubmit}>
+          <h2 className="label">B · Agent</h2>
           <p className="hint staff-lead">Pick a position or No position, name it and point it at a folder. Everything else can wait.</p>
           <fieldset className="staff-fields" disabled={busy}>
             {engineField}
@@ -1229,7 +1229,7 @@ function Staff({ form }: { form: Target }): ReactElement {
               data-tone={confirming && valid ? 'nogo' : undefined}
               aria-disabled={(!valid && started) || busy}
             >
-              {busy ? 'STAFFING…' : submitLabel(started ? problems : {}, call, confirming)}
+              {busy ? 'HIRING…' : submitLabel(started ? problems : {}, call, confirming)}
             </Button>
           </div>
         </form>

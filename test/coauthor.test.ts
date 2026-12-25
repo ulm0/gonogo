@@ -317,7 +317,7 @@ describe('the environment and the folder', () => {
     expect(doctorLine('git version 2.20.1')).toContain('needs git 2.31 or newer');
     expect(doctorLine(null)).toContain('not found');
     // a newcomer without git must learn all it costs, not only the co-author line (t115)
-    expect(doctorLine(null)).toMatch(/Black Box.*worktrees.*Recorder.*co-author/);
+    expect(doctorLine(null)).toMatch(/audit log.*worktrees.*Git view.*co-author/);
   });
 });
 

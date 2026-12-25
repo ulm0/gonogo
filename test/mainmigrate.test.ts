@@ -322,7 +322,7 @@ describe('moving room main into rooms/main', () => {
       const rso = leftover('cleanroom', 'rso');
       const plan = await planMigration(root, 'forward', { running: false });
       expect(plan.removes).toEqual([]);
-      expect(plan.problems.join('\n')).toContain('agent rso has a Clean Room');
+      expect(plan.problems.join('\n')).toContain('agent rso has a sandbox');
       expect((await migrate(root, 'forward')).ok).toBe(false);
       expect(existsSync(rso)).toBe(true);
     });

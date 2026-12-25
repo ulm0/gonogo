@@ -289,7 +289,7 @@ export function createEngineUpdates(options: EngineUpdatesOptions): EngineUpdate
     const answers = () => versionAt(run, program, options.env, stopping.signal);
     if ((await inUse()).has(prefix)) {
       // a running console's own copy: left as it is, and linked only if it answers
-      if ((await answers()) !== version) throw new Error('a running console uses this copy and it does not answer --version: close that console first');
+      if ((await answers()) !== version) throw new Error('a running agent uses this copy and it does not answer --version: stop that agent first');
     } else {
       // no program runs it: downloaded again, as what is there may be half written or changed
       try {

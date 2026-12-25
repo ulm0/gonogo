@@ -92,7 +92,7 @@ describe('parsePayload', () => {
     const big = (n: number): unknown => ({ mcpServers: Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${i}`, { command: 'x', args: Array(PAYLOAD_MAX_ITEMS).fill('x'.repeat(PAYLOAD_STRING_MAX_CHARS)) }])) });
     expect(JSON.stringify(big(1)).length).toBeGreaterThan(PAYLOAD_MAX_CHARS);
     expect(parsePayload({ mcpServers: { a: { command: 'x'.repeat(PAYLOAD_STRING_MAX_CHARS) } } }).ok).toBe(true);
-    expect(bad(big(1))).toEqual({ field: 'payload', error: `payload must be at most ${PAYLOAD_MAX_CHARS} characters of JSON` });
+    expect(bad(big(1))).toEqual({ field: 'payload', error: `the tools and skills of one agent must be at most ${PAYLOAD_MAX_CHARS} characters of JSON` });
   });
 
   it('skill folders: absolute, no NUL, no repeats, and one folder name each (the name is the skill name)', () => {

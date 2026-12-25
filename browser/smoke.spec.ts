@@ -150,10 +150,10 @@ test('setup, login with a second factor, styles, a room with a live link and a c
       await page.goto(`${base}/r/main/`);
       await expect(page.locator('.lamp')).toHaveAttribute('data-link', 'up', { timeout: 30_000 });
       expect(await overlaps(page), `the room at ${size.width} px`).toEqual([]);
-      // the top bar's Comms key on a desktop, the bottom bar's on a phone
-      await page.getByRole('button', { name: /^comms/i }).first().click();
+      // the top bar's Messages key on a desktop, the bottom bar's on a phone
+      await page.getByRole('button', { name: /^messages/i }).first().click();
       await page.getByRole('tab', { name: /threads/i }).click();
-      await page.locator('h1', { hasText: 'PARTY LINE' }).waitFor({ timeout: 10_000 });
+      await page.locator('h1', { hasText: 'Threads' }).waitFor({ timeout: 10_000 });
       expect(await overlaps(page), `the threads at ${size.width} px`).toEqual([]);
     }
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -218,14 +218,14 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     expectClean('the long text');
   });
 
-  // 7. Flight Rules: the blocks the audit listed, drawn from the built client
+  // 7. Settings: the blocks the audit listed, drawn from the built client
   await test.step('flight rules blocks', async () => {
     // the switch of Knowledge anchors is off in a new room: turn it on, as the owner would in the Features block
     const on = await page.request.put(`${base}/api/features`, { headers: { origin: base }, data: { off: [], expect: [], confirm: true } });
     expect(on.status(), await on.text()).toBe(200);
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Flight Rules', exact: true }).click();
+    await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true }).click();
     // the groups are an accordion (one open) and each setting is a row that opens on Edit: open a group and all its rows, then look for the blocks it holds
     const open = async (group: RegExp): Promise<void> => {
       const key = page.locator('.lay-group-nav a', { hasText: group });
@@ -245,11 +245,11 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     const knowledge = page.locator('section', { has: page.getByRole('heading', { name: 'KNOWLEDGE', exact: true }) });
     await expect(knowledge.getByText('Turn on Knowledge in the Features block')).toHaveCount(0);
     expect(await knowledge.getByRole('alert').allTextContents(), 'the Knowledge block shows an error').toEqual([]);
-    expectClean('Flight Rules');
+    expectClean('the settings');
   });
 
-  // 7b. Ctrl+K right after the room has loaded opens the Patch Panel: the boss's terminal must not have taken the keyboard (xterm keeps Ctrl+K for itself)
-  await test.step('ctrl+k opens the patch panel right after load', async () => {
+  // 7b. Ctrl+K right after the room has loaded opens the Jump panel: FLIGHT's terminal must not have taken the keyboard (xterm keeps Ctrl+K for itself)
+  await test.step('ctrl+k opens the jump panel right after load', async () => {
     await page.goto(`${base}/r/main/`);
     await expectConsoleText(page);
     // give the terminal the time it would have taken the focus in
@@ -318,12 +318,12 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     expectClean('the login URL');
   });
 
-  // 7d. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Patch Panel's Brief FLIGHT line opens the same dialog
+  // 7d. Ctrl+B briefs FLIGHT over a screen that is not the room: Enter sends, Esc closes and gives the keyboard back; the Jump panel's Brief FLIGHT line opens the same dialog
   await test.step('ctrl+b opens the brief dialog from any screen', async () => {
     const dialog = page.getByRole('dialog', { name: 'BRIEF FLIGHT' });
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').getByRole('button', { name: 'Work', exact: true }).click();
-    await page.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Flight Plan', exact: true }).click();
+    await page.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Tasks', exact: true }).click();
     const opener = page.locator('.topbar').getByRole('button', { name: 'Work', exact: true });
     await opener.focus();
     await page.keyboard.press('Control+b');
@@ -344,12 +344,12 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await expect(dialog.locator('.brief-input')).toHaveValue('kept draft');
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
-    // one dialog at a time: Ctrl+B with the Patch Panel open does not stack the brief on it
+    // one dialog at a time: Ctrl+B with the Jump panel open does not stack the brief on it
     await page.keyboard.press('Control+k');
     await page.keyboard.press('Control+b');
     await expect(dialog).toHaveCount(0);
     await page.keyboard.press('Escape');
-    // the Patch Panel's line
+    // the Jump panel's line
     await page.keyboard.press('Control+k');
     await page.locator('.patch-input').fill('Brief FLIGHT');
     await page.keyboard.press('Enter');
