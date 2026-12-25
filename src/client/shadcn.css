@@ -20,6 +20,7 @@
 @source './PatchPanel.tsx';
 @source './BriefDialog.tsx';
 @source './AnswerPanel.tsx';
+@source './MarkdownText.tsx';
 @source './HelpDialog.tsx';
 @source './TerminalBar.tsx';
 @source '../shared/controls.ts';

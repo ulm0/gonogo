@@ -258,7 +258,7 @@ export function MaxQ(): ReactElement {
   const set = (limit: number | null): void => run(() => api.setGovernor({ limit }));
   return (
     <div className="wall-block wall-maxq module">
-      <h2 className="label">WORKING LIMIT</h2>
+      <h2 className="label">AGENTS AT ONCE</h2>
       {/* The knob: a ring of work colour over the track, as far round as the agents working are of the limit (270 degrees is all of them). */}
       <div
         className="knob"
@@ -278,7 +278,7 @@ export function MaxQ(): ReactElement {
           {error}
         </p>
       )}
-      <div className="stepper" role="group" aria-label="Working limit" ref={stepper} {...keep}>
+      <div className="stepper" role="group" aria-label="Agents at once" ref={stepper} {...keep}>
         <Button type="button" data-shape="round" disabled={minus === null} aria-disabled={busy || undefined} aria-label="Lower the limit" onClick={() => minus !== null && set(minus)}>
           −
         </Button>

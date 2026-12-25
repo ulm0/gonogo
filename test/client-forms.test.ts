@@ -174,7 +174,7 @@ describe('the engine (Engine Bay)', () => {
   it('the hint says where the state comes from, whether messages arrive and how far it was checked', () => {
     expect(engineHint('claude')).toBe('Its hooks report working, idle and needs you. Gets messages through the gonogo tools.');
     expect(engineHint('gemini')).toContain('Checked against the installed program, not run with a model.');
-    expect(engineHint('qwen')).toBe('Lit while it prints; it takes no place in the working limit. No messages and no votes. Written from its docs, not tried here.');
+    expect(engineHint('qwen')).toBe('Lit while it prints; it does not count in “Agents at once”. No messages and no votes. Written from its docs, not tried here.');
   });
 });
 
@@ -200,10 +200,10 @@ describe('position tiles', () => {
     ]);
   });
 
-  it('tags the picked position, a hired one and an open one', () => {
+  it('tags the picked position and a hired one; an open one needs no word', () => {
     expect(positionTag(true, true)).toBe('PICKED');
     expect(positionTag(false, true)).toBe('HIRED · ADD ANOTHER');
-    expect(positionTag(false, false)).toBe('OPEN');
+    expect(positionTag(false, false)).toBe('');
   });
 });
 
@@ -566,9 +566,13 @@ describe('comm loop rows', () => {
     expect(snippetOf(item('m', 'a', 'b', { subject: 'Hello', body: '\n  First\nSecond' }))).toBe('First');
     expect(snippetOf(item('m', 'a', 'b', { subject: ' ', body: 'First' }))).toBe('');
     expect(snippetOf(item('m', 'a', 'b', { subject: 'Hello', body: ' \n' }))).toBe('');
+    // every brief from the page is called "Brief": the row says what was asked instead
+    expect(subjectOf(item('m', 'user', 'b', { subject: 'Brief', body: '\n A booking page\nwith a form' }))).toBe('A booking page');
+    expect(snippetOf(item('m', 'user', 'b', { subject: 'Brief', body: 'A booking page' }))).toBe('');
+    expect(subjectOf(item('m', 'user', 'b', { subject: 'Brief', body: ' ' }))).toBe('Brief');
     expect(noteOf(item('m', 'a', 'b'))).toBe('');
     expect(noteOf(item('m', 'a', 'b', { note: 'waiting: load limit (2 of 3 agents working)' }))).toBe(
-      'waiting for the working limit: 2 of 3 agents working',
+      'waiting for a free place: 2 of 3 agents working',
     );
   });
 

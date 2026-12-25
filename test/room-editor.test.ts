@@ -143,9 +143,9 @@ describe('the strips for a hidden block with something live', () => {
   it('says that a poll is open and how many answered, and that messages wait for a slot', () => {
     expect(liveStrips(hiddenAll, poll, { limit: 2, working: 2, holding: 3 })).toEqual([
       { block: 'tminus', text: 'POLL: poll open, 2 of 4 answered.' },
-      { block: 'maxq', text: 'WORKING LIMIT: 3 messages wait for a free slot.' },
+      { block: 'maxq', text: 'AGENTS AT ONCE: 3 messages wait for a free slot.' },
     ]);
-    expect(liveStrips(hiddenAll, null, { ...quiet, holding: 1 })[0]?.text).toBe('WORKING LIMIT: 1 message waits for a free slot.');
+    expect(liveStrips(hiddenAll, null, { ...quiet, holding: 1 })[0]?.text).toBe('AGENTS AT ONCE: 1 message waits for a free slot.');
     expect(liveStrips(hiddenAll, { ...poll, subject: 'the login form' } as PollView, quiet)[0]?.text).toBe('POLL: stress test open, 2 of 4 answered.');
     expect(liveStrips(hiddenAll, { ...poll, status: 'hold' } as PollView, quiet)[0]?.text).toContain('hold');
   });
@@ -181,7 +181,7 @@ describe('the Jump panel', () => {
     const saved: RoomView = { rev: 2, layout: { blocks: hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'maxq'), desks: DEFAULT_DESKS } };
     expect(ids(saved)).toEqual(expect.arrayContaining(['edit-room', 'reset-room', 'show-block:maxq']));
     expect(ids(saved).filter((i) => i.startsWith('show-block'))).toEqual(['show-block:maxq']);
-    expect(commands({ ...input, room: saved }).find((c) => c.id === 'show-block:maxq')).toMatchObject({ label: 'Show working limit', act: { kind: 'show-block', block: 'maxq' } });
+    expect(commands({ ...input, room: saved }).find((c) => c.id === 'show-block:maxq')).toMatchObject({ label: 'Show agents at once', act: { kind: 'show-block', block: 'maxq' } });
   });
 });
 

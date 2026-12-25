@@ -247,8 +247,7 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   await page.goto(`${base}/r/main/`);
   await page.locator('.topbar').waitFor({ timeout: 30_000 });
   await view(page, group, 'docking 2: a handoff waits for GO', () => page.locator('.relief-need', { hasText: 'send a task to lab' }).waitFor({ timeout: 10_000 }), true);
-  await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click({ timeout: 3000 });
-  await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 3000 });
+  await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 3000 });
   await pickGroup(page, 'Automation and connections');
   await page.locator('.lay-row', { hasText: 'Linked servers' }).locator('summary').first().click({ timeout: 3000 });
   await view(page, group, 'docking 2: the docks', () => page.locator('.dk-rules').first().waitFor({ timeout: 5000 }), true);
@@ -590,8 +589,7 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
         await pasteInto(brief, '2026-11-24 18:30:01 INFO a line of a very long log\n'.repeat(20_000));
         await page.locator('.brief-long.error').waitFor({ timeout: 3000 });
       }, true);
-      // not fill(): Chrome's own delete of a text this long, on a page with a closed <details>, holds the tab for tens of seconds
-      await pasteInto(brief, '');
+      await brief.fill('');
     }
     await toolbarProofs(page, group);
     await page.reload();
@@ -801,13 +799,13 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
 test('screens of the app and the docs', async ({ browser }) => {
   test.setTimeout(1_500_000); // three sizes, each shot measured for overlap
   // 1. before an account: the setup page; 2. the account; 3. the login page
-  // a newcomer: the address gonogo prints (with the key in it), before any account exists, then the same address after the login was set up
-  const printed = /#token=([0-9a-f]{64})/.exec(output)?.[1] ?? '';
+  // a newcomer: the link gonogo prints (it fills the setup token in), before any account exists, then the same link after the login was set up
+  const printed = /^gonogo setup: .* (http\S+)$/m.exec(output)?.[1] ?? `${base}/`;
   const newcomer = async (stage: string): Promise<void> => {
     for (const size of SIZES) {
       const context = await browser.newContext({ viewport: { width: size.width, height: size.height } });
       const page = await context.newPage();
-      await page.goto(`${base}/${printed === '' ? '' : `#token=${printed}`}`);
+      await page.goto(printed);
       await page.waitForLoadState('load');
       await page.waitForTimeout(2500);
       const group = `newcomer-${size.name}`;

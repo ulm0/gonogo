@@ -733,22 +733,23 @@ describe('end to end with the stand-in agent', () => {
     expect((await api(h, 'GET', '/api/models')).body).toMatchObject({ mode: 'acceptEdits', effort: 'high' });
   });
 
-  it('1c. what the agent said at the end of its turn is readable, a turn with no text clears it, and a long message comes whole', async () => {
+  it('1c. what the agent said at the end of its turn is readable, a turn with no text is not the old answer, a restart loses none, and a long message comes whole', async () => {
     const h = await startServer();
     await waitState(h, 'flight', 'idle');
-    const said = async (): Promise<unknown> => (await api<{ said: unknown }>(h, 'GET', '/api/agents/flight/said')).body.said;
-    expect(await said()).toBeNull();
+    const said = async (at: Harness = h): Promise<unknown> => (await api(at, 'GET', '/api/agents/flight/said')).body;
+    expect(await said()).toEqual({ said: null, earlier: [] });
     const page = await Client.open(h);
     const from = page.mark();
     await send(h, 'flight', '@fake say The page is ready.');
     const first = await waitView(h, 'flight', (a) => a.state === 'idle' && typeof a.answeredAt === 'number', 15_000, 'the end of the turn');
-    expect(await said()).toEqual({ at: first.answeredAt, text: 'The page is ready.', truncated: false });
+    const ready = { at: first.answeredAt, text: 'The page is ready.', truncated: false };
+    expect(await said()).toEqual({ said: ready, earlier: [] });
     // the page hears the time, never the text
     const frame = await page.waitFrame((f) => f.t === 'agent' && f.agent.name === 'flight' && f.agent.answeredAt === first.answeredAt, 5000, 'the agent frame', from);
     expect(JSON.stringify(frame)).not.toContain('The page is ready.');
     await send(h, 'flight', '@fake mute');
-    await waitView(h, 'flight', (a) => a.state === 'idle' && (a.answeredAt ?? 0) > (first.answeredAt as number), 15_000, 'the end of the second turn');
-    expect(await said()).toBeNull();
+    const mute = await waitView(h, 'flight', (a) => a.state === 'idle' && (a.answeredAt ?? 0) > (first.answeredAt as number), 15_000, 'the end of the second turn');
+    expect(await said()).toEqual({ said: null, earlier: [ready] });
     expect((await api(h, 'GET', '/api/agents/nobody/said')).status).toBe(404);
     expect((await api(h, 'POST', '/api/agents/flight/said', {})).status).toBe(405);
     expect((await api(h, 'GET', '/api/agents/flight/said', undefined, null)).status).toBe(401);
@@ -758,6 +759,19 @@ describe('end to end with the stand-in agent', () => {
     expect((await getState(h)).activity.find((i) => i.id === sent.body.id)?.truncated).toBe(true);
     expect((await api(h, 'GET', `/api/messages/${sent.body.id}`)).body).toMatchObject({ id: sent.body.id, to: 'flight', body });
     expect(await api(h, 'GET', '/api/messages/m999')).toMatchObject({ status: 404, body: { code: 'not_found' } });
+
+    // the agent starts again, then gonogo does: what was said before is still there
+    await waitView(h, 'flight', (a) => a.state === 'idle' && (a.answeredAt ?? 0) > (mute.answeredAt as number), 15_000, 'the end of the third turn');
+    const before = await said();
+    expect((await api(h, 'POST', '/api/agents/flight/restart', {})).status).toBe(200);
+    await waitView(h, 'flight', (a) => a.state === 'idle' && a.generation === 2, 15_000, 'flight after its restart');
+    expect(await said()).toEqual(before);
+    await h.run.stop();
+    expect(statSync(join(h.home, 'answers.json')).mode & 0o777).toBe(0o600);
+    const next = await startServer({ home: h.home });
+    expect(await said(next)).toEqual(before);
+    // it runs in the folder that the clean-up removes with the first server
+    await next.run.stop();
   });
 
   it('1d. a new installation starts in Simple, and a home that has agents starts in Full', async () => {
@@ -1151,7 +1165,7 @@ describe('end to end with the stand-in agent', () => {
       const h = await startServer({ env: { FAKE_CLAUDE_DIALOG: 'trust' } });
       const flight = await waitState(h, 'flight', 'needs_you', 20_000);
       expect(flight).toMatchObject({ needsKind: 'startup_dialog', needsReason: STARTUP_DIALOG_REASON });
-      expect(STARTUP_DIALOG_REASON).toBe('first run of Claude Code: finish its setup in the console');
+      expect(STARTUP_DIALOG_REASON).toBe('first run of Claude Code: finish its setup in the terminal');
       const c = await Client.open(h);
       const { terminal } = await c.attach('flight');
       await terminal.waitRow((row) => row.includes('Quick safety check: Is this a project you created or one you trust?'), 5000, 'the dialog on the snapshot');
@@ -3140,7 +3154,7 @@ describe('end to end with the stand-in agent', () => {
     // Phone approvals has its own switch of the path in Relay, which stays reachable
     expect((await api(h, 'PUT', '/api/governor', { limit: 2 })).status).toBe(200);
     expect((await api(h, 'PUT', '/api/features', { off: ['uplink', 'relay', 'maxq'], expect: ['maxq', 'uplink', 'relay'], confirm: true })).status).toBe(200);
-    expect((await api<ApiError>(h, 'PUT', '/api/governor', { limit: 2 })).body).toMatchObject({ code: 'feature_off', error: '"Working limit" is off' });
+    expect((await api<ApiError>(h, 'PUT', '/api/governor', { limit: 2 })).body).toMatchObject({ code: 'feature_off', error: '"Agents at once" is off' });
     expect(((await getState(h)).features as { off: string[] }).off).toEqual(['maxq', 'uplink', 'relay']);
   }, 120_000);
 

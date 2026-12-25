@@ -91,7 +91,7 @@ export function liveStrips(blocks: readonly Block[], poll: PollView | null, gove
     out.push({ block: 'tminus', text: `POLL: ${what} ${poll.status === 'open' ? 'open' : poll.status}, ${answered} of ${poll.entries.length} answered.` });
   }
   if (hidden('maxq') && governor.holding > 0) {
-    out.push({ block: 'maxq', text: `WORKING LIMIT: ${governor.holding} ${governor.holding === 1 ? 'message waits' : 'messages wait'} for a free slot.` });
+    out.push({ block: 'maxq', text: `AGENTS AT ONCE: ${governor.holding} ${governor.holding === 1 ? 'message waits' : 'messages wait'} for a free slot.` });
   }
   if (hidden('propellant') && fuel !== undefined) {
     // at 80 % of a limit or a budget the light turns amber on the page; a hidden block must not hide that

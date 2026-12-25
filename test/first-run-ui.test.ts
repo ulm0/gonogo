@@ -1,7 +1,7 @@
 /** The first screens of a new install (docs/first-run-audit.md, points 3, 4 and 11): the setup step, the old address after the setup, the glossary. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { goesToLogin } from '../src/client/base.js';
+import { goesToLogin, loginAddress } from '../src/client/base.js';
 import { glossaryOf } from '../src/client/help.js';
 
 const read = (file: string): string => readFileSync(file, 'utf8');
@@ -47,9 +47,19 @@ describe('a tab that is not signed in', () => {
     expect(goesToLogin('junk', 1_000_000)).toBe(true);
     const app = read('src/client/App.tsx');
     const unauthorized = app.slice(app.indexOf('function Unauthorized'), app.indexOf('function Standby'));
-    expect(unauthorized).toContain('location.replace(LOGIN_PATH)');
+    expect(unauthorized).toContain('location.replace(loginAddress(BASE, location.hash))');
     expect(unauthorized).not.toContain('NO-GO');
     expect(unauthorized).not.toContain('data-tone="nogo"');
+  });
+});
+
+describe('the way back after a login', () => {
+  it('names the room and carries the view, so a link to a view opens that view', () => {
+    expect(loginAddress('/r/main', '#/comms/inbox')).toBe('/login?next=/r/main/#/comms/inbox');
+    expect(loginAddress('/r/main', '')).toBe('/login?next=/r/main/');
+    expect(loginAddress('', '#/plan')).toBe('/login#/plan');
+    // a key is never carried
+    expect(loginAddress('/r/main', `#token=${'a'.repeat(64)}`)).toBe('/login?next=/r/main/');
   });
 });
 
@@ -84,9 +94,10 @@ describe('the Commissioning card, as a newcomer meets it', () => {
     expect(read('src/client/rules.css')).toMatch(/\.setup-strip ~ \* \.commission\[data-first\] \{\s*display: none;/);
   });
 
-  it('says that the address of the first setup is a password only until there is a login', () => {
-    expect(rules).toContain('Until you set up a login, the address with #token= is the password of this room.');
-    expect(rules).toContain('Once a login exists that address stops working');
+  it('has a security note of what applies now, from what the server says about the login', () => {
+    expect(rules).toContain('securityNote({');
+    expect(rules).toContain('api.authStatus()');
+    expect(rules).not.toContain('is the password of this room');
   });
 
   it('has the security note and the docs as keys, not as bare text', () => {

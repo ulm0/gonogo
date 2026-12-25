@@ -2,7 +2,7 @@ import { appendFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile, stat } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseMoney, parseTokens, tokenText } from '../src/shared/fuel.js';
+import { MONEY_HINT, parseMoney, parseTokens, tokenText } from '../src/shared/fuel.js';
 import { createPropellant, lineUsage, parseLimits, parsePropellantRequest, reportedUsage } from '../src/server/propellant.js';
 import type { Propellant } from '../src/server/propellant.js';
 import { budgetLevel, fuelLevel, fuelValue, withBudget, withLimit } from '../src/client/wall.js';
@@ -201,6 +201,14 @@ describe('token amounts', () => {
     expect(parseTokens('lots')).toBeNull();
   });
 
+  it('reads a decimal comma as a decimal, never as nothing', () => {
+    expect(parseTokens('1,5M')).toBe(1_500_000);
+    expect(parseTokens('2,000,000')).toBe(2_000_000);
+    expect(parseTokens('2 000 000')).toBe(2_000_000);
+    // one and a half thousand, or fifteen hundred thousand; a thousand, or one
+    for (const text of ['1,500k', '1.500', '12.5']) expect(parseTokens(text), text).toBeNull();
+  });
+
   it('tells the meter level and edits one window', () => {
     const gauge = { used: { '5h': 80, day: 100, week: 10, month: 10 }, limits: { '5h': 100, day: 100 } };
     expect(fuelLevel(gauge, '5h')).toBe('warn');
@@ -212,8 +220,9 @@ describe('token amounts', () => {
   });
 
   it('gives the status strip a value: the fullest window with a limit, else today\'s tokens', () => {
-    expect(fuelValue({ used: { '5h': 80, day: 50, week: 10, month: 10 }, limits: { '5h': 100, day: 200 } })).toBe('80%');
-    expect(fuelValue({ used: { '5h': 0, day: 12_000, week: 0, month: 0 }, limits: {} })).toBe(`${tokenText(12_000)} today`);
+    const NONE = { usd: { '5h': 0, day: 0, week: 0, month: 0 }, unpriced: { '5h': 0, day: 0, week: 0, month: 0 }, budget: {} };
+    expect(fuelValue({ used: { '5h': 80, day: 50, week: 10, month: 10 }, limits: { '5h': 100, day: 200 } }, NONE)).toBe('80 of 100 tokens in 5 hours');
+    expect(fuelValue({ used: { '5h': 0, day: 12_000, week: 0, month: 0 }, limits: {} }, NONE)).toBe(`${tokenText(12_000)} tokens today`);
   });
 });
 
@@ -227,6 +236,15 @@ describe('dollars in the meter', () => {
     expect(parseMoney('1.234')).toBeNull();
     expect(parseMoney('2000k')).toBeNull();
     expect(parseMoney('ten')).toBeNull();
+  });
+
+  it.each<[string, number]>([['5,50', 5.5], ['5,5', 5.5], ['$ 5,50', 5.5], ['1,5k', 1500], ['1,000', 1000], ['12,345.60', 12_345.6], ['1,000,000', 1_000_000], ['1 000', 1000], ['1 000,50', 1000.5], ['1_000', 1000]])('reads %s as %d: a comma before one or two digits is the decimal mark', (text, usd) => {
+    expect(parseMoney(text)).toBe(usd);
+  });
+
+  it.each(['1.000', '1,000k', '0,500', '1,0000', '1,00,000', '10,00,00', '1 5', '5,', ',50', '1.000,50', '5.50.1', '1,000,50'])('refuses %s, which can be read in two ways, and the form says what to type', (text) => {
+    expect(parseMoney(text)).toBeNull();
+    expect(MONEY_HINT).toMatch(/5\.50/);
   });
 
   it('tells the budget level and edits one window', () => {

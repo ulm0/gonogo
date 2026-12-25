@@ -176,7 +176,7 @@ const CHECK_WORDS = { run: '', local: 'Checked against the installed program, no
 /** The hint under the engine select: where its state comes from, whether it gets messages, how far it was checked. */
 export function engineHint(provider: Provider): string {
   const info = providerInfo(provider);
-  const state = info.hooks ? 'Its hooks report working, idle and needs you.' : 'Lit while it prints; it takes no place in the working limit.';
+  const state = info.hooks ? 'Its hooks report working, idle and needs you.' : 'Lit while it prints; it does not count in “Agents at once”.';
   const messages = info.mcp ? 'Gets messages through the gonogo tools.' : 'No messages and no votes.';
   return [state, messages, CHECK_WORDS[info.check]].filter((t) => t !== '').join(' ');
 }
@@ -231,7 +231,7 @@ export const differsFromDefault = (v: Values, keyCount: number): boolean =>
 /** The tag under a position tile. */
 export function positionTag(picked: boolean, seated: boolean): string {
   if (picked) return 'PICKED';
-  return seated ? 'HIRED · ADD ANOTHER' : 'OPEN';
+  return seated ? 'HIRED · ADD ANOTHER' : '';
 }
 
 /** Who the big button names: the call sign of the picked position, else the typed name in capitals. */

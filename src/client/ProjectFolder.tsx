@@ -14,11 +14,13 @@ import { Button } from '@/ui/button.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFolderView) => void } = {}): ReactElement {
+/** `onDone` (Simple): the field is open from the start, and one key sets the folder and restarts FLIGHT in it, then calls it; so does Cancel. */
+export function ProjectFolderBlock({ onChanged, onDone }: { onChanged?: (view: ProjectFolderView) => void; onDone?: () => void } = {}): ReactElement {
   const id = useId();
   const [view, setView] = useState<ProjectFolderView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const oneKey = onDone !== undefined;
+  const [editing, setEditing] = useState(oneKey);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,11 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
   useEffect(() => {
     let live = true;
     api.projectFolder().then(
-      (found) => live && setView(found),
+      (found) => {
+        if (!live) return;
+        setView(found);
+        setText(found.dir);
+      },
       (e: unknown) => live && setProblem(messageOf(e)),
     );
     return () => {
@@ -68,19 +74,40 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
       .catch((e: unknown) => setError(messageOf(e)))
       .finally(() => setBusy(false));
   };
+  // the boss's folder is changed, then it is started again in it (an agent keeps the folder it started in)
+  const moveBoss = async (to: ProjectFolderView): Promise<void> => {
+    if (to.boss === null) return;
+    await api.edit(to.boss.name, { dir: to.dir });
+    await api.restart(to.boss.name);
+  };
+  const setAndMove = async (dir: string): Promise<void> => {
+    if (busy || view === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = dir === view.dir ? view : await api.setProjectFolder(dir);
+      setView(next);
+      if (bossNeedsRestart(next)) await moveBoss(next);
+      onDone?.();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (text.trim() !== '') send(text.trim());
+    const dir = text.trim();
+    if (dir === '') return;
+    if (oneKey) void setAndMove(dir);
+    else send(dir);
   };
   const restartBoss = (): void => {
     if (view === null || view.boss === null || busy) return;
     const { name } = view.boss;
     setBusy(true);
     setError(null);
-    // the boss's folder is changed, then it is started again in it (an agent keeps the folder it started in)
-    api
-      .edit(name, { dir: view.dir })
-      .then(() => api.restart(name))
+    moveBoss(view)
       .then(() => api.projectFolder())
       .then((next) => {
         setView(next);
@@ -89,12 +116,18 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
       .catch((e: unknown) => setError(messageOf(e)))
       .finally(() => setBusy(false));
   };
+  // the check while typing and the refusal of the save are the same sentence: said once
+  const wrong = error ?? (check?.ok === false ? (check.reason ?? null) : null);
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
         PROJECT FOLDER
       </h2>
-      <p className="hint">The folder your agents work in. FLIGHT starts in it and the hire form offers it as the working directory; an agent can still choose another. A change is for agents hired or restarted after it.</p>
+      <p className="hint">
+        {oneKey
+          ? 'The folder FLIGHT works in. FLIGHT stops what it does now and starts again in the new one; other agents keep theirs.'
+          : 'The folder your agents work in. FLIGHT starts in it, and a new agent does unless you choose another when you hire it. Agents that run keep their folder until they restart.'}
+      </p>
       {problem !== null && (
         <p className="error" role="alert">
           {problem}
@@ -102,19 +135,21 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
       )}
       {view !== null && (
         <>
-          <p className="pf-now">
-            <code className="pf-dir">{view.dir}</code>
-            <Badge data-tone="quiet">
-              {sourceText(view.source)}
-            </Badge>
-          </p>
-          {typeof view.warning === 'string' && view.warning !== '' && (
+          {!oneKey && (
+            <p className="pf-now">
+              <code className="pf-dir">{view.dir}</code>
+              <Badge data-tone="quiet">
+                {sourceText(view.source)}
+              </Badge>
+            </p>
+          )}
+          {!oneKey && typeof view.warning === 'string' && view.warning !== '' && (
             <p className="flood pf-warning" data-tone="amber" role="note">
               {view.warning}
             </p>
           )}
-          {view.note !== undefined && <p className="hint">{view.note}</p>}
-          {bossNeedsRestart(view) && view.boss !== null && (
+          {!oneKey && view.note !== undefined && <p className="hint">{view.note}</p>}
+          {!oneKey && bossNeedsRestart(view) && view.boss !== null && (
             <div className="flood pf-restart" data-tone="amber" role="note">
               <p>
                 {view.boss.name} runs in <code>{view.boss.dir}</code>. A restart puts it in <code>{view.dir}</code>.
@@ -131,12 +166,17 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
           )}
           {editing ? (
             <form className="pf-editor" onSubmit={submit} aria-label="Change the project folder">
-              <Input id={id} type="text" autoComplete="off" spellCheck={false} aria-label="Folder" placeholder="the whole path, e.g. /home/you/project" value={text} onChange={(e) => setText(e.target.value)} />
+              <Input id={id} type="text" autoComplete="off" spellCheck={false} aria-label="Folder" placeholder="the whole path, e.g. /home/you/project" value={text} autoFocus={oneKey} aria-invalid={wrong !== null || undefined} aria-describedby={wrong === null ? undefined : `${id}-wrong`} onChange={(e) => (setText(e.target.value), setError(null))} />
+              {wrong !== null && (
+                <p className="error" id={`${id}-wrong`} role="alert">
+                  {wrong}
+                </p>
+              )}
               <div className="rules-keys">
-                <Button type="submit" data-kind="primary" aria-label="Set the project folder" aria-disabled={busy || text.trim() === '' || undefined}>
-                  Set
+                <Button type="submit" data-kind="primary" aria-label={oneKey ? undefined : 'Set the project folder'} aria-disabled={busy || text.trim() === '' || undefined}>
+                  {!oneKey ? 'Set' : view.boss === null ? 'Use this folder' : 'Use this folder and restart FLIGHT'}
                 </Button>
-                {view.source === 'set' && (
+                {!oneKey && view.source === 'set' && (
                   <Button type="button" aria-label="Reset the project folder" aria-disabled={busy || undefined} onClick={() => send(null)}>
                     Reset
                   </Button>
@@ -145,6 +185,7 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
                   type="button"
                   data-kind="quiet"
                   onClick={() => {
+                    if (oneKey) return onDone();
                     setEditing(false);
                     setError(null);
                   }}
@@ -152,19 +193,9 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
                   Cancel
                 </Button>
               </div>
-              {check !== null && check.ok === false && check.reason !== undefined && (
-                <p className="error" role="status">
-                  {check.reason}
-                </p>
-              )}
               {check !== null && check.ok && typeof check.warning === 'string' && check.warning !== '' && (
                 <p className="flood pf-warning" data-tone="amber" role="note">
                   {check.warning}
-                </p>
-              )}
-              {error !== null && (
-                <p className="error" role="alert">
-                  {error}
                 </p>
               )}
             </form>
@@ -175,7 +206,7 @@ export function ProjectFolderBlock({ onChanged }: { onChanged?: (view: ProjectFo
                 data-kind="quiet"
                 aria-label="Change the project folder"
                 onClick={() => {
-                  setText(view.source === 'set' ? view.dir : '');
+                  setText(view.dir);
                   setEditing(true);
                   setError(null);
                 }}

@@ -61,7 +61,7 @@ export const CHIP_CLASS = [
 export const TOPBAR_CLASS = [
   'topbar flex min-h-16 flex-wrap items-center gap-2 px-6 pt-5 pb-0',
   'min-[700px]:max-[999px]:px-5 min-[700px]:max-[999px]:pt-4',
-  'max-[699px]:min-h-[52px] max-[699px]:gap-x-1.5 max-[699px]:gap-y-1 max-[699px]:pt-1 max-[699px]:pr-2 max-[699px]:pb-1 max-[699px]:pl-2.5 max-[699px]:[&_[data-slot=button]]:px-2',
+  'max-[699px]:min-h-[52px] max-[699px]:gap-x-1.5 max-[699px]:gap-y-1 max-[699px]:pt-1 max-[699px]:pr-2 max-[699px]:pb-1 max-[699px]:pl-2.5 max-[699px]:[&_[data-slot=button]]:px-1.5',
   'min-[700px]:max-[1399px]:[&_[data-slot=button]]:px-2.5 [&_[data-slot=badge]]:ml-0.5',
 ].join(' ');
 /** The logo's heading and the logo: the picture keeps its own colours, turned on a dark livery (light and dark swap, the hues stay) so the word still reads. */

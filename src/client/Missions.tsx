@@ -8,7 +8,7 @@ import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
 import { MISSION_GOAL_MAX_CHARS, MISSION_NAME_MAX_CHARS, providerInfo, RITUAL_ITEM_MAX_CHARS, RITUAL_ITEMS_MAX } from '../shared/protocol.js';
 import type { Mission, RitualItem } from '../shared/protocol.js';
 import * as api from './api.js';
-import { parseMoney } from '../shared/fuel.js';
+import { MONEY_HINT, parseMoney } from '../shared/fuel.js';
 import { moneyText } from '../shared/prices.js';
 import { actionsOf, budgetShare, emptyMissionValues, progressOf, ritualProgress, ritualTextProblem, sourceText, spendText, sortMissions, STATUS_LABELS, STATUS_TONES, tasksOf, tickedText, validateMission } from './missionsModel.js';
 import type { MissionValues } from './missionsModel.js';
@@ -211,7 +211,7 @@ function MissionCost({ mission }: { mission: Mission }): ReactElement {
           </Button>
         )}
       </form>
-      {invalid && <p className="error">Dollars from 0.01 to 1,000,000, for example 25 or $12.50.</p>}
+      {invalid && <p className="error" role="alert">{MONEY_HINT}</p>}
       {error !== null && (
         <p className="error" role="alert">
           {error}

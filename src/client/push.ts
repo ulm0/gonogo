@@ -2,6 +2,7 @@
  * Push to the installed app (docs/features/mobile.md): the logic with no browser in it. What the settings screen says about this
  * device, the key a browser subscribes with, and the body the server is sent. `push-browser.ts` joins it to the page.
  */
+import { userAgentNames } from '../shared/useragent.js';
 import type { PushView } from '../shared/protocol.js';
 
 /**
@@ -52,9 +53,8 @@ export function keyBytes(key: string): Uint8Array<ArrayBuffer> {
 
 /** What a device is called in the list: the platform, as far as the browser says it. */
 export function deviceName(userAgent: string, standalone: boolean): string {
-  const os = /iPhone|iPad/.test(userAgent) ? 'iPhone or iPad' : /Android/.test(userAgent) ? 'Android' : /Mac OS X/.test(userAgent) ? 'Mac' : /Windows/.test(userAgent) ? 'Windows' : /Linux/.test(userAgent) ? 'Linux' : 'Device';
-  const browser = /Edg\//.test(userAgent) ? 'Edge' : /Firefox\//.test(userAgent) ? 'Firefox' : /Chrome\//.test(userAgent) ? 'Chrome' : /Safari\//.test(userAgent) ? 'Safari' : 'browser';
-  return `${os}, ${browser}${standalone ? ' (app)' : ''}`;
+  const { os, browser } = userAgentNames(userAgent);
+  return `${os ?? 'Device'}, ${browser ?? 'browser'}${standalone ? ' (app)' : ''}`;
 }
 
 /** The body of PUT /api/push/subscription, from a PushSubscription's JSON. null when the browser gave no keys. */

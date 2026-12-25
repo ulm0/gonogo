@@ -70,11 +70,14 @@ describe('the cost screens', () => {
     expect(html).toContain('not a bill');
   });
 
-  it('starts the meter on tokens with a switch to dollars', () => {
-    const html = renderToString(createElement(FuelMeter, { gauge: { used: { ...W }, limits: {} }, cost: cost.room, who: 'the room', save: async () => {}, saveBudget: async () => {} }));
+  it('starts the meter on tokens with a switch to dollars, and on dollars when only a dollar limit is set', () => {
+    const meter = (budget: object): string => renderToString(createElement(FuelMeter, { gauge: { used: { ...W }, limits: {} }, cost: { ...cost.room, budget }, who: 'the room', save: async () => {}, saveBudget: async () => {} }));
+    const html = meter({});
     expect(html).toContain('TOKENS');
     expect(html).toContain('DOLLARS');
     expect(html).toContain('NO LIMIT');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>TOKENS</);
+    expect(meter(cost.room.budget)).toMatch(/aria-pressed="true"[^>]*>DOLLARS</);
   });
 
   it('puts two Budget lines in the Jump panel', () => {

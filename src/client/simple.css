@@ -56,13 +56,33 @@
   font-size: 15px;
 }
 
-.brief[data-asks] .brief-send,
-.brief[data-asks] .brief-to {
+.brief[data-asks] .brief-send {
   align-self: flex-end;
 }
 
-/* with FLIGHT alone its card says how far it is and has the key to the changes: this line is only for a screen reader then */
-.simple[data-alone] .brief-end[data-sent] {
+.brief[data-asks] .brief-whom {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 10px;
+}
+
+.brief[data-asks] .brief-to {
+  min-width: 0;
+  max-width: 260px;
+}
+
+.brief[data-asks] .brief-whom > label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* the card of the agent says how far it is and has the key to the changes: this line is only for a screen reader */
+.simple .brief-end[data-sent] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -70,7 +90,7 @@
   clip-path: inset(50%);
 }
 
-.simple[data-alone] .brief-end[data-sent] [data-slot=button] {
+.simple .brief-end[data-sent] [data-slot=button] {
   display: none;
 }
 
@@ -83,6 +103,7 @@
 
 .simple-fact {
   display: flex;
+  min-height: 30px;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -235,6 +256,7 @@
   gap: 14px;
   min-width: 0;
   padding: 18px 20px;
+  scroll-margin: 16px;
 }
 
 .simple-console[data-mode='ask'],

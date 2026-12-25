@@ -74,7 +74,7 @@ export const VIEW_NAMES: Record<View, string> = {
 
 /** The names before 0.29, and other words for a view: they still find its line in the Jump panel. */
 const OLD_WORDS: Partial<Record<View, string>> = {
-  room: 'sequence operations consoles',
+  room: 'sequence operations consoles link up link down',
   board: 'plot board',
   blackbox: 'black box',
   hangar: 'hangar editor tree',

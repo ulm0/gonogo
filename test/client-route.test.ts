@@ -45,6 +45,7 @@ let tab: Tab;
 let phone = false;
 let layer = false;
 let escapes = 0;
+let tops = 0;
 let unlisten = (): void => undefined;
 
 function open(url: string): void {
@@ -52,9 +53,10 @@ function open(url: string): void {
   phone = false;
   layer = false;
   escapes = 0;
+  tops = 0;
   vi.stubGlobal('history', tab);
   vi.stubGlobal('location', { get hash() { return tab.url.hash; }, get pathname() { return tab.url.pathname; }, get search() { return tab.url.search; } });
-  vi.stubGlobal('window', { addEventListener: (type: string, l: () => void) => type === 'popstate' && (tab.pop = l), removeEventListener: (_: string, l: () => void) => tab.pop === l && (tab.pop = () => undefined), matchMedia: () => ({ matches: phone }) });
+  vi.stubGlobal('window', { addEventListener: (type: string, l: () => void) => type === 'popstate' && (tab.pop = l), removeEventListener: (_: string, l: () => void) => tab.pop === l && (tab.pop = () => undefined), matchMedia: () => ({ matches: phone }), scrollTo: () => (tops += 1) });
   vi.stubGlobal('document', {
     querySelector: () => (layer ? {} : null),
     dispatchEvent: () => {
@@ -144,6 +146,17 @@ describe('the browser history', () => {
     tab.go(2);
     expect(now()).toMatchObject({ view: 'rules', rulesGroup: 'security' });
     expect(tab.entries).toHaveLength(3);
+  });
+
+  it('a view opens at its top; Back and a change inside a view leave the scroll alone', () => {
+    start('/r/main/', 'flight', 'ana');
+    expect(tops).toBe(0);
+    stores.showPlan();
+    stores.showRules('room');
+    expect(tops).toBe(2);
+    stores.setRulesGroup('security');
+    tab.go(-1);
+    expect(tops).toBe(2);
   });
 
   it('another tab, group or agent of the same screen replaces the entry; a mission is one of its own', () => {

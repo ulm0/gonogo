@@ -61,6 +61,20 @@ describe('the room drawn to a string', () => {
     expect(html()).toMatch(/aria-label="Hire an agent: Planner \(FAO, Flight activities officer\)"[^>]*title="FAO, Flight activities officer"[^>]*>Planner</);
   });
 
+  it('counts the open positions the hire form offers: the cell for an agent with no position is not one', () => {
+    load({});
+    expect(html().replace(/<!-- -->/g, '')).toContain('2 hired · 15 open positions');
+    load({ room: { rev: 1, layout: { blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })), desks: DEFAULT_DESKS } } });
+    expect(html().replace(/<!-- -->/g, '')).toContain('2 hired · 15 open positions');
+  });
+
+  it('has a Simple view key, but not in a room that shows its own arrangement', () => {
+    load({ pageMode: 'full' });
+    expect(html()).toMatch(/>Simple<span[^>]*> view</);
+    load({ pageMode: 'full', room: { rev: 1, layout: { blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })), desks: DEFAULT_DESKS } } });
+    expect(html()).not.toMatch(/>Simple<span[^>]*> view</);
+  });
+
   it('heads the agents AGENTS with and without a saved layout, and no block has a letter', () => {
     for (const layout of [null, { blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })), desks: DEFAULT_DESKS }]) {
       load({ room: { rev: 1, layout } });
@@ -101,7 +115,7 @@ describe('the room drawn to a string', () => {
     expect(out.match(/class="re-grip"/g)).toHaveLength(5);
     // operations cannot be hidden: it has no Hide key, the others have
     expect(out).not.toContain('aria-label="Hide AGENTS"');
-    expect(out).toContain('aria-label="Hide WORKING LIMIT"');
+    expect(out).toContain('aria-label="Hide AGENTS AT ONCE"');
     // the chips follow the manual order: ana before flight
     expect(out.indexOf('aria-label="ANA"')).toBeGreaterThan(-1);
     expect(out.indexOf('aria-label="ANA"')).toBeLessThan(out.indexOf('aria-label="FLIGHT"'));
@@ -119,7 +133,7 @@ describe('the room drawn to a string', () => {
     load({ features: ['maxq'], room: { rev: 1, layout: { blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })), desks: DEFAULT_DESKS } } });
     const out = html();
     expect(out).not.toContain('data-block="maxq"');
-    // BUDGET was at column 11: with WORKING LIMIT gone it settles up and stays where it was in the row, the saved file is untouched
+    // BUDGET was at column 11: with AGENTS AT ONCE gone it settles up and stays where it was in the row, the saved file is untouched
     expect(out).toContain('data-block="propellant"');
     expect(store.getState().room.layout?.blocks.find((b) => b.id === 'maxq')).toMatchObject({ x: 8, y: 0, w: 2, h: 2 });
   });
@@ -128,9 +142,9 @@ describe('the room drawn to a string', () => {
     const blocks = hide(DEFAULT_BLOCKS.map((b) => ({ ...b })), 'maxq');
     load({ features: ['maxq'], editingRoom: true, room: { rev: 2, layout: { blocks, desks: DEFAULT_DESKS } } });
     const out = html().replace(/<!-- -->/g, '');
-    expect(out).toContain('WORKING LIMIT: off in Features');
-    expect(out).not.toContain('RESTORE WORKING LIMIT');
-    expect(out).not.toContain('Hide WORKING LIMIT');
+    expect(out).toContain('AGENTS AT ONCE: off in Features');
+    expect(out).not.toContain('RESTORE AGENTS AT ONCE');
+    expect(out).not.toContain('Hide AGENTS AT ONCE');
   });
 
   it('draws the editor of a layout whose POLL block is on and shown, and leaves it out when that feature goes off', () => {

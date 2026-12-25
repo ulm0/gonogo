@@ -124,6 +124,8 @@ export function startRoutes(): () => void {
     if (sameScreen(shown, hash)) return write('replaceState', hash);
     at += 1;
     write('pushState', hash);
+    // a new screen starts at its top; the browser has kept the place of the one that is left, for Back
+    window.scrollTo(0, 0);
   });
 
   const onPop = (): void => {

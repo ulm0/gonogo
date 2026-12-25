@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
-import { MISSION_NAME_MAX_CHARS } from '../shared/protocol.js';
+import { MISSION_NAME_MAX_CHARS, providerInfo } from '../shared/protocol.js';
 import { longTextKind, longTextNote } from '../shared/longtext.js';
 import type { AgentView } from '../shared/protocol.js';
 import { briefState, finishedText } from './answer.js';
@@ -10,7 +10,8 @@ import { BASE } from './base.js';
 import { recipients } from './launch.js';
 import { legendOf } from './loop.js';
 import { draftFromBrief } from './missionsModel.js';
-import { openNewMission, useStore } from './store.js';
+import { showCard } from './simple.js';
+import { openNewMission, selectAgent, useStore } from './store.js';
 import { briefLiveText, briefSentText } from './wording.js';
 import './loop.css';
 import { Textarea } from '@/ui/textarea.js';
@@ -33,9 +34,21 @@ function subscribePhone(notify: () => void): () => void {
 /** Each brief box keeps its own text: the room's, the one of Messages and the dialog's. */
 export type BriefSlot = 'room' | 'comms' | 'dialog';
 
+const draftKey = (slot: BriefSlot): string => `gonogo.brief-draft:${BASE}:${slot}`;
+
+/** Puts a text in a brief box that is not on screen, for the person to read and send: the box shows it when it is drawn. False when this browser keeps no storage. */
+export function writeBriefDraft(slot: BriefSlot, change: (draft: string) => string): boolean {
+  try {
+    sessionStorage.setItem(draftKey(slot), change(sessionStorage.getItem(draftKey(slot)) ?? ''));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A text not sent yet, kept in this browser tab until it is sent, so that a reload or a look at another view does not lose it. */
 export function useBriefDraft(slot: BriefSlot): [string, (text: string) => void] {
-  const key = `gonogo.brief-draft:${BASE}:${slot}`;
+  const key = draftKey(slot);
   const [text, setText] = useState(() => {
     try {
       return sessionStorage.getItem(key) ?? '';
@@ -101,7 +114,7 @@ function useSent(sent: Sent | null): { text: string; tone: 'ok' | 'danger'; done
  * The box that briefs FLIGHT, or another agent that can read messages. Its field has the class `brief-input`, so a screen can send the
  * keyboard there. `onLeave` runs before a key of the box changes the page (the Brief dialog closes then). `draft` keeps the text outside
  * the box, so the dialog's survives Esc; without it the box keeps the text of its `slot`. `label`: a question in place of "Brief FLIGHT", shown large over the
- * box, on a phone too; the box is the first thing of its page then.
+ * box, on a phone too; the box is the first thing of its page then (Simple), and writes to the agent whose card is under it: picking another one here shows that card.
  */
 export function Brief({ boss, onLeave, draft, slot = 'room', label }: { boss: AgentView | null; onLeave?: () => void; draft?: [string, (text: string) => void]; slot?: BriefSlot; label?: string }): ReactElement {
   const id = useId();
@@ -111,25 +124,39 @@ export function Brief({ boss, onLeave, draft, slot = 'room', label }: { boss: Ag
   const own = useBriefDraft(slot);
   const [text, setText] = draft ?? own;
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ text: string; unreached: boolean } | null>(null);
+  const online = useStore((s) => s.connection === 'open');
+  // "Could not reach the server" is true only until the page is connected again
+  useEffect(() => {
+    if (online) setFailed((was) => (was?.unreached === true ? null : was));
+  }, [online]);
   const [sent, setSent] = useState<Sent | null>(null);
   const live = useSent(sent);
 
   const agents = useStore((s) => s.agents);
   const order = useStore((s) => s.order);
-  const list = useMemo(() => recipients(order.flatMap((name) => (Object.hasOwn(agents, name) ? [agents[name]] : [])), agents, null), [order, agents]);
+  const asks = label !== undefined;
+  // Simple has one current agent: the box, the list and the card name the same one, also when it cannot read messages
+  const current = useStore((s) => (!asks || s.selected === null || s.selected === boss?.name || !Object.hasOwn(s.agents, s.selected) ? null : s.selected));
+  const list = useMemo(() => recipients(order.flatMap((name) => (Object.hasOwn(agents, name) ? [agents[name]] : [])), agents, current), [order, agents, current]);
   const [chosen, setChosen] = useState('boss');
   // an agent that left the room, or whose engine cannot read messages any more, is not written to: FLIGHT is
-  const to = list.some((r) => r.value === chosen) ? chosen : 'boss';
+  const to = asks ? (current ?? 'boss') : list.some((r) => r.value === chosen) ? chosen : 'boss';
+  const pick = (value: string): void => {
+    if (!asks) return setChosen(value);
+    const name = value === 'boss' ? boss?.name : value;
+    if (name !== undefined) selectAgent(name);
+  };
   const target = to === 'boss' ? boss : agents[to];
   const shown = to === 'boss' ? 'FLIGHT' : legendOf(to, agents);
 
   const stopped = target !== null && target.state === 'stopped';
+  const deaf = target !== null && !target.boss && !providerInfo(target.provider).mcp;
   const body = text.trim();
   // a text over a message's size goes as a file (shared/longtext.ts); one over the most a file takes is refused here, before anything is sent
   const kind = longTextKind(body.length);
   const long = longTextNote(body.length, shown);
-  const blocked = target === null || stopped || busy || kind === 'too_long';
+  const blocked = target === null || stopped || deaf || busy || kind === 'too_long';
 
   async function send(): Promise<void> {
     if (blocked || body === '') return;
@@ -139,15 +166,16 @@ export function Brief({ boss, onLeave, draft, slot = 'room', label }: { boss: Ag
     try {
       const answer = await api.sendMessage({ to, subject: 'Brief', body });
       if (!answer.ok || answer.status === 'undelivered') {
-        setFailed(answer.note ?? 'The message could not be delivered.');
+        setFailed({ text: answer.note ?? 'The message could not be delivered.', unreached: false });
       } else {
         setText('');
-        // the next brief goes to FLIGHT again, not to an agent picked once
+        if (asks) showCard();
+        // the next brief goes to FLIGHT again, not to an agent picked once; in Simple the current agent stays
         setChosen('boss');
         setSent({ id: answer.id, to: target.name, shown, note: answer.note, file: kind === 'file' });
       }
     } catch (e) {
-      setFailed(e instanceof Error ? e.message : String(e));
+      setFailed({ text: e instanceof Error ? e.message : String(e), unreached: (e as api.ApiFailure).status === undefined });
     } finally {
       setBusy(false);
     }
@@ -164,38 +192,41 @@ export function Brief({ boss, onLeave, draft, slot = 'room', label }: { boss: Ag
     }
   };
 
-  const off = target === null ? 'This room has no FLIGHT to brief.' : stopped ? `${shown} is stopped. Start it to brief.` : null;
-  const result = failed !== null ? { text: failed, tone: 'danger' as const } : live;
+  const off = target === null ? 'This room has no FLIGHT to brief.' : stopped ? `${shown} is stopped. Start it to brief.` : deaf ? `${shown} cannot read messages. Pick another agent.` : null;
+  const result = failed !== null ? { text: failed.text, tone: 'danger' as const } : live;
   // a brief that went to another agent keeps its line while FLIGHT cannot be briefed
   const shows = off === null || (sent !== null && sent.to !== target?.name);
   const note = shows ? result : { text: off, tone: 'ok' as const };
   const ended = shows && failed === null && sent !== null && live?.done === true;
   return (
-    <form className="brief" data-asks={label !== undefined || undefined} onSubmit={onSubmit}>
+    <form className="brief" data-asks={asks || undefined} onSubmit={onSubmit}>
       <label className="brief-label" htmlFor={`${id}-text`}>
         {label ?? `Brief ${shown}`}
       </label>
       {list.length > 1 && (
-        <NativeSelect className="brief-to" aria-label="Send to" value={to} onChange={(event) => setChosen(event.target.value)}>
-          {list.map((r) => {
-            const agent = r.value === 'boss' ? boss : agents[r.value];
-            const gone = agent === null ? ' (not hired)' : agent?.state === 'stopped' ? ' (stopped)' : '';
-            return (
-              <option key={r.value} value={r.value} disabled={gone !== ''}>
-                {r.label}
-                {gone}
-              </option>
-            );
-          })}
-        </NativeSelect>
+        <span className="brief-whom">
+          <label htmlFor={`${id}-to`}>Send to</label>
+          <NativeSelect id={`${id}-to`} className="brief-to" value={to} onChange={(event) => pick(event.target.value)}>
+            {list.map((r) => {
+              const agent = r.value === 'boss' ? boss : agents[r.value];
+              const gone = agent === null ? ' (not hired)' : agent?.state === 'stopped' ? ' (stopped)' : '';
+              return (
+                <option key={r.value} value={r.value} disabled={gone !== ''}>
+                  {r.label}
+                  {gone}
+                </option>
+              );
+            })}
+          </NativeSelect>
+        </span>
       )}
       <Textarea variant="field"
         id={`${id}-text`}
         className="brief-input"
         rows={1}
         value={text}
-        placeholder={label !== undefined ? (phone ? 'Say it in your own words.' : 'Say it in your own words. Enter sends, Shift+Enter is a new line.') : phone ? `Brief ${shown}` : 'What do you want done? Enter sends, Shift+Enter is a new line.'}
-        disabled={target === null || stopped}
+        placeholder={asks ? (phone ? 'Say it in your own words.' : 'Say it in your own words. Enter sends, Shift+Enter is a new line.') : phone ? `Brief ${shown}` : 'What do you want done? Enter sends, Shift+Enter is a new line.'}
+        disabled={target === null || stopped || deaf}
         aria-describedby={`${id}-note ${id}-long`}
         aria-keyshortcuts="Meta+B Control+B"
         aria-invalid={kind === 'too_long' || undefined}

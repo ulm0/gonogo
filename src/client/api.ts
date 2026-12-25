@@ -116,6 +116,7 @@ import type {
   ReviewView,
   RoomView,
   LastSaid,
+  SaidAnswers,
   MessageRecord,
   PageMode,
   PageModeView,
@@ -993,11 +994,13 @@ export async function telemetry(name: string): Promise<ToolCall[]> {
 }
 
 /** What the agent said when its last turn ended; null when it said nothing yet or its engine does not report it. `answeredAt` in its view says when to ask again. */
-export async function lastSaid(name: string): Promise<LastSaid | null> {
+export async function lastSaid(name: string): Promise<SaidAnswers> {
   const record = asRecord(await call('GET', `${agentPath(name)}/said`));
-  const said = asRecord(record?.said);
-  if (record === null || (record.said !== null && (typeof said?.text !== 'string' || typeof said.at !== 'number'))) throw failure('The server sent an answer gonogo does not understand.');
-  return record.said as LastSaid | null;
+  // a server from before the kept answers sends no `earlier`
+  const { said, earlier = [] } = record ?? {};
+  const isSaid = (value: unknown): value is LastSaid => typeof asRecord(value)?.text === 'string' && typeof asRecord(value)?.at === 'number';
+  if ((said !== null && !isSaid(said)) || !Array.isArray(earlier) || !earlier.every(isSaid)) throw failure('The server sent an answer gonogo does not understand.');
+  return { said, earlier };
 }
 
 /** One message with its whole body: the list has it cut (`truncated`). */
@@ -1828,10 +1831,10 @@ async function authCallOnce(method: string, path: string, body?: unknown, base =
 }
 
 /** Whether an account exists (public, no login needed). */
-export async function authStatus(): Promise<{ state: string; setup: boolean; locked: boolean }> {
+export async function authStatus(): Promise<{ state: string; setup: boolean; locked: boolean; host: string }> {
   const record = asRecord(await authCall('GET', '/status'));
   if (record === null || typeof record.state !== 'string') throw failure('The server sent an answer gonogo does not understand.');
-  return { state: record.state, setup: record.setup === true, locked: record.locked === true };
+  return { state: record.state, setup: record.setup === true, locked: record.locked === true, host: typeof record.host === 'string' ? record.host : '' };
 }
 
 /** The account as the logged-in session sees it; a 401 means this page is not signed in with an account. */

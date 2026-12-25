@@ -17,6 +17,8 @@ export const MAIN_PATH = '/r/main/';
 
 /** A tab that is not signed in goes to the login by itself, once a minute at most: a login that sends it straight back is not a loop. */
 export const LOGIN_PATH = '/login';
+/** The login, and the way back from it: the room (the server checks it again) and the view after the #. A key in the address is not a view, so it is never carried. */
+export const loginAddress = (base: string, hash: string): string => `${LOGIN_PATH}${base === '' ? '' : `?next=${base}/`}${hash.startsWith('#/') ? hash : ''}`;
 export const LOGIN_TRIED_KEY = 'gonogo.login-tried';
 export const goesToLogin = (lastTried: string | null, now: number): boolean => !(Number(lastTried) > now - 60_000);
 

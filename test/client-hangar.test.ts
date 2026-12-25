@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { drafts, gutterText, indentEdit, indentUnit, joinEol, joinPath, lineCount, newPathProblem, parentOf, sizeText, splitEol } from '../src/client/editor.js';
+import { drafts, folderOf, gutterText, indentEdit, indentUnit, joinEol, joinPath, lineCount, newPathProblem, parentOf, sizeText, splitEol } from '../src/client/editor.js';
 import type { Edit } from '../src/client/editor.js';
-import { commitProblem, diffLines, fileLabels, shortHash, stagedCount } from '../src/client/changes.js';
+import { commitProblem, diffLines, fileLabels, gitSetupBrief, notInGit, shortHash, stagedCount } from '../src/client/changes.js';
+import { cleanRoomPlace, worktreePlace } from '../src/client/room.js';
 import { openHangar, openRecorder, selectConsole, showHangar, showRecorder, store } from '../src/client/store.js';
 import { BUILTIN_LIVERIES, contrast } from '../src/shared/livery.js';
 import type { RecorderFile } from '../src/shared/protocol.js';
@@ -22,6 +23,30 @@ describe('line endings', () => {
     expect(splitEol('a\r\nb\nc')).toBeNull();
     expect(splitEol('a\rb')).toBeNull();
     expect(splitEol('a\r\n\rb')).toBeNull();
+  });
+});
+
+describe('where the files are', () => {
+  const at = (patch: object): string => folderOf({ name: 'ana', dir: '/projects/shop/', cleanRoom: null, worktree: null, ...patch } as never, '/h/');
+  it("is the agent's folder, or the copy it works in", () => {
+    expect(at({})).toBe('/projects/shop');
+    expect(at({ worktree: {} })).toBe(worktreePlace({ name: 'ana', worktree: {} } as never, '/h/')?.worktree);
+    expect(at({ cleanRoom: {} })).toBe(cleanRoomPlace({ name: 'ana', cleanRoom: {} } as never, '/h/')?.worktree);
+    expect(at({ dir: '/' })).toBe('/');
+  });
+});
+
+describe('a folder without git', () => {
+  it('is told apart from the other reasons Git shows nothing', () => {
+    expect(notInGit('this folder is not in a git repository')).toBe(true);
+    expect(notInGit('this folder is inside the repository at /x: the Git view works at the top of a repository')).toBe(false);
+  });
+
+  it('the text for FLIGHT names the folder, goes after what is in the box, and is there once', () => {
+    const ask = gitSetupBrief('/projects/shop', '');
+    expect(ask).toContain('/projects/shop');
+    expect(gitSetupBrief('/projects/shop', 'Half a thought ')).toBe(`Half a thought\n\n${ask}`);
+    expect(gitSetupBrief('/projects/shop', ask)).toBe(ask);
   });
 });
 

@@ -864,15 +864,15 @@ describe('Max Q gauge', () => {
   });
 
   it('announces the limit and what waits, not the working count', () => {
-    expect(governorSummary(OFF)).toBe('Working limit off');
-    expect(governorSummary({ limit: 3, working: 2, holding: 1 })).toBe('Working limit 3, holding 1');
+    expect(governorSummary(OFF)).toBe('Agents at once: no limit');
+    expect(governorSummary({ limit: 3, working: 2, holding: 1 })).toBe('Agents at once: 3, holding 1');
   });
 });
 
 describe('words of the room', () => {
   it('words the load-limit note and leaves other notes as they came', () => {
-    expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for the working limit: 3 of 3 agents working');
-    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for the working limit: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working)')).toBe('waiting for a free place: 3 of 3 agents working');
+    expect(plainActivityNote('waiting: load limit (3 of 3 agents working, 1 with no hook for 10 min: stale)')).toBe('waiting for a free place: 3 of 3 agents working, 1 of them silent for 10 min (stale)');
     expect(plainActivityNote('waiting: ana is working')).toBe('waiting: ana is working');
   });
 });

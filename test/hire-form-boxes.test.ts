@@ -69,9 +69,12 @@ describe('the positions of a new hire', () => {
     const plain = /<button[^>]*>(?:(?!<\/button>).)*NO POSITION/.exec(html);
     expect(plain?.[0]).toContain('aria-pressed="true"');
     expect(plain?.index).toBeLessThan(html.indexOf('Or start from a template'));
-    expect(html.indexOf('Or start from a template')).toBeLessThan(html.indexOf('aria-label="FAO,'));
+    expect(html.indexOf('Or start from a template')).toBeLessThan(html.indexOf('aria-label="Planner, FAO, Flight activities officer"'));
     expect(count(html, 'class="tile staff-pos"')).toBe(15);
-    expect(html).not.toContain('aria-label="FLIGHT,');
+    expect(html).not.toContain('aria-label="Lead,');
+    // the job is the word on the tile, the call sign under it
+    expect(html).toMatch(/tile-legend">Planner<\/span><\/span><span class="tile-sub staff-pos-sign">FAO</);
+    expect(html).not.toMatch(/>OPEN<|[A-D] · /);
   });
 });
 

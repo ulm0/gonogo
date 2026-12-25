@@ -98,6 +98,7 @@ describe('fuzzy match', () => {
     ['Sequence', 'Room'],
     ['Operations', 'Room'],
     ['Consoles', 'Room'],
+    ['Link up', 'Room'],
     ['Flight Rules', 'Settings'],
     ['Redline', 'Settings'],
     ['Max Q', 'Settings'],
@@ -148,7 +149,9 @@ describe('names on the wire, in the words of the page', () => {
     ['Mass Budget: condense your memory file', 'Memory: condense your memory file'],
     ['Livery: design request', 'Theme: design request'],
     ['Re: Fwd: Uplink: ci', 'Re: Fwd: Webhook: ci'],
-    ['redline: loop: Bash: ls 5 times in a row', 'loop: Bash: ls 5 times in a row'],
+    ['redline: loop: Bash: ls 5 times in a row', 'It made the same call 5 times in a row, so gonogo paused it: Bash: ls'],
+    ['flight: loop: mcp__gonogo__read_messages 5 times in a row', 'flight made the same call 5 times in a row, so gonogo paused it: read_messages'],
+    ['ana: loop: Bash: npm test 6 times in a row (a subagent)', 'ana made the same call 6 times in a row (a subagent), so gonogo paused it: Bash: npm test'],
     ['redline: room out of propellant: 2M of 1M tokens in day', 'room over budget: 2M of 1M tokens in day'],
     ['ana: out of propellant: 2M of 1M tokens in 5h', 'ana: over budget: 2M of 1M tokens in 5h'],
   ])('shows %s as %s', (wire, shown) => {
@@ -156,7 +159,7 @@ describe('names on the wire, in the words of the page', () => {
   });
 
   it('leaves any other text alone', () => {
-    for (const text of ['', 'Fix the Uplink: it is slow', 'Uplinks: three', 'The Livery is nice', 'Redline', 'we ran out of propellant', 'Re: hello', 'on hold']) expect(plainPrefix(text)).toBe(text);
+    for (const text of ['', 'Fix the Uplink: it is slow', 'Uplinks: three', 'The Livery is nice', 'Redline', 'we ran out of propellant', 'Re: hello', 'on hold', 'loop: it failed 5 times in a row']) expect(plainPrefix(text)).toBe(text);
   });
 });
 

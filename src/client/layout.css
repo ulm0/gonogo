@@ -68,9 +68,9 @@
 .lay-row-body .module { border: 0; box-shadow: none; padding: 0; background: none; }
 @media (max-width: 700px) {
   .lay-group [data-slot=button] { min-height: 44px; min-width: 44px; }
-  .lay-row > summary { flex-wrap: wrap; }
-  .lay-row-name, .lay-row-now { flex-basis: 100%; }
-  .lay-row-edit { margin-left: auto; }
+  /* the name over its value, the key beside both */
+  .lay-row > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; }
+  .lay-row-edit { grid-area: 1 / 2 / span 2; }
 }
 
 /* the Layout popover */
@@ -78,6 +78,7 @@
 .lay-layout-pop { display: flex; flex-direction: column; gap: 8px; }
 .lay-densities { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .lay-density { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 8px 12px; text-align: left; white-space: normal; }
+.lay-density .hint { font-family: var(--font-ui); letter-spacing: normal; text-transform: none; }
 .lay-panel-modes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .lay-panel-modes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 @media (max-width: 700px) {

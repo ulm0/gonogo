@@ -10,9 +10,10 @@ import { HANGAR_FILE_MAX_BYTES } from '../shared/protocol.js';
 import type { HangarEntry, HangarListing } from '../shared/protocol.js';
 import * as api from './api.js';
 import type { ApiFailure } from './api.js';
-import { drafts, gutterText, indentEdit, indentUnit, joinEol, joinPath, lineCount, newPathProblem, parentOf, sizeText, splitEol } from './editor.js';
+import { drafts, folderOf, gutterText, indentEdit, indentUnit, joinEol, joinPath, lineCount, newPathProblem, parentOf, sizeText, splitEol } from './editor.js';
 import type { Edit, Eol } from './editor.js';
 import { selectConsole, showHangar, showRecorder, useFeature, useStore } from './store.js';
+import { copyText } from './uplink.js';
 import { BackToRoom } from './BackToRoom.js';
 import { VIEW_NAMES } from './shell.js';
 import './loop.css';
@@ -67,6 +68,29 @@ export function useWorkspaceAgent(): string | null {
   const selected = useStore((s) => s.selected);
   const known = useStore((s) => selected !== null && s.agents[selected] !== undefined);
   return known ? selected : null;
+}
+
+/** Where the open file is on the computer that runs gonogo, whole, and the key that copies it. */
+function PathLine({ path }: { path: string }): ReactElement {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const text = useRef<HTMLHeadingElement>(null);
+  const copy = (): void => {
+    // over plain http from another machine the browser has no clipboard: the path is selected, to copy by hand
+    void copyText(path).then((ok) => {
+      setCopied(ok);
+      if (!ok && text.current !== null) getSelection()?.selectAllChildren(text.current);
+    });
+  };
+  return (
+    <>
+      <h2 className="hg-path" ref={text}>
+        {path}
+      </h2>
+      <Button type="button" data-kind="plain" onClick={copy}>
+        {copied === null ? 'Copy path' : copied ? 'Copied' : 'Not copied'}
+      </Button>
+    </>
+  );
 }
 
 /* ---- the tree ---- */
@@ -191,6 +215,7 @@ function openOf(path: string, text: string, etag: string, size: number): Open {
 }
 
 function Files({ agent }: { agent: string }): ReactElement {
+  const root = useStore((s) => (s.agents[agent] === undefined ? '' : folderOf(s.agents[agent], s.info?.home ?? '')));
   const id = useId();
   const kept = useMemo(() => drafts.get(agent) ?? null, [agent]);
   const [dirs, setDirs] = useState<Record<string, Level>>({});
@@ -437,7 +462,7 @@ function Files({ agent }: { agent: string }): ReactElement {
         ) : (
           <>
             <div className="hg-bar">
-              <h2 className="hg-path">{file.path}</h2>
+              <PathLine key={file.path} path={`${root === '/' ? '' : root}/${file.path}`} />
               <Badge data-tone={dirty ? 'amber' : 'quiet'} role="status">
                 {dirty ? 'Unsaved changes' : saved ? 'Saved' : file.locked !== null ? 'Read-only' : 'No changes'}
               </Badge>
@@ -449,6 +474,7 @@ function Files({ agent }: { agent: string }): ReactElement {
                 {dirty ? 'Discard changes' : 'Reload'}
               </Button>
             </div>
+            <p className="hint">To see a web page, paste this path in a browser on the computer that runs gonogo.</p>
             {file.locked !== null && <p className="hint">{file.locked}</p>}
             <div className="hg-ed" style={{ '--digits': digits } as CSSProperties}>
               <pre className="hg-gutter" ref={gutter} aria-hidden="true">

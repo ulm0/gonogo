@@ -1,6 +1,6 @@
 # gonogo in Docker, with Clean Room. The server runs as uid 1000.
 #   docker compose up -d           # next to this file: pulls the published image the first time; nothing else to set
-#   docker compose logs gonogo     # the `gonogo ready:` line and the `gonogo setup:` line (the setup token)
+#   docker compose logs gonogo     # the `gonogo setup:` line ends with the link that makes your login (it has the setup token in it)
 # Then open http://<this machine's address>:7777 from any device on your network and make your account.
 # The data folder defaults to ./gonogo-data next to this file; Docker makes it, and the entrypoint (which starts as root for that one job) gives it to uid 1000.
 # The socket's group is found by the image itself: no DOCKER_GID.

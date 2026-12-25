@@ -174,11 +174,13 @@ describe('the calls of the page', () => {
     answer({ mode: 'full' });
     expect(await setPageMode('full')).toEqual({ mode: 'full' });
     expect([asked()[0], asked()[1].method, asked()[1].body]).toEqual([expect.stringMatching(/\/api\/page-mode$/), 'PUT', '{"mode":"full"}']);
-    answer({ said: { at: 5, text: 'Done.', truncated: false } });
-    expect(await lastSaid('ana')).toEqual({ at: 5, text: 'Done.', truncated: false });
+    const [last, before] = [{ at: 5, text: 'Done.', truncated: false }, { at: 3, text: 'Half.', truncated: false }];
+    answer({ said: last, earlier: [before] });
+    expect(await lastSaid('ana')).toEqual({ said: last, earlier: [before] });
     expect(asked()[0]).toMatch(/\/api\/agents\/ana\/said$/);
+    // a server without the kept answers
     answer({ said: null });
-    expect(await lastSaid('ana')).toBeNull();
+    expect(await lastSaid('ana')).toEqual({ said: null, earlier: [] });
     answer({ id: 'm7', body: 'long' });
     expect(await message('m7')).toMatchObject({ id: 'm7', body: 'long' });
     expect(asked()[0]).toMatch(/\/api\/messages\/m7$/);
@@ -189,5 +191,9 @@ describe('the calls of the page', () => {
     await expect(setPageMode('full')).rejects.toThrow();
     await expect(lastSaid('ana')).rejects.toThrow();
     await expect(message('m7')).rejects.toThrow();
+    for (const body of [{ said: null, earlier: [{ at: 'x', text: 'a' }] }, { said: { at: 5 }, earlier: [] }, { said: null, earlier: 'no' }]) {
+      answer(body);
+      await expect(lastSaid('ana')).rejects.toThrow();
+    }
   });
 });

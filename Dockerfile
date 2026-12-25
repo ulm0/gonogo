@@ -17,9 +17,9 @@
 # Three named volumes (/home/node keeps gh's login, ~/.gitconfig and the other dotfiles): a named volume copies the image's ownership (uid 1000) on first use.
 #   docker run -d --name gonogo --init -p 127.0.0.1:7777:7777 -e CLAUDE_CODE_OAUTH_TOKEN \
 #     -v gonogo-state:/state -v gonogo-home:/home/node -v gonogo-projects:/projects gonogo:<tag>
-#   docker logs gonogo     # the line `gonogo ready: http://127.0.0.1:7777/#token=...` is the URL to open
-# That line holds the browser token, so whoever can read the container log can open the UI. If the log is collected
-# anywhere, read the token from the volume instead: docker exec gonogo cat /state/gonogo/token
+#   docker logs gonogo     # the `gonogo setup:` line of the first start ends with the link to open: it makes your login
+# That link holds the setup token (one use, one hour), so whoever can read the container log can set gonogo up before you do. If the log is
+# collected anywhere, read the token from the volume instead: docker exec gonogo cat /state/gonogo/setup-token
 #
 # /projects as a folder of the host instead of a named volume. A bind mount keeps the host's ownership, and the image
 # runs as uid 1000, so the folder must belong to that uid or the boss and every agent cannot write there:

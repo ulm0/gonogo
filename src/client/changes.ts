@@ -59,3 +59,13 @@ export function commitProblem(message: string, scope: RecorderScope, files: read
   if (scope === 'staged' && stagedCount(files) === 0) return 'Nothing is staged.';
   return null;
 }
+
+/** Whether git has nothing to show because the folder was never put in it (src/server/recorder.ts); the other reasons say what they are. */
+export const notInGit = (reason: string): boolean => reason === 'this folder is not in a git repository';
+
+/** The Brief box's text with the request to set up git in `dir` after it, once. */
+export function gitSetupBrief(dir: string, draft: string): string {
+  const ask = `Set up git in ${dir}: start a repository, leave out what does not belong in it, and save what is there now as the first commit.`;
+  if (draft.includes(ask)) return draft;
+  return draft.trim() === '' ? ask : `${draft.trim()}\n\n${ask}`;
+}

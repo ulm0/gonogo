@@ -84,6 +84,13 @@
   field-sizing: content;
 }
 
+/* Chrome takes over a minute to clear a text of 1,000,000 characters in many lines while anything on the page is content-visibility: hidden, as the inside of a
+   closed <details> is. With display: none it takes a moment; the price is that Find in page does not open these folds while a brief box shows. */
+:root:has(.brief-input) details:not([open])::details-content {
+  display: none;
+  content-visibility: visible;
+}
+
 .brief-input:disabled {
   background: var(--well);
   color: var(--muted);
@@ -125,16 +132,29 @@
   flex: 0 1 auto;
 }
 
+/* the name of the list is drawn over the box in Simple; in the other boxes it is for a screen reader */
+.brief-whom {
+  display: contents;
+}
+
+.brief-whom > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .brief-to {
   flex: none;
   width: auto;
   max-width: 180px;
 }
 
-/* A shade at the foot of a conversation that goes on below: the first layer moves with the text and covers it at the end. */
+/* A shade at the foot of a conversation that goes on below: the first layer moves with the text and covers it at the end. --answer-ground: what the text stands on where that is not a panel. */
 .answer-scroll {
   background:
-    linear-gradient(transparent, var(--panel) 60%) bottom / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--answer-ground, var(--panel)) 60%) bottom / 100% 36px no-repeat local,
     linear-gradient(transparent, var(--edge)) bottom / 100% 12px no-repeat scroll;
 }
 

@@ -10,29 +10,16 @@ import type { Budget, UnpricedEstimate, CostGauge, FuelBreakdownRow, CostReport,
 import { ageText, NO_PLAN_TEXT, PLAN_LABEL, planRows } from './quota.js';
 import { moneyText } from '../shared/prices.js';
 import type { ModelPrice, PricesView } from '../shared/prices.js';
-import { parseMoney, parseTokens, tokenText } from '../shared/fuel.js';
+import { MONEY_HINT, parseMoney, parseTokens, TOKENS_HINT, tokenText } from '../shared/fuel.js';
 import * as api from './api.js';
 import { useStore } from './store.js';
-import { budgetLevel, fuelLevel, withBudget, withLimit } from './wall.js';
+import { budgetLevel, fuelLevel, tightest, withBudget, withLimit } from './wall.js';
 import type { FuelLevel } from './wall.js';
 import { useRun } from './WallView.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
 
 const WINDOW_WORDS: Record<FuelWindow, string> = { '5h': '5 H', day: 'DAY', week: 'WEEK', month: 'MONTH' };
-/** The window to show first: the tightest one that has a limit, else 5 h. */
-function firstWindow(gauge: FuelGauge): FuelWindow {
-  let best: FuelWindow = '5h';
-  let ratio = -1;
-  for (const w of FUEL_WINDOWS) {
-    const limit = gauge.limits[w];
-    if (limit !== undefined && gauge.used[w] / limit > ratio) {
-      ratio = gauge.used[w] / limit;
-      best = w;
-    }
-  }
-  return best;
-}
 
 const LED: Record<FuelLevel, string | undefined> = { none: undefined, ok: 'var(--go)', warn: 'var(--you)', over: 'var(--nogo)' };
 
@@ -52,8 +39,9 @@ export function FuelMeter({
   save(limits: FuelLimits): Promise<unknown>;
   saveBudget(budget: Budget): Promise<unknown>;
 }): ReactElement {
-  const [window, setWindow] = useState<FuelWindow>(() => firstWindow(gauge));
-  const [unit, setUnit] = useState<'tokens' | 'dollars'>('tokens');
+  const [first] = useState(() => tightest(gauge, cost) ?? ({ unit: 'tokens', window: '5h' } as const));
+  const [window, setWindow] = useState<FuelWindow>(first.window);
+  const [unit, setUnit] = useState<'tokens' | 'dollars'>(first.unit);
   const [text, setText] = useState('');
   const [invalid, setInvalid] = useState(false);
   const { busy, error, run } = useRun();
@@ -107,7 +95,7 @@ export function FuelMeter({
       >
         <span style={{ width: `${share * 100}%` }} />
       </div>
-      {money && <p className="hint fuel-note">{`API-equivalent estimate${unpriced > 0 ? `; ${tokenText(unpriced)} tokens unpriced` : ''}${(cost.estimated?.[window] ?? 0) > 0 ? `; ${moneyText(cost.estimated?.[window] ?? 0)} of it is an estimate for models with no price (estimated (unpriced)): a cap it trips holds the agent until you confirm in Cost` : ''}.`}</p>}
+      {money && <p className="hint fuel-note">{`An estimate at list prices, not a bill${unpriced > 0 ? `; ${tokenText(unpriced)} tokens have no price` : ''}${(cost.estimated?.[window] ?? 0) > 0 ? `; ${moneyText(cost.estimated?.[window] ?? 0)} of it is an estimate for models with no price (estimated (unpriced)): a cap it trips holds the agent until you confirm in Cost` : ''}.`}</p>}
       {!money && <p className="hint fuel-note">Counts input, cache-write and output tokens. Cache reads are not counted.</p>}
       {error !== null && (
         <p className="error" role="alert">
@@ -126,6 +114,7 @@ export function FuelMeter({
           placeholder={limit === undefined ? (money ? 'e.g. $10' : 'e.g. 2M') : show(limit)}
           value={text}
           aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `fuel-${who}-bad` : undefined}
           onChange={(e) => {
             setText(e.target.value);
             setInvalid(false);
@@ -138,6 +127,11 @@ export function FuelMeter({
           OFF
         </Button>
       </form>
+      {invalid && (
+        <p className="error" id={`fuel-${who}-bad`} role="alert">
+          {money ? MONEY_HINT : TOKENS_HINT}
+        </p>
+      )}
     </div>
   );
 }

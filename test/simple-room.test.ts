@@ -9,7 +9,7 @@ import type { AgentView } from '../src/shared/protocol.js';
 import { RoomDesktop } from '../src/client/RoomLayout.js';
 import { RoomScreen } from '../src/client/RoomScreen.js';
 import { RoomViewKeys } from '../src/client/RoomViewKeys.js';
-import { needsTerminal, spendingText } from '../src/client/simple.js';
+import { needsTerminal, outOfView, spendingText } from '../src/client/simple.js';
 import { applyServerFrame, emptyState, isSimple, NO_PROPELLANT, store } from '../src/client/store.js';
 import type { ClientState } from '../src/client/store.js';
 import { PhoneBar, TopBar } from '../src/client/TopBar.js';
@@ -52,6 +52,14 @@ describe('Simple with FLIGHT alone', () => {
     load([flight()]);
     expect(html()).toMatch(/aria-label="Change the folder FLIGHT works in"/);
     expect(html()).toMatch(/aria-label="Set a limit on spending"/);
+  });
+
+  it('says it when another folder waits for a restart of FLIGHT', () => {
+    load([flight()]);
+    store.setState((s) => ({ ...s, info: { ...s.info, cwd: '/work/shop' } as never }));
+    expect(html()).not.toContain('Waits for a restart');
+    store.setState((s) => ({ ...s, info: { ...s.info, cwd: '/work/bakery' } as never }));
+    expect(html()).toMatch(/Builds in.*\/work\/shop.*Waits for a restart of FLIGHT:.*\/work\/bakery/);
   });
 
   it('never says that something is off', () => {
@@ -107,11 +115,28 @@ describe('Simple with more agents', () => {
     expect(out).not.toMatch(/aria-label="Hire an agent/);
   });
 
-  it('shows the answer of the picked one, and on a phone always FLIGHT’s: there a press opens the agent full screen', () => {
+  it('has one current agent: the box, the card and the marked row name the same one, on a desk and on a phone', () => {
+    const named = (out: string): (string | undefined)[] => [/<option[^>]* selected="">([^<]*)/, /aria-label="What (\w+) answered"/, /aria-current="true"[^>]*aria-label="(\w+),/].map((find) => find.exec(out)?.[1]);
     load([flight(), agent('ana', 1)], { selected: 'ana' });
-    expect(html()).toContain('What ANA answered');
-    expect(html()).not.toContain('What FLIGHT answered');
-    expect(phone()).toContain('What FLIGHT answered');
+    for (const out of [html(), phone()]) expect(named(out)).toEqual(['ANA', 'ANA', 'ana']);
+    load([flight(), agent('ana', 1)], { selected: 'flight' });
+    for (const out of [html(), phone()]) expect(named(out)).toEqual(['FLIGHT', 'FLIGHT', 'flight']);
+  });
+
+  it('does not write to an agent that cannot read messages, and says so', () => {
+    load([flight(), agent('sh', 1, { provider: 'custom' })], { selected: 'sh' });
+    expect(html()).toContain('SH cannot read messages. Pick another agent.');
+    expect(html()).toMatch(/<textarea[^>]*disabled/);
+    expect(html()).toContain('What SH answered');
+  });
+
+  it('has the answer before the list, and the name of the list of agents to write to on the page', () => {
+    load([flight(), agent('ana', 1)]);
+    for (const out of [html(), phone()]) {
+      const order = ['What do you want built?', '>Send to</label>', '>Send<', 'Builds in', 'What FLIGHT answered', 'aria-label="Agents"', 'Show the full room'].map((text) => out.indexOf(text));
+      expect(order).not.toContain(-1);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+    }
   });
 
   it('lists another agent that asks, and not the one on show twice', () => {
@@ -161,7 +186,7 @@ describe('the bars in Simple', () => {
   it('the top bar has Messages, Settings, Help and More, and nothing else beside the version', () => {
     load([flight()]);
     const names = [...bar().matchAll(/<(?:button|a)[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-    expect(names).toEqual(['1.2.3 ✓: gonogo 1.2.3, up to date', 'Messages', 'Help', 'More']);
+    expect(names).toEqual(['1.2.3: gonogo 1.2.3, not checked', 'Messages', 'Help', 'More']);
     expect(bar()).toMatch(/>Settings</);
     expect(bar()).not.toContain('Jump to…');
   });
@@ -190,6 +215,15 @@ describe('when the terminal is on the page whatever the key says', () => {
   });
 });
 
+describe('when the page goes to the card after a send', () => {
+  it('only when the top of the card is off the screen, or too low to read an answer in it', () => {
+    expect(outOfView(300, 800)).toBe(false);
+    expect(outOfView(600, 800)).toBe(true);
+    expect(outOfView(1200, 800)).toBe(true);
+    expect(outOfView(-40, 800)).toBe(true);
+  });
+});
+
 describe('the spending line', () => {
   it('says there is no limit, or each limit there is, in dollars and in tokens', () => {
     expect(spendingText({}, {})).toBe('no limit');
@@ -201,25 +235,23 @@ describe('the spending line', () => {
 });
 
 describe('which chips have something to say in Simple', () => {
-  const quiet = { mission: null, agents: 1, poll: null, governor: { limit: null, working: 0, holding: 0 }, fuel: NO_PROPELLANT.room } as const;
+  const quiet = { poll: null, governor: { limit: null, working: 0, holding: 0 }, fuel: NO_PROPELLANT.room } as const;
   const shown = (patch: object): string[] => (['mission', 'sequence', 'tminus', 'maxq', 'propellant'] as const).filter((id) => chipHasState(id, { ...quiet, ...patch } as never));
 
-  it('none in a room at rest; with FLIGHT alone a brief and what it used do not make one', () => {
+  it('none in a room at rest; a brief, a mission, who works and what was used do not make one', () => {
     expect(shown({})).toEqual([]);
-    expect(shown({ mission: { text: 'x', at: 1 }, fuel: { ...NO_PROPELLANT.room, used: { ...NO_PROPELLANT.room.used, day: 5 } } })).toEqual([]);
+    expect(shown({ fuel: { ...NO_PROPELLANT.room, used: { ...NO_PROPELLANT.room.used, day: 5 } } })).toEqual([]);
   });
 
-  it('a named mission, an open poll, a working limit, a token limit; and with more agents the clock, the activity and what was used', () => {
-    expect(shown({ mission: { text: 'x', at: 1, id: 'm1' } })).toEqual(['mission']);
+  it('an open poll, a working limit, a token limit', () => {
     expect(shown({ poll: { id: 1, status: 'open', startedAt: 1, note: '', entries: [] } })).toEqual(['tminus']);
     expect(shown({ governor: { limit: 2, working: 0, holding: 0 } })).toEqual(['maxq']);
     expect(shown({ fuel: { ...NO_PROPELLANT.room, limits: { day: 5 } } })).toEqual(['propellant']);
-    expect(shown({ agents: 2, mission: { text: 'x', at: 1 }, fuel: { ...NO_PROPELLANT.room, used: { ...NO_PROPELLANT.room.used, day: 5 } } })).toEqual(['mission', 'sequence', 'propellant']);
   });
 
   it('on the page: a working limit draws its chip and no other', () => {
     load([flight()], { governor: { limit: 2, working: 0, holding: 0 } });
-    expect(html()).toContain('aria-label="Working limit: 0/2"');
+    expect(html()).toContain('aria-label="Agents at once: 0 of 2"');
     expect(html()).not.toMatch(/aria-label="(Poll|Activity|Budget): /);
   });
 });

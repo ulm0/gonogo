@@ -21,8 +21,8 @@ import { Badge } from '@/ui/badge.js';
 const TABS = ['inbox', 'traffic'] as const;
 const HINTS: Record<CommsTab, string> = {
   inbox: 'Messages to you and what the server noticed.',
-  traffic: 'Everything the agents send each other and you.',
-  threads: 'The same messages as conversations.',
+  traffic: 'What you send the agents, what they send each other, and what they send you. An answer to a brief is not a message: read it in the room, at the agent.',
+  threads: 'The same messages as conversations. An answer to a brief is not a message: read it in the room, at the agent.',
 };
 
 export function Comms(): ReactElement {

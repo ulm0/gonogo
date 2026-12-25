@@ -8,11 +8,14 @@ import type { FormEvent, ReactElement } from 'react';
 import { RECORDER_LOG_MAX, RECORDER_MESSAGE_MAX_CHARS } from '../shared/protocol.js';
 import type { RecorderCommit, RecorderDiff, RecorderFile, RecorderScope, RecorderStatus } from '../shared/protocol.js';
 import * as api from './api.js';
+import { writeBriefDraft } from './Brief.js';
 import { WorkspaceHead, useWorkspaceAgent } from './Hangar.js';
 import { whenText } from './inbox.js';
 import { Review } from './Review.js';
 import { commitGate } from './reviewModel.js';
-import { commitProblem, diffLines, fileLabels, shortHash, stagedCount } from './changes.js';
+import { commitProblem, diffLines, fileLabels, gitSetupBrief, notInGit, shortHash, stagedCount } from './changes.js';
+import { folderOf } from './editor.js';
+import { showRoom, useStore } from './store.js';
 import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './hangar.css';
@@ -23,6 +26,28 @@ import { Button } from '@/ui/button.js';
 import { Badge } from '@/ui/badge.js';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** A folder that git does not know, as a new project's usually is: what git would give, and a text for FLIGHT that the person sends. */
+function NoGit({ agent }: { agent: string }): ReactElement {
+  const dir = useStore((s) => (s.agents[agent] === undefined ? '' : folderOf(s.agents[agent], s.info?.home ?? '')));
+  const [failed, setFailed] = useState(false);
+  function ask(): void {
+    if (!writeBriefDraft('room', (draft) => gitSetupBrief(dir, draft))) return setFailed(true);
+    showRoom();
+    // the box is there once the room has rendered
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.brief-input')?.focus());
+  }
+  return (
+    <div className="hg-nogit">
+      <h2>This folder is not in git yet</h2>
+      <p>Git keeps every version of the files: here you would see what an agent changed, and you could go back to an older version.</p>
+      <Button type="button" data-kind="primary" onClick={ask}>
+        Ask FLIGHT to set up git
+      </Button>
+      <p className="hint" role="status">{failed ? 'This browser keeps no text for the box. Ask FLIGHT in the room, in your own words.' : 'This writes the message in the box of the room. You send it.'}</p>
+    </div>
+  );
+}
 
 function Git({ agent }: { agent: string }): ReactElement {
   const id = useId();
@@ -139,9 +164,10 @@ function Git({ agent }: { agent: string }): ReactElement {
     );
   }
   if (!status.repo) {
+    if (notInGit(status.reason)) return <NoGit agent={agent} />;
     return (
       <p className="hint hg-empty" role="status">
-        {status.reason}
+        {status.reason.replace(/^(this|git)\b/, (word) => word.charAt(0).toUpperCase() + word.slice(1))}
       </p>
     );
   }

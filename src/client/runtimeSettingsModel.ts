@@ -12,7 +12,7 @@ export interface SettingText {
 
 export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
   maxHops: { label: 'Message hops', help: 'How many times a message may be passed on from agent to agent before gonogo stops it. The built-in limit is 8.', input: { kind: 'text', placeholder: 'a number from 1 to 100' } },
-  maxWorking: { label: 'Working limit', help: 'How many Claude agents may work at once. Empty means no limit. The working limit in the room is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
+  maxWorking: { label: 'Agents at once', help: 'How many Claude agents may work at once. Empty means no limit. “Agents at once” in the room is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
   agentCmd: {
     label: 'Agent command',
     help: 'The program that runs an agent, in place of claude. Read at the next start of an agent; the ones that are running keep theirs.',

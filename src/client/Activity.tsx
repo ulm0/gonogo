@@ -6,7 +6,7 @@ import type { ActivityItem, AgentView, ReceivedApproval } from '../shared/protoc
 import * as api from './api.js';
 import { longTextKind, longTextNote } from '../shared/longtext.js';
 import { Brief, enterSends } from './Brief.js';
-import { approvalText, chipOf, FILTERS, filterCounts, filterItems, legendOf, matches, noteOf, replyRequest, routeText, subjectOf, ofAgent, trafficOf } from './loop.js';
+import { approvalText, chipOf, FILTERS, filterCounts, filterItems, legendOf, matches, noteOf, replyRequest, routeText, snippetOf, subjectOf, ofAgent, trafficOf } from './loop.js';
 import type { FilterId } from './loop.js';
 import { useStore } from './store.js';
 import { briefSentText } from './wording.js';
@@ -131,6 +131,7 @@ function Row({
 }): ReactElement {
   const chip = chipOf(item);
   const note = noteOf(item);
+  const snippet = snippetOf(item);
   const toYou = item.to === 'user';
   const sender = item.from !== 'user' && Object.hasOwn(agents, item.from) ? item.from : null;
   return (
@@ -139,7 +140,8 @@ function Row({
         <span className="[grid-area:time] pt-0.5 font-mono text-[11.5px] text-muted-foreground max-[699px]:pt-0 max-[699px]:text-[11px]">{clockOf(item.at)}</span>
         <span className="[grid-area:route] font-mono text-[11px] leading-[1.5] font-semibold tracking-[0.04em] max-[699px]:text-[10.5px]">{routeText(item, agents)}</span>
         <span className="[grid-area:text] flex min-w-0 flex-col gap-[3px]">
-          <span className="text-[14px] font-semibold [overflow-wrap:anywhere] max-[699px]:leading-[1.3]">{subjectOf(item)}</span>
+          <span className="line-clamp-2 text-[14px] font-semibold [overflow-wrap:anywhere] max-[699px]:leading-[1.3]">{subjectOf(item)}</span>
+          {!open && snippet !== '' && <span className="truncate text-[12.5px] text-muted-foreground">{snippet}</span>}
           {note !== '' && <span className="text-[12.5px] leading-[1.5] text-muted-foreground max-[699px]:text-[11.5px] max-[699px]:leading-[1.4]">{note}</span>}
           {item.approval !== undefined && <VerifiedGo approval={item.approval} className="self-start" />}
         </span>
@@ -213,7 +215,7 @@ export function Loop({
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
             >
-              {label} <span className="ml-1 [font-family:var(--font-lcd)] text-[16px] font-black tracking-[0.02em] tabular-nums max-[699px]:ml-[3px] max-[699px]:text-[14px]">{counts[id]}</span>
+              {label} <span className="font-semibold tabular-nums">{counts[id]}</span>
             </Button>
           ))}
         </div>

@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AUTH_FILE, authStateOf, base32, hashPassword, hostClass, keyMayDo, LIFETIME, matchTotp, openAuth, RECOVERY_COUNT, resetAuthFiles, SETUP_TOKEN_FILE, STEP_UP_MS, totpCode, verifyPassword } from '../src/server/auth.js';
+import { AUTH_FILE, authStateOf, base32, hashPassword, hostClass, keyMayDo, LIFETIME, LOGIN, LOGIN_HERE, loginText, matchTotp, openAuth, RECOVERY_COUNT, resetAuthFiles, SETUP_TOKEN_FILE, STEP_UP_MS, takenAsRead, totpCode, verifyPassword } from '../src/server/auth.js';
 import type { AuthStore, LoginResult, Who } from '../src/server/auth.js';
 
 const COSTS = { argon2: { memory: 16, passes: 1, parallelism: 1 }, scrypt: { N: 16, r: 1, p: 1 } };
@@ -13,11 +13,12 @@ const HOUR = 3600_000;
 let home: string;
 let clock: number;
 let alerts: string[];
+let notices: string[];
 let stores: AuthStore[];
 
 const who = (over: Partial<Who> = {}): Who => ({ address: '127.0.0.1', agent: 'test browser', cls: 'loopback', ...over });
 const open = (): AuthStore => {
-  const store = openAuth({ home, alert: (text) => alerts.push(text), now: () => clock, costs: COSTS, tamperEveryMs: 0 });
+  const store = openAuth({ home, alert: (text) => alerts.push(text), notice: (text) => notices.push(text), now: () => clock, costs: COSTS, tamperEveryMs: 0 });
   stores.push(store);
   return store;
 };
@@ -36,6 +37,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'gng-auth-'));
   clock = Date.now();
   alerts = [];
+  notices = [];
   stores = [];
 });
 afterEach(() => {
@@ -173,11 +175,53 @@ describe('login, sessions and devices', () => {
     const found = auth.session(ok.session, known, 'api');
     expect(found?.address).toBe('127.0.0.1');
     // a browser without the device cookie is a new device: one alert, with the address and never a secret
-    const other = await auth.login(who({ address: '5.5.5.5', agent: 'phone' }), { user: 'director', password: PASSWORD });
+    const other = await auth.login(who({ address: '192.168.5.5', cls: 'private', agent: 'phone' }), { user: 'director', password: PASSWORD });
     expect(other.ok && other.newDevice).toBe(true);
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]).toMatch(/first login from a new device \(5\.5\.5\.5, phone\)/);
+    expect(alerts[0]).toMatch(/^New login from another device \(192\.168\.5\.5\), an unknown browser\. gonogo has not seen this browser before\./);
     expect(alerts[0]).not.toContain(PASSWORD);
+  });
+
+  it('says a login once: a notice for a browser it knows where it was, an alert for a new browser or a new address', async () => {
+    const { auth, device } = await account();
+    const chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+    const say = async (extra: Partial<Who>): Promise<{ alerts: string[]; notices: string[]; device: string }> => {
+      alerts.length = 0;
+      notices.length = 0;
+      const ok = await auth.login(who({ agent: chrome, ...extra }), { user: 'director', password: PASSWORD });
+      if (!ok.ok) throw new Error('login failed');
+      return { alerts: [...alerts], notices: [...notices], device: ok.device };
+    };
+    // this computer: known or new, the same plain line; a new browser stays a security alert (it is in the audit log), an old one a notice
+    expect(await say({ device })).toMatchObject({ alerts: [], notices: ['New login from this computer, Chrome on Linux'] });
+    expect(await say({})).toMatchObject({ alerts: ['New login from this computer, Chrome on Linux'], notices: [] });
+    // the network: a new browser, the same one again, and the same one at another address
+    const phone = await say({ cls: 'private', address: '192.168.1.9' });
+    expect(phone.notices).toEqual([]);
+    expect(phone.alerts).toEqual(['New login from another device (192.168.1.9), Chrome on Linux. gonogo has not seen this browser before. If it was not you, change your password in Settings.']);
+    expect(await say({ cls: 'private', address: '192.168.1.9', device: phone.device })).toMatchObject({ alerts: [], notices: ['New login from another device (192.168.1.9), Chrome on Linux'] });
+    const moved = await say({ cls: 'private', address: '192.168.1.77', device: phone.device });
+    expect(moved.notices).toEqual([]);
+    expect(moved.alerts).toEqual(['New login from another device (192.168.1.77), Chrome on Linux. The address is new for this browser. If it was not you, change your password in Settings.']);
+    // a proxy that hides the client, and one that says who it is
+    expect((await say({ cls: 'private', address: '172.17.0.1', natted: true })).alerts[0]).toMatch(/^New login from another device \(behind Docker, which hides its address\), /);
+    expect((await say({ cls: 'private', address: '10.0.0.8', proxy: '10.0.0.1' })).alerts[0]).toMatch(/^New login from another device \(10\.0\.0\.8, through the proxy 10\.0\.0\.1\), /);
+  });
+
+  it('the inbox takes as read the account you made, a login on this computer and a login of a known browser; every other line waits for you', () => {
+    const elsewhere = who({ cls: 'private', address: '192.168.1.9' });
+    expect(takenAsRead('security', loginText(who(), 'new'))).toBe(true);
+    expect(takenAsRead('notice', loginText(who(), 'known'))).toBe(true);
+    expect(takenAsRead('notice', loginText(elsewhere, 'known'))).toBe(true);
+    for (const how of ['new', 'moved'] as const) expect(takenAsRead('security', loginText(elsewhere, how)), how).toBe(false);
+    // a proxy on this computer: the address is this computer's and the class says it is not; no address can pass for this computer
+    expect(takenAsRead('security', loginText(who({ cls: 'public' }), 'new'))).toBe(false);
+    expect(takenAsRead('security', loginText(who({ cls: 'public', address: 'this computer' }), 'new'))).toBe(false);
+    for (const text of ['20 failed logins in 10 minutes from devices gonogo does not know (last from 8.8.8.8)', 'the password was changed', 'gonogo auth reset: the account was emptied', `a new API key was made (${LOGIN_HERE}, read)`]) {
+      expect(takenAsRead('security', text), text).toBe(false);
+    }
+    expect(takenAsRead('notice', 'A device at 10.0.0.2 is asking to log in to the terminal.')).toBe(false);
+    expect(LOGIN_HERE.startsWith(LOGIN)).toBe(true);
   });
 
   it('lifetimes: a public name is 2 h idle and 7 days; a loopback or private name 12 h and 30 days', async () => {

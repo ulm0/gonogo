@@ -80,8 +80,7 @@ test('the settings on a phone: one list with every group, and no failed request 
   // Knowledge anchors and Search by meaning are off in a new room: their routes answer 404, so the page must not ask
   const failed: string[] = [];
   page.on('response', (r) => void (r.status() >= 400 && failed.push(`${r.status()} ${new URL(r.url()).pathname}`)));
-  await page.getByRole('button', { name: 'More', exact: true }).first().tap();
-  await page.getByRole('button', { name: 'Settings', exact: true }).last().tap();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Settings', exact: true }).tap();
   const list = page.getByRole('combobox', { name: 'Group of settings', exact: true });
   await expect(list).toBeVisible();
   expect(await page.locator('.lay-group-nav').evaluate((nav) => nav.scrollWidth <= nav.clientWidth), 'the groups run off the edge').toBe(true);
@@ -151,7 +150,7 @@ for (const [width, height] of [
     expect((await rooms.boundingBox())?.width).toBeGreaterThanOrEqual(44);
     // in words, not a drawing: the key and the light
     expect((await rooms.innerText()).trim().toLowerCase()).toBe('rooms');
-    expect(await page.locator('.lamp').innerText()).toContain('LINK');
+    expect((await page.locator('.lamp').innerText()).trim().toLowerCase()).toBe('online');
     // the keys over the agents say what they do in words
     for (const [name, words] of [['Hire agent', '+ Hire'], ['Layout of the room', 'Layout']] as const) {
       expect((await page.getByRole('button', { name, exact: true }).first().innerText()).trim().toLowerCase()).toBe(words.toLowerCase());
@@ -177,7 +176,7 @@ test('390 px: Back leaves an open console for the room, and closes Help and noth
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'More', exact: true }).tap();
   await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Help', exact: true }).tap();
   const help = page.getByRole('dialog', { name: 'Help' });
-  await expect(help.getByText('A message you type in the Brief box; it goes to FLIGHT.')).toBeVisible();
+  await expect(help.getByText('What you ask for, in the box at the top of the room. It goes to FLIGHT.')).toBeVisible();
   expect(await help.evaluate((el) => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth), 'Help fits the phone').toBe(true);
   await page.evaluate(() => history.back());
   await expect(help).toHaveCount(0);

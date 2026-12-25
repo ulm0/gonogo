@@ -736,6 +736,8 @@ export interface AgentView {
   /** `boss` when FLIGHT hired it by rule (the roster tile shows "hired by flight"), and when (ms epoch). */
   hiredBy?: 'boss';
   hiredAt?: number;
+  /** ms epoch of its hire: older messages with its name are of another agent, since removed. Absent from an older server. */
+  createdAt?: number;
   /** The Director protected it from `fire_agent` (FLIGHT is always protected). */
   protected?: boolean;
   state: AgentState;
@@ -805,17 +807,36 @@ export interface AgentView {
    */
   pendingEngine?: Provider | null;
   /**
-   * ms epoch of the end of the last finished turn (a Stop hook) of this process, with or without a readable text; null before the first.
-   * The text itself is not in the view: GET /api/agents/<name>/said. Absent from an older server.
+   * ms epoch of the end of the last finished turn (a Stop hook), with or without a readable text; null before the first. It stays
+   * across a restart of the agent and of gonogo, so it can be older than the newest message to the agent: compare the two. The text itself is not in the view: GET /api/agents/<name>/said. Absent from an older server.
    */
   answeredAt?: number | null;
 }
-/** What an agent said last when its turn ended: GET /api/agents/<name>/said. `at` equals the view's `answeredAt`. */
+/** What an agent said when a turn ended. */
 export interface LastSaid {
   at: number;
   /** Plain text, at most BODY_MAX_CHARS. */
   text: string;
   truncated: boolean;
+}
+/**
+ * GET /api/agents/<name>/said. `said` is the text of the last turn (its `at` equals the view's `answeredAt`), null when that turn had none
+ * or there was no turn yet. `earlier` is what the agent said before that, newest first, without `said`: ANSWERS_KEPT texts in all.
+ */
+export interface SaidAnswers {
+  said: LastSaid | null;
+  earlier: LastSaid[];
+}
+/** The answers of one agent as <home>/answers.json keeps them, newest first. */
+export interface SavedAnswers {
+  name: string;
+  answeredAt: number | null;
+  said: LastSaid[];
+}
+/** What the hub needs of the answers file: what the last run left, and the whole set after every change. Neither throws or waits. */
+export interface AnswerStore {
+  saved(): SavedAnswers[];
+  save(all: SavedAnswers[]): void;
 }
 
 /** One position's answer in a T-minus poll. */
@@ -3067,6 +3088,8 @@ export interface HubIo {
   runSet?(): RunEntry[] | null;
   /** Autostart: an agent's process started or stopped, or its turn began or ended. Never throws, never waits. */
   markRun?(name: string, running: boolean, working: boolean): void;
+  /** The last answers of each agent, across restarts. Optional for fakes: without it they are in memory only. */
+  answers?: AnswerStore;
   /** Feature toggles: is a feature on? Absent: every feature is on. */
   featureOn?(id: string): boolean;
   loadRoster(): Promise<RosterFile>;
@@ -3227,8 +3250,8 @@ export interface Hub {
   views(): AgentView[];
   /** Newest first, at most ACTIVITY_HUB_MAX (constants.ts) items. */
   activity(): ActivityItem[];
-  /** What the agent said at the end of its last turn, or null: none yet, or its engine did not report a text. HubError not_found for an unknown agent. */
-  lastSaid(name: string): LastSaid | null;
+  /** What the agent said at the end of its last turn (null: none yet, or its engine did not report a text) and before that. HubError not_found for an unknown agent. */
+  lastSaid(name: string): SaidAnswers;
   /** One message with its whole body (activity() cuts it), or undefined when the hub no longer has it. */
   message(id: string): MessageRecord | undefined;
   /**

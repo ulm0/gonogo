@@ -7,8 +7,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, sym
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
+import net from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX } from '../src/shared/protocol.js';
 import { createPipeAnswers, startGonogo } from '../src/server/cli.js';
 import { acquireSupervisorLock } from '../src/server/home.js';
 import { addRoom, loadRooms, ROOMS_FILE, RoomsError, RESERVED_ROOT_NAMES } from '../src/server/rooms.js';
@@ -548,5 +550,40 @@ describe('PR 2: an update that asks first', () => {
     release('room "x" is busy');
     await expect(first).rejects.toThrow(/room "x" is busy/);
     expect(seen).toEqual([]);
+  });
+});
+
+describe('stopping while pages are open', () => {
+  const opened = async (url: string): Promise<{ ws: WebSocket; closed: Promise<void> }> => {
+    const ws = new WebSocket(url, [WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX + (sup?.directorToken ?? '')]);
+    const closed = new Promise<void>((resolve) => ws.once('close', () => resolve()));
+    ws.on('error', () => undefined);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('unexpected-response', (_req, res) => reject(new Error(`status ${res.statusCode}`)));
+    });
+    return { ws, closed };
+  };
+
+  it('one stop is enough: the socket of a page, of the TUI and of a caller that was refused and never hangs up are ended at once, then the rooms stop', async () => {
+    // a room that takes two seconds to stop: the page must not wait for it to learn that the link is down
+    const s = await supervise({ FAKE_ROOM_STOP_MS: '2000' });
+    await s.whenReady(15_000);
+    const page = await opened(`ws://127.0.0.1:${s.port}/ws`);
+    const tui = await opened(`ws+unix://${s.socketPath}:/ws`);
+    const stuck = net.connect({ port: s.port, host: '127.0.0.1', allowHalfOpen: true });
+    stuck.on('error', () => undefined);
+    stuck.write(`GET /r/nobody/ws HTTP/1.1\r\nHost: 127.0.0.1:${s.port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`);
+    await new Promise((resolve) => stuck.once('data', resolve));
+
+    const began = Date.now();
+    const stopped = s.stop();
+    await Promise.all([page.closed, tui.closed]);
+    expect(Date.now() - began).toBeLessThan(1000);
+    await stopped;
+    sup = null;
+    expect(Date.now() - began).toBeLessThan(8000);
+    expect(existsSync(join(home, 'run', 'supervisor.lock'))).toBe(false);
+    stuck.destroy();
   });
 });

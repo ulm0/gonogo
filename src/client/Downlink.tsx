@@ -194,7 +194,7 @@ export function Downlink({ heading }: { heading: RefObject<HTMLHeadingElement | 
         <div className="flex flex-wrap gap-1.5 max-[699px]:order-3 max-[699px]:basis-full max-[699px]:gap-[5px]" role="group" aria-label="Filter">
           {FILTERS.map(({ id, label }) => (
             <Button key={id} type="button" className="text-[11px] max-[699px]:px-2.5 max-[699px]:text-[10.5px]" data-kind={filter === id ? 'primary' : 'quiet'} aria-pressed={filter === id} onClick={() => setFilter(id)}>
-              {label} <span className="ml-1 [font-family:var(--font-lcd)] text-[16px] font-black tracking-[0.02em] tabular-nums max-[699px]:ml-[3px] max-[699px]:text-[14px]">{counts[id]}</span>
+              {label} <span className="font-semibold tabular-nums">{counts[id]}</span>
             </Button>
           ))}
         </div>

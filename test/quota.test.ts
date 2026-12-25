@@ -296,8 +296,7 @@ describe('the PLAN block', () => {
 
   it('with no source says there is none and that the meters are an estimate', () => {
     const html = renderToString(createElement(PlanBlock, { plan: undefined, now: NOW }));
-    expect(html).toContain('No plan quota reported');
-    expect(html).toContain('estimate, not your plan');
-    expect(html).toContain('see COST');
+    expect(html).toContain('With a Claude subscription your plan’s own numbers show here too');
+    expect(html).toContain('an estimate, not a bill');
   });
 });

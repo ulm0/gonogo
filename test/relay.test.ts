@@ -274,7 +274,7 @@ describe('relay: forwarding', () => {
     await sent(6);
     await quietly(relay);
     expect(calls.filter((c) => c.url.includes('slack')).map((c) => c.json.text)).toEqual([
-      'Auto-stop: ana: loop: Bash: npm test 5 times in a row',
+      'Auto-stop: ana made the same call 5 times in a row, so gonogo paused it: Bash: npm test',
       'Poll: HOLD: no-go: simsup',
       'Task: ana moved t1 to blocked: Write the spec',
     ]);

@@ -75,12 +75,11 @@
   gap: 8px;
 }
 
-/* The count of a column is a number that counts: Doto. */
+/* not Doto: at this size its dotted zero is a diamond */
 .plan-n {
-  font-family: var(--font-lcd);
-  font-weight: 900;
-  font-size: 16px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }

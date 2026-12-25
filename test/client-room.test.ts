@@ -525,7 +525,7 @@ describe('live region announcer', () => {
     announcer.update(facts([agent('a', 1, { state: 'working' })]), {});
     announcer.update(facts([agent('a', 1, { state: 'stopped' })], { unread: 2, poll: poll({ status: 'go' }), limit: 3 }), {});
     vi.advanceTimersByTime(ANNOUNCE_GAP_MS);
-    expect(writes).toEqual(['A stopped. 2 unread in the Inbox. Poll: GO. Working limit 3']);
+    expect(writes).toEqual(['A stopped. 2 unread in the Inbox. Poll: GO. Agents at once: 3']);
   });
 
   it('names a stress test: its start with the subject, its result', () => {

@@ -86,6 +86,7 @@ process.on('SIGTERM', () => {
   writeFileSync(join(home, 'stopped'), 'graceful');
   socketServer.close();
   socketServer.closeAllConnections();
-  server.close(() => process.exit(0));
+  // FAKE_ROOM_STOP_MS: a room whose agents take that long to end
+  server.close(() => setTimeout(() => process.exit(0), Number(process.env.FAKE_ROOM_STOP_MS ?? 0)));
   server.closeAllConnections();
 });

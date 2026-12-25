@@ -102,6 +102,7 @@ import {
   ACTIVITY_HUB_MAX,
   ACTIVITY_WIRE_BODY_CHARS,
   AGENT_NAME_PATTERN,
+  ANSWERS_KEPT,
   BODY_MAX_CHARS,
   BOSS_DEFAULT_NAME,
   BOSS_ROLE,
@@ -168,6 +169,7 @@ import {
   TITLE_IDLE_RECONCILE_MS,
   TITLE_WORKING_CONFIRM_MS,
 } from './constants.js';
+import { keptAnswer } from './answers.js';
 import { parseCleanRoom } from './cleanroom.js';
 import { parseWorktree } from './worktree.js';
 import { parseRemoteControl } from './remotecontrol.js';
@@ -468,10 +470,9 @@ interface Rt {
   history: StateChange[];
   /** The tool call of the last PreToolUse hook of this process (AgentView.doing). */
   doing: string | null;
-  /** When the last Stop of this process came (AgentView.answeredAt), and the text it carried: null when it carried none, so an old answer never looks new. */
+  /** When the last Stop came (AgentView.answeredAt), and what the agent said, newest first: the first one is of that Stop only when its time is `answeredAt`, so an old answer never looks new. */
   answeredAt: number | null;
-  // shortcut: the last answer is in memory only, save it with the roster when people ask for it after a restart
-  said: LastSaid | null;
+  said: LastSaid[];
   needsKind: NeedsKind | null;
   needsReason: string | null;
   /** How many PermissionRequest hooks this agent has made (the dialog that is open is the last one). */
@@ -616,6 +617,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     }
   }
 
+  function saveAnswers(): void {
+    io.answers?.save([...agents.values()].filter((rt) => rt.answeredAt !== null).map((rt) => ({ name: rt.record.name, answeredAt: rt.answeredAt, said: rt.said })));
+  }
+
   /** Live reload fails closed: with the holds not on disk, a new hub would release held agents. Saves again and throws when it cannot. */
   function saveHoldsNow(): void {
     if (!io.saveHolds) return;
@@ -717,7 +722,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       history: [{ state: 'stopped', at: now }],
       doing: null,
       answeredAt: null,
-      said: null,
+      said: [],
       needsKind: null,
       needsReason: null,
       needSeq: 0,
@@ -801,6 +806,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       desk: record.desk,
       boss: record.boss,
       ...(record.hiredBy === 'boss' ? { hiredBy: 'boss' as const, hiredAt: record.createdAt } : {}),
+      createdAt: record.createdAt,
       ...(record.protected === true ? { protected: true } : {}),
       state: rt.state,
       stateSince: rt.stateSince,
@@ -1180,6 +1186,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       const record = messages.get(id);
       if (index < 0 || !record) continue;
       rt.queue.splice(index, 1);
+      // a second pointer to the same unread message is no new message
+      if (record.from === 'user' && !rt.pointed.has(id)) newRequest(rt);
       rt.pointed.set(id, (rt.pointed.get(id) ?? 0) + 1);
       directorTurns.delete(id); // typed once
       directorDeferred.delete(id);
@@ -1323,6 +1331,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       else types[one.type] = (types[one.type] ?? 0) + 1;
     }
     return { running: rt.subagents.size, started: rt.subagentsStarted, types };
+  }
+
+  /** A new message of the person: what the agent does for it is a new piece of work, not the next round of a loop. Mail of agents never comes here: two that ping each other must still trip. */
+  function newRequest(rt: Rt): void {
+    rt.repeat.delete('main');
   }
 
   function repeatReason(rt: Rt, payload: Record<string, unknown>): string | null {
@@ -1661,7 +1674,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         {
           const text = typeof payload.last_assistant_message === 'string' ? payload.last_assistant_message.trim() : '';
           rt.answeredAt = io.now();
-          rt.said = text === '' ? null : { at: rt.answeredAt, text: text.slice(0, BODY_MAX_CHARS), truncated: text.length > BODY_MAX_CHARS };
+          if (text !== '') rt.said = [keptAnswer(rt.answeredAt, text), ...rt.said].slice(0, ANSWERS_KEPT);
+          saveAnswers();
         }
         reply = onStop(rt);
         meter(rt, payload, true);
@@ -1706,6 +1720,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (!ours) {
       // The Director typed into the terminal of a tripped agent: they took over, so the trip is over.
       if (rt.redline !== null) clearRedline(rt);
+      newRequest(rt);
       // A person submitted something else: the old trigger no longer says what this turn is about, and a pointer
       // that sat in the box was either submitted with it or is gone.
       rt.trigger = null;
@@ -2145,8 +2160,6 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     rt.trigger = null;
     rt.stopBlocks = 0;
     rt.doing = null;
-    rt.answeredAt = null;
-    rt.said = null;
     rt.exit = null;
     rt.hooksSeen = false;
     rt.pointed.clear();
@@ -2287,6 +2300,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     rt.removed = true;
     markRun(rt);
     agents.delete(rt.record.name);
+    saveAnswers();
     emit({ t: 'agent-removed', name: rt.record.name });
     publishGovernor();
     if (pollState !== null) {
@@ -2921,6 +2935,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         throw error;
       }
       if (newName !== null) {
+        saveAnswers();
         emit({ t: 'agent-removed', name: oldName });
       }
       if (switching) {
@@ -3321,6 +3336,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const returned = unread.slice(0, result.length);
     const left = unread.slice(result.length);
     for (const record of returned) {
+      // read in the middle of a turn, before any pointer to it
+      if (record.from === 'user' && !rt.pointed.has(record.id)) newRequest(rt);
       setMessage(record, 'read', null);
       rt.pointed.delete(record.id);
     }
@@ -3627,6 +3644,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       await saveRecords([...rosterRecords(), boss]);
       agents.set(boss.name, makeRt(boss));
     }
+    for (const saved of io.answers?.saved() ?? []) {
+      const rt = agents.get(saved.name);
+      if (rt) Object.assign(rt, { answeredAt: saved.answeredAt, said: saved.said });
+    }
     let history: MessageRecord[] = [];
     try {
       const loaded = await io.loadHistory(ACTIVITY_BACKLOG);
@@ -3806,7 +3827,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       }
       return items;
     },
-    lastSaid: (name) => lookup(name).said,
+    lastSaid: (name) => {
+      const { answeredAt, said } = lookup(name);
+      return said[0]?.at === answeredAt ? { said: said[0] ?? null, earlier: said.slice(1) } : { said: null, earlier: [...said] };
+    },
     message: (id) => messages.get(id),
     hire,
     edit: async (name, request) => {

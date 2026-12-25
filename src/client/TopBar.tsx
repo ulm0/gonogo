@@ -1,6 +1,6 @@
 /**
- * The top bar (docs/ui-semantic.md, "The top bar"): the logo and the version as a key, the link lamp, Rooms, Comms, a Work menu, a visible "Jump to…" field and a ⋯ menu.
- * One row at 1280 px. On a phone the same things: the bar has logo, version, lamp, Rooms and Jump; a bar at the bottom has Room, Comms, Work and More.
+ * The top bar (docs/ui-semantic.md, "The top bar"): the logo and the version as a key, the link lamp, Rooms, Comms, a Work menu, a visible "Jump to…" field, Settings, Help and a ⋯ menu.
+ * One row at 1280 px. On a phone the same things: the bar has logo, version, lamp, Rooms and Jump; a bar at the bottom has Room, Comms, Work, Settings and More.
  * The key of the view on show is filled; for a view of a menu both the menu's key and its line are.
  * In the Simple room the bar has Messages, Settings, Help and ⋯, which then holds everything else; a phone's bar has Room, Messages, Settings and More.
  */
@@ -32,12 +32,10 @@ import { GROW_CLASS, MARK_CLASS, MARK_NAME_CLASS, TOPBAR_CLASS } from '../shared
 
 function LinkLamp(): ReactElement {
   const connection = useStore((s) => s.connection);
-  const text = connection === 'open' ? 'LINK UP' : connection === 'connecting' ? 'CONNECTING' : 'LINK DOWN';
   return (
     <span className="lamp flex-none whitespace-nowrap" role="status" data-link={connection === 'open' ? 'up' : connection === 'connecting' ? 'wait' : 'down'}>
       <span className="led" data-on={connection === 'open'} data-blink={connection === 'connecting'} aria-hidden="true" />
-      {/* a phone has room for the first word while the link is up, and shows both when it is not */}
-      <span>{connection === 'open' ? <>LINK<span className="max-[699px]:sr-only"> UP</span></> : text}</span>
+      <span>{connection === 'open' ? 'Online' : connection === 'connecting' ? 'Connecting' : 'Offline'}</span>
     </span>
   );
 }
@@ -87,7 +85,9 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
   // the webhook addresses the page shows use the public address when the Director gave one (docs/expose-spec.md)
   setPublicOrigin(info?.publicUrl);
   if (info === null) return null;
-  const label = versionLabel(info.version, newer, phone);
+  // shortcut: another room hears only of a newer version, not that nobody looked, so it says up to date with the check off: give /api/rooms that word when it misleads somebody
+  const checked = !inMain || (rollout?.enabled === true && rollout.latest !== null);
+  const label = versionLabel(info.version, newer, phone, checked);
   // 320 px on a phone too: ! wins over the phone sheet's width (layout.css), as the old rule did by its weight
   return (
     <Pop className="[&_.lay-pop]:w-80! [&_[data-slot=button]]:tabular-nums" name={label.name} label={label.text}>
@@ -97,8 +97,9 @@ function VersionButton({ phone }: { phone: boolean }): ReactElement | null {
         return (
         <div>
           <p className="m-0 flex items-center justify-between gap-2">
-            gonogo {info.version} <Badge data-tone={newer === null ? 'go' : 'amber'}>{newer === null ? 'up to date' : 'update available'}</Badge>
+            gonogo {info.version} <Badge data-tone={newer !== null ? 'amber' : checked ? 'go' : 'quiet'}>{newer !== null ? 'update available' : checked ? 'up to date' : 'not checked'}</Badge>
           </p>
+          {inMain && rollout?.enabled === false && <p className="hint">The update check is off: gonogo does not look for new versions.</p>}
           {newer !== null && <p className="hint">{newer} is out.{noStrip ? ' Updating stops every agent while it installs, and it can be undone.' : ' The Update key is in the strip under the top bar.'}</p>}
           {inMain && <CheckNow />}
           {undoError !== null && (
@@ -202,7 +203,7 @@ function Item({ label, run, close, aria, count, current = false }: { label: stri
 /** The view on show, or null while the hire form is over it. */
 const useHere = (): View | null => useStore((s) => (s.form === null ? s.view : null));
 const WORK: readonly (View | null)[] = ['missions', 'plan', 'board', 'log', 'window'];
-const MORE: readonly (View | null)[] = ['rules', 'livery', 'blackbox'];
+const MORE: readonly (View | null)[] = ['livery', 'blackbox'];
 
 function WorkMenu({ phone, up = false }: { phone: boolean; up?: boolean }): ReactElement {
   const here = useHere();
@@ -277,12 +278,12 @@ function MoreMenu({ up = false, onPanel }: { up?: boolean; onPanel(): void }): R
   const off = useStore((s) => s.features);
   const here = useHere();
   const simple = useSimple();
-  const current = simple ? here !== 'rules' && (MORE.includes(here) || WORK.includes(here)) : MORE.includes(here);
+  const current = MORE.includes(here) || (simple && WORK.includes(here));
   return (
     <Pop label={up ? 'More' : <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true" />} name="More" up={up} align="end" current={current}>
       {(close) => (
         <div className="flex flex-col gap-1" role="group" aria-label="More">
-          {simple ? (
+          {simple && (
             <>
               <Item label="Jump to…" run={onPanel} close={close} />
               <Button asChild><a className="w-full justify-start text-left" data-kind="quiet" href={ROOMS_PATH}>
@@ -290,8 +291,6 @@ function MoreMenu({ up = false, onPanel }: { up?: boolean; onPanel(): void }): R
               </a></Button>
               <WorkItems phone={false} close={close} />
             </>
-          ) : (
-            <Item label={VIEW_NAMES.rules} run={showRules} close={close} current={here === 'rules'} />
           )}
           {!off.includes('livery') && <Item label={VIEW_NAMES.livery} run={showLivery} close={close} current={here === 'livery'} />}
           <Item label={VIEW_NAMES.blackbox} run={showBlackBox} close={close} current={here === 'blackbox'} />
@@ -306,7 +305,7 @@ function MoreMenu({ up = false, onPanel }: { up?: boolean; onPanel(): void }): R
   );
 }
 
-/** Settings as a key of a bar, in the Simple room; the full one has it in the ⋯ menu. `kind`: what the key is when its view is not on show. */
+/** Settings as a key of a bar, in the same place in both room views. `kind`: what the key is when its view is not on show. */
 function SettingsKey({ kind }: { kind?: 'quiet' }): ReactElement {
   const here = useHere();
   return (
@@ -341,7 +340,7 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
             {VIEW_NAMES.comms}
             <UnreadCount />
           </Button>
-          {simple ? <SettingsKey kind="quiet" /> : <WorkMenu phone={false} />}
+          {!simple && <WorkMenu phone={false} />}
         </>
       )}
       {!simple && (
@@ -353,6 +352,7 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
       )}
       {!phone && (
         <>
+          <SettingsKey kind="quiet" />
           <Button type="button" data-kind="quiet" aria-label="Help" title="Help" onClick={showHelp}>
             <HugeiconsIcon icon={HelpCircleIcon} className="size-4" aria-hidden="true" />
           </Button>
@@ -363,7 +363,7 @@ export function TopBar({ phone, onPanel }: { phone: boolean; onPanel(): void }):
   );
 }
 
-/** A phone's bottom bar: Room, Comms, Work, More; in the Simple room Settings in the place of Work. */
+/** A phone's bottom bar: Room, Comms, Work, Settings, More; the Simple room has no Work. */
 export function PhoneBar({ onPanel }: { onPanel(): void }): ReactElement {
   const simple = useSimple();
   const view = useStore((s) => s.view);
@@ -379,7 +379,8 @@ export function PhoneBar({ onPanel }: { onPanel(): void }): ReactElement {
         {VIEW_NAMES.comms}
         <UnreadCount />
       </Button>
-      {simple ? <SettingsKey /> : <WorkMenu phone up />}
+      {!simple && <WorkMenu phone up />}
+      <SettingsKey />
       <MoreMenu up onPanel={onPanel} />
     </nav>
   );

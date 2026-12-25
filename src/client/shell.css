@@ -603,7 +603,19 @@
 .panel-fuel > summary {
   min-height: 44px;
   padding: 12px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.fold-words {
+  margin-left: 10px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* ---- Telemetry: the tool calls of a console, newest first ---- */
@@ -931,18 +943,17 @@
   gap: 6px;
 }
 
-.panel-actions [data-slot=button]:not([data-kind='plain']) {
-  padding: 0 12px;
-  font-size: 10.5px;
-  text-transform: none;
+.panel-actions [data-slot=button][data-kind='plain'] {
+  padding: 0 10px;
 }
 
-/* what changes the console stands apart from what only opens something, at the end of the row */
-.panel-actions-run {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-left: auto;
+.panel-actions > .hint {
+  flex: 1 0 100%;
+}
+
+/* the keys that end the work of the agent keep their red in the flat look of the row */
+:is(.panel-actions, .simple-keys) [data-ends]:not(:disabled, [aria-disabled]) {
+  color: var(--nogo-text);
 }
 
 /* A console that needs the Director: its header band takes the saffron tint, edge to edge. */
@@ -967,6 +978,7 @@
 
 .panel[data-mode='stopped'] {
   background: var(--well);
+  --answer-ground: var(--well);
 }
 
 .panel[data-mode='stopped'] .panel-legend {
@@ -1020,9 +1032,10 @@
   display: none;
 }
 
-/* The terminal is an LCD: dark olive, sunk. The shadow and the focus ring are overlays, because xterm paints over the host. */
+/* The terminal is an LCD: dark olive, sunk. The shadow and the focus ring are overlays, because xterm paints over the host; isolated, so that they are not painted over a bar of the page. */
 .term-wrap {
   position: relative;
+  isolation: isolate;
   flex: 1 1 auto;
   min-height: 360px;
   overflow: hidden;
@@ -1255,6 +1268,7 @@
 }
 
 .phone-console {
+  --answer-ground: var(--body);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -1302,17 +1316,13 @@
   white-space: nowrap;
 }
 
-.phone-sub [data-slot=button] {
-  padding: 0 12px;
-  font-size: 10.5px;
-}
-
 .phone-console .panel-actions {
   flex: none;
   padding: 0 14px 8px;
 }
 
-.phone-console .panel-clean {
+.phone-console .panel-clean,
+.phone-console .detail-chips {
   flex: none;
   padding: 0 14px 8px;
 }
@@ -1327,6 +1337,7 @@
 }
 
 .lay-room[data-phone] .pane-hint,
+.simple-screen:has(~ .phone-keys) .pane-hint,
 .phone-console .pane-hint {
   display: none;
 }
@@ -1347,13 +1358,7 @@
   padding: 8px 12px 0;
 }
 
-.phone-traffic {
-  flex: none;
-  max-height: 132px;
-  overflow-y: auto;
-}
-
-/* a long answer gives way: the terminal and the keys under it stay on the screen */
+/* what is open gives way: the terminal and the keys under it stay on the screen */
 .phone-console > .panel-fuel {
   flex: 0 1 auto;
   min-height: 44px;
@@ -1363,10 +1368,6 @@
 
 .phone-console > .panel-fuel[open] {
   padding-bottom: 8px;
-}
-
-.phone-traffic .panel-fuel {
-  padding: 0 12px;
 }
 
 .phone-traffic .telemetry {
@@ -1394,6 +1395,7 @@
 .phone-type {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 12px 14px;
 }
@@ -1402,6 +1404,10 @@
   flex: 1 1 0;
   height: 46px;
   font-size: 16px;
+}
+
+.phone-type > .hint {
+  flex: 1 0 100%;
 }
 
 .phone-type [data-slot=button] {

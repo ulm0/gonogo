@@ -61,14 +61,16 @@ export function legendOf(name: string, agents: Readonly<Record<string, AgentView
 export const routeText = (item: ActivityItem, agents: Readonly<Record<string, AgentView>>): string =>
   `${legendOf(item.from, agents)} › ${legendOf(item.to, agents)}`;
 
-/** The subject in the page's words, or the first line of the body when the sender left it empty. */
-export function subjectOf(item: Pick<ActivityItem, 'subject' | 'body'>): string {
-  if (item.subject.trim() !== '') return plainPrefix(item.subject);
-  return item.body.trim().split('\n')[0] ?? '';
-}
+const firstLine = (body: string): string => body.trim().split('\n')[0]?.trim() ?? '';
 
-/** The first line of the body, shown under a subject; empty when there is no subject, for subjectOf shows that line then. */
-export const snippetOf = (item: Pick<ActivityItem, 'subject' | 'body'>): string => (item.subject.trim() === '' ? '' : (item.body.trim().split('\n')[0]?.trim() ?? ''));
+/** The Brief box sends every message under the subject "Brief": that says no more than none. */
+const untitled = (item: Pick<ActivityItem, 'subject' | 'body'>): boolean => item.subject.trim() === '' || (item.subject === 'Brief' && item.body.trim() !== '');
+
+/** The subject in the page's words, or the first line of the body when the subject says nothing. */
+export const subjectOf = (item: Pick<ActivityItem, 'subject' | 'body'>): string => (untitled(item) ? firstLine(item.body) : plainPrefix(item.subject));
+
+/** The first line of the body, shown under a subject; empty when subjectOf shows that line already. */
+export const snippetOf = (item: Pick<ActivityItem, 'subject' | 'body'>): string => (untitled(item) ? '' : firstLine(item.body));
 
 export const noteOf = (item: ActivityItem): string => (item.note === null ? '' : plainActivityNote(item.note));
 

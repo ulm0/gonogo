@@ -1,6 +1,6 @@
 /** The last answer on the page: which messages make the conversation, whether a brief's turn has ended, and the line that says so. */
 import { describe, expect, it } from 'vitest';
-import { answerThread, briefState, changesText, finishedText, panelState, reportsAnswer, waitText, workOf } from '../src/client/answer.js';
+import { askedText, briefState, conversation, changesText, finishedText, lastPart, panelState, reportsAnswer, waitText, workOf } from '../src/client/answer.js';
 import type { ActivityItem, AgentView, RecorderCommit, RecorderStatus } from '../src/shared/protocol.js';
 
 const agent = (patch: Partial<AgentView> = {}): AgentView => ({ name: 'flight', boss: true, provider: 'claude', state: 'idle', stateSince: 0, answeredAt: null, history: [], ...patch }) as AgentView;
@@ -54,44 +54,83 @@ describe('whether the turn of a brief has ended', () => {
 });
 
 describe('the conversation', () => {
+  const thread = (activity: ActivityItem[], ...saids: ReturnType<typeof said>[]) => conversation(activity, agent(), saids)[0];
+
   it('is the newest brief, the messages to you after it, then what the agent said last', () => {
     const activity = [item('m4', 'flight', 'user', 260), item('m3', 'ana', 'user', 250), item('m2', 'flight', 'user', 240), brief(), item('m0', 'flight', 'user', 50), item('old', 'user', 'flight', 40)];
-    const thread = answerThread(activity, agent({ answeredAt: 300 }), said(300));
-    expect(thread.brief?.id).toBe('m1');
-    expect(thread.answers.map((a) => a.id)).toEqual(['m2', 'm4', 'said']);
-    expect(thread.answers.at(-1)).toMatchObject({ at: 300, text: 'The page is ready.' });
+    const now = thread(activity, said(300));
+    expect(now?.brief?.id).toBe('m1');
+    expect(now?.answers.map((a) => a.id)).toEqual(['m2', 'm4', 'said']);
+    expect(now?.answers.at(-1)).toMatchObject({ at: 300, text: 'The page is ready.' });
   });
 
   it('leaves out a text that was already sent as a message', () => {
     const activity = [item('m2', 'flight', 'user', 240, { body: 'The page is ready.\n' }), brief()];
-    expect(answerThread(activity, agent(), said(300)).answers.map((a) => a.id)).toEqual(['m2']);
+    expect(thread(activity, said(300))?.answers.map((a) => a.id)).toEqual(['m2']);
   });
 
   it('is about your own brief, not about what gonogo tells FLIGHT in your name after a hire', () => {
     const told = item('m2', 'user', 'flight', 250, { subject: 'Relief: cara is hired' });
-    expect(answerThread([told, brief()], agent({ answeredAt: 300 }), said(300)).brief?.id).toBe('m1');
+    expect(thread([told, brief()], said(300))?.brief?.id).toBe('m1');
   });
 
-  it('does not show an older answer under a newer brief', () => {
-    expect(answerThread([brief()], agent(), said(90)).answers).toEqual([]);
+  it('does not show an older answer under a newer brief: it is in the older part', () => {
+    expect(conversation([brief()], agent(), [said(90)])).toEqual([{ brief: brief(), answers: [] }, { brief: null, answers: [{ id: 'said', ...said(90) }] }]);
     // sent while the agent worked on something else: that turn's answer is not the answer to it
-    expect(answerThread([brief({ status: 'queued' })], agent(), said(300)).answers).toEqual([]);
+    expect(thread([brief({ status: 'queued' })], said(300))?.answers).toEqual([]);
   });
 
   it('passes over a brief that was not delivered', () => {
     const activity = [item('m5', 'user', 'flight', 400, { status: 'undelivered' }), brief()];
-    expect(answerThread(activity, agent(), said(300))).toMatchObject({ brief: { id: 'm1' }, answers: [{ id: 'said' }] });
+    expect(conversation(activity, agent(), [said(300)])).toMatchObject([{ brief: { id: 'm1' }, answers: [{ id: 'said' }] }]);
   });
 
-  it('without a brief shows what was said last, else the newest message to you', () => {
+  it('gives each older answer to the brief it came after, newest first', () => {
+    const activity = [brief(), item('m0b', 'flight', 'user', 60), item('m0', 'user', 'flight', 40, { updatedAt: 45 }), item('mX', 'user', 'ana', 30), item('m00', 'user', 'flight', 10, { updatedAt: 12 })];
+    const all = conversation(activity, agent(), [said(300, 'three'), said(250, 'two and a half'), said(70, 'two'), said(20, 'one'), said(5, 'before')]);
+    expect(all.map((t) => [t.brief?.id ?? null, t.answers.map((a) => a.text)])).toEqual([
+      ['m1', ['two and a half', 'three']],
+      ['m0', ['m0b', 'two']],
+      ['m00', ['one']],
+      [null, ['before']],
+    ]);
+  });
+
+  it('starts with the last text of the last turn; the texts before it wait behind Show earlier', () => {
+    const activity = [item('m3', 'flight', 'user', 260), item('m2', 'flight', 'user', 240), brief()];
+    const [now] = conversation(activity, agent(), [said(300, 'three'), said(250, 'two')]);
+    expect(now && lastPart(now).answers.map((a) => a.text)).toEqual(['m2', 'm3', 'three']);
+    const [free] = conversation(activity.slice(0, 2), agent(), [said(300, 'three'), said(250, 'two')]);
+    expect(free && lastPart(free).answers.map((a) => a.text)).toEqual(['m3', 'three']);
+  });
+
+  it('without a brief is everything said, and nothing when nothing was', () => {
     const activity = [item('m3', 'flight', 'user', 60), item('m2', 'flight', 'user', 50)];
-    expect(answerThread(activity, agent(), said(300)).answers.map((a) => a.id)).toEqual(['m3', 'said']);
-    expect(answerThread(activity, agent(), null).answers.map((a) => a.id)).toEqual(['m3']);
-    expect(answerThread([], agent(), null)).toEqual({ brief: null, answers: [] });
+    expect(thread(activity, said(300))?.answers.map((a) => a.id)).toEqual(['m2', 'm3', 'said']);
+    expect(conversation([], agent(), [])).toEqual([]);
+  });
+
+  it('leaves out what was said with a removed agent of the same name', () => {
+    expect(conversation([item('m2', 'flight', 'user', 150), brief()], agent({ createdAt: 151 }), [])).toEqual([]);
+    expect(conversation([brief()], agent({ createdAt: 100 }), [])).toHaveLength(1);
   });
 
   it('marks a cut text, so that the rest can be asked for', () => {
-    expect(answerThread([item('m2', 'flight', 'user', 240, { truncated: true }), brief()], agent(), null).answers[0]).toMatchObject({ id: 'm2', truncated: true });
+    expect(thread([item('m2', 'flight', 'user', 240, { truncated: true }), brief()])?.answers[0]).toMatchObject({ id: 'm2', truncated: true });
+  });
+});
+
+describe('your own words in the conversation', () => {
+  it('are the text of the message', () => {
+    expect(askedText('Brief', 'Build a page\n\nAssigned by me.')).toBe('Build a page\n\nAssigned by me.');
+  });
+
+  it('for a task are its title and what you wrote about it, not what gonogo tells the agent', () => {
+    const subject = 'Flight Plan: t3 assigned to you: Write the notes: all';
+    expect(askedText(subject, '(no detail)\n\nAssigned by the Director. Set its status with task_update.')).toBe('Task: Write the notes: all');
+    expect(askedText(subject, 'One page.\n\nWith a list.\n\nAssigned by the Director. Set its status with task_update.')).toBe('Task: Write the notes: all\n\nOne page.\n\nWith a list.');
+    // the wire has the first part of a long one
+    expect(askedText(subject, 'One page')).toBe('Task: Write the notes: all\n\nOne page');
   });
 });
 

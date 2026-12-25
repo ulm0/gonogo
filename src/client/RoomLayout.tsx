@@ -15,6 +15,7 @@ import type { EditMode } from './roomedit.js';
 import { Commissioning } from './Rules.js';
 import { RoomScreen } from './RoomScreen.js';
 import { Operations, SelectedConsole, YourConsole, useAgentList } from './RoomView.js';
+import { StoppedLine } from './StatusStrip.js';
 import { setEditingRoom, store, useStore } from './store.js';
 import { useRun } from './WallView.js';
 import { Wall, WALL_BLOCKS } from './WallView.js';
@@ -65,6 +66,9 @@ function RoomGrid({ blocks }: { blocks: readonly Block[] }): ReactElement {
           )}
         </div>
       )}
+      <div className="mx-6 mt-3 empty:hidden">
+        <StoppedLine />
+      </div>
       <section className="room-grid" aria-label="The room">
         {shown(displayBlocks(blocks, off)).map((b) => (
           <div key={b.id} className="room-cell" data-block={b.id} style={place(b)}>

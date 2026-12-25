@@ -6,7 +6,8 @@ import { TerminalPane } from './TerminalPane.js';
 import { openConsole, useSimple, useStore } from './store.js';
 import './layout.css';
 import { NeedsYou } from './NeedsYou.js';
-import { Consoles, ConsoleRail, SelectedConsole, YourConsole } from './RoomView.js';
+import { noScreen } from './room.js';
+import { AnswerFold, Consoles, ConsoleRail, SelectedConsole, StartKey, YourConsole } from './RoomView.js';
 import { SimpleRoom } from './SimpleRoom.js';
 import { StatusStrip } from './StatusStrip.js';
 import { useRoomPrefs } from './roomPrefs.js';
@@ -25,12 +26,20 @@ function PhoneTerminal(): ReactElement | null {
       <div className="lay-ops-head">
         <h2 className="label">{name.toUpperCase()}</h2>
         <span className="grow" />
+        {agents[name].state === 'stopped' && <StartKey agent={agents[name]} />}
         <Button type="button" data-kind="quiet" onClick={() => openConsole(name)}>
           Open console
         </Button>
       </div>
-      <TerminalBar phone />
-      <TerminalPane agent={agents[name]} />
+      <AnswerFold key={name} agent={agents[name]} />
+      {noScreen(agents[name]) ? (
+        <p className="hint">{name.toUpperCase()} is stopped, and its terminal is empty.</p>
+      ) : (
+        <>
+          <TerminalBar phone />
+          <TerminalPane agent={agents[name]} />
+        </>
+      )}
     </section>
   );
 }

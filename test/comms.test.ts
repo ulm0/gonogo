@@ -92,7 +92,7 @@ describe('the view', () => {
     // one title for the view, not one more for each tab
     expect(out.match(/<h1/g)).toHaveLength(1);
     expect(out).toMatch(/<h1 [^>]*>Messages<\/h1>/);
-    expect(out).toContain('Everything the agents send each other and you.');
+    expect(out).toContain('What you send the agents, what they send each other, and what they send you. An answer to a brief is not a message: read it in the room, at the agent.');
     expect(out).toContain('role="tabpanel"');
     expect(out).toMatch(/aria-pressed="false"[^>]*>Threads</);
   });

@@ -15,6 +15,7 @@ import { classifyInput, createHub, describeDoing, describePermission, directorLi
 import {
   ACTIVITY_HUB_MAX,
   ACTIVITY_WIRE_BODY_CHARS,
+  ANSWERS_KEPT,
   BODY_MAX_CHARS,
   BOSS_ROLE,
   COMMAND_MAX_CHARS,
@@ -93,6 +94,7 @@ import type {
   TitleGlyph,
   TitleInfo,
 } from '../src/shared/protocol.js';
+import type { SavedAnswers } from '../src/shared/protocol.js';
 import { DOING_MAX_CHARS, HISTORY_MAX, HISTORY_WINDOW_MS, HOLD_REASON, isHoldReason } from '../src/shared/protocol.js';
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -221,6 +223,7 @@ interface HarnessOptions {
   startup?: StartupSettings;
   runSet?: RunEntry[] | null;
   marks?: Array<[string, boolean, boolean]>;
+  answers?: HubIo['answers'];
 }
 
 function makeHarness(options: HarnessOptions = {}): Harness {
@@ -394,6 +397,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
   if (options.startup) io.startup = () => options.startup as StartupSettings;
   if (options.runSet !== undefined) io.runSet = () => options.runSet ?? null;
   if (options.marks) io.markRun = (name, running, working) => void options.marks?.push([name, running, working]);
+  if (options.answers) io.answers = options.answers;
   hub = createHub(io, { maxHops: options.maxHops ?? 8, bossDir: '/work/boss', maxWorking: options.maxWorking, redline: options.redline, defaultEngine: options.defaultEngine });
 
   const view = (name: string): AgentView => {
@@ -790,47 +794,91 @@ describe('4.5 transition table', () => {
     expect(h.hook('ana', 'StopFailure')).toStrictEqual({});
   });
 
-  it('a Stop keeps the last thing the agent said: the time in the view, the text only on request', async () => {
+  it('a Stop keeps what the agent said: the time in the view, the text only on request', async () => {
     const h = await withAna();
     expect(h.view('ana').answeredAt).toBeNull();
-    expect(h.hub.lastSaid('ana')).toBeNull();
+    expect(h.hub.lastSaid('ana')).toEqual({ said: null, earlier: [] });
     h.work('ana');
     h.hook('ana', 'Stop', { last_assistant_message: '  The page is ready.\n' });
     const at = h.view('ana').answeredAt;
     expect(at).toBeTypeOf('number');
-    expect(h.hub.lastSaid('ana')).toStrictEqual({ at, text: 'The page is ready.', truncated: false });
+    const ready = { at, text: 'The page is ready.', truncated: false };
+    expect(h.hub.lastSaid('ana')).toStrictEqual({ said: ready, earlier: [] });
     expect(JSON.stringify(h.view('ana'))).not.toContain('The page is ready.');
     // an error is no answer: the last one stays, and so does its time
     await h.advance(1000);
     h.work('ana');
     h.hook('ana', 'StopFailure', { last_assistant_message: 'API Error: x' });
-    expect(h.hub.lastSaid('ana')).toMatchObject({ at, text: 'The page is ready.' });
+    expect(h.hub.lastSaid('ana')).toEqual({ said: ready, earlier: [] });
     expect(h.view('ana').answeredAt).toBe(at);
     // a turn that ends with no text: it ended, and an old answer must not look new
     for (const none of [{}, { last_assistant_message: ' \n ' }, { last_assistant_message: 7 as unknown as string }]) {
       h.work('ana');
       h.hook('ana', 'Stop', { last_assistant_message: 'old' });
+      const old = h.view('ana').answeredAt;
+      expect(h.hub.lastSaid('ana').said).toEqual({ at: old, text: 'old', truncated: false });
       await h.advance(1000);
       h.work('ana');
       h.hook('ana', 'Stop', none);
-      expect(h.hub.lastSaid('ana')).toBeNull();
-      expect(h.view('ana').answeredAt).toBeGreaterThan(at as number);
+      expect(h.hub.lastSaid('ana').said).toBeNull();
+      expect(h.hub.lastSaid('ana').earlier[0]).toEqual({ at: old, text: 'old', truncated: false });
+      expect(h.view('ana').answeredAt).toBeGreaterThan(old as number);
     }
+    expect(h.hub.lastSaid('ana').earlier.map((e) => e.text)).toEqual(['old', 'old', 'old', 'The page is ready.']);
     expect(() => h.hub.lastSaid('nobody')).toThrow(/unknown agent/);
   });
 
-  it('cuts a very long answer and says so, and a new start forgets the answer', async () => {
+  it('cuts a very long answer and says so, keeps the last 20, and a new start of the agent forgets none', async () => {
     const h = await withAna();
     h.work('ana');
     h.hook('ana', 'Stop', { last_assistant_message: 'x'.repeat(BODY_MAX_CHARS) });
-    expect(h.hub.lastSaid('ana')?.truncated).toBe(false);
+    expect(h.hub.lastSaid('ana').said?.truncated).toBe(false);
     h.work('ana');
     h.hook('ana', 'Stop', { last_assistant_message: 'x'.repeat(BODY_MAX_CHARS + 1) });
-    expect(h.hub.lastSaid('ana')?.text).toHaveLength(BODY_MAX_CHARS);
-    expect(h.hub.lastSaid('ana')?.truncated).toBe(true);
+    expect(h.hub.lastSaid('ana').said?.text).toHaveLength(BODY_MAX_CHARS);
+    expect(h.hub.lastSaid('ana').said?.truncated).toBe(true);
+    for (let i = 1; i <= ANSWERS_KEPT + 3; i += 1) {
+      await h.advance(10);
+      h.work('ana');
+      h.hook('ana', 'Stop', { last_assistant_message: `answer ${i}` });
+    }
+    const before = h.hub.lastSaid('ana');
+    expect([before.said?.text, before.earlier[0]?.text, before.earlier.at(-1)?.text]).toEqual([`answer ${ANSWERS_KEPT + 3}`, `answer ${ANSWERS_KEPT + 2}`, 'answer 4']);
+    expect(before.earlier).toHaveLength(ANSWERS_KEPT - 1);
+    const at = h.view('ana').answeredAt;
     await h.hub.restart('ana');
-    expect(h.hub.lastSaid('ana')).toBeNull();
-    expect(h.view('ana').answeredAt).toBeNull();
+    expect(h.hub.lastSaid('ana')).toEqual(before);
+    expect(h.view('ana').answeredAt).toBe(at);
+  });
+
+  it('gives every change of the answers to the store, takes them back at the next start, and lets them go with the agent', async () => {
+    let saved: SavedAnswers[] = [];
+    const answers = { saved: () => saved, save: (all: SavedAnswers[]) => void (saved = structuredClone(all)) };
+    const h = await withAna({ answers });
+    await h.hire('ben');
+    expect(saved).toEqual([]);
+    h.work('ana');
+    h.hook('ana', 'Stop', { last_assistant_message: 'one' });
+    h.work('ben');
+    h.hook('ben', 'Stop', { last_assistant_message: 'two' });
+    const at = h.view('ana').answeredAt;
+    expect(saved.map((s) => [s.name, s.said.map((e) => e.text)])).toEqual([['ana', ['one']], ['ben', ['two']]]);
+    // renamed: the answers go with it
+    await h.hub.stop('ana');
+    await h.hub.edit('ana', { name: 'eva' });
+    expect(saved.map((s) => s.name).sort()).toEqual(['ben', 'eva']);
+    await h.hub.remove('ben');
+    expect(saved.map((s) => s.name)).toEqual(['eva']);
+    expect(() => h.hub.lastSaid('ben')).toThrow(/unknown agent/);
+    await h.hire('ben');
+    expect(h.hub.lastSaid('ben')).toEqual({ said: null, earlier: [] });
+
+    // the next gonogo; an agent the roster no longer has is left out
+    saved.push({ name: 'gone', answeredAt: 1, said: [] });
+    const next = makeHarness({ answers, roster: h.hub.views().map((v) => rosterRecord(v.name, { desk: v.desk, boss: v.boss })) });
+    await next.hub.start();
+    expect(next.view('eva').answeredAt).toBe(at);
+    expect(next.hub.lastSaid('eva')).toEqual({ said: { at, text: 'one', truncated: false }, earlier: [] });
   });
 
   it('message() gives the whole record that the activity list cuts, and undefined for an id it does not have', async () => {
@@ -1117,7 +1165,7 @@ describe('startup timer (4.8)', () => {
       needsKind: 'startup_dialog',
       needsReason: STARTUP_DIALOG_REASON,
     });
-    expect(STARTUP_DIALOG_REASON).toBe('first run of Claude Code: finish its setup in the console');
+    expect(STARTUP_DIALOG_REASON).toBe('first run of Claude Code: finish its setup in the terminal');
   });
 
   it('5 s without readiness and without output: looks again every STARTUP_RECHECK_MS', async () => {
@@ -3270,6 +3318,7 @@ describe('hire (4.9)', () => {
       mode: 'acceptEdits',
       desk: 1,
       boss: false,
+      createdAt: T0,
       state: 'starting',
       stateSince: T0,
       needsKind: null,
@@ -5931,6 +5980,63 @@ describe('Redline', () => {
     h.hook('ana', 'PreToolUse', { tool_name: 'Read', tool_input: { file_path: '/x' } });
     loop(h, 'ana', REDLINE_REPEATS - 1);
     expect(h.view('ana').state).toBe('working');
+  });
+
+  const READ = { tool_name: 'mcp__gonogo__read_messages', tool_input: {} };
+  /** One short turn: the message is handed over, the agent reads its mail and answers. */
+  const chat = async (h: Harness, from: string, body: string): Promise<void> => {
+    h.setTitle('ana', 'idle');
+    h.send(from, 'ana', body);
+    await h.advance(DELIVERY_COALESCE_MS + DELIVERY_SETTLE_MS);
+    h.prompt('ana', h.typed.at(-1)?.text ?? '');
+    h.hook('ana', 'PreToolUse', READ);
+    h.hub.readMessages('ana', h.gen('ana'));
+    h.hook('ana', 'Stop', { last_assistant_message: 'ok' });
+  };
+
+  it('does not take a conversation for a loop: each message of the person starts the count again', async () => {
+    const h = await withAna();
+    for (let i = 0; i < REDLINE_REPEATS * 2; i += 1) await chat(h, 'user', `message ${i}`);
+    expect(h.typed).toHaveLength(REDLINE_REPEATS * 2);
+    expect(h.view('ana')).toMatchObject({ state: 'idle', needsKind: null });
+    // the same with a prompt typed in the terminal, and no mail at all
+    for (let i = 0; i < REDLINE_REPEATS * 2; i += 1) {
+      h.prompt('ana', `typed ${i}`);
+      h.hook('ana', 'PreToolUse', BASH);
+      h.hook('ana', 'Stop');
+    }
+    expect(h.view('ana')).toMatchObject({ state: 'idle', needsKind: null });
+    expect(h.notices).toEqual([]);
+  });
+
+  it('a message of the person handed over at a Stop, or read during the turn, starts the count again too', async () => {
+    const h = await withAna();
+    h.work('ana');
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    h.send('user', 'ana', 'one more thing');
+    expect(h.hook('ana', 'Stop')).toMatchObject({ decision: 'block' });
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    expect(h.view('ana').state).toBe('working');
+    // the same message is pointed at a second time, unread: that is not a new message
+    expect(h.hook('ana', 'Stop')).toMatchObject({ decision: 'block' });
+    h.hook('ana', 'PreToolUse', BASH);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+    h.hub.resume('ana');
+    h.work('ana');
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    h.send('user', 'ana', 'and this');
+    h.hub.readMessages('ana', h.gen('ana'));
+    loop(h, 'ana', REDLINE_REPEATS - 1);
+    expect(h.view('ana').state).toBe('working');
+    h.hook('ana', 'PreToolUse', BASH);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline' });
+  });
+
+  it('mail between agents does not start the count again', async () => {
+    const h = await withAna();
+    await h.hire('ben');
+    for (let i = 0; i < REDLINE_REPEATS; i += 1) await chat(h, 'ben', `ping ${i}`);
+    expect(h.view('ana')).toMatchObject({ needsKind: 'redline', needsReason: 'redline: loop: mcp__gonogo__read_messages 5 times in a row' });
   });
 
   it('stays tripped whatever the hooks and the screen say, and a Stop hands over no mail', async () => {

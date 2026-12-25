@@ -24,14 +24,14 @@ const marked = (patch: Partial<ClientState>, phone = false): string[] => {
   const html = renderToString(phone ? createElement(PhoneBar, { onPanel: () => undefined }) : createElement(TopBar, { phone, onPanel: () => undefined }));
   return [...html.matchAll(/<button[^>]*aria-current="[^"]*"[^>]*>/g)].map((m) => {
     expect(m[0], 'a marked key is filled').toContain('data-kind="primary"');
-    return /aria-label="([^"]*)"/.exec(m[0])?.[1] ?? 'Room';
+    return /aria-label="([^"]*)"/.exec(m[0])?.[1] ?? />([^<]+)</.exec(html.slice(m.index))?.[1] ?? '';
   });
 };
 
 describe('the key of the view on show', () => {
   it.each<[Partial<ClientState>, string[]]>([
     [{ view: 'comms' }, ['Messages']],
-    [{ view: 'rules' }, ['More']],
+    [{ view: 'rules' }, ['Settings']],
     [{ view: 'livery' }, ['More']],
     [{ view: 'blackbox' }, ['More']],
     [{ view: 'missions' }, ['Work']],
@@ -51,10 +51,29 @@ describe('the key of the view on show', () => {
   });
 
   it('every line of the menus says when its view is on show', () => {
-    for (const [menu, views] of [[work, ['missions', 'plan', 'log', 'window']], [more, ['rules', 'livery', 'blackbox']]] as const) {
+    for (const [menu, views] of [[work, ['missions', 'plan', 'log', 'window']], [more, ['livery', 'blackbox']]] as const) {
       for (const view of views) expect(menu, view).toContain(`label={VIEW_NAMES.${view}}`);
       for (const view of views) expect(menu, view).toContain(`current={here === '${view}'}`);
     }
+  });
+});
+
+describe('the keys of the bar', () => {
+  const words = (html: string): string[] => [...html.matchAll(/<(?:button|a)\b[^>]*>([^<]*)/g)].map((m) => m[1] as string).filter((w) => w !== '');
+  it('Settings is a key in both views, in the same place: before Help on the desk, before More on a phone', () => {
+    for (const pageMode of ['simple', 'full'] as const) {
+      store.setState({ ...emptyState(), pageMode });
+      const bar = renderToString(createElement(TopBar, { phone: false, onPanel: () => undefined }));
+      expect(bar.slice(bar.indexOf('>Settings<')).match(/<button/g), pageMode).toHaveLength(2);
+      expect(bar.indexOf('>Settings<'), pageMode).toBeLessThan(bar.indexOf('aria-label="Help"'));
+      expect(words(renderToString(createElement(PhoneBar, { onPanel: () => undefined }))).slice(-2), pageMode).toEqual(['Settings', 'More']);
+    }
+    expect(more).not.toContain('label={VIEW_NAMES.rules}');
+  });
+
+  it.each([['open', 'Online'], ['connecting', 'Connecting'], ['reconnecting', 'Offline']] as const)('the light says %s as %s, whole, on a phone too', (connection, word) => {
+    store.setState({ ...emptyState(), connection });
+    for (const phone of [false, true]) expect(renderToString(createElement(TopBar, { phone, onPanel: () => undefined }))).toMatch(new RegExp(`role="status"[^>]*>.{0,120}<span>${word}</span>`));
   });
 });
 

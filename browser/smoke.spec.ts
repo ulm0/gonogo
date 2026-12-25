@@ -219,7 +219,16 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     // over the most, Send does nothing and the line says why
     await box.fill('x'.repeat(1_000_001));
     await expect(page.locator('.brief-long.error')).toContainText('Too long to send: 1,000,001 characters');
-    await box.fill('');
+    // many lines, and a closed fold on the page: Chrome once took over a minute to clear it (loop.css)
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<details id="fold"><summary>fold</summary>text</details>'));
+    // as a paste does it: fill() types a text line by line, which takes Chrome minutes
+    await box.evaluate((el) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(el, 'a line of a very long log\n'.repeat(35_000));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await box.press('ControlOrMeta+a');
+    await box.press('Delete', { timeout: 15_000 });
+    await expect(box).toHaveValue('');
     expectClean('the long text');
   });
 
@@ -229,8 +238,7 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     const on = await page.request.put(`${base}/api/features`, { headers: { origin: base }, data: { off: [], expect: [], confirm: true } });
     expect(on.status(), await on.text()).toBe(200);
     await page.goto(`${base}/r/main/`);
-    await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click();
     // the groups are an accordion (one open) and each setting is a row that opens on Edit: open a group and all its rows, then look for the blocks it holds
     const open = async (group: RegExp): Promise<void> => {
       const key = page.locator('.lay-group-nav a', { hasText: group });
@@ -255,16 +263,13 @@ test('setup, login with a second factor, styles, a room with a live link and a c
 
   // 7a. the address (src/client/route.ts): a reload stays, Back walks through the screens, and with a dialog open it closes that and nothing else
   await test.step('reload, back and help', async () => {
-    const more = page.locator('.topbar').getByRole('button', { name: 'More', exact: true });
-    await expect(more).toHaveAttribute('aria-current', 'true');
+    const settings = page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true });
+    await expect(settings).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.topbar').getByRole('button', { name: 'Work', exact: true })).not.toHaveAttribute('aria-current');
-    await more.click();
-    await expect(page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
-    await page.keyboard.press('Escape');
+    await expect(page.locator('.topbar').getByRole('button', { name: 'More', exact: true })).not.toHaveAttribute('aria-current');
     await page.goto(`${base}/r/main/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await more.click();
-    await page.getByRole('group', { name: 'More' }).getByRole('button', { name: 'Settings', exact: true }).click();
+    await settings.click();
     await page.locator('.lay-group-nav a', { hasText: 'Security' }).click();
     await page.waitForURL(`${base}/r/main/#/rules/security`);
     await page.reload();
@@ -276,11 +281,12 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await expect(page.locator('.patch-input')).toHaveCount(0);
     await page.waitForURL(`${base}/r/main/#/rules/security`);
     await expect(page.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
-    // Help over the settings: the words, with the names they had, and the keyboard back on its key
+    // Help over the settings: the words, without the names they had, and the keyboard back on its key
     const help = page.locator('.topbar').getByRole('button', { name: 'Help', exact: true });
     await help.click();
     const dialog = page.getByRole('dialog', { name: 'Help' });
-    await expect(dialog.getByText('Was: Propellant.')).toHaveCount(1);
+    await expect(dialog.getByText('Where is what it built?')).toBeVisible();
+    await expect(dialog.getByText('Propellant')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(help).toBeFocused();

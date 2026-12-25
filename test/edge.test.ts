@@ -255,7 +255,7 @@ function makeHub(over: Partial<Hub> = {}): { hub: Hub; calls: Call[] } {
     saveHoldsNow: () => undefined,
     views: () => [agentView('flight'), agentView('ana'), agentView('ben')],
     activity: () => [],
-    lastSaid: () => null,
+    lastSaid: () => ({ said: null, earlier: [] }),
     message: () => undefined,
     hire: async (req) => {
       rec('hire', req);
@@ -7531,6 +7531,27 @@ describe('cli: main', () => {
       await sleep(30);
       expect(cap.exits).toEqual([]);
       cap.handler('SIGTERM')('SIGTERM');
+      expect(cap.exits).toEqual([130]);
+      release();
+      await waitFor(() => cap.exits.length === 2, 'the first stop to finish');
+      expect(cap.exits).toEqual([130, 0]);
+    });
+
+    it('a room under the supervisor goes on with its stop when the supervisor asks too: Ctrl+C reaches both, then the supervisor sends SIGTERM; a second Ctrl+C still leaves at once', async () => {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      installFakes({ stopAllGate: gate });
+      const cap = captureProcess();
+      const parsed = parseArgs([`--home=${join(tmpDir(), 'home')}`, '--port=0']);
+      if (parsed.kind !== 'run') throw new Error('not a start');
+      await runRoom({ ...parsed.options, roomChild: true }, baseEnv());
+      cap.handler('SIGINT')('SIGINT');
+      cap.handler('SIGTERM')('SIGTERM');
+      await sleep(30);
+      expect(cap.exits).toEqual([]);
+      cap.handler('SIGINT')('SIGINT');
       expect(cap.exits).toEqual([130]);
       release();
       await waitFor(() => cap.exits.length === 2, 'the first stop to finish');

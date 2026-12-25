@@ -37,6 +37,7 @@ const OLD = [
   /\bCrew\b/,
   /\bthe boss\b/i,
   /\bmail\b/i,
+  /\bworking limit\b/i,
   /\b(?:Downlink|Comms|Propellant|Redline|REDLINE|Livery|LIVERY|Hangar|HANGAR|Recorder|RECORDER|Uplink|UPLINK|Relay|RELAY|Relief|RELIEF|Docking|DOCKING|Payload|PAYLOAD|Commissioning|Clearance|CLEARANCE|Telemetry|TELEMETRY)\b(?=[ .,;:)'"`<]|$)/,
   /\b(?:Flight (?:Rules|Plan)|Mission Log|Plot Board|Black Box|Launch Window|Party Line|Comm [Ll]oop|Patch Panel|Clean Room|Star Chart|Mass Budget|Static fire|T-minus|Max Q|MAX Q|T-MINUS)\b/,
 ];

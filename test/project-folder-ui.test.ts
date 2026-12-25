@@ -22,9 +22,9 @@ describe('the project folder row', () => {
     expect(rules).toContain('<Row name="Project folder" now={folderNow ?? folder}><ProjectFolderBlock onChanged={(next) => setFolderNow(folderRowText(next))} /></Row>');
     expect(rules.indexOf('Project folder')).toBeLessThan(rules.indexOf('<Group id="agents"'));
     const block = readFileSync('src/client/ProjectFolder.tsx', 'utf8');
-    expect(block).toMatch(/view\.source === 'set' && \(\s*<Button[^>]*onClick=\{\(\) => send\(null\)\}/);
+    expect(block).toMatch(/!oneKey && view\.source === 'set' && \(\s*<Button[^>]*onClick=\{\(\) => send\(null\)\}/);
     // the keys have names of their own (the Tab name block above has a Set too)
-    expect(block).toContain('aria-label="Set the project folder"');
+    expect(block).toContain("aria-label={oneKey ? undefined : 'Set the project folder'}");
     expect(block).toContain('aria-label="Reset the project folder"');
     expect(block).toContain('Restart FLIGHT now');
     // the line of the row follows a change made in the block
@@ -41,7 +41,11 @@ describe('the warning before the save', () => {
     const block = readFileSync('src/client/ProjectFolder.tsx', 'utf8');
     expect(block).toContain('api.checkProjectFolder(text.trim())');
     expect(block).toContain('}, 400);');
-    expect(block).toMatch(/check\.ok === false && check\.reason !== undefined[\s\S]*className="error"/);
+    // one sentence, also when the save was refused with the same one
+    expect(block).toContain('const wrong = error ?? (check?.ok === false ? (check.reason ?? null) : null);');
+    const form = block.slice(block.indexOf('className="pf-editor"'), block.indexOf('</form>'));
+    expect(form.match(/className="error"/g)).toHaveLength(1);
+    expect(form).toMatch(/\{wrong !== null && \(\s*<p className="error" id=\{`\$\{id\}-wrong`\} role="alert">/);
     expect(block).toMatch(/check\.ok && typeof check\.warning === 'string'[\s\S]*className="flood pf-warning"/);
   });
 

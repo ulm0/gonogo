@@ -5,7 +5,7 @@
 import { providerInfo, STATE_LABELS } from '../shared/protocol.js';
 import type { ActivityItem, AgentView, LastSaid, Provider, RecorderCommit, RecorderStatus } from '../shared/protocol.js';
 import { typedByYou } from './wall.js';
-import { briefSentText } from './wording.js';
+import { briefSentText, plainPrefix } from './wording.js';
 
 export type BriefState = 'waiting' | 'working' | 'finished' | 'stopped_short';
 
@@ -44,14 +44,43 @@ export interface AnswerThread {
   answers: Answer[];
 }
 
-/** The newest brief to this agent, what it sent you after that, and what it said last when that came after the brief too. `activity` is newest first. */
+/**
+ * Every brief to this agent with what it answered, newest first. A message to you belongs to the brief it was sent after, the text of a turn to the brief the agent
+ * had by then; what came before every brief stands last, with none. `activity` and `saids` (GET /said: the last turn's, then the earlier ones) are newest first.
+ */
+export function conversation(all: readonly ActivityItem[], agent: AgentView, saids: readonly LastSaid[]): AnswerThread[] {
+  // an agent that was removed can have had the same name
+  const activity = all.filter((i) => i.at >= (agent.createdAt ?? 0));
+  const threads = [...activity.filter((i) => typedByYou(i) && i.to === agent.name && i.status !== 'undelivered'), null].map((brief): AnswerThread => ({ brief, answers: [] }));
+  const put = (answer: Answer, had: (brief: ActivityItem) => boolean): void => {
+    const answers = threads.find((t) => t.brief === null || had(t.brief))?.answers ?? [];
+    if (answer.id !== 'said' || !answers.some((a) => a.text.trim() === answer.text.trim())) answers.push(answer);
+  };
+  for (const i of activity) if (i.from === agent.name && i.to === 'user') put({ id: i.id, at: i.at, text: i.body, truncated: i.truncated }, (brief) => i.at >= brief.at);
+  for (const said of saids) put({ id: 'said', ...said }, (brief) => taken(brief) && said.at > takenAt(brief));
+  for (const t of threads) t.answers.sort((x, y) => x.at - y.at);
+  return threads.filter((t) => t.brief !== null || t.answers.length > 0);
+}
+
+/** What the card shows of the newest part before "Show earlier": the text of the last turn only, and of messages with no brief the newest. */
+export function lastPart(thread: AnswerThread): AnswerThread {
+  const newest = (said: boolean): Answer | undefined => thread.answers.filter((a) => (a.id === 'said') === said).at(-1);
+  const [text, sent] = [newest(true), newest(false)];
+  return { ...thread, answers: thread.answers.filter((a) => a === text || (a.id !== 'said' && (thread.brief !== null || a === sent))) };
+}
+
+/** The newest brief and what answers it, as the card shows it first. */
 export function answerThread(activity: readonly ActivityItem[], agent: AgentView, said: LastSaid | null): AnswerThread {
-  const brief = activity.find((i) => typedByYou(i) && i.to === agent.name && i.status !== 'undelivered') ?? null;
-  const sent = activity.filter((i) => i.from === agent.name && i.to === 'user' && (brief === null || i.at >= brief.at));
-  const answers = (brief === null ? sent.slice(0, 1) : sent.reverse()).map((i): Answer => ({ id: i.id, at: i.at, text: i.body, truncated: i.truncated }));
-  const answersIt = said !== null && (brief === null || (taken(brief) && said.at > takenAt(brief)));
-  if (answersIt && !answers.some((a) => a.text.trim() === said.text.trim())) answers.push({ id: 'said', ...said });
-  return { brief, answers };
+  const now = conversation(activity, agent, said === null ? [] : [said])[0];
+  return now === undefined ? { brief: null, answers: [] } : lastPart(now);
+}
+
+/** Your own words: of a task its title and what you wrote about it, without the lines gonogo adds for the agent (server/tasks.ts). */
+export function askedText(subject: string, body: string): string {
+  const task = /^Task: \S+ assigned to you: (.*)$/s.exec(plainPrefix(subject));
+  if (task === null) return body;
+  const detail = body.replace(/\n\nAssigned by [^\n]*\. Set its status with task_update\.$/, '');
+  return detail === '(no detail)' ? `Task: ${task[1]}` : `Task: ${task[1]}\n\n${detail}`;
 }
 
 const turnEnded = (brief: ActivityItem | null, agent: AgentView): boolean => (brief === null ? agent.state === 'idle' && typeof agent.answeredAt === 'number' : briefState(brief, agent) === 'finished');

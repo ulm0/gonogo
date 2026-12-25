@@ -107,6 +107,7 @@ import { createModelDefaults } from './models.js';
 import { createPayloadDefaults } from './payloaddefaults.js';
 import { createPermissionDefaults } from './permissions.js';
 import { createRunState } from './runstate.js';
+import { createAnswers } from './answers.js';
 import { createStartupStore } from './startup.js';
 import { createSubagentStore } from './subagents.js';
 import { createCoauthorStore, doctorLine, gitVersion } from './coauthor.js';
@@ -132,7 +133,7 @@ import type { AutoUpdater } from './autoupdate.js';
 import { createUpdater } from './updater.js';
 import { migrate, planMigration } from './mainmigrate.js';
 import { addRoom, updateRoom, loadRooms, mainLayout, MAIN_ROOM, recordedMainHome, NO_SUPERVISOR_HINT, removeRoom, roomHome, supervisorRunning } from './rooms.js';
-import { ACCOUNT_CREATED } from './auth.js';
+import { hostClass, isLocalClass, takenAsRead } from './auth.js';
 import { authCommand } from './authcli.js';
 import { exposeCommand } from './exposecli.js';
 import { startSupervisor } from './supervisor.js';
@@ -806,6 +807,8 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     await permissionDefaults.load();
     const runState = createRunState({ dir: home.dir, now: () => Date.now(), log: log.child('run state') });
     await runState.load();
+    const answers = createAnswers({ dir: home.dir, log: log.child('answers') });
+    await answers.load();
     const startupStore = createStartupStore({ dir: home.dir, log: log.child('startup') });
     await startupStore.load();
     const coauthorStore = createCoauthorStore({ dir: home.dir, log: log.child('coauthor') });
@@ -978,7 +981,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     /** What the parts of the server tell the Director's inbox goes to the targets of Relay too; a trip and a poll result go to the Black Box. */
     let phone: Phone | null = null;
     const tell: DownlinkNotify = (kind, text, ref) => {
-      downlink.post(kind, text, kind === 'security' && text.startsWith(ACCOUNT_CREATED));
+      downlink.post(kind, text, kind === 'security' && takenAsRead(kind, text));
       if (features.isOn('relay')) relay.event(kind, text);
       const pushKind = pushKindOf(kind, text);
       if (pushKind !== null) push.send({ kind: pushKind, text });
@@ -1064,6 +1067,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       startup: () => startupStore.view(),
       runSet: () => runState.previous(),
       markRun: (name, running, working) => runState.mark(name, running, working),
+      answers,
       featureOn: (id) => features.isOn(id),
       saveRoster: (r) => home.saveRoster(r),
       loadHistory: async (n) => home.loadRecentMessages(n),
@@ -1894,6 +1898,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       await step('startup close', async () => {
         await startupStore.close();
         await runState.close();
+        await answers.close();
       });
       await step('downlink close', () => downlink.close());
       await step('propellant close', () => propellant.close());
@@ -1952,7 +1957,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       browserToken: home.browserToken,
       home: home.dir,
       alert: (text) => tell('security', text.slice(0, 300)),
-      notice: (text) => downlink.post('notice', text.slice(0, 300)),
+      notice: (text) => downlink.post('notice', text.slice(0, 300), takenAsRead('notice', text)),
       stop,
       release,
     };
@@ -2096,6 +2101,19 @@ export function readyUrl(url: string, publicUrl: string | null): string {
 }
 
 /**
+ * What a start prints on stdout. The first start of an install has a setup token: then there is one link to open, the setup link, with the token after the # (a browser does not send that
+ * part, the page puts it in its field), and the ready line has no key in it. Later starts print the address that opens the room, as long as no login exists.
+ * Setup is refused on a public address, so its link is never that one: it is the address gonogo listens on.
+ */
+export function firstLines(url: string, publicUrl: string | null, setupToken: string | null): string {
+  const shown = readyUrl(url, publicUrl);
+  if (setupToken === null) return `gonogo ready: ${shown}\n`;
+  const here = publicUrl !== null && isLocalClass(hostClass(new URL(publicUrl).host)) ? shown : url;
+  const base = (address: string): string => address.split('#')[0] as string;
+  return `gonogo ready: ${base(shown)}\ngonogo setup: open this link first, it makes your login (it works once, for one hour): ${base(here)}setup#token=${setupToken}\n`;
+}
+
+/**
  * In a container the listening address is the container's own: what to do to reach it from another device. One line, on stderr (stdout keeps its one `gonogo ready:` line for
  * scripts). The container cannot see the LAN address of the host (only its own 172.x, which would not work), so the address is a placeholder; the port is the one the HOST
  * publishes (GONOGO_PUBLISHED_PORT, set by compose), else the one gonogo listens on.
@@ -2188,6 +2206,7 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
         });
       return;
     }
+    process.stdout.write('Stopping...\n');
     void running.stop().finally(() => exit(0));
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, stop);
@@ -2213,13 +2232,9 @@ async function runSupervisor(parsed: Extract<ParsedArgs, { kind: 'run' }>, env: 
   // announced when main answers (or after 30 s): scripts that read this line and call /api at once must find the room there
   await running.whenReady(30_000);
   // the address people are given: the public one when the Director named it, not the loopback address the server listens on (in a container that one is misleading)
-  const shown = readyUrl(running.url, settings.publicUrl);
-  process.stdout.write(`gonogo ready: ${shown}\n`);
+  // the setup token is printed once, when it is made: single use, one hour, answered on this machine or the local network only (docs/login-spec.md R1, R3)
+  process.stdout.write(firstLines(running.url, settings.publicUrl, running.setupToken));
   if (installInfo(env).docker) process.stderr.write(containerHint(running.port, settings.publicUrl, env));
-  if (running.setupToken !== null) {
-    // printed once, when it is made: single use, one hour, answered on this machine or the local network only (docs/login-spec.md R1, R3)
-    process.stdout.write(`gonogo setup: open ${shown.split('#')[0]?.replace(/\/$/, '')}/setup and give this setup token (one use, one hour; it is also in ${join(settings.home, 'setup-token')}): ${running.setupToken}\n`);
-  }
   log.info(`docs: ${DOCS_URL}`);
 }
 
@@ -2227,6 +2242,8 @@ function installProcessHandlers(running: Running, log: Logger, argv: string[] = 
   let signalled = false;
   const onSignal = (signal: NodeJS.Signals): void => {
     if (signalled) {
+      // Ctrl+C reaches every process of the terminal, and then the supervisor asks its rooms to stop as well: that is one stop, and leaving in the middle of it would skip the agents
+      if (supervised && signal === 'SIGTERM') return;
       exit(130);
       return;
     }

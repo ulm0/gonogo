@@ -93,7 +93,7 @@ describe('the mission on the wall', () => {
 
   it('names what its clock counts from: a named mission, or only the last brief', () => {
     expect(missionText(null, 9000)).toBe('No mission');
-    expect(missionText({ text: 'Add CSV export', at: 4000 }, 9000)).toBe('Last brief 00:00:05');
+    expect(missionText({ text: 'Add CSV export', at: 4000 }, 9000)).toBe('Last brief 5 s ago');
     expect(missionText({ text: 'First', at: 4000, id: 'ms1' }, 9000)).toBe('Mission 00:00:05');
   });
 });

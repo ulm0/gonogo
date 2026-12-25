@@ -83,7 +83,7 @@ const LOAD_LIMIT_NOTE = /^waiting: load limit \((\d+) of (\d+) agents working(?:
 /** A note of the hub in the room's words; a note that is not listed is shown as it came. */
 export function plainActivityNote(note: string): string {
   const load = LOAD_LIMIT_NOTE.exec(note);
-  if (load !== null) return `waiting for the working limit: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
+  if (load !== null) return `waiting for a free place: ${load[1]} of ${load[2]} agents working${load[3] === undefined ? '' : `, ${load[3]} of them silent for ${load[4]} min (stale)`}`;
   return note;
 }
 
@@ -92,7 +92,7 @@ export function plainActivityNote(note: string): string {
  * reads after the name). Help has the long form (docs/guide/glossary.md).
  */
 export const GLOSS = {
-  maxq: 'Working limit: the most Claude agents that may work at the same time (was Max Q)',
+  maxq: 'Agents at once: the most Claude agents that may work at the same time (was Max Q)',
   poll: 'Poll: the agents vote go or no-go before you go ahead (was T-minus)',
   propellant: 'Budget: how many tokens or dollars the room and its agents may use (was Propellant)',
   redline: 'Auto-stop: stops an agent by itself after a loop, an error storm or a budget that is used up (was Redline)',

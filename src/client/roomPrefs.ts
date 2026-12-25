@@ -10,7 +10,7 @@ export const PANELS: ReadonlyArray<{ id: PanelId; label: string }> = [
   { id: 'mission', label: 'Mission clock' },
   { id: 'sequence', label: 'Activity' },
   { id: 'tminus', label: 'Poll' },
-  { id: 'maxq', label: 'Working limit' },
+  { id: 'maxq', label: 'Agents at once' },
   { id: 'propellant', label: 'Budget' },
 ];
 

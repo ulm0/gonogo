@@ -2284,7 +2284,7 @@ export function createWebServer(options: WebOptions): WebServer {
         allow: ['GET'],
         run: (_req, res) => {
           const name = agentName(res, s[2]);
-          if (name !== null) sendJson(res, 200, { said: hub.lastSaid(name) });
+          if (name !== null) sendJson(res, 200, hub.lastSaid(name));
         },
       };
     }

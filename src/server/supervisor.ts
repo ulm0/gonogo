@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
+import type { Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 import { chmodSync } from 'node:fs';
 import type { Logger } from '../shared/protocol.js';
@@ -250,11 +251,15 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   }
   let auth: AuthStore;
   let madeSetupToken: string | null = null;
+  let hadToken = false;
   try {
     auth = openAuth({ home: options.home, alert: tell, notice, log: log.child('auth'), ...(options.authCosts === undefined ? {} : { costs: options.authCosts }), ...(options.tamperEveryMs === undefined ? {} : { tamperEveryMs: options.tamperEveryMs }), ...(options.now === undefined ? {} : { now: options.now }) });
     // once an account has existed no browser token comes back, and an old home's token file is gone (R1)
-    if (auth.tokenAllowed()) directorToken = directorTokenOf(options.home, loadRooms(options.home).filter((r) => r.id !== MAIN_ROOM).map((r) => r.id));
-    else {
+    if (auth.tokenAllowed()) {
+      // a new install gets a browser token here that nobody has seen: only one that was there before is an old one its owner may know
+      hadToken = existsSync(join(options.home, DIRECTOR_TOKEN_FILE));
+      directorToken = directorTokenOf(options.home, loadRooms(options.home).filter((r) => r.id !== MAIN_ROOM).map((r) => r.id));
+    } else {
       rmSync(join(options.home, DIRECTOR_TOKEN_FILE), { force: true });
       rmSync(join(options.home, 'rooms-token'), { force: true });
     }
@@ -615,6 +620,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   const authHttp = createAuthHttp({
     auth,
     legacyToken: currentToken,
+    oldToken: hadToken,
     hostOk,
     stylesheet,
     local: localReqs,
@@ -623,7 +629,6 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     ...(options.trustedProxies === undefined ? {} : { trustedProxies: options.trustedProxies }),
     ...(options.clientIpHeader === undefined ? {} : { clientIpHeader: options.clientIpHeader }),
     ...(natGateway === null ? {} : { natGateway, natPublic: publicUrl !== null }),
-    note: notice,
     exposure: { pages: [...split.pages], hooks: [...split.hooks], publicUrl: publicUrl === null ? null : publicUrl.origin },
     log: log.child('login'),
   });
@@ -1182,6 +1187,14 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     localReqs.add(req);
     onUpgrade(req, socket, head);
   });
+  // every connection of the two doors: closeAllConnections() no longer knows one that was upgraded (the WebSocket of an open page), and close() waits for it for as long as the page stays open
+  const connections = new Set<Socket>();
+  for (const door of [server, socketServer]) {
+    door.on('connection', (socket: Socket) => {
+      connections.add(socket);
+      socket.once('close', () => connections.delete(socket));
+    });
+  }
 
   try {
     reconcile();
@@ -1255,10 +1268,10 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       stopping = true;
       clearInterval(poll);
       removeSupervisorFile(options.home);
-      server.closeAllConnections?.();
-      socketServer.closeAllConnections?.();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-      await new Promise<void>((resolve) => socketServer.close(() => resolve()));
+      const closed = [server, socketServer].map((door) => new Promise<void>((resolve) => door.close(() => resolve())));
+      // the pages hear at once that the link is down, before the rooms take their time to stop
+      for (const socket of connections) socket.destroy();
+      await Promise.all(closed);
       rmSync(socketPath, { force: true });
       auth.close();
       proxy.close();

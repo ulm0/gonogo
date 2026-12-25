@@ -125,17 +125,15 @@ function PositionTile({
       className="tile staff-pos"
       data-kind={picked ? 'working' : seated ? undefined : 'open'}
       aria-pressed={picked}
-      aria-label={`${position.callSign}, ${position.job}, ${position.title}, ${tag.toLowerCase()}`}
+      aria-label={[position.job, position.callSign, position.title, tag.toLowerCase()].filter(Boolean).join(', ')}
       onClick={() => onPick(position.id)}
     >
       <span className="staff-tile-head">
-        <span className="led" data-on={picked ? 'true' : undefined} aria-hidden="true" />
-        <span className="tile-legend">{position.callSign}</span>
+        {(picked || seated) && <span className="led" data-on={picked ? 'true' : undefined} aria-hidden="true" />}
+        <span className="tile-legend">{position.job}</span>
       </span>
-      <span className="tile-sub staff-pos-short">
-        {position.job}
-      </span>
-      <span className="tile-state staff-pos-tag">{tag}</span>
+      <span className="tile-sub staff-pos-sign">{position.callSign}</span>
+      {tag !== '' && <span className="tile-state staff-pos-tag">{tag}</span>}
     </button>
   );
 }
@@ -696,7 +694,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   );
   const modes = providerInfo(values.provider).modes && (
     <fieldset className="staff-modes">
-      <legend className="label">{editing ? 'Permissions' : 'C · Permissions'}</legend>
+      <legend className="label">Permissions</legend>
       <div className="staff-mode-tiles">
         {MODES.map((mode) => {
           const pressed = values.mode === mode.value;
@@ -1097,7 +1095,7 @@ function Staff({ form }: { form: Target }): ReactElement {
       <Page title={title} count={null}>
         <div className="staff-body">
           <form className="staff-form module" data-edit="" aria-label="Edit an agent" noValidate ref={formRef} onSubmit={onSubmit}>
-            <h2 className="label">A · Agent</h2>
+            <h2 className="label">Agent</h2>
             {running && (
               <p className="staff-notice" data-lit="">
                 <span className="led" data-on="true" data-blink="true" aria-hidden="true" />
@@ -1166,7 +1164,7 @@ function Staff({ form }: { form: Target }): ReactElement {
     <Page title={title} count={count}>
       <div className="staff-body">
         <section className="staff-pick module" aria-label="Position">
-          <h2 className="label">A · Position</h2>
+          <h2 className="label">Position</h2>
           <div className="staff-wide-row">
             <button
               type="button"
@@ -1216,15 +1214,16 @@ function Staff({ form }: { form: Target }): ReactElement {
             position !== null && (
               <section className="staff-picked ink flood" data-tone="lit" aria-label="Picked position">
                 <span className="led" data-on="true" aria-hidden="true" />
-                <span className="disp staff-picked-name">{position.callSign}</span>
-                <span className="staff-picked-title">{position.title}</span>
-                <span className="staff-picked-text">{position.summary}.</span>
+                <span className="disp staff-picked-name">{position.job}</span>
+                <span className="staff-picked-title">{`${position.callSign}, ${position.title}`}</span>
+                {/* "Planner: breaks the brief into tasks" under a large Planner */}
+                <span className="staff-picked-text">{position.summary.replace(`${position.job}: `, '').replace(/^./, (c) => c.toUpperCase())}.</span>
               </section>
             )
           )}
         </section>
         <form className="staff-form module" aria-label="Agent" noValidate ref={formRef} onSubmit={onSubmit}>
-          <h2 className="label">B · Agent</h2>
+          <h2 className="label">Agent</h2>
           <p className="hint staff-lead">Name it, say what it does and point it at a folder. Everything else can wait.</p>
           <fieldset className="staff-fields" disabled={busy}>
             {engineField}

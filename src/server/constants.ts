@@ -31,6 +31,9 @@ export const STARTUP_WAVE_TIMEOUT_MS = 60_000;
 export const RUN_STATE_MAX_AGE_MS = 7 * 24 * 3_600_000;
 export const RUN_STATE_FILE = 'run-state.json';
 export const STARTUP_FILE = 'startup.json';
+export const ANSWERS_FILE = 'answers.json';
+/** How many answers of one agent are kept, each cut at BODY_MAX_CHARS. */
+export const ANSWERS_KEPT = 20;
 export const COAUTHOR_FILE = 'coauthor.json';
 /** The room's egress setting (docs/features/egress.md): whether a Clean Room agent holds no Anthropic key. */
 export const EGRESS_FILE = 'egress.json';
@@ -319,7 +322,7 @@ export const DIALOG_PATTERNS: ReadonlyArray<{ kind: DialogKind; source: string }
  */
 export const GENERIC_DIALOG_PATTERN = '(?:Enter|↵) to (?:confirm|select|continue|submit)|Esc to (?:cancel|go back|exit)|Press Enter';
 /** The one reason text for startup dialogs (design). */
-export const STARTUP_DIALOG_REASON = 'first run of Claude Code: finish its setup in the console';
+export const STARTUP_DIALOG_REASON = 'first run of Claude Code: finish its setup in the terminal';
 /** Claude Code says on its screen that it has no login ("Not logged in · Run /login", "Invalid API key · Please run /login"). Looked for on every row but the input box. */
 export const SIGNED_OUT_PATTERN = 'Not logged in\\b[^\\n]{0,12}/login|Please run /login|Run /login to';
 /** A credential Claude Code has and the server refuses ("Remote managed settings failed to load (authentication rejected (401))", "OAuth token has expired"). */

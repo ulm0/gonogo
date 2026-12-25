@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { ACCOUNT_CREATED, AUTH_FILE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/server/auth.js';
+import { ACCOUNT_CREATED, AUTH_FILE, LOGIN_HERE, resetAuthFiles, SETUP_TOKEN_FILE, totpCode } from '../src/server/auth.js';
 import { authCommand, socketCall } from '../src/server/authcli.js';
 import { createTuiClient } from '../src/server/tui-client.js';
 import { localSocketOf } from '../src/server/tui-cli.js';
@@ -120,8 +120,10 @@ describe('a fresh install', () => {
     expect(page.text).toContain('SET UP THE LOGIN');
     expect(page.text).toContain('can run anything on this machine');
     expect(page.text).toContain('Agents ask you before they change a file or run a command, until you change that.');
-    expect(page.text).not.toMatch(/<script/i);
-    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'.*frame-ancestors 'none'/);
+    // one script, a file of the server's own; nothing inline, and it may not talk to anything
+    expect(page.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
+    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'self'; style-src.*frame-ancestors 'none'/);
+    expect(page.headers['content-security-policy']).not.toMatch(/connect-src|script-src[^;]*unsafe/);
     expect(sup.setupToken).toMatch(/^[0-9a-f]{64}$/);
     expect(setupToken()).toBe(sup.setupToken);
   });
@@ -131,8 +133,53 @@ describe('a fresh install', () => {
     const host = `127.0.0.1:${sup.port}`;
     const wrong = await call('POST', '/api/auth/setup', { ...FORM, ...origin(), host }, form({ token: 'f'.repeat(64), user: 'director', password: PASSWORD }));
     expect(wrong.status).toBe(401);
-    expect(wrong.text).toContain('That setup token is wrong: copy it again from the start-up output');
+    expect(wrong.text).toContain('That setup token is wrong or too old: open the link gonogo printed again');
     expect(wrong.text).not.toContain('Wrong name or password.');
+  });
+
+  it('the page names the file of the token only to a browser on this machine, and never the token itself', async () => {
+    await boot({ trustedProxies: ['127.0.0.1'] });
+    const file = join(home, SETUP_TOKEN_FILE);
+    const here = await call('GET', '/setup');
+    expect(here.text).toContain(`<code>${file}</code>`);
+    const elsewhere: Array<Record<string, string>> = [{ host: '192.168.1.5' }, { 'x-forwarded-for': '192.168.1.9' }, { host: 'nas.local', 'x-forwarded-for': '192.168.1.9' }];
+    for (const headers of elsewhere) {
+      const away = await call('GET', '/setup', headers);
+      expect(away.status).toBe(200);
+      expect(away.text).not.toContain(home);
+    }
+    for (const page of [here, await call('GET', `/setup?token=${setupToken()}`)]) expect(page.text).not.toContain(setupToken());
+    // the same on the page that answers a wrong try
+    const wrong = (headers: Record<string, string>) => call('POST', '/api/auth/setup', { ...FORM, ...headers }, form({ token: 'f'.repeat(64), user: 'director', password: PASSWORD }));
+    expect((await wrong(origin())).text).toContain(`<code>${file}</code>`);
+    expect((await wrong({ origin: 'http://192.168.1.5', host: '192.168.1.5' })).text).not.toContain(home);
+  });
+
+  it('speaks of an old browser token only on an install that had one before this start', async () => {
+    await boot();
+    expect((await call('GET', '/setup')).text).not.toContain('old browser token');
+    await sup.stop();
+    await boot();
+    expect((await call('GET', '/setup')).text).toContain('The old browser token of this install works here too.');
+  });
+
+  it('a weak password keeps the token that was right in its field: the link that filled it is gone from the address', async () => {
+    await boot();
+    const token = setupToken();
+    const weak = await call('POST', '/api/auth/setup', { ...FORM, ...origin() }, form({ token, user: 'director', password: 'short' }));
+    expect(weak.status).toBe(400);
+    expect(weak.text).toContain(`value="${token}"`);
+    const wrong = await call('POST', '/api/auth/setup', { ...FORM, ...origin() }, form({ token: 'f'.repeat(64), user: 'director', password: PASSWORD }));
+    expect(wrong.text).not.toContain('f'.repeat(64));
+  });
+
+  it('serves the script of the forms as a file, to GET only', async () => {
+    await boot();
+    const js = await call('GET', '/login/form.js');
+    expect(js.status).toBe(200);
+    expect(js.headers['content-type']).toMatch(/^text\/javascript/);
+    expect(js.text).toContain('replaceState');
+    expect((await call('POST', '/login/form.js', origin())).status).toBe(405);
   });
 
   it('a private IP address is a Host with no configuration and gets the setup page; a public one is a name that must be listed', async () => {
@@ -280,6 +327,37 @@ describe('setup, login and the session cookie', () => {
     // it is said, not alarmed about: nobody did anything wrong yet
     expect(old.text).toMatch(/<p class="hint lg-warn" role="status">That address was/);
     expect(old.text).not.toContain('role="alert">That address');
+  });
+
+  it('W37: the login goes back to the room it came from, and to nothing else', async () => {
+    await boot();
+    await setUp();
+    expect((await call('GET', '/login?next=/r/main/')).text).toContain('name="next" value="/r/main/"');
+    const evil = ['//evil.example', 'https://evil.example/', '/\\evil.example', '/r/main/../../rooms', '/r/main/api/state', '/r//', '/r/main', '/r/main/?x=1', '/r/main/#/plan', '/api/auth/logout', ' /r/main/', '/r/main/\r\nSet-Cookie: a=b'];
+    for (const next of evil) {
+      expect((await call('GET', `/login?next=${encodeURIComponent(next)}`)).text, next).not.toContain('name="next"');
+      const res = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD, next }));
+      expect([res.status, res.headers.location], next).toEqual([303, '/']);
+    }
+    const back = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD, next: '/r/main/' }));
+    expect(back.headers.location).toBe('/r/main/');
+    // a wrong password keeps it for the next try
+    const wrong = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: 'not the password', next: '/r/main/' }));
+    expect(wrong.text).toContain('name="next" value="/r/main/"');
+  });
+
+  it('W37: /login and /setup send who is logged in on, and a used setup link leaves its token behind', async () => {
+    await boot();
+    const c = cookieHeader(await setUp());
+    const to = async (path: string, headers = {}): Promise<unknown[]> => { const r = await call('GET', path, headers); return [r.status, r.headers.location]; };
+    expect(await to('/login', c)).toEqual([303, '/']);
+    expect(await to('/login?old=1', c)).toEqual([303, '/']);
+    expect(await to('/login?next=/r/main/', c)).toEqual([303, '/r/main/']);
+    expect(await to('/login?next=//evil.example', c)).toEqual([303, '/']);
+    // a redirect with no fragment of its own takes over the one of the address (#token=...): these two have one
+    expect(await to('/setup', c)).toEqual([303, '/#']);
+    expect(await to('/setup')).toEqual([303, '/login#']);
+    expect((await call('GET', '/login', { cookie: 'gonogo-session=nonsense' })).status).toBe(200);
   });
 
   it('the plain-http warning is for a page opened from another machine, not for 127.0.0.1 reached through a Docker bridge (t115)', async () => {
@@ -565,21 +643,28 @@ describe('reset, alerts and the tamper alarm through the supervisor', () => {
     await until(() => /account was created/.test(alerts()));
     await call('POST', '/api/auth/login', { ...FORM, ...origin(), 'user-agent': 'a phone' }, form({ user: 'director', password: PASSWORD }));
     await socketCall(sup.socketPath, 'POST', '/api/auth/keys', { name: 'ci', scope: 'read' });
-    await until(() => /new API key/.test(alerts()) && /new device/.test(alerts()));
+    await until(() => /new API key/.test(alerts()) && alerts().includes(LOGIN_HERE));
     const text = alerts();
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toMatch(/gnk_/);
     expect(text).not.toMatch(/[0-9a-f]{64}/);
   });
 
-  it('the setup is one line in the inbox, the alert with the address, and no notice of a login beside it; a later login does write one', async () => {
+  it('the setup is one line in the inbox, the alert with the address, and no notice of a login beside it; a later login writes one line, not two', async () => {
     const notices = (): string => (existsSync(join(home, 'notices')) ? readFileSync(join(home, 'notices'), 'utf8') : '');
     await boot();
     await setUp();
     await until(() => /account was created/.test(alerts()));
-    await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD }));
-    await until(() => /login from/.test(notices()));
-    expect(notices().match(/login from/g)).toHaveLength(1);
+    const chrome = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' };
+    // a browser it does not know is an alert, the same browser again a notice; never both
+    const first = await call('POST', '/api/auth/login', { ...FORM, ...origin(), ...chrome }, form({ user: 'director', password: PASSWORD }));
+    await until(() => alerts().includes(LOGIN_HERE));
+    expect(alerts()).toContain('"New login from this computer, Chrome on Linux"');
+    expect(notices()).toBe('');
+    await call('POST', '/api/auth/login', { ...FORM, ...origin(), ...chrome, ...cookieHeader({ 'gonogo-device': first.cookies['gonogo-device'] as string }) }, form({ user: 'director', password: PASSWORD }));
+    await until(() => notices() !== '');
+    expect(notices().trim()).toBe('"New login from this computer, Chrome on Linux"');
+    expect(alerts().split(LOGIN_HERE)).toHaveLength(2);
     const made = alerts().split('\n').filter((line) => line.includes('account was created'));
     expect(made).toHaveLength(1);
     expect((JSON.parse(made[0] as string) as string).startsWith(ACCOUNT_CREATED)).toBe(true);
@@ -695,7 +780,7 @@ describe('the second factor and step-up through the supervisor (PR 2)', () => {
     const first = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD }));
     expect(first.status).toBe(200);
     expect(first.text).toContain('SECOND FACTOR');
-    expect(first.text).not.toMatch(/<script/i);
+    expect(first.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
     expect(first.text).not.toContain(PASSWORD);
     expect(first.setCookie).toEqual([]);
     const pending = /name="pending" value="([^"]+)"/.exec(first.text)?.[1] as string;
@@ -1011,7 +1096,7 @@ describe('passkeys through the supervisor', () => {
     expect((await post('/api/auth/passkeys/begin', at(cookies, { host: '203.0.113.9' }))).status).toBe(403);
   });
 
-  it('the login page offers it where there is one: the button and the one script it may load, and nowhere else', async () => {
+  it('the login page offers it where there is one: the button and its script, and nowhere else', async () => {
     await withPasskey();
     const pub = await call('GET', '/login', { host: NAME });
     expect(pub.text).toContain('LOG IN WITH A PASSKEY');
@@ -1019,7 +1104,8 @@ describe('passkeys through the supervisor', () => {
     expect(pub.headers['content-security-policy']).toMatch(/script-src 'self'; connect-src 'self'/);
     const local = await call('GET', '/login');
     expect(local.text).not.toContain('PASSKEY');
-    expect(local.headers['content-security-policy']).not.toMatch(/script-src/);
+    expect(local.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
+    expect(local.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'self'; style-src/);
     const js = await call('GET', '/login/passkey.js', { host: NAME });
     expect(js.status).toBe(200);
     expect(js.headers['content-type']).toMatch(/javascript/);

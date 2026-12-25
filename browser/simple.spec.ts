@@ -58,8 +58,8 @@ async function gonogo(env: Record<string, string> = {}, prepare: (home: string) 
   };
   const end = Date.now() + 60_000;
   for (;;) {
-    const link = /gonogo ready: (\S+)/.exec(output)?.[1];
-    if (link !== undefined && existsSync(join(home, 'setup-token'))) return { base, home, project, link, stop };
+    // no login yet: the address with the browser token opens the room
+    if (/gonogo ready: /.test(output) && existsSync(join(home, 'setup-token'))) return { base, home, project, link: `${base}/#token=${readFileSync(join(home, 'token'), 'utf8').trim()}`, stop };
     if (Date.now() > end) {
       await stop();
       throw new Error(`the server did not come up:\n${output}`);
@@ -151,9 +151,9 @@ test('a new home: the login strip, a brief, the answer, the terminal, a limit, t
       await amount.fill('0');
       await amount.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Limit on spending' }).getByRole('alert')).toBeVisible();
-      await amount.fill('10');
+      await amount.fill('10,50');
       await amount.press('Enter');
-      await expect(page.getByText('Spending: at most $10 a day')).toBeVisible();
+      await expect(page.getByText('Spending: at most $10.50 a day')).toBeVisible();
       await expect(amount).toHaveCount(0);
     });
 
@@ -161,11 +161,30 @@ test('a new home: the login strip, a brief, the answer, the terminal, a limit, t
       const change = page.getByRole('button', { name: 'Change the folder FLIGHT works in' });
       await change.click();
       const panel = page.getByRole('dialog', { name: 'Project folder' });
-      await expect(panel.getByText(at.project).first()).toBeVisible();
+      await expect(panel.getByRole('textbox', { name: 'Folder' })).toHaveValue(at.project);
       expect(await overlaps(page), 'the folder panel').toEqual([]);
       await page.keyboard.press('Escape');
       await expect(panel).toHaveCount(0);
       await expect(change).toBeFocused();
+    });
+
+    await test.step('another folder: a wrong one is named once, a right one restarts FLIGHT there with one key, and its answer stays', async () => {
+      await page.getByRole('button', { name: 'Change the folder FLIGHT works in' }).click();
+      const panel = page.getByRole('dialog', { name: 'Project folder' });
+      const folder = panel.getByRole('textbox', { name: 'Folder' });
+      await folder.fill(join(at.project, 'nope'));
+      await folder.press('Enter');
+      await expect(panel.getByText('does not exist on this computer')).toHaveCount(1);
+      await page.waitForTimeout(700);
+      await expect(panel.getByText('does not exist on this computer')).toHaveCount(1);
+      await mkdir(join(at.project, 'bakery'));
+      await folder.fill(join(at.project, 'bakery'));
+      await panel.getByRole('button', { name: 'Use this folder and restart FLIGHT' }).click();
+      await expect(page.getByText(`Builds in ${join(at.project, 'bakery')}`)).toBeVisible({ timeout: 30_000 });
+      await expect(panel).toHaveCount(0);
+      await expect(page.getByText('Waits for a restart of FLIGHT')).toHaveCount(0);
+      await expect(answer(page).getByText('finished', { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(answer(page).getByText('The booking page is ready. Open index.html to see it.', { exact: true })).toBeVisible();
     });
 
     await test.step('a reload keeps the room simple, and does not take the keyboard after the first brief', async () => {
@@ -180,6 +199,22 @@ test('a new home: the login strip, a brief, the answer, the terminal, a limit, t
       // the terminal goes with the question: the keyboard is on the key that opens it, not lost
       await expect(page.getByRole('button', { name: 'Open terminal', exact: true })).toBeFocused();
       await expect(answer(page).getByText('It is online.', { exact: true })).toBeVisible({ timeout: 30_000 });
+    });
+
+    await test.step('the answer before that is behind a key', async () => {
+      const before = answer(page).getByText('The booking page is ready. Open index.html to see it.', { exact: true });
+      await expect(before).toHaveCount(0);
+      await answer(page).getByRole('button', { name: 'Show earlier' }).click();
+      await expect(before).toBeVisible();
+      await answer(page).getByRole('button', { name: 'Hide earlier' }).click();
+      await expect(before).toHaveCount(0);
+      // the room is drawn anew when the page becomes as narrow as a phone, so the answers are opened again there
+      await page.setViewportSize({ width: 390, height: 844 });
+      await answer(page).getByRole('button', { name: 'Show earlier' }).click();
+      await expect(before).toBeVisible();
+      expect(await overlaps(page), 'the earlier answers at 390 px').toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the earlier answers at 390 px').toBeLessThanOrEqual(0);
+      await page.setViewportSize({ width: 1280, height: 800 });
     });
 
     await test.step('the full room, for every browser: a second page follows, and a reload keeps it', async () => {
@@ -246,6 +281,11 @@ test('more agents: a list, one press shows one; FLIGHT stopped: Start is on the 
     await expect(page.getByRole('region', { name: 'What ANA answered' })).toBeVisible();
     await expect(ana).toBeFocused();
     await fits(page, 'the room with two agents');
+    // one current agent: the box writes to the one on the card, and stays with it after a send
+    await expect(page.getByLabel('Send to')).toHaveValue('ana');
+    await brief(page, 'Start with the menu.\n@fake say The **menu** is there.');
+    await expect(page.getByRole('region', { name: 'What ANA answered' }).getByText('The menu is there.', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel('Send to')).toHaveValue('ana');
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Jump to…', exact: true }).click();
     await page.keyboard.press('Escape');

@@ -60,6 +60,7 @@ export function listProblems(entries, serverModules) {
     'package/dist/shared/litellm-prices.js',
     'package/dist/shared/features.js',
     'package/dist/shared/registry.js',
+    'package/dist/shared/useragent.js',
     'package/dist/shared/wire-words.js',
     'package/dist/client/index.html',
     'package/dist/client/THIRD-PARTY-NOTICES.md',
@@ -71,7 +72,7 @@ export function listProblems(entries, serverModules) {
     /^package\/package\.json$/,
     /^package\/README\.md$/,
     /^package\/licen[cs]e(\.[^/]+)?$/i,
-    /^package\/dist\/shared\/(protocol|positions|fuel|controls|cron|details|diff|layout|livery|longtext|prices|litellm-prices|features|registry|wire-words)\.js$/,
+    /^package\/dist\/shared\/(protocol|positions|fuel|controls|cron|details|diff|layout|livery|longtext|prices|litellm-prices|features|registry|useragent|wire-words)\.js$/,
     /^package\/dist\/client\/.+/,
   ];
   for (const e of entries) {
@@ -276,8 +277,9 @@ async function main() {
     }).catch((e) => fail('start', e.message));
     const parsed = new URL(url);
     const port = Number(parsed.port);
-    const token = parsed.hash.replace(/^#token=/, '');
-    if (!port || !/^[0-9a-f]{64}$/.test(token)) fail('start', `the ready line has no port or no 64 hex token: ${url.replace(token, '<token>')}`);
+    if (!port || parsed.hash !== '') fail('start', `the ready line of a first start has no port, or a key in it: ${url.replace(/=.*/, '=<token>')}`);
+    // the first start prints one link with a key, the setup link; the token of an install with no login yet is in its file
+    const token = readFileSync(join(tmp, 'gonogo-home', 'token'), 'utf8').trim();
     console.log(`ok 3 pnpm add with no build script run, start: ${parsed.origin}`);
 
     // 4. what only a built run shows.

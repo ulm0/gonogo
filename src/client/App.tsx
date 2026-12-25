@@ -29,7 +29,7 @@ import { PhoneConsoleScreen, useAgentList, usePhone, useSeats } from './RoomView
 import { createAnnouncer } from './room.js';
 import { useFeature, useStore } from './store.js';
 import { agentCounts, stripHidden, UPDATE_TRUST_TEXT, updateDialogText, verifyPanel } from './selfupdate.js';
-import { goesToLogin, LOGIN_PATH, LOGIN_TRIED_KEY, MAIN_PATH } from './base.js';
+import { BASE, goesToLogin, LOGIN_TRIED_KEY, loginAddress, MAIN_PATH } from './base.js';
 import { copyText } from './uplink.js';
 import { SERVER_GONE_TEXT } from './wording.js';
 import { EngineStrip } from './EngineUpdates.js';
@@ -55,7 +55,7 @@ function Unauthorized(): ReactElement {
       // no session storage: the key below is the way
       return;
     }
-    location.replace(LOGIN_PATH);
+    location.replace(loginAddress(BASE, location.hash));
   }, [oldLink]);
   return (
     <main className="system">
@@ -72,7 +72,7 @@ function Unauthorized(): ReactElement {
           {oldLink ? 'A login exists now: sign in with your name and password. The address with # in it opens gonogo only until the login is set up.' : 'Log in with your account. Before an account is set up, open the address gonogo printed when it started: the part after # is the key.'}
         </p>
         <p className="system-actions">
-          <Button asChild><a data-kind="primary" href={LOGIN_PATH}>
+          <Button asChild><a data-kind="primary" href={loginAddress(BASE, location.hash)}>
             {oldLink ? 'SIGN IN' : 'LOG IN'}
           </a></Button>
         </p>

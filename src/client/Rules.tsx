@@ -34,6 +34,7 @@ import { TabNameBlock } from './TabName.js';
 import { PHONE_MODES } from '../shared/protocol.js';
 import type { PhoneMode, RelayView } from '../shared/protocol.js';
 import { useAgentList, usePhone, useSeats } from './RoomView.js';
+import { securityNote } from './securityNote.js';
 import { briefedBoss, commissioningSteps, loadMarks, nextStep, saveMarks, showCommissioning, VIEW_NAMES } from './shell.js';
 import type { Mark, Step } from './shell.js';
 import { openConsole, openEdit, setRulesGroup, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
@@ -368,7 +369,7 @@ export function FlightRules(): ReactElement {
         <Row name="Sandbox API key" now={egress}><EgressBlock /></Row>
       </Group>
       <Group id="budget" title="Budget and limits">
-        {maxqOn && <Row name="Working limit" now={governor.limit === null ? 'no limit' : `at most ${governor.limit}`}><MaxQ /></Row>}
+        {maxqOn && <Row name="Agents at once" now={governor.limit === null ? 'no limit' : `at most ${governor.limit}`}><MaxQ /></Row>}
         <Row name={BUDGET_ROW.row} now="limits per window"><Propellant /></Row>
       </Group>
       <Group id="auto" title="Automation and connections">
@@ -434,15 +435,37 @@ const STEP_TEXT: Record<Step['id'], { title: string; detail: string }> = {
   brief: { title: 'Brief FLIGHT', detail: 'Type what you want done in the Brief box at the top of the room (\u2318B or Ctrl+B goes there). The answer shows in FLIGHT\u2019s console.' },
   propellant: { title: 'Set a budget', detail: 'A token budget for the room. Over it, Auto-stop stops the agents.' },
   livery: { title: 'Pick a theme', detail: 'The look every device shows.' },
-  note: { title: 'Read the security note', detail: 'What opens this room, and what an agent can read.' },
+  note: { title: 'Read the security note', detail: 'What your agents can read, and whether you have to do anything.' },
 };
 
-const SECURITY_NOTE = (
-  <>
-      <p>Until you set up a login, the address with #token= is the password of this room. Once a login exists that address stops working, and your name and password open the room. The server runs shells as you: keep gonogo on 127.0.0.1; to reach it from elsewhere use HTTPS or a private network.</p>
-      <p>An agent in bypassPermissions mode runs as your user and can read every file you can, the secrets gonogo keeps among them. Link only with people you trust: their agents can write to yours.</p>
-  </>
-);
+function SecurityNote(): ReactElement {
+  const list = useAgentList();
+  const linked = useStore((s) => s.docking.docks.length > 0);
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof api.authStatus>> | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.authStatus().then(
+      (next) => live && setStatus(next),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const note = securityNote({
+    login: status?.state ?? null,
+    host: status?.host ?? '',
+    https: location.protocol === 'https:',
+    unasked: list.filter((a) => a.mode === 'bypassPermissions' && a.cleanRoom === null).map((a) => a.name),
+    linked,
+  });
+  return (
+    <>
+      {note.todo !== null && <p><strong>{note.todo}</strong></p>}
+      {note.lines.map((line) => <p key={line}>{line}</p>)}
+    </>
+  );
+}
 
 /** The first-run checklist, on an empty room: one line, the next step, over the list that a key opens. `simple`: only what the Simple room does not show already. */
 export function Commissioning({ simple = false }: { simple?: boolean } = {}): ReactElement | null {
@@ -555,7 +578,7 @@ export function Commissioning({ simple = false }: { simple?: boolean } = {}): Re
           )}
           {putAway}
         </div>
-        {noteOpen && SECURITY_NOTE}
+        {noteOpen && <SecurityNote />}
       </section>
     );
   }
@@ -608,7 +631,7 @@ export function Commissioning({ simple = false }: { simple?: boolean } = {}): Re
                   <Button asChild><summary data-kind="plain">
                     Show the note
                   </summary></Button>
-                  {SECURITY_NOTE}
+                  {noteOpen && <SecurityNote />}
                 </details>
               ) : (
                 <p className="hint">{STEP_TEXT[step.id].detail}</p>

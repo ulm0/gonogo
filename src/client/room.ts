@@ -261,6 +261,18 @@ export function chipText(agent: AgentView, now: number): string {
   return agent.provider === 'claude' ? base : `${base} · ${providerInfo(agent.provider).label.toUpperCase()}`;
 }
 
+/** A stopped agent with nothing on its screen: it has not run since gonogo started, or it could not start. */
+export const noScreen = (agent: AgentView): boolean => agent.state === 'stopped' && (agent.generation === 0 || agent.exit?.text.startsWith('could not start') === true);
+
+/** The agents that are stopped because gonogo restarted: it has not started them, and they were not told to stay out of its start. */
+export const leftStopped = (agents: readonly AgentView[]): AgentView[] => agents.filter((a) => a.state === 'stopped' && a.generation === 0 && a.transition === null && a.autostart !== false);
+
+/** The first line of an answer that has words, without the marks of its markdown: for a title of one line, which cuts it. */
+export function firstWords(text: string): string {
+  const line = text.split('\n').find((l) => l.trim() !== '' && !l.trim().startsWith('```')) ?? '';
+  return line.replace(/^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/, '').replace(/\*\*|__|`/g, '').trim().slice(0, 200);
+}
+
 /** What else the Director should know about a console, under its header: mail that waits, edits that need a restart. */
 export function panelDetails(agent: AgentView): string[] {
   const details: string[] = [];
@@ -295,8 +307,11 @@ export function consoleSubtitle(agent: AgentView, position: Position | null): st
   return [agent.name, position?.title ?? null, agent.dir].filter((part) => part !== null && part !== '').join(' · ');
 }
 
-/** The count line above the matrix. */
-export const staffedText = (n: number): string => `${n} hired · ${Math.max(0, MAX_AGENTS - n)} open positions`;
+/** The count line above the matrix. The open positions are the ones the hire form offers: the cell for an agent with no position is not one. */
+export const staffedText = (cells: readonly Cell[]): string => {
+  const open = cells.filter((c) => c.type === 'open').length;
+  return `${cells.filter((c) => c.type === 'agent').length} hired · ${open} open ${open === 1 ? 'position' : 'positions'}`;
+};
 
 /* ---- the live region ---- */
 
@@ -382,7 +397,7 @@ export function createAnnouncer(write: (text: string) => void, gapMs = ANNOUNCE_
         const text = pollAnnouncement(facts.poll);
         if (text !== null) pending.push(text);
       }
-      if (next.limit !== memory.limit) pending.push(next.limit === null ? 'Working limit off' : `Working limit ${next.limit}`);
+      if (next.limit !== memory.limit) pending.push(`Agents at once: ${next.limit ?? 'no limit'}`);
       memory = next;
       schedule();
     },

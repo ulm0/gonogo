@@ -44,7 +44,7 @@ export const FEATURES: readonly Feature[] = [
   core('redline', 'Auto-stop and Hold', 'Room', 'The automatic brake, and the Hold key.', 'the only automatic brake; limits and the stress test ride on it'),
   core('controls', 'Settings, Jump to, keys and engines', 'Room', 'The controls of everything else.', 'they are how you switch the rest'),
   f('director-turns', 'Your messages as user turns', 'Room', 'Your own words, from a signed-in browser or your private Telegram chat, are also typed into the agent as your turn.', { enhances: ['downlink'], loses: 'the agent gets only the pointer and reads your words as data, so a go of yours does not authorize anything in auto mode' }),
-  f('maxq', 'Working limit', 'Room', 'At most N agents working at once.', { loses: 'there is no load limit and no message waits for load' }),
+  f('maxq', 'Agents at once', 'Room', 'At most N agents working at once.', { loses: 'there is no load limit and no message waits for load' }),
   f('tminus', 'Poll', 'Work', 'A go/no-go poll of the agents.', { loses: 'no poll and no go_nogo tool' }),
   f('static-fire', 'Stress test', 'Work', 'A poll with a subject, tried by SIMSUP and RETRO.', { requires: ['tminus'], loses: 'the stress test is gone, the poll remains' }),
   f('relief', 'Hire requests', 'Work', 'FLIGHT asks for a hire and only your GO hires.', { loses: 'FLIGHT can only tell you to hire' }),

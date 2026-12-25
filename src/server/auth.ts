@@ -11,6 +11,7 @@ import * as crypto from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger } from '../shared/protocol.js';
+import { userAgentNames } from '../shared/useragent.js';
 import { nullLogger } from './constants.js';
 import { normalizeHost } from './hosts.js';
 
@@ -419,6 +420,22 @@ export function cleanText(value: unknown, max: number): string {
 
 /** How the alert of a new account starts: the inbox takes this one as read (cli.ts), because whoever reads it is the person who made the account. */
 export const ACCOUNT_CREATED = 'your account was created';
+/** How the one line of a login starts, and how it starts for a login on this computer. The rest of an address or a browser's name comes after it, so neither can imitate it. */
+export const LOGIN = 'New login from ';
+export const LOGIN_HERE = `${LOGIN}this computer`;
+
+/** The one line of a login. `new`: a browser gonogo has not seen; `moved`: one it knows, at another address than the last time. */
+export function loginText(who: Who, how: 'known' | 'new' | 'moved'): string {
+  const { browser, os } = userAgentNames(who.agent);
+  const program = browser === null ? 'an unknown browser' : os === null ? browser : `${browser} on ${os}`;
+  if (who.cls === 'loopback') return `${LOGIN_HERE}, ${program}`;
+  const address = who.natted === true ? 'behind Docker, which hides its address' : `${who.address}${who.proxy === undefined ? '' : `, through the proxy ${who.proxy}`}`;
+  const why = how === 'known' ? '' : `. ${how === 'new' ? 'gonogo has not seen this browser before' : 'The address is new for this browser'}. If it was not you, change your password in Settings.`;
+  return `${LOGIN}another device (${address}), ${program}${why}`;
+}
+
+/** What the inbox takes as read (it is in the list, and nothing waits for you): the account you made, a login on this computer, a login of a browser gonogo knows. */
+export const takenAsRead = (kind: 'security' | 'notice', text: string): boolean => (kind === 'notice' ? text.startsWith(LOGIN) : text.startsWith(ACCOUNT_CREATED) || text.startsWith(LOGIN_HERE));
 
 export interface AuthOptions {
   home: string;
@@ -879,11 +896,16 @@ export function openAuth(options: AuthOptions): AuthStore {
     return cookie;
   };
 
-  const finish = (who: Who, alertNew: boolean): LoginResult => {
+  const finish = (who: Who, say: boolean): LoginResult => {
+    const before = deviceOf(who.device)?.address;
     const { device, fresh } = knownOrNewDevice(who);
     const { session } = startSession(who, device);
     save();
-    if (fresh && alertNew) options.alert(`first login from a new device (${who.address}, ${who.agent.slice(0, 80) || 'unknown browser'})`);
+    if (say) {
+      // one line for a login: an alert (Relay, the phone, the audit log) for a new browser or a new address, else a notice
+      const how = fresh ? 'new' : before === who.address || who.cls === 'loopback' ? 'known' : 'moved';
+      (how === 'known' ? options.notice : options.alert)?.(loginText(who, how));
+    }
     return { ok: true, session, device: sign(device.id), user: data.user, newDevice: fresh };
   };
 

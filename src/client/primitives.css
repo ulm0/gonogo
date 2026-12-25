@@ -398,6 +398,14 @@
   letter-spacing: 0.08em;
 }
 
+/* the bar of a phone holds the word, the version with its tick, Rooms and Jump in one row */
+@media (max-width: 699px) {
+  .lamp {
+    gap: 5px;
+    letter-spacing: normal;
+  }
+}
+
 .lamp[data-link='up'] .led {
   --led: var(--go);
 }
