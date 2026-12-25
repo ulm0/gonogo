@@ -1,6 +1,6 @@
 # Spec: Redline and Propellant
 
-> On the page this is **Auto-stop** and **Budget** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Auto-stop** and **Budget** since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Prices and dollar budgets for Propellant: see `docs/cost-spec.md`.
 

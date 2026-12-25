@@ -1,6 +1,6 @@
 # Spec: Engine Bay
 
-> On the page this is **Engine** (Clearance is Keys) since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Engine** (Clearance is Keys) since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): other agent CLIs next
 to Claude Code. Claude Code stays the default and works exactly as before.

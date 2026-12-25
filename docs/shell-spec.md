@@ -1,6 +1,6 @@
 # Spec: the app shell (Patch Panel, Flight Rules, Commissioning)
 
-> On the page this is **Jump to**, **Settings** and **Get started** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Jump to**, **Settings** and **Get started** since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-18. Two items of `docs/backlog.md` section 9: the command bar (here the Patch Panel) and the onboarding
 wizard with a settings screen (here Commissioning and Flight Rules). Client only: no route, no frame, no state file and no protocol

@@ -1,6 +1,6 @@
 # Spec: Black Box
 
-> On the page this is **Audit log** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Audit log** since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-18. Backlog section 2, "Git-committed audit log of the room, with the server as the only committer". The
 name is gonogo's own: the flight recorder that is kept for whoever has to ask afterwards what happened.

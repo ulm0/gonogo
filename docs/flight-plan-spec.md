@@ -1,6 +1,6 @@
 # Spec: Flight Plan
 
-> On the page this is **Tasks** since the release after 0.28.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
+> On the page this is **Tasks** since 0.29.0 (`docs/simple-room-spec.md`, "Plain words"). This file, the code, the routes and the files on disk keep the old name; keys and sentences of the page quoted below can have other words now.
 
 Written and built 2026-11-17. Feature of the self-hosted roadmap (`docs/backlog.md` section 11): a task board, the
 equivalent of Munder Difflin's Tasks.

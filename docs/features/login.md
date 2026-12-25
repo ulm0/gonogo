@@ -75,7 +75,7 @@ A session whose password was checked over 5 minutes ago must re-confirm (passwor
 A line SECURITY in the [Inbox](./downlink.md) for: account made, `gonogo auth reset`, every login, new API key, password change, second factor on or off, recovery code used or new ones made, the failure count above, the tamper alarm. The text has address and browser, never a secret.
 
 - **What needs your eye is unread:** it also goes to your phone ([push](./mobile.md)) and to [chat integrations](./relay.md), under the switch "Auto-stop trips and login alerts". The [Audit log](./black-box.md) says only that there was an alert.
-- **A login says where it came from:** `New login from this computer`, or `New login from another device (<address>)`, and the browser. It is unread when gonogo has not seen the browser before, or the address is new for this browser. A login on this computer, or from a browser and an address gonogo knows, comes in as read.
+- **A login says where it came from:** `New login from this computer`, or `New login from another device (<address>)`, and the browser. It is unread when gonogo has not seen the browser before, or the address is new for this browser. A login on this computer, or from a browser gonogo knows at the same address as its last login, comes in as read.
 
 ## API keys
 

@@ -1,6 +1,6 @@
 # Spec: Feature toggles (draft)
 
-> The labels of the features are plain words since the release after 0.28.0 (`src/shared/features.ts` has them, `docs/simple-room-spec.md` the reason). The ids below did not change.
+> The labels of the features are plain words since 0.29.0 (`src/shared/features.ts` has them, `docs/simple-room-spec.md` the reason). The ids below did not change.
 
 Design by FIDO, 2026-11-18, task t41a. Status: built (2026-11-18), with the changes under "As built" below. The dependency list below is read from the feature pages, `web.ts`, `mcp.ts` and the client's views; the builder must re-check each row against the code
 when the table is written (a wrong row is a bug in the table, one line to fix).

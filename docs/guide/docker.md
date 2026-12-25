@@ -17,7 +17,7 @@ docker run -d --name gonogo --init -p 127.0.0.1:7777:7777 -e CLAUDE_CODE_OAUTH_T
 docker logs gonogo
 ```
 
-`docker logs` shows two lines: `gonogo ready:` with the address, and `gonogo setup:` with the setup link. Open the setup link first and make your login ([what you see then](./getting-started.md#first-run)). It works once, for one hour. After that restart the container: it prints a new one. The token of the link is also in the volume:
+`docker logs` shows two lines: `gonogo ready:` with the address, and `gonogo setup:` with the setup link. Open the setup link first and make your login ([what you see then](./getting-started.md#first-run)). It works once, for one hour. After that hour gonogo writes a new token to the volume and does not print it: open `/setup` and paste it.
 
 ```
 docker exec gonogo cat /state/gonogo/setup-token
