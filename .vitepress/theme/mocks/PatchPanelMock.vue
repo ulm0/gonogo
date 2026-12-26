@@ -18,6 +18,8 @@ const LINES = [
   ['Brief FLIGHT', 'Action'],
   ['Start a go/no-go poll', 'Action'],
   ['Apply theme Night Shift', 'Action'],
+  ['Settings: Budget', 'Setting'],
+  ['Settings: Second factor', 'Setting'],
 ] as const;
 
 function cost(query: string, text: string): number | null {
@@ -63,7 +65,7 @@ function key(e: KeyboardEvent): void {
         aria-expanded="true"
         aria-controls="mk-patch-list"
         :aria-activedescendant="at >= 0 ? `mk-patch-${at}` : undefined"
-        placeholder="Type an agent, a view or an action"
+        placeholder="Agent, view, setting or action"
         @input="active = 0"
         @keydown="key"
       />

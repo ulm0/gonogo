@@ -185,7 +185,7 @@ export async function overlaps(page: Page, scope = 'body'): Promise<string[]> {
 }
 
 /**
- * No control or label appears twice for the same thing on a view (the Director's "botones duplicados" on Flight Rules): among what is visible inside `scope`, two keys with the
+ * No control or label appears twice for the same thing on a view (the Director's "botones duplicados" on Settings): among what is visible inside `scope`, two keys with the
  * same name, two fields with the same name, a heading with the name of a row, two headings with one name, and a value line that a row already shows. A 1 px label for a screen reader is not drawn, so it does not count.
  */
 export async function duplicates(page: Page, scope: string, sentences = false): Promise<string[]> {
@@ -210,8 +210,8 @@ export async function duplicates(page: Page, scope: string, sentences = false): 
     };
     for (const el of document.querySelectorAll<HTMLElement>('button, a[href], .lay-row-name, h1, h2, h3, .lay-group-title')) {
       if (!inside(el) || !drawn(el)) continue;
-      if (el.closest('.lay-row > summary') !== null && !el.classList.contains('lay-row-name')) continue; // the Edit mark of a row is not a key of its own
-      // the index of the groups at the top and the heading of each group below are one pair, not a duplicate: the links are looked at among themselves
+      if (el.closest('.lay-row > summary') !== null && !el.classList.contains('lay-row-name')) continue; // the Change mark of a row is not a key of its own
+      // the list of the groups at the side and the heading of the group shown are one pair, not a duplicate: the links are looked at among themselves
       const inNav = el.closest('.lay-group-nav') !== null;
       const kind = inNav ? 'a link of the index' : el.matches('button, a[href]') ? 'a key' : el.classList.contains('lay-row-name') ? 'a row' : 'a heading';
       const text = norm(el.getAttribute('aria-label') ?? el.textContent ?? '');
@@ -248,8 +248,35 @@ export async function duplicates(page: Page, scope: string, sentences = false): 
       if (!inside(row) || !drawn(row)) continue;
       const now = norm(row.querySelector('.lay-row-now')?.textContent ?? '');
       if (now === '') continue;
-      for (const v of row.querySelectorAll<HTMLElement>('.rules-value')) if (drawn(v) && norm(v.textContent ?? '') === now) problems.push(`"${now}" is shown by the row and again in its block`);
+      // the line a block opens on to say what the setting is now (a runtime setting; the project folder had one, with the path of the row again)
+      for (const v of row.querySelectorAll<HTMLElement>('.lay-row-body :is(.rt-value, .pf-now code)')) if (drawn(v) && norm(v.textContent ?? '') === now) problems.push(`"${now}" is shown by the row and again in its block`);
     }
     return problems;
   }, { scope, sentences });
+}
+
+/**
+ * The rows of Settings on a desktop, in the group that is shown (the owner's "hard to find, use and understand": rows as wide as the window, with the value
+ * far from its name): no row is wider than 800 px, and what a row says it is now, or its control when it says nothing, starts within 480 px of its name.
+ */
+export async function settingsRows(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const rows = [...document.querySelectorAll<HTMLElement>('.lay-group:not([hidden]) .lay-row')].filter((row) => row.getBoundingClientRect().width > 0);
+    if (rows.length === 0) problems.push('settings: no row is drawn, so none was measured');
+    for (const row of rows) {
+      const id = row.dataset.row ?? '';
+      const width = row.getBoundingClientRect().width;
+      if (width > 800) problems.push(`settings row ${id} is ${Math.round(width)} px wide (800 at most)`);
+      const name = row.querySelector<HTMLElement>('.lay-row-line .lay-row-name');
+      const value = row.querySelector<HTMLElement>('.lay-row-line :is(.lay-row-now, .lay-row-control, .lay-row-edit)');
+      if (name === null || value === null) {
+        problems.push(`settings row ${id} has no ${name === null ? 'name' : 'value, control or key'}`);
+        continue;
+      }
+      const gap = value.getBoundingClientRect().left - name.getBoundingClientRect().left;
+      if (gap > 480) problems.push(`settings row ${id}: its value starts ${Math.round(gap)} px after its name (480 at most)`);
+    }
+    return problems;
+  });
 }

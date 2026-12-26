@@ -88,7 +88,7 @@ describe('a restart', () => {
     expect(r.view().settings.autoPost).toBe(true);
     const again = await make();
     expect(again.view().settings).toMatchObject({ enabled: true, autoPost: false });
-    expect(again.startupNotices()).toEqual(['Auto-review is on for 1 repo.', 'Auto-post was on before the restart and is off again: turn it on in Settings, AUTO-REVIEW, to confirm it.']);
+    expect(again.startupNotices()).toEqual(['Auto-review is on for 1 repo.', 'Auto-post was on before the restart and is off again: turn it on in Settings, Agents, Auto-review, to confirm it.']);
     expect(again.startupNotices()).toEqual([]);
     expect(JSON.parse(await readFile(join(dir, 'auto-review.json'), 'utf8')).autoPost).toBe(false);
     // off stays quiet

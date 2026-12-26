@@ -143,9 +143,8 @@ label.rules-call {
     display: flex;
   }
 
+  /* in a row of Settings a module has no frame of its own (layout.css) */
   .rules .wall-block.module:not(.flood) {
-    padding: 14px;
-    border: 1px solid var(--edge);
     font-size: inherit;
   }
 
@@ -369,13 +368,14 @@ label.rules-call {
 .rt-name { font-weight: 600; }
 .rt-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; max-width: 100%; }
 .rt-value { font-family: var(--font-mono); overflow-wrap: anywhere; }
+/* words of the page ("built-in default"), not a value someone typed */
+.rt-value[data-words] { font-family: var(--font-ui); }
 .rt-item .hint { margin: 0; }
 .rt-scope { display: flex; flex-wrap: wrap; gap: 6px; }
 .rt-warning { margin: 0; padding: 8px 10px; }
 
 /* PROJECT FOLDER */
 .pf-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; max-width: 100%; }
-.pf-dir { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .pf-warning { margin: 0; padding: 8px 10px; }
 .pf-editor { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 560px; }
 .pf-editor :is([data-slot=input], [data-slot=native-select]) { width: 100%; box-sizing: border-box; }

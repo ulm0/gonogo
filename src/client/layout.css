@@ -55,9 +55,13 @@
  * Settings (docs/shell-spec.md): the title line with "Find a setting"; under it the list of groups at the left and one column of rows beside it,
  * 760 px at most and at the left, not centred in the window. A row is one line of a list: its name and what it is, what it is now, its control or key.
  */
-.lay-rules-head { max-width: 984px; }
-.lay-find-setting { flex: 0 1 280px; }
-.lay-cols { display: grid; grid-template-columns: 200px minmax(0, 760px); align-items: start; gap: 0 24px; }
+/* the head and the body have the same two columns: the title starts where the list does, the field where the rows do, and the key back ends where they end */
+.lay-rules-head, .lay-cols { display: grid; grid-template-columns: 200px minmax(0, 760px); gap: 0 24px; }
+.lay-rules-head { align-items: center; padding-inline: 0; }
+.lay-rules-tools { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lay-find-setting { flex: 1 1 auto; min-width: 0; }
+.lay-rules-tools > .loop-room { flex: none; white-space: nowrap; }
+.lay-cols { align-items: start; }
 .lay-cols > [hidden], .lay-group[hidden] { display: none; }
 .lay-cols-rows, .lay-found { grid-column: 2; min-width: 0; }
 .lay-group { display: flex; flex-direction: column; gap: 4px; }
@@ -85,7 +89,16 @@ summary.lay-row-line::-webkit-details-marker { display: none; }
 .lay-row-body .module { border: 0; box-shadow: none; padding: 0; background: none; }
 /* the two modules of the room's wall (Budget, Agents at once) were made for a narrow panel: in a row they keep to that width */
 .lay-row-body .wall-block { max-width: 420px; }
+/* Budget: the meter and the forms keep to the width of a field; a table takes what its columns need, up to the row, so no name in it breaks */
+.lay-row-body .wall-fuel { max-width: none; }
+.lay-row-body .wall-fuel > :not(.fuel-fold), .lay-row-body .fuel-fold > :is(form, [role=group]) { max-width: 420px; }
+.lay-row-body .fuel-table { width: auto; min-width: min(100%, 420px); }
 .lay-row-body > * + * { margin-top: 16px; }
+/* a row opens on its fields, not on a paragraph: the row has said what it is, so the block's opening lines are drawn after its controls, as a note (a screen reader still hears them first) */
+.lay-row-body .rules-block > h2:first-child + p.hint.set-text, .lay-row-body .wall-fuel > p.fuel-plan { order: 1; }
+.lay-row-body .wall-fuel > .fuel-fold { order: 2; }
+/* a tick or a switch is a line of 44 px already: two of them follow each other with no gap more, so their words are as far apart as the fields are (56 px between them before, 44 now) */
+.lay-row-body :is(.staff-check, .set-switch) + :is(.staff-check, .set-switch) { margin-top: -12px; }
 /* a line of text in a row is read, not scanned: about 90 characters at most */
 .lay-row :is(p, li, .hint, .error) { max-width: 60ch; }
 /* a row that a key elsewhere, or a result of the search, opened: marked for a moment, so that it is plain why this one */
@@ -108,13 +121,23 @@ summary.lay-row-line::-webkit-details-marker { display: none; }
 /* a phone: the list of groups is the first screen, each line with what the group holds; a group is a screen of its own */
 @media (max-width: 699px) {
   .lay-cols { display: block; }
-  .lay-find-setting { order: 1; flex-basis: 100%; }
+  /* the title and the key back on one line, the field on the next */
+  .lay-rules-head { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; }
+  .lay-rules-tools { display: contents; }
+  .lay-rules-tools > .loop-room { grid-area: 1 / 2; }
+  .lay-find-setting { grid-area: 2 / 1 / auto / -1; }
   .lay-group-nav { position: static; gap: 0; padding: 0; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
   .lay-group-nav a { padding: 8px 12px; border: 0; border-radius: 0; color: var(--text); font-weight: 600; }
   .lay-group-nav a + a { border-top: 1px solid var(--edge); }
   .lay-group-holds { display: block; font-weight: 400; }
   .lay-group [data-slot=button] { min-height: 44px; min-width: 44px; }
-  /* the name over its value, the key beside both; a control takes the line under the name */
+  /* the key is its arrow alone: the line under the name gets the width, and keeps to two lines */
+  .lay-row-edit { padding-inline: 0; }
+  .lay-row-verb { display: none; }
+}
+
+/* a column of rows under about 630 px (a tablet upright, a phone) has no room for the name, the value and the key side by side: the name over its value, the key beside both; a control takes the line under the name */
+@media (max-width: 899px) {
   .lay-row-line { grid-template-columns: minmax(0, 1fr) auto; }
   .lay-row-line > .lay-row-now { grid-column: 1; }
   .lay-row-edit { grid-area: 1 / 2 / span 2; }

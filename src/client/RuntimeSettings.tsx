@@ -9,16 +9,16 @@ import type { FormEvent, ReactElement } from 'react';
 import type { ApiFailure } from './api.js';
 import * as api from './api.js';
 import type { RuntimeSettingRow, RuntimeSettingScope } from '../shared/protocol.js';
-import { APPLIES_TEXT, canReset, layerValue, refusalText, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
+import { APPLIES_TEXT, canReset, FROM_TEXT, layerValue, refusalText, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
 import type { RuntimeRowId } from './runtimeSettingsModel.js';
 import './settings-form.css';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
-import { Badge } from '@/ui/badge.js';
+import { More } from './SettingsMore.js';
 
 /** The editor of one setting: for this room or for all rooms, a field (or a choice), SET, RESET of the layer, CANCEL. */
-function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(next: RuntimeSettingRow): void; onClose(): void }): ReactElement {
+function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(next: RuntimeSettingRow): void; onClose?(): void }): ReactElement {
   const id = useId();
   const text = SETTING_TEXT[row.key];
   const [scope, setScope] = useState<RuntimeSettingScope>(startScope(row));
@@ -79,7 +79,8 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
         </p>
       )}
       <div className="set-keys">
-        <Button type="submit" data-kind="primary" aria-disabled={busy || !ready || undefined}>
+        {/* named in full, as Reset is: a group of Settings can show two of these, and the Set of another row */}
+        <Button type="submit" data-kind="primary" aria-label={`Set ${text.label}`} aria-disabled={busy || !ready || undefined}>
           Set
         </Button>
         {canReset(row, scope) && (
@@ -87,9 +88,11 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
             Reset
           </Button>
         )}
-        <Button type="button" data-kind="quiet" onClick={onClose}>
-          Cancel
-        </Button>
+        {onClose !== undefined && (
+          <Button type="button" data-kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        )}
       </div>
       {error !== null && (
         <p className="error" role="alert">
@@ -116,29 +119,40 @@ function Item({ row, named, title, editing, onEdit, onClose, onSaved }: { row: R
   return (
     <li className="rt-item">
       {!named && <span className="rt-name">{title ?? text.label}</span>}
-      <p className="rt-now">
-        <span className="rt-value">{valueText(row)}</span>
-        <Badge data-tone="quiet">
-          {SOURCE_TEXT[row.source]}
-        </Badge>
-        <span className="hint">{APPLIES_TEXT[row.applies]}</span>
-      </p>
-      {held !== null && <p className="hint">{held}</p>}
-      <p className="hint set-text">
-        {text.help} In the environment it is <code>{row.env}</code>.
-      </p>
-      {editing ? (
-        <Editor row={row} onSaved={onSaved} onClose={onClose} />
+      {/* what it is now and what it does, in plain words; where the value comes from and its name in the environment are for the few who ask, folded last */}
+      {named ? (
+        // the row has said the name and the value, and its key said Change: it opens on the field (a save draws it again from what the server holds)
+        <>
+          <Editor key={`${row.room}|${row.global}`} row={row} onSaved={onSaved} />
+          <p className="hint set-text">
+            {text.help} A change {APPLIES_TEXT[row.applies]}.
+          </p>
+        </>
       ) : (
-        <Button type="button" data-kind="quiet" aria-label={`Change ${text.label}`} onClick={onEdit}>
-          Change
-        </Button>
+        <>
+          <p className="rt-now">
+            <span className="rt-value" data-words={row.value === null || undefined}>{row.value === null ? SOURCE_TEXT.default : valueText(row)}</span>
+            <span className="hint">{APPLIES_TEXT[row.applies]}</span>
+          </p>
+          <p className="hint set-text">{text.help}</p>
+          {editing ? (
+            <Editor row={row} onSaved={onSaved} onClose={onClose} />
+          ) : (
+            <Button type="button" data-kind="quiet" aria-label={`Change ${text.label}`} onClick={onEdit}>
+              Change
+            </Button>
+          )}
+        </>
       )}
+      <More about="where the value comes from">
+        {FROM_TEXT[row.source]}
+        {held !== null && ` ${held}.`} A value for this room wins over the one for all rooms, then the environment, then the built-in default; Reset goes back one step. In the environment it is <code>{row.env}</code>.
+      </More>
     </li>
   );
 }
 
-const ROW_TITLE: Readonly<Record<RuntimeRowId, string>> = { 'sandbox-image': 'Sandbox image', hops: 'Message hops', maxq: 'Where the limit comes from', docking: 'Server name', version: 'Update check', advanced: 'Advanced' };
+const ROW_TITLE: Readonly<Record<RuntimeRowId, string>> = { 'sandbox-image': 'Sandbox image', hops: 'Message hops', maxq: 'The limit for all rooms', docking: 'Server name', version: 'Update check', advanced: 'Advanced' };
 
 /**
  * The runtime settings of one row of Settings (`row`), or every one of them when no row is named. `onSaved` is called after each change that the server took,
@@ -170,7 +184,6 @@ export function RuntimeSettingsBlock({ row, onSaved }: { row?: RuntimeRowId; onS
           {row === undefined ? 'Runtime settings' : ROW_TITLE[row]}
         </h2>
       )}
-      {!one && <p className="hint set-text">A value for this room wins over the one for all rooms, then the environment, then the built-in default. Reset goes back one step.</p>}
       {problem !== null && (
         <p className="error" role="alert">
           {problem}

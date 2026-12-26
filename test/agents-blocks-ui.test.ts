@@ -75,6 +75,9 @@ describe('a form that sits in the row itself', () => {
     expect(hold).toMatch(/<div class="set-keys"><button[^>]*>ALL STOP<\/button><button[^>]*>ALL RESUME<\/button><\/div>/);
     expect(readFileSync('src/client/settings-form.css', 'utf8')).toMatch(/\.set-keys \{[^}]*gap: 8px;/);
     for (const form of [HoldKeys, SubagentsForm, CoauthorForm, EgressSwitch]) expect(draw(createElement(form)), form.name).not.toMatch(/<h[1-6]|<p[ >]/);
+    // the row says how many are held: the count after a press is read out, not drawn a second time; an agent left alone, or an error, is drawn
+    expect(read('StartupRules.tsx')).toContain("className={note.seen ? 'hint' : 'sr-only'} role=\"status\"");
+    expect(read('StartupRules.tsx')).toMatch(/r\.skipped\.length > 0 \? \{ text: `Left alone: [^`]*`, seen: true \} : \{ text: `\$\{r\.held\.length\} held\.`, seen: false \}/);
     expect(read('StartupRules.tsx')).not.toContain('rules-buttons');
   });
 
@@ -134,10 +137,10 @@ describe('the words that name a place', () => {
 });
 
 describe('the runtime settings of one row', () => {
-  it('draws the heading of the row for a screen reader, and no opening paragraph for a row of one setting', () => {
+  it('draws the heading of the row for a screen reader, and no opening paragraph: a row opens on its settings', () => {
     expect(draw(createElement(RuntimeSettingsBlock, { row: 'hops' }))).toMatch(/<h2[^>]*>Message hops<\/h2>/);
     expect(draw(createElement(RuntimeSettingsBlock, { row: 'hops' }))).not.toContain('<p');
-    expect(draw(createElement(RuntimeSettingsBlock, { row: 'advanced' }))).toMatch(/<h2[^>]*>Advanced<\/h2><p class="hint set-text">/);
+    expect(draw(createElement(RuntimeSettingsBlock, { row: 'advanced' }))).toMatch(/<h2[^>]*>Advanced<\/h2><\/section>$/);
     // beside the block of another row (Linked servers, Version and updates) it has no heading of its own: the setting says its name
     expect(draw(createElement(RuntimeSettingsBlock, { row: 'docking' }))).toMatch(/^<section[^>]*aria-label="Server name"[^>]*><\/section>$/);
   });

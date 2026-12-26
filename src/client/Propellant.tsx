@@ -20,6 +20,8 @@ import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
 
 const WINDOW_WORDS: Record<FuelWindow, string> = { '5h': '5 H', day: 'DAY', week: 'WEEK', month: 'MONTH' };
+/** The window in a sentence: the label of the field says which limit it sets. */
+const WINDOW_IN: Record<FuelWindow, string> = { '5h': 'in 5 hours', day: 'in a day', week: 'in a week', month: 'in a month' };
 
 const LED: Record<FuelLevel, string | undefined> = { none: undefined, ok: 'var(--go)', warn: 'var(--you)', over: 'var(--nogo)' };
 
@@ -102,10 +104,11 @@ export function FuelMeter({
           {error}
         </p>
       )}
+      {/* the label is seen: a field named by its placeholder alone loses its name at the first key */}
+      <label className="label fuel-label" htmlFor={`fuel-${who}`}>
+        {`${money ? 'Dollar budget' : 'Token limit'} for ${who} ${WINDOW_IN[window]}`}
+      </label>
       <form className="fuel-form" onSubmit={submit}>
-        <label className="sr-only" htmlFor={`fuel-${who}`}>
-          {`${money ? 'Dollar budget' : 'Token limit'} for ${who} in ${WINDOW_WORDS[window].toLowerCase()}`}
-        </label>
         <Input
           id={`fuel-${who}`}
           className="fuel-input"
@@ -170,8 +173,15 @@ export function RoomFuel(): ReactElement {
       <FuelMeter gauge={room} cost={cost.room} who="the room" save={(limits) => api.setPropellant({ room: limits })} saveBudget={(room) => api.setPropellant({ budget: { room } })} />
       <details className="fuel-fold" id="fuel-days">
         <summary className="label">Cost by day</summary>
-        <CostDays cost={cost} />
-        <CostByKind spent={cost.room.usd.day + cost.room.usd.month} />
+        {cost.days.some((d) => d.usd > 0 || d.unpriced > 0) ? (
+          <>
+            <CostDays cost={cost} />
+            <CostByKind spent={cost.room.usd.day + cost.room.usd.month} />
+          </>
+        ) : (
+          // nothing to draw: one line, and no chart with no bars over a table with no rows
+          <p className="hint">{`Nothing spent in the last ${cost.days.length} days.`}</p>
+        )}
       </details>
       <BreakdownFold breakdown={cost.breakdown} />
       <PricesFold since={cost.pricedSince} />
@@ -407,11 +417,12 @@ export function CostDays({ cost }: { cost: CostView }): ReactElement {
 }
 
 type PriceField = keyof ModelPrice;
-const PRICE_FIELDS: [PriceField, string][] = [
-  ['input', 'Input'],
-  ['output', 'Output'],
-  ['cacheWrite', 'Cache write'],
-  ['cacheRead', 'Cache read'],
+/** The field, its label and an example (the row of the prefix the first field gives as its example). */
+const PRICE_FIELDS: [PriceField, string, string][] = [
+  ['input', 'Input', 'e.g. 2'],
+  ['output', 'Output', 'e.g. 10'],
+  ['cacheWrite', 'Cache write', 'e.g. 2.5'],
+  ['cacheRead', 'Cache read', 'e.g. 0.2'],
 ];
 
 /** The price table: the defaults and your rows over them; dollars per million tokens. Nothing is fetched from the web. */
@@ -485,16 +496,19 @@ export function PricesFold({ since }: { since: number | null }): ReactElement {
             </tbody>
           </table>
           <form className="fuel-form fuel-prices-form" onSubmit={submit}>
-            <label className="sr-only" htmlFor="price-prefix">
-              Model prefix
-            </label>
-            <Input id="price-prefix" className="fuel-input" placeholder="claude-sonnet-5" autoComplete="off" required pattern="[A-Za-z0-9._\-]{1,80}" value={prefix} onChange={(e) => setPrefix(e.target.value)} />
-            {PRICE_FIELDS.map(([k, label]) => (
+            <span className="fuel-price-field fuel-price-prefix">
+              <label className="label" htmlFor="price-prefix">
+                Model prefix
+              </label>
+              <Input id="price-prefix" className="fuel-input" placeholder="e.g. claude-sonnet-5" autoComplete="off" required pattern="[A-Za-z0-9._\-]{1,80}" value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+            </span>
+            {PRICE_FIELDS.map(([k, label, example]) => (
               <span key={k} className="fuel-price-field">
-                <label className="sr-only" htmlFor={`price-${k}`}>
-                  {label} dollars per million tokens
+                <label className="label" htmlFor={`price-${k}`}>
+                  {label}
+                  <span className="sr-only"> dollars per million tokens</span>
                 </label>
-                <Input id={`price-${k}`} className="fuel-input" inputMode="decimal" placeholder={label} autoComplete="off" required value={fields[k]} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
+                <Input id={`price-${k}`} className="fuel-input" inputMode="decimal" placeholder={example} autoComplete="off" required value={fields[k]} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
               </span>
             ))}
             <Button type="submit" aria-disabled={busy || undefined}>

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SETTINGS } from '../src/client/settingsIndex.js';
 import type { RuntimeSettingKey, RuntimeSettingRow } from '../src/shared/protocol.js';
-import { APPLIES_TEXT, canReset, layerValue, refusalText, rowText, RUNTIME_ROWS, RUNTIME_SETTING_IDS, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, summary, valueText } from '../src/client/runtimeSettingsModel.js';
+import { APPLIES_TEXT, canReset, FROM_TEXT, layerValue, refusalText, rowText, RUNTIME_ROWS, RUNTIME_SETTING_IDS, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, summary, valueText } from '../src/client/runtimeSettingsModel.js';
 
 const row = (patch: Partial<RuntimeSettingRow> = {}): RuntimeSettingRow => ({ key: 'maxHops', env: 'GONOGO_MAX_HOPS', scope: 'both', applies: 'live', sensitive: false, value: null, source: 'default', envValue: null, room: null, global: null, ...patch });
 
@@ -91,12 +91,23 @@ describe('the rows of Settings that hold the runtime settings', () => {
     expect(settingsOfRow('maxq')).toEqual(['maxWorking']);
     // under the keys of this room it has a name of its own: the row is called Agents at once already
     const block = readFileSync('src/client/RuntimeSettings.tsx', 'utf8');
-    expect(block).toContain("maxq: 'Where the limit comes from'");
+    expect(block).toContain("maxq: 'The limit for all rooms'");
     expect(block).toContain("const beside = row === 'docking' || row === 'version' || row === 'maxq';");
     expect(block).toContain('{!named && <span className="rt-name">{title ?? text.label}</span>}');
     expect(settingsOfRow('docking')).toEqual(['station']);
     expect(settingsOfRow('version')).toEqual(['updateCheck']);
     expect([...settingsOfRow('advanced')].sort()).toEqual(['agentCmd', 'logLevel', 'scrubEnv']);
+  });
+
+  it('says a setting in plain words first: where the value comes from and its GONOGO_ name are in the fold under it, and no chip stands beside the value', () => {
+    const block = readFileSync('src/client/RuntimeSettings.tsx', 'utf8');
+    expect(block).not.toContain('Badge');
+    expect(block).toMatch(/<More about="where the value comes from">\s*\{FROM_TEXT\[row\.source\]\}[\s\S]*In the environment it is <code>\{row\.env\}<\/code>\.\s*<\/More>/);
+    expect(block.match(/row\.env\b/g)).toHaveLength(1);
+    expect(FROM_TEXT).toEqual({ room: 'It is set for this room.', global: 'It is set for all rooms.', env: 'It comes from the environment.', default: 'Nothing is set: this is the built-in default.' });
+    // a row named after its one setting opens on the field: its key said Change already
+    expect(block).toMatch(/\{named \? \([\s\S]{0,260}<Editor key=\{`\$\{row\.room\}\|\$\{row\.global\}`\} row=\{row\} onSaved=\{onSaved\} \/>/);
+    for (const text of Object.values(SETTING_TEXT)) expect(text.help).not.toMatch(/GONOGO_/);
   });
 
   it('each of those rows is a row of the table of Settings, and Settings draws the settings of each once', () => {

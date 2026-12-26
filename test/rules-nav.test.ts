@@ -35,7 +35,8 @@ describe('the list of groups of Settings', () => {
   it('opens the group, shows its title and says which one is open', () => {
     expect(source).toContain('setRulesGroup(id)');
     expect(source).toContain('scrollIntoView({ block:');
-    expect(source).toContain("aria-current={open === g.id ? 'true' : undefined}");
+    // while a search is shown no group is the one on the page: none is marked
+    expect(source).toContain("aria-current={!finding && open === g.id ? 'true' : undefined}");
   });
 
   it('is a list on a phone too, with a key back to it from a group: no select, and no line of keys that runs off the right edge', () => {

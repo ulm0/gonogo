@@ -10,6 +10,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ArrowUp01Icon } from '@hugeicons/core-free-icons';
 import { FeaturePlanBox, useFeatureChange } from './Features.js';
 import { rowAbout, settingById } from './settingsIndex.js';
+import { cutMiddle } from './settingsRows.js';
 import type { Setting, SettingId } from './settingsIndex.js';
 import { useFeature } from './store.js';
 import './settings-form.css';
@@ -101,7 +102,17 @@ export function Row({ id, now, inline = false, why = null, onClose, children }: 
   // the block is drawn the first time the row opens and stays, so that what was typed in it is still there when the row, or its group, is shown again
   const [opened, setOpened] = useState(false);
   if (!on && setting.feature !== null) return <OffRow setting={setting} feature={setting.feature} />;
-  const value = now === undefined ? null : <span className="lay-row-now">{now ?? '…'}</span>;
+  // a long value is cut in the middle for the eye; the whole of it is in the title and is what a screen reader reads
+  const cut = cutMiddle(now ?? '…');
+  const value =
+    now === undefined ? null : cut === (now ?? '…') ? (
+      <span className="lay-row-now">{cut}</span>
+    ) : (
+      <span className="lay-row-now" title={now ?? undefined}>
+        <span aria-hidden="true">{cut}</span>
+        <span className="sr-only">{now}</span>
+      </span>
+    );
   if (inline || why !== null) {
     return (
       <div className="lay-row" data-row={id}>
@@ -132,7 +143,8 @@ export function Row({ id, now, inline = false, why = null, onClose, children }: 
         {value}
         <Button asChild>
           <span className="lay-row-edit" data-kind="quiet" aria-hidden="true">
-            {open ? 'Close' : setting.verb}
+            {/* on a phone the arrow alone: the words of the row get the width (layout.css) */}
+            <span className="lay-row-verb">{open ? 'Close' : setting.verb}</span>
             <HugeiconsIcon icon={open ? ArrowUp01Icon : ArrowDown01Icon} className="size-3.5" aria-hidden="true" />
           </span>
         </Button>

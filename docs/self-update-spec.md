@@ -46,7 +46,7 @@ When the socket is mounted and gonogo knows its own container, **Update** recrea
 
 ## Auto-update (opt-in, default off)
 
-A Flight Rules block **AUTO-UPDATE** (a room setting, `<home>/autoupdate.json`, damaged file means off). It applies to **npm/pnpm installs** (with `--pty-host`, so live reload keeps the agents; without it only when autostart is `running`) and to **Docker with B**. It never exists for a git checkout, `pnpm dlx` or a container without the socket.
+A Flight Rules block **AUTO-UPDATE** (on the page now: Settings, System, Update gonogo by itself; a room setting, `<home>/autoupdate.json`, damaged file means off). It applies to **npm/pnpm installs** (with `--pty-host`, so live reload keeps the agents; without it only when autostart is `running`) and to **Docker with B**. It never exists for a git checkout, `pnpm dlx` or a container without the socket.
 
 - **Which versions.** `patch` (default when on) or `minor`. **A major version never installs by itself, and while gonogo is 0.x a minor bump counts as a major** (a 0.x minor may break), so auto means patch-only until 1.0, and says so in the block. A pre-release is never taken.
 - **Cooling off.** Only a version Rollout has seen for **at least 24 hours** (`firstSeenAt` is stored beside `latest` in `rollout.json`; the registry's latest document has no publish time). A yanked or re-tagged version falls out by itself.

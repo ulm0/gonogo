@@ -233,32 +233,40 @@ test('setup, login with a second factor, styles, a room with a live link and a c
   });
 
   // 7. Settings: the blocks the audit listed, drawn from the built client
-  await test.step('flight rules blocks', async () => {
-    // the switch of Knowledge anchors is off in a new room: turn it on, as the owner would in the Features block
+  await test.step('settings blocks', async () => {
+    // the switch of Knowledge anchors is off in a new room: turn it on, as the owner would in its row (settings.spec.ts does it there)
     const on = await page.request.put(`${base}/api/features`, { headers: { origin: base }, data: { off: [], expect: [], confirm: true } });
     expect(on.status(), await on.text()).toBe(200);
     await page.goto(`${base}/r/main/`);
     await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click();
-    // the groups are an accordion (one open) and each setting is a row that opens on Edit: open a group and all its rows, then look for the blocks it holds
-    const open = async (group: RegExp): Promise<void> => {
-      const key = page.locator('.lay-group-nav a', { hasText: group });
+    // one group is shown at a time (the others stay in the page, hidden) and a setting is a row that folds open: show a group, open its rows, then look for the blocks it holds
+    const shown = page.locator('.lay-group:not([hidden])');
+    const open = async (group: string): Promise<void> => {
+      const key = page.locator(`.lay-group-nav a[href="#/rules/${group}"]`);
       await key.click();
       await expect(key).toHaveAttribute('aria-current', 'true');
-      await expect(page.locator('.lay-group-body').first()).toBeVisible();
-      await expect(page.locator('details.lay-row').first()).toBeVisible();
-      await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
+      await expect(shown).toHaveCount(1);
+      await expect(shown.locator('.lay-group-body')).toBeVisible();
+      await expect(shown.locator('details.lay-row').first()).toBeVisible();
+      await shown.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
     };
-    await open(/^Room/);
-    for (const heading of ['Room rules', 'Closing checklist template']) await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toBeVisible();
-    await open(/^Agents/);
-    await expect(page.getByRole('heading', { name: 'Skills', exact: true }), 'Skills').toBeVisible();
-    await open(/^Knowledge/);
-    // the group has the same name: the block's own heading is the label
-    const own = page.getByRole('heading', { name: 'Knowledge', exact: true }).and(page.locator('.label'));
-    await expect(own, 'Knowledge').toBeVisible();
-    // the switch is on: the block says nothing about being off, and shows no error
-    const knowledge = page.locator('section', { has: own });
-    await expect(knowledge.getByText('Turn on Knowledge in the Features block')).toHaveCount(0);
+    // a row with its name, and its block drawn in it (a feature that is off leaves a row with a switch and no block)
+    const block = async (id: string, name: string): Promise<void> => {
+      const row = shown.locator(`.lay-row[data-row="${id}"]`);
+      await expect(row.locator('.lay-row-name'), name).toHaveText(name);
+      await expect(row.locator('.lay-row-body > *').first(), name).toBeVisible();
+    };
+    await open('room');
+    await block('room-rules', 'Instructions for agents');
+    await block('ritual-template', 'Closing checklist template');
+    await open('agents');
+    await block('skills', 'Skills registry');
+    await open('knowledge');
+    await block('knowledge', 'Knowledge');
+    // the switch is on: the row does not offer to turn it on, and its block shows no error
+    const knowledge = shown.locator('.lay-row[data-row="knowledge"]');
+    await expect(knowledge).not.toHaveAttribute('data-off');
+    await expect(knowledge.getByRole('switch', { name: 'Turn on Knowledge' })).toHaveCount(0);
     expect(await knowledge.getByRole('alert').allTextContents(), 'the Knowledge block shows an error').toEqual([]);
     expectClean('the settings');
   });
@@ -272,17 +280,17 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await page.goto(`${base}/r/main/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await settings.click();
-    await page.locator('.lay-group-nav a', { hasText: 'Security' }).click();
-    await page.waitForURL(`${base}/r/main/#/rules/security`);
+    await page.locator('.lay-group-nav a[href="#/rules/account"]').click();
+    await page.waitForURL(`${base}/r/main/#/rules/account`);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Settings']);
     await page.keyboard.press('Control+k');
     await expect(page.locator('.patch-input')).toBeVisible();
     await page.evaluate(() => history.back());
     await expect(page.locator('.patch-input')).toHaveCount(0);
-    await page.waitForURL(`${base}/r/main/#/rules/security`);
-    await expect(page.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
+    await page.waitForURL(`${base}/r/main/#/rules/account`);
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
     // Help over the settings: the words, without the names they had, and the keyboard back on its key
     const help = page.locator('.topbar').getByRole('button', { name: 'Help', exact: true });
     await help.click();

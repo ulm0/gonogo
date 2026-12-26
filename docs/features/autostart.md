@@ -1,6 +1,6 @@
 # Start again after a restart
 
-After the server stops (Ctrl-C, reboot, container recreated, crash) only FLIGHT starts again. [Settings](./flight-rules.md) > **Automation and connections** > **Start again after a restart** can start more. Design: [`docs/autostart-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/autostart-spec.md). Tried with the stand-in agent; the room that builds gonogo changed its policy once with real Claude Code agents running ([What was not verified](../reference/not-verified.md)).
+After the server stops (Ctrl-C, reboot, container recreated, crash) only FLIGHT starts again. [Settings](./flight-rules.md), **Room**, **Start again after a restart** can start more. Design: [`docs/autostart-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/autostart-spec.md). Tried with the stand-in agent; the room that builds gonogo changed its policy once with real Claude Code agents running ([What was not verified](../reference/not-verified.md)).
 
 ## Policy
 
@@ -26,7 +26,7 @@ FLIGHT's tool `start_agent` with `{ name }` starts a stopped agent, as your **St
 
 ## ALL STOP
 
-Settings (**Security > Hold all agents**) and [Jump to](./patch-panel.md) have **ALL STOP**: it holds every agent that can be held, like [Hold](./hold.md) (a working turn is interrupted with Escape, messages wait). Agents stopped, at a dialog, already held or without hooks are left as they are (the answer names those at a dialog or without hooks). **ALL RESUME** resumes the agents on hold; an agent that hit Auto-stop is resumed by its own key. Both go to the Audit log as `Director pressed ALL STOP: 3 held` (count only). API: `POST /api/hold-all`, `POST /api/resume-all`.
+Settings (**Agents**, **Hold all agents**) and [Jump to](./patch-panel.md) have **ALL STOP**: it holds every agent that can be held, like [Hold](./hold.md) (a working turn is interrupted with Escape, messages wait). Agents stopped, at a dialog, already held or without hooks are left as they are (the answer names those at a dialog or without hooks). **ALL RESUME** resumes the agents on hold; an agent that hit Auto-stop is resumed by its own key. Both go to the Audit log as `Director pressed ALL STOP: 3 held` (count only). API: `POST /api/hold-all`, `POST /api/resume-all`.
 
 ## Not verified
 

@@ -72,8 +72,12 @@ describe('a row', () => {
     const folder = rowOf(html, 'project-folder');
     expect(folder).toContain('<span class="lay-row-name">Project folder</span>');
     expect(folder).toContain('The folder on this machine that FLIGHT works in. Asks for your password.');
-    expect(folder).toMatch(/aria-hidden="true"[^>]*>Change</);
-    expect(rowOf(page('agents'), 'agents')).toMatch(/aria-hidden="true"[^>]*>Open</);
+    // the word of the key is in a span of its own: a phone draws the arrow alone, so the line under the name keeps to two lines
+    expect(folder).toMatch(/aria-hidden="true"[^>]*><span class="lay-row-verb">Change</);
+    expect(rowOf(page('agents'), 'agents')).toMatch(/aria-hidden="true"[^>]*><span class="lay-row-verb">Open</);
+    expect(readFileSync('src/client/layout.css', 'utf8')).toMatch(/@media \(max-width: 699px\) \{[\s\S]*\.lay-row-verb \{ display: none; \}/);
+    // under 900 px the column is too narrow for three things in a line (at 768 the value had 0 px and broke at every letter): the value goes under the name
+    expect(readFileSync('src/client/layout.css', 'utf8')).toMatch(/@media \(max-width: 899px\) \{\s*\.lay-row-line \{ grid-template-columns: minmax\(0, 1fr\) auto; \}\s*\.lay-row-line > \.lay-row-now \{ grid-column: 1; \}/);
     // nothing but the id names the row where it is drawn
     expect(source).not.toMatch(/<Row name=/);
     expect(rowSource).toContain('settingById(id)');
@@ -143,10 +147,11 @@ describe('Settings says nothing twice', () => {
   const css = readFileSync('src/client/layout.css', 'utf8');
 
   it('the key back to the room is not named like a group (the list and the group titles are one pair, see rules-nav.test.ts)', () => {
-    // the shared key of every screen: "Room" with an arrow, read as "Back to the room"
-    expect(source).toContain('<BackToRoom />');
+    // the shared key of every screen says "Room" with an arrow and is read as "Back to the room"; in Settings, where a group and its title are "Room" too, it says so in full
+    expect(source).toContain('<BackToRoom text="Back to the room" />');
     const key = readFileSync('src/client/BackToRoom.tsx', 'utf8');
-    expect(key).toMatch(/aria-label="Back to the room"[\s\S]*<HugeiconsIcon icon=\{ArrowLeft01Icon\}[^>]*\/>\s*Room\s*<\/Button>/);
+    expect(key).toMatch(/text = 'Room'[\s\S]*aria-label="Back to the room"[\s\S]*<HugeiconsIcon icon=\{ArrowLeft01Icon\}[^>]*\/>\s*\{text\}\s*<\/Button>/);
+    expect(page('room')).toMatch(/<button[^>]*aria-label="Back to the room"[^>]*>(<svg[\s\S]*?<\/svg>)?Back to the room<\/button>/);
   });
 
   it('draws a block\'s own title only for a screen reader when the block is in a row, and no block draws a value line of its own any more', () => {
@@ -158,8 +163,23 @@ describe('Settings says nothing twice', () => {
 describe('a column of rows, not a window of them', () => {
   const css = readFileSync('src/client/layout.css', 'utf8');
 
+  it('the head has the columns of the body: the title over the list, the field and the key back over the rows, ending where they end', () => {
+    expect(css).toMatch(/\.lay-rules-head, \.lay-cols \{[^}]*grid-template-columns: 200px minmax\(0, 760px\); gap: 0 24px;/);
+    expect(css).toMatch(/\.lay-find-setting \{ flex: 1 1 auto;/);
+    expect(css).toMatch(/\.lay-rules-tools > \.loop-room \{ flex: none; white-space: nowrap; \}/);
+    // the field, then the key: the order they are drawn in is the order of the keyboard
+    expect(page('room')).toMatch(/<div class="lay-rules-tools"><input[^>]*aria-label="Find a setting"[^>]*\/?><button[^>]*aria-label="Back to the room"/);
+  });
+
+  it('a row opens on its fields: the opening lines of a block are drawn after its controls', () => {
+    expect(css).toMatch(/\.lay-row-body \.rules-block > h2:first-child \+ p\.hint\.set-text[^{]*\{ order: 1; \}/);
+  });
+
   it('the rows keep to 760 px beside the list of groups, and the two wall modules to 420 px inside a row', () => {
     expect(css).toMatch(/\.lay-cols \{[^}]*grid-template-columns: 200px minmax\(0, 760px\)/);
+    // Budget: the meter and the forms keep to that width, a table takes what its columns need
+    expect(css).toMatch(/\.lay-row-body \.wall-fuel \{ max-width: none; \}/);
+    expect(css).toMatch(/\.lay-row-body \.fuel-table \{ width: auto;/);
     expect(css).toMatch(/\.lay-row-body \.wall-block \{[^}]*max-width: 420px/);
   });
 

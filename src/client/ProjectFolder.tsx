@@ -137,9 +137,9 @@ export function ProjectFolderBlock({ onChanged, onDone }: { onChanged?: (view: P
       )}
       {view !== null && (
         <>
-          {!oneKey && (
+          {/* the row above says the folder: only what it does not say is added, that nobody chose it */}
+          {!oneKey && view.source === 'default' && (
             <p className="pf-now">
-              <code className="pf-dir">{view.dir}</code>
               <Badge data-tone="quiet">
                 {sourceText(view.source)}
               </Badge>

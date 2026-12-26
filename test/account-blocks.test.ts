@@ -53,9 +53,10 @@ describe('the Account rows', () => {
 
   it('the key that ends a session names it, and the session of this page ends with Log out only', () => {
     const html = draw(AccountSessions);
-    expect(html).toMatch(/<button[^>]*aria-label="End the session Firefox on Linux from 10\.0\.0\.7, last used 2026-12-25 08:05"[^>]*>End<\/button>/);
-    expect(/<button[^>]*aria-label="End the session Chrome on Mac[^>]*>/.exec(html)?.[0]).toContain(' disabled=""');
-    expect(/<button[^>]*aria-label="End the session Firefox[^>]*>/.exec(html)?.[0]).not.toContain(' disabled=""');
+    // its place in the list is in the name: two sessions of one browser, from one address in one minute, are still two keys
+    expect(html).toMatch(/<button[^>]*aria-label="End session 2: Firefox on Linux from 10\.0\.0\.7, last used 2026-12-25 08:05"[^>]*>End<\/button>/);
+    expect(/<button[^>]*aria-label="End session 1: Chrome on Mac[^>]*>/.exec(html)?.[0]).toContain(' disabled=""');
+    expect(/<button[^>]*aria-label="End session 2: Firefox[^>]*>/.exec(html)?.[0]).not.toContain(' disabled=""');
     for (const key of ['>End all others</button>', '>Log out</button>']) expect(html).toContain(key);
   });
 

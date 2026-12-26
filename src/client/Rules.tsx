@@ -17,7 +17,7 @@ import { AccountPassword } from './AccountPassword.js';
 import { AccountSecondFactor } from './AccountSecondFactor.js';
 import { AccountSessions } from './AccountSessions.js';
 import { useAccountValues } from './AccountShared.js';
-import { autoReviewText, egressText, globalMcpText, holdText, modelText, permissionsText, serversText, startupText, variablesText } from './agentRowText.js';
+import { autoReviewText, globalMcpText, holdText, modelText, permissionsText, serversText, startupText, variablesText } from './agentRowText.js';
 import { ModelDefaultsBlock, PermissionModeSelect, SandboxTypeSelect } from './ModelDefaults.js';
 import { useModelDefaults } from './models.js';
 import { FeaturesBlock } from './Features.js';
@@ -151,12 +151,12 @@ function AgentsRows(): ReactElement {
 
 function SandboxRows(): ReactElement {
   const [image, askImage] = useValue(() => api.runtimeSettings().then((rows) => runtimeText(rows, 'sandbox-image')));
-  const [key, askKey] = useValue(() => api.egressSettings().then(egressText));
   return (
     <>
       <Row id="sandbox-type" inline><SandboxTypeSelect /></Row>
       <Row id="sandbox-image" now={image} onClose={askImage}><RuntimeSettingsBlock row="sandbox-image" onSaved={askImage} /></Row>
-      <Row id="sandbox-key" now={key} inline><EgressSwitch onSaved={askKey} /></Row>
+      {/* the switch says where the key is: a value beside it would say it twice */}
+      <Row id="sandbox-key" inline><EgressSwitch /></Row>
     </>
   );
 }
@@ -339,26 +339,30 @@ export function FlightRules(): ReactElement {
   const list = !phone || open === null;
   return (
     <section className="rules lay-rules" aria-labelledby={titleId} data-screen={open === null ? 'list' : 'group'}>
+      {/* the head has the two columns of the page: the title over the list of groups, the field and the key over the rows, so every edge is one of three lines */}
       <header className="loop-head lay-rules-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rules-title">
           {VIEW_NAMES.rules}
         </h1>
-        <BackToRoom />
-        {list && (
-          <Input
-            type="search"
-            className="lay-find-setting"
-            aria-label="Find a setting"
-            placeholder="Find a setting"
-            autoComplete="off"
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && found[0] !== undefined) pick(found[0].id);
-              if (e.key === 'Escape') setFind('');
-            }}
-          />
-        )}
+        <div className="lay-rules-tools">
+          {list && (
+            <Input
+              type="search"
+              className="lay-find-setting"
+              aria-label="Find a setting"
+              placeholder="Find a setting"
+              autoComplete="off"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && found[0] !== undefined) pick(found[0].id);
+                if (e.key === 'Escape') setFind('');
+              }}
+            />
+          )}
+          {/* "Room" is a group of the list and its title here: the key says where it goes in full */}
+          <BackToRoom text="Back to the room" />
+        </div>
       </header>
       <div className="lay-cols">
         {list && (
@@ -366,7 +370,7 @@ export function FlightRules(): ReactElement {
             {GROUPS.map((g) => (
               <a
                 key={g.id}
-                aria-current={open === g.id ? 'true' : undefined}
+                aria-current={!finding && open === g.id ? 'true' : undefined}
                 href={`#/rules/${g.id}`}
                 onClick={(e) => {
                   e.preventDefault();

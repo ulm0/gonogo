@@ -17,7 +17,7 @@ The **update notice** (called Rollout before 0.29) tells you when a newer `@ulm0
 |---|---|
 | Page strip | under the top bar: `gonogo 0.2.0 is out (this is 0.1.1). To update, run: <command>`, with **Copy** and **Dismiss** (kept in this browser per version) |
 | Top bar version | amber `0.1.1 → 0.2.0` in every room (on a phone `↑ 0.2.0`). Press the version to see **update available**, **up to date** or **not checked** (the check is off, or nothing answered yet), and the key **CHECK NOW**. In main the strip has Update; in another room it says to update from main with **Open main to update** (`/r/main/?update`), since Update stops main's agents. Dismissal is per version, shared by rooms. Only main checks; other rooms read main's `rollout.json` via `update` in `GET /api/rooms`; with the check off another room says **up to date**, because it does not know that nobody looked |
-| [Settings](flight-rules.md) | **System and update > Version and update check**: the version and CHECK NOW |
+| [Settings](flight-rules.md) | **System**, **Version and updates**: the version and CHECK NOW |
 | `gonogo --version` | `gonogo 0.1.1`, plus `0.2.0 is out. To update, run: gonogo update` if the last check saw one. Reads the file, never the network; finds the home from `GONOGO_HOME` or the default |
 | `gonogo update` | prints the state and command; runs and asks nothing |
 

@@ -476,6 +476,17 @@
   cursor: pointer;
 }
 
+/* what a fold holds (a line, a table, its note, a form) stands apart by one step */
+.fuel-fold {
+  overflow-x: auto;
+}
+
+.fuel-fold > :not(summary) ~ *,
+.fuel-days > * + *,
+.fuel-kinds > * + * {
+  margin-top: 8px;
+}
+
 .fuel-chart {
   width: 100%;
   height: 80px;
@@ -506,20 +517,35 @@
   font-size: 12px;
 }
 
+/* a word breaks only when a line cannot hold it: a column is as wide as its longest word, so "Input" is never "Inp" and "ut"; a table too wide for a narrow panel scrolls in its fold */
 .fuel-table th,
 .fuel-table td {
   padding: 4px 6px;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
+/* the label of the limit's field sits on its field */
+.fuel-label {
+  margin-bottom: -4px;
+}
+
+/* a new price: the prefix on a line of its own, the four prices under it, each under its label; the key ends level with the fields */
 .fuel-prices-form {
   flex-wrap: wrap;
+  align-items: flex-end;
 }
 
 .fuel-price-field {
+  display: flex;
   flex: 1 1 80px;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
+}
+
+.fuel-price-prefix {
+  flex-basis: 100%;
 }
 
 .fuel-price-field .fuel-input {

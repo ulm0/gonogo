@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -78,6 +79,27 @@ describe('the cost screens', () => {
     expect(html).toContain('NO LIMIT');
     expect(html).toMatch(/aria-pressed="true"[^>]*>TOKENS</);
     expect(meter(cost.room.budget)).toMatch(/aria-pressed="true"[^>]*>DOLLARS</);
+  });
+
+  it('the field of the limit and the five of a new price have a label that is seen, not a placeholder for a name', () => {
+    const meter = renderToString(createElement(FuelMeter, { gauge: { used: { ...W }, limits: {} }, cost: { ...cost.room, budget: {} }, who: 'the room', save: async () => {}, saveBudget: async () => {} }));
+    expect(meter).toMatch(/<label class="label fuel-label" for="fuel-the room">Token limit for the room in 5 hours<\/label>/);
+    expect(meter).not.toMatch(/<label class="sr-only"/);
+    const source = readFileSync('src/client/Propellant.tsx', 'utf8');
+    expect(source).not.toContain('<label className="sr-only"');
+    expect(source).not.toContain('placeholder={label}');
+    expect(source).toMatch(/<label className="label" htmlFor=\{`price-\$\{k\}`\}>\s*\{label\}\s*<span className="sr-only"> dollars per million tokens<\/span>/);
+  });
+
+  it('with nothing spent, Cost by day says so in one line: no chart with no bars, no table with no rows', () => {
+    const source = readFileSync('src/client/Propellant.tsx', 'utf8');
+    expect(source).toMatch(/cost\.days\.some\(\(d\) => d\.usd > 0 \|\| d\.unpriced > 0\) \? \([\s\S]{0,200}<CostDays cost=\{cost\} \/>[\s\S]{0,300}<p className="hint">\{`Nothing spent in the last \$\{cost\.days\.length\} days\.`\}<\/p>/);
+  });
+
+  it('a column of a table is as wide as its longest word: the head never breaks inside one', () => {
+    const css = readFileSync('src/client/shell.css', 'utf8');
+    expect(css).toMatch(/\.fuel-table th,\s*\.fuel-table td \{[^}]*overflow-wrap: break-word;/);
+    expect(css).not.toMatch(/\.fuel-table[^{]*\{[^}]*overflow-wrap: anywhere/);
   });
 
   it('puts two Budget lines in the Jump panel', () => {

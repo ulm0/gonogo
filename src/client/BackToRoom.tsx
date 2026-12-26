@@ -5,11 +5,12 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { showRoom } from './store.js';
 import { Button } from '@/ui/button.js';
 
-export function BackToRoom({ onClick = showRoom, className = 'loop-room' }: { onClick?: () => void; className?: string }): ReactElement {
+/** `text`: the words on the key where "Room" alone would be one of several (Settings has a group and a title of that name). */
+export function BackToRoom({ onClick = showRoom, className = 'loop-room', text = 'Room' }: { onClick?: () => void; className?: string; text?: string }): ReactElement {
   return (
     <Button type="button" className={className} data-kind="plain" aria-label="Back to the room" onClick={onClick}>
       <HugeiconsIcon icon={ArrowLeft01Icon} className="size-3.5" aria-hidden="true" />
-      Room
+      {text}
     </Button>
   );
 }

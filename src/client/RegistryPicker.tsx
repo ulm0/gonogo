@@ -82,7 +82,7 @@ export function RegistryPicker({ payload, has, onAdd, only, now = Date.now(), fi
         {link !== null && (
           <>
             {' · '}
-            <a href={link} target="_blank" rel="noreferrer noopener" aria-label={`Read it first: ${entry.name}`}>
+            <a className="registry-read" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Read it first: ${entry.name}`}>
               Read it first
             </a>
           </>

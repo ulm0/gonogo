@@ -60,11 +60,11 @@ pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) w
 
 ## Chips and defaults
 
-Each agent shows chips for **engine**, **model it starts with** and **effort**: the panel of the agent (under its name on a phone), the list **Agents** of Settings, and the terminal client's room list. The model chip says where it comes from when it is not the agent's own (`sonnet · room default`, `opus · position default`, `effort high · room default`). With no model set there is no chip (gonogo never guesses the CLI's default). A `/model` typed in the terminal is not shown or kept.
+Each agent shows chips for **engine**, **model it starts with** and **effort**: the panel of the agent (under its name on a phone), the row **Hired agents** of Settings, and the terminal client's room list. The model chip says where it comes from when it is not the agent's own (`sonnet · room default`, `opus · position default`, `effort high · room default`). With no model set there is no chip (gonogo never guesses the CLI's default). A `/model` typed in the terminal is not shown or kept.
 
 **Effort** is Claude Code's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`, as `claude --help` lists them). Set the field **Effort** of the hire or edit form; empty uses the room's default effort, then the CLI's own. Applies at next start (`dirty` until then). A request with another level, or for an engine without effort, gets 400 with the field. Antigravity lists `--effort` but its levels were not read, so it is not offered. `CLAUDE_EFFORT` is still scrubbed from agents.
 
-**Room defaults** ([Settings](./flight-rules.md) > **Agents** > **Engine, model and effort**), kept in `<home>/models.json`:
+**Room defaults** ([Settings](./flight-rules.md), **Agents**, **Engine and model**), kept in `<home>/models.json`:
 
 | Default | Use | API (null clears) |
 |---|---|---|

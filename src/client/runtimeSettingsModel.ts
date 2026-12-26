@@ -15,11 +15,11 @@ export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
   maxWorking: { label: 'Agents at once', help: 'The limit for every room that has none of its own. Empty means no limit. The keys above, and Agents at once in the room, set it for this room: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
   agentCmd: {
     label: 'Agent command',
-    help: 'The program that runs an agent, in place of claude. Read at the next start of an agent; the ones that are running keep theirs.',
+    help: 'The program that runs an agent, in place of claude. The agents that are running keep theirs.',
     input: { kind: 'text', placeholder: 'e.g. claude, or a wrapper' },
     warning: 'This command runs with the agents’ rights, for every agent it reaches. Only your own signed-in session can change it.',
   },
-  cleanRoomImage: { label: 'Sandbox image', help: 'The Docker image an agent in a sandbox runs in. Read at the next start of an agent in a sandbox.', input: { kind: 'text', placeholder: 'an image name or id' } },
+  cleanRoomImage: { label: 'Sandbox image', help: 'The Docker image an agent in a sandbox runs in.', input: { kind: 'text', placeholder: 'an image name or id' } },
   scrubEnv: {
     label: 'Scrubbed variables',
     help: 'Names of environment variables kept away from every agent, on top of the built-in list: names only, separated by commas (a name ending in _ is a prefix), never values. It can add to the list, not take from it.',
@@ -32,6 +32,14 @@ export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
 };
 
 export const SOURCE_TEXT: Readonly<Record<RuntimeSettingRow['source'], string>> = { room: 'this room', global: 'all rooms', env: 'environment', default: 'built-in default' };
+
+/** Where the value comes from, as a sentence: said in the fold under a setting, not beside its value. */
+export const FROM_TEXT: Readonly<Record<RuntimeSettingRow['source'], string>> = {
+  room: 'It is set for this room.',
+  global: 'It is set for all rooms.',
+  env: 'It comes from the environment.',
+  default: 'Nothing is set: this is the built-in default.',
+};
 
 export const APPLIES_TEXT: Readonly<Record<RuntimeSettingRow['applies'], string>> = {
   live: 'applies at once',

@@ -1,8 +1,8 @@
-# Room keys: environment variables for every agent
+# Environment variables for agents (room keys)
 
 <RoomKeysMock class="doc-mock" />
 
-Set an environment variable (usually an API key or cloud login) once for **every agent of the room**. The place is **Room keys** in [Settings](flight-rules.md), in the group **Security**. Keys for one agent are in its hire or edit form, under [Keys](engine-bay.md#keys-clearance).
+Set an environment variable (usually an API key or cloud login) once for **every agent of the room**. The place is [Settings](flight-rules.md), **Agents**, **Environment variables for agents** (called Room keys before; these pages still say room keys for them). Keys for one agent are in its hire or edit form, under [Keys](engine-bay.md#keys-clearance).
 
 - **Set one at a time**: a name (capital letters, digits, `_`; the same rules and reserved names as the keys of an agent) and a value of 1 to 4096 printable characters **without a space**. At most 16 keys. The list shows name, SET and date, never the value (saved in `room-keys.json`, 0600, plain text; never sent to the page or logged). To change a value set the name again; the "Also in a sandbox" switch changes alone.
 - **The agent's own key of the same name wins.**

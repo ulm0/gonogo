@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// The AUTO-UPDATE block of Settings, in docs/features/update.md: the switch (off by default), the window, the note while a version waits, and the
+// The row Update gonogo by itself of Settings (group System), in docs/features/update.md: the switch (off by default), the window, the note while a version waits, and the
 // SKIP THIS VERSION key during the lead time. Static; the numbers are the page's examples.
 import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual au" role="img" aria-label="Settings block AUTO-UPDATE: a checkbox, Update gonogo by itself, in the window below, switched on; windows 02:00-05:00; a note that it will update to 0.6.2 at about 03:10 if nothing changes, with a SKIP THIS VERSION key.">
+  <div class="module lp-visual au" role="img" aria-label="Settings, System, Update gonogo by itself: a checkbox, Update gonogo by itself, in the window below, switched on; windows 02:00-05:00; a note that it will update to 0.6.2 at about 03:10 if nothing changes, with a SKIP THIS VERSION key.">
     <span class="label">Auto-update</span>
     <span class="au-row"><span class="led" data-on="true" aria-hidden="true" /> Update gonogo by itself, in the window below</span>
     <span class="label">Windows (24 hours, local time)</span>

@@ -12,7 +12,9 @@ Install gonogo on a phone and get a push when an agent needs you, even with the 
 
 ## Turn push on
 
-[Settings](./flight-rules.md) > **Room** > **This browser**, block **PUSH TO THIS DEVICE**: **Turn push on for this device** (the press lets the browser ask permission; never asked on load). Per device; default off. The block lists devices with **Test** (generic test push) and **Remove**.
+[Settings](./flight-rules.md), **Notifications**, **Push to this device**: **Turn push on for this device** (the press lets the browser ask permission; never asked on load). Per device; default off. The row lists devices with **Test** (generic test push) and **Remove**.
+
+On a phone Settings starts with the list of its nine groups, each with one line on what it holds, under the field **Find a setting**. Tap **Notifications**, then the row **Push to this device**; **All settings** goes back to the list ([Settings](./flight-rules.md#the-page)).
 
 ## What is pushed
 

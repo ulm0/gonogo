@@ -26,24 +26,25 @@ const text = (e: unknown): string => (e instanceof Error ? e.message : String(e)
 
 /** Hold all agents: ALL STOP and ALL RESUME, the Hold of every agent at once (docs/features/hold.md). Neither asks for the password. */
 export function HoldKeys({ onSaved }: { onSaved?(): void }): ReactElement {
-  const [note, setNote] = useState<string | null>(null);
+  // `seen`: the note says more than the count, which the row shows already as its value (an agent left alone, an error); the count alone is only read out
+  const [note, setNote] = useState<{ text: string; seen: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = (work: () => Promise<string>): void => {
+  const run = (work: () => Promise<{ text: string; seen: boolean }>): void => {
     if (busy) return;
     setBusy(true);
-    work().then((said) => (setNote(said), onSaved?.()), (e: unknown) => setNote(text(e))).finally(() => setBusy(false));
+    work().then((said) => (setNote(said), onSaved?.()), (e: unknown) => setNote({ text: text(e), seen: true })).finally(() => setBusy(false));
   };
   return (
     <div className="rules-inline">
       <div className="set-keys">
-        <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(async () => { const r = await api.holdAll(); return `${r.held.length} held${r.skipped.length > 0 ? `; left alone: ${r.skipped.join(', ')}` : ''}.`; })}>
+        <Button type="button" data-kind="primary" aria-disabled={busy || undefined} onClick={() => run(async () => { const r = await api.holdAll(); return r.skipped.length > 0 ? { text: `Left alone: ${r.skipped.join(', ')}.`, seen: true } : { text: `${r.held.length} held.`, seen: false }; })}>
           ALL STOP
         </Button>
-        <Button type="button" aria-disabled={busy || undefined} onClick={() => run(async () => `${(await api.resumeAll()).resumed.length} resumed.`)}>
+        <Button type="button" aria-disabled={busy || undefined} onClick={() => run(async () => ({ text: `${(await api.resumeAll()).resumed.length} resumed.`, seen: false }))}>
           ALL RESUME
         </Button>
       </div>
-      {note !== null && <p className="hint" role="status">{note}</p>}
+      {note !== null && <p className={note.seen ? 'hint' : 'sr-only'} role="status">{note.text}</p>}
     </div>
   );
 }

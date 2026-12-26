@@ -5,7 +5,7 @@ import '../landing/landing.css';
 
 <template>
   <div class="module lp-visual lr" role="img" aria-label="Settings key Reload gonogo. The pty host keeps three agent terminals; the server is replaced, 0.2.0 to 0.3.0.">
-    <span class="label">Settings · Reload after an update</span>
+    <span class="label">Settings · Restart after an update</span>
     <span class="lp-row-keys"><span class="btn" :class="$ui.button" data-kind="primary">Reload gonogo</span></span>
     <div class="lr-cols">
       <div class="tile lp-static"><span class="legend">SERVER</span><span class="tile-sub">0.2.0 → 0.3.0</span><span class="hint">replaced</span></div>

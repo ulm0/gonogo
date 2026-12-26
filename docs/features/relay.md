@@ -2,7 +2,7 @@
 
 <RelayMock class="doc-mock" />
 
-**Chat integrations** (called Relay before 0.29) are in [Settings](./flight-rules.md) > **Automation and connections** > **Chat integrations**. They need [Webhooks](./uplink.md) on. gonogo takes Slack, GitHub, Linear and Telegram in through webhooks, and forwards what agents send you to Slack or Telegram. Design and limits: [`docs/relay-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/relay-spec.md).
+**Chat integrations** (called Relay before 0.29) are in [Settings](./flight-rules.md), **Connections**, **Chat integrations**. They need [Webhooks](./uplink.md) on. gonogo takes Slack, GitHub, Linear and Telegram in through webhooks, and forwards what agents send you to Slack or Telegram. Design and limits: [`docs/relay-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/relay-spec.md).
 **Not tried against a real Slack, GitHub, Linear or Telegram** ([What was not verified](../reference/not-verified.md)).
 
 ## In
@@ -71,7 +71,7 @@ gonogo: 1 new message from user. Call read_messages. [Director via Telegram] yes
 - **The answer comes back to you.** The line ends with gonogo's own words, `(reply with send_message to user)`, outside your text, and the role text tells the agent to answer your words with `send_message` to `user`, never only in its terminal. That message is in your [Inbox](./downlink.md) and, as every message to you, goes to your Telegram chat or Slack when *Messages to you* is forwarded (the default); if you switched that kind off, it stays in the inbox.
 - **Queued like the pointer.** A working agent is not typed into. When its turn ends it is **not** handed the pointer in the Stop block (that is hook output, not your turn): it goes idle and gonogo types the line then. If it cannot be typed, the next Stop hands over the pointer as before, so the message is never stuck. Your words are typed **once**: a pointer that has to be typed again is only the pointer. The message is marked read when the agent reads it, as ever.
 - **Every engine** that gets the pointer gets the line (they all take it as typed input); only Claude Code has a classifier that cares. The role text tells the agent that the line is yours.
-- **The switch**: [Settings](./flight-rules.md) > **System and update** > **Features** > **Your messages as user turns**, on by default, per room. Changing it asks for the password again when the last check is old, like every feature.
+- **The switch**: [Settings](./flight-rules.md), **Room**, **Features**, **Your messages as user turns**, on by default, per room. Changing it asks for the password again when the last check is old, like every feature.
 - **The risk, said plainly.** Whoever holds your **signed-in browser session** or your **Telegram chat** speaks with your authority to the agents, and an agent in auto mode will act on it. Protect both as you protect the account: a second factor, a short session on a shared computer, a private Telegram chat that nobody else can write in. An agent outside a sandbox runs as the same user as gonogo and can reach the room's local socket itself: the mark protects against the network and against other senders, not against a process on the machine that already has your files.
 
 ## The agent reads whatever is said

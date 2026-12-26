@@ -4,7 +4,7 @@
 
 An optional room setting that watches GitHub repos you link and makes **one review job per open pull request head**. The reviewers (RSO for security, RETRO for correctness by default) read the diff and write findings; **you click "POST to the pull request"** (or turn on auto-post) and gonogo comments on the pull request under your own `gh` login, headed "Review by gonogo". It only comments: it never approves, requests changes, merges or sets a status. The full design and the threats are in [`docs/auto-review-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/auto-review-spec.md).
 
-> **Built in three slices, all in now:** the setting, the poller and the gate; the reviewers, the cleaning and the post; and **the page**: [Settings](./flight-rules.md) > **Agents** > **Auto-review** has the switches, the lists of repos and authors, the jobs with their status, and the draft (each reviewer's summary and findings) with the keys **POST to the pull request** and **Skip this job**. The same things are in the API.
+> **Built in three slices, all in now:** the setting, the poller and the gate; the reviewers, the cleaning and the post; and **the page**: [Settings](./flight-rules.md), **Agents**, **Auto-review** has the switches, the lists of repos and authors, the jobs with their status, and the draft (each reviewer's summary and findings) with the keys **POST to the pull request** and **Skip this job**. The same things are in the API.
 
 ## The setting
 

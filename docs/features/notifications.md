@@ -2,7 +2,7 @@
 
 <NotificationsMock class="doc-mock" />
 
-Get a browser notification when something needs you and the gonogo tab is in the background. **Off by default, per browser**: press **Turn notifications on** in [Settings](./flight-rules.md), **Room > This browser**. The browser asks permission on that key press, never on load. The setting is `gonogo.notify` in this browser's `localStorage`; nothing is sent to a server.
+Get a browser notification when something needs you and the gonogo tab is in the background. **Off by default, per browser**: turn on the switch of [Settings](./flight-rules.md), **Notifications**, **Browser notifications**. The browser asks permission on that press, never on load. The setting is `gonogo.notify` in this browser's `localStorage`; nothing is sent to a server.
 
 ## What is shown
 

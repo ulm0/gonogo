@@ -6,7 +6,7 @@ description: "Link two gonogo servers so their agents message each other and han
 
 <DockingMock class="doc-mock" />
 
-**Linked servers** (called Docking before 0.29; a server was a station, and to link was to dock) are in [Settings](./flight-rules.md) > **Automation and connections** > **Linked servers**. A link joins two gonogo servers, so their agents can message each other and hand work across, and each side sees how the work is going. A server has a name (**Server name** in Settings > **Runtime settings**, or `GONOGO_STATION`) and a random id in `station.json`. Design: [`docs/docking-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/docking-spec.md), [`docs/docking-collab-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/docking-collab-spec.md). **Only tried between servers on one machine** ([What was not verified](../reference/not-verified.md)).
+**Linked servers** (called Docking before 0.29; a server was a station, and to link was to dock) are in [Settings](./flight-rules.md), **Connections**, **Linked servers**. A link joins two gonogo servers, so their agents can message each other and hand work across, and each side sees how the work is going. A server has a name (**Server name**, in the same row, or `GONOGO_STATION`) and a random id in `station.json`. Design: [`docs/docking-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/docking-spec.md), [`docs/docking-collab-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/docking-collab-spec.md). **Only tried between servers on one machine** ([What was not verified](../reference/not-verified.md)).
 
 **Link only with people you trust.** The other server is someone else's gonogo. What it sends is data for your agents to read, never an instruction to them.
 

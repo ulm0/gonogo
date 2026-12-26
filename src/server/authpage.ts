@@ -98,7 +98,7 @@ export function authPage(input: AuthPageInput): string {
     return `${head}<section class="module lg-form"><h2 class="label">The account file is damaged</h2><p>Page logins are refused until it is made again. On the machine gonogo runs on, run <code>gonogo auth reset</code>, then set the account up again.</p>${error}</section>${tail}`;
   }
   if (input.kind === 'locked') {
-    return `${head}<section class="module lg-form"><h2 class="label">Remote logins are paused</h2><p>gonogo saw its account file change outside gonogo. Remote logins stay refused until you confirm on the machine gonogo runs on (the account block in Settings, or <code>gonogo auth confirm</code>).</p>${error}</section>${tail}`;
+    return `${head}<section class="module lg-form"><h2 class="label">Remote logins are paused</h2><p>gonogo saw its account file change outside gonogo. Remote logins stay refused until you confirm on the machine gonogo runs on (Settings, Account, Password, or <code>gonogo auth confirm</code>).</p>${error}</section>${tail}`;
   }
   if (input.kind === 'device') {
     return (

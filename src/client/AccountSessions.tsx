@@ -30,14 +30,14 @@ function Sessions({ account }: { account: AccountView }): ReactElement {
       </p>
       <ExposureLine exposure={account.exposure} login={account.state} mfa={account.mfa.enabled} />
       <ul className="set-list">
-        {account.sessions.map((s) => (
+        {account.sessions.map((s, i) => (
           <li key={s.id}>
             <span>
               {sessionName(s)} · last used {when(s.last)} · from {s.address}
               {s.id === account.current ? ' · this one' : ''}
             </span>
-            {/* this one ends with Log out, below */}
-            <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`End the session ${sessionName(s)} from ${s.address}, last used ${when(s.last)}`}>
+            {/* this one ends with Log out, below. The number: two logins of one browser in one minute read alike, and each key needs a name of its own */}
+            <Button type="button" onClick={() => run(() => api.authRevokeSession(s.id))} disabled={s.id === account.current} aria-label={`End session ${i + 1}: ${sessionName(s)} from ${s.address}, last used ${when(s.last)}`}>
               End
             </Button>
           </li>

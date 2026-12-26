@@ -761,6 +761,20 @@
   background: var(--well);
 }
 
+/* a key of the box is as wide as its words, not as the box */
+.registry > [data-slot=button] {
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* a link in a sentence stays a link to the eye; on a phone its target is 44 px high (the padding of a word in a line moves nothing) */
+@media (max-width: 699px) {
+  .registry-read {
+    padding: 14px 6px;
+    margin-inline: -6px;
+  }
+}
+
 .registry-line {
   display: block;
   padding: 6px 8px;

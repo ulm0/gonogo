@@ -10,7 +10,7 @@ Update gonogo from the page: the top bar shows the running version and, in amber
 
 ## The notice, by install type
 
-gonogo checks once a day (off with `GONOGO_UPDATE_CHECK=0` or `--no-update-check`). **CHECK NOW** (behind the version in the top bar, and in [Settings](flight-rules.md) > **System and update** > **Version and update check**) asks the registry right away, for a release that came out since: at most **once a minute** (inside it the answer is the cache and the seconds to wait), room main only (`POST /api/rollout/check`, a full key or a session; other rooms answer 409). Asking the page to update to a version **newer than the cache knows** (`POST /api/update {"version":"0.9.2"}` while the cache says 0.9.0) makes the same one ask first and then decides on what it found, instead of refusing at once; a version that is still not the newest one is the same 409 as before, and says so. The strip adapts to how gonogo was installed, told from where its file is:
+gonogo checks once a day (off with `GONOGO_UPDATE_CHECK=0` or `--no-update-check`). **CHECK NOW** (behind the version in the top bar, and in [Settings](flight-rules.md), **System**, **Version and updates**) asks the registry right away, for a release that came out since: at most **once a minute** (inside it the answer is the cache and the seconds to wait), room main only (`POST /api/rollout/check`, a full key or a session; other rooms answer 409). Asking the page to update to a version **newer than the cache knows** (`POST /api/update {"version":"0.9.2"}` while the cache says 0.9.0) makes the same one ask first and then decides on what it found, instead of refusing at once; a version that is still not the newest one is the same 409 as before, and says so. The strip adapts to how gonogo was installed, told from where its file is:
 
 | Install | How it is told | What the strip offers |
 |---|---|---|
@@ -30,7 +30,7 @@ There is no rpm package. Files under `lib/node_modules` (rpm, deb) read as npm. 
 - The server runs only the one command above: no shell, small environment (`PATH`, `HOME`, `npm_config_*`, `PNPM_*`; no gonogo variable, no token), private folder `<home>/run` (mode 0700), 5 minutes at most.
 - `x.y.z` must be the release the registry check found and the page sent; else 400 or 409.
 - One update at a time. The page shows *Installing...*, then *Reloading* or *Installed*, the last 8 lines of installer output and the way back (`npm install -g @ulm0/gonogo@<the version that ran>`, then reload).
-- After install with `--pty-host`: reloads at once like [live reload](live-reload.md); agents keep running. Without it: stops and tells you; a reload would stop the agents (Claude agents resume), so press **Reload gonogo** (Settings > **System and update** > **Reload after an update**).
+- After install with `--pty-host`: reloads at once like [live reload](live-reload.md); agents keep running. Without it: stops and tells you; a reload would stop the agents (Claude agents resume), so press **Reload gonogo** (Settings, **System**, **Restart after an update**).
 - A failed install leaves the running version alone and shows the output. `EACCES` (global folder not writable): run the command yourself or change the npm prefix.
 
 API: `POST /api/update` with `{ "version": "x.y.z" }` (the page's token). 202 with the state; 400 bad version; 409 not allowed, with the reason.
@@ -103,7 +103,7 @@ Only when the anonymous request is refused (rate limit, no network) and there is
 
 <AutoUpdateMock class="doc-mock" />
 
-**Update by itself** in Settings > **System and update** (block AUTO-UPDATE; room main, Docker with the socket and a moving tag) runs the Update above unattended, with the same pull, helper, health check, rollback and UNDO. Off until you turn it on in Settings or set `GONOGO_AUTO_UPDATE=1` (the variable wins; `0` forces off). It runs only when all hold:
+**Update gonogo by itself** in Settings, **System** (room main, Docker with the socket and a moving tag) runs the Update above unattended, with the same pull, helper, health check, rollback and UNDO. Off until you turn it on in Settings or set `GONOGO_AUTO_UPDATE=1` (the variable wins; `0` forces off). It runs only when all hold:
 
 - **Next patch only.** Same major and minor, higher patch (0.6.1 takes 0.6.2). A new minor (0.7.0) never installs by itself while gonogo is 0.x; nor a major or pre-release. Those wait for your click.
 - **A day old.** gonogo has seen the version for 24 hours (`latestSeenAt` beside `latest` in `rollout.json`).

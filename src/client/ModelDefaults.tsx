@@ -43,6 +43,8 @@ function Row({ label, names, saved, set, onSaved, status, provider }: { label: s
         <Input
           id={id}
           type="text"
+          // a call sign or an engine alone is also a check box of Hire requests in the same group: this field says what it holds
+          aria-label={`Model of ${label}`}
           list={`${id}-names`}
           value={text}
           placeholder="its own default"

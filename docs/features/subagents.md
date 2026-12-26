@@ -9,7 +9,7 @@ gonogo shows a Claude Code agent's helpers (subagents), counts their cost, and o
 - **Who asked**: a dialog a helper opened says so: `Bash: git push (subagent Explore)`. GO or NO-GO is still the parent's.
 - **Counted**: the [Budget](./propellant.md) reads helpers' transcripts (`<session>/subagents/agent-<id>.jsonl`) and adds them to the parent, so token limits, dollar budgets and the Auto-stop at a limit include the fan-out. Each file has its own cursor; a file linking outside Claude's projects folder is refused.
 - **opencode**: its `task` tool is a subagent. gonogo's plugin sends `SubagentStart` and `SubagentStop` for it, keeps the helper's own session apart (its prompt and its end are not the agent's turn, its tool calls carry the helper's id), counts its replies in the Budget, and applies the room's setting: `none` denies `task`, `limit` refuses a `task` call past the number at once. pi has no subagents.
-- **Setting**: [Settings](./flight-rules.md) > **Agents** > **Subagents**, one per room, applied at the next start of each agent:
+- **Setting**: [Settings](./flight-rules.md), **Agents**, **Subagents**, one per room, applied at the next start of each agent:
 
 | Choice | Effect |
 |---|---|

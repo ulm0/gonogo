@@ -71,7 +71,7 @@ Every stop and start is written to the supervisor's log and to the Inbox of room
 Everything gonogo keeps lives in its home (`~/.gonogo`, or the folder you gave with `--home`): one folder per room, `rooms/<id>/`, and room `main` at the root of an older home. Start gonogo from anywhere: where your agents WORK is the room's **project folder**, set apart from that.
 
 - **Default:** the folder gonogo was started in, as always. A room with no project folder behaves exactly as before. Under `gonogo service` that is the user's home directory, and the page shows the broad-folder warning until a folder is set.
-- **Set one:** Settings → Room → Project folder, `gonogo rooms add <id> --dir <folder>`, or the folder field of the new-room form. It is the folder FLIGHT starts in and the one the hire form offers as the Working directory (each agent can still choose another).
+- **Set one:** Settings, Room, Project folder, `gonogo rooms add <id> --dir <folder>`, or the folder field of the new-room form. It is the folder FLIGHT starts in and the one the hire form offers as the Working directory (each agent can still choose another).
 - **What is accepted:** the whole path of a folder that exists and that gonogo can read; the path kept is the real one (a link is followed when it is set). Nothing is refused by WHERE it is: your project is yours to choose. A folder that is or holds gonogo's own folders comes with the warning "Agents can read and change gonogo's own settings and keys in this folder without asking."; the root, your home directory or a folder that holds it, with "Broad folder: agents can read everything under it." The page shows the warning next to the folder (`warning` in `GET /api/project-folder`). Claude Code still asks its own trust question in such a folder: gonogo records no trust for the home directory, gonogo's home or Claude's configuration folder.
 - **Who may:** only your own login session, and it asks for the password again. A key, a terminal login or an agent cannot: agents start in this folder. A change is in the Audit log (who, old → new).
 - **When it applies:** to agents that are hired or restarted after the change, and to a FLIGHT made after it. A running agent keeps its folder. `GET /api/project-folder` names FLIGHT and the folder it runs in, so the page can offer to restart it (`PATCH /api/agents/<boss>` with the new `dir`, then restart).
@@ -85,7 +85,9 @@ State: `<room home>/project-folder.json` (0600).
 
 Open the printed address. Each room is a card: a light (green running, amber blinking needs you, red crashed, dim stopped), name (else id; main is "Main"), a state word, agents running of all, how many need you or work, last activity, tab name, `r/<id>`, and the reason if crashed. **OPEN** goes to `/r/<id>/` (disabled while not running). With only main, the page offers a new room. The key **Rooms** of a room goes back. The page uses the theme of this browser and plain styles when gonogo runs without a build.
 
-**NEW ROOM** (top bar) opens a form: id, optional name. On every room but main: **RENAME** (Enter saves, Escape cancels) and **REMOVE** (asks first, focus on KEEP; the folder stays; agents stop gracefully).
+The cards of one row are equally high and their keys stand on one line: **OPEN** as wide as the card, the other keys in two equal columns under it. A question a key opens (stop, remove, rename) is drawn in its own card and does not move the keys of the cards beside it. The logo, the heading and the cards share one left edge.
+
+**NEW ROOM** (top bar) opens a form: id, optional name, with the two fields on one line and two keys of equal width. On every room but main: **RENAME** (a field **New name**; Enter saves, Escape cancels) and **REMOVE** (asks first, focus on KEEP; the folder stays; agents stop gracefully).
 
 Same calls on the supervisor's port, for scripts:
 

@@ -1,6 +1,6 @@
 # Knowledge: the claims you accepted
 
-**Off until you turn it on** ([Settings](./flight-rules.md) > **System and update** > **Features** > **Knowledge anchors**, the same switch as [Knowledge anchors](./knowledge-anchors.md)). Design: [`docs/knowledge-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/knowledge-spec.md) section 0b.
+**Off until you turn it on** (the switch **Turn on** of [Settings](./flight-rules.md), **Knowledge**, **Knowledge**, or Settings, **Room**, **Features**, **Knowledge anchors**: the same switch as [Knowledge anchors](./knowledge-anchors.md)). Design: [`docs/knowledge-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/knowledge-spec.md) section 0b.
 
 A **claim** is a sentence about a repository ("the limit is 5") with anchors that say where in the code it holds. gonogo keeps the claims you accepted for a repository, outside the repository, and agents can read them and propose more. Nothing is blocked by a claim, no model reads them, and nothing from a repository or from an agent goes into a prompt.
 
@@ -64,7 +64,7 @@ Claims are evaluated by the engine (one worker thread per run, at most 5 s, 64 M
 
 <KnowledgeMock class="doc-mock" />
 
-## The Knowledge block in Settings
+## The row Knowledge of Settings
 
 One card for each repository the room works in.
 

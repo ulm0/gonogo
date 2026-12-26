@@ -173,7 +173,7 @@ async function logout(address: string, env: Env, io: TuiIo, deps: TuiDeps): Prom
     ended = false;
   }
   deleteStored(path, origin);
-  io.stdout.write(ended ? `Signed out of ${origin}.\n` : `Forgot the session for ${origin}, but could not reach it to end it there: revoke it in Settings, LOGIN.\n`);
+  io.stdout.write(ended ? `Signed out of ${origin}.\n` : `Forgot the session for ${origin}, but could not reach it to end it there: end it in Settings, Account, Sessions.\n`);
   return 0;
 }
 
