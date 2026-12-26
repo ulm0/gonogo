@@ -117,7 +117,7 @@ RUN mkdir /app \
 FROM ${NODE_IMAGE} AS runtime
 ARG CLAUDE_CODE_VERSION=2.1.325
 ARG PI_VERSION=1.6.0
-ARG OPENCODE_VERSION=2.4.1
+ARG OPENCODE_VERSION=2.6.7
 ARG PNPM_VERSION
 
 # The base image has neither git nor a CA bundle. tini reaps the orphans that agents' tools leave behind and forwards
