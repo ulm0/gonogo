@@ -4,6 +4,19 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.30.0 (2026-12-26)
+
+Settings is rebuilt so a setting is easy to find, and the rooms list lines up.
+
+- **Settings, rebuilt so that a setting is easy to find.** Nine groups are listed at the side (Room, Agents, Sandbox, Spending and limits, Notifications, Connections, Knowledge, Account, System), and the field **Find a setting** looks in the names, the descriptions and the names from before ("room rules", "2fa", "slack"). On a phone Settings starts with the list of groups, and a group opens as a screen of its own.
+- **One setting, one row.** A row has its name, one line that says what it is, what it is now, and its control. A switch, a choice or a key sits in the row itself; a bigger setting opens with **Change**. A row says before you press anything when it asks for your password, and what a group applies to (this room, every room, this browser) stands under its title.
+- **A feature is turned on in its own row.** The row of a feature that is switched off stays in its place, says Off and has the switch **Turn on**. No row sends you to Features first.
+- **Clearer names and places.** Account is five rows (Password, Second factor, Passkeys, Sessions, API keys); a session reads as its browser and system, and a new key has **Copy**. Room rules is now Instructions for agents, Room keys is Environment variables for agents, and the runtime settings moved to the rows they belong to (the rest are in System, Advanced, and so are Server name and the limit of agents for all rooms while their own row is switched off). Addresses and bookmarks of the old groups still open the right group, and messages of the server name the new places. When a feature or a setting asks for your password, the question says what you are doing in plain words.
+- **Jump to finds every setting.** Type a name, old or new, and the line `Settings: <name>` opens the group and the row.
+- **The rooms list lines up.** The keys in the head keep an even gap, the two fields of the new-room form stand on one line, its two keys have the same width, and the cards of a row are equally high with their keys on one line. A dark theme whose background is written as `rgb()` is read as dark there too.
+- **The login pages follow your look.** Login, setup and the second-factor page use the theme of your last visit. The one script that does it is allowed by its hash; the policy of the page is as strict as before.
+- **Reset lifts the limit for all rooms.** A reset of the all-rooms limit of agents at once now takes effect at once in a room that has no limit of its own; before, the room kept the old number until it was restarted.
+
 ## 0.29.0 (2026-12-25)
 
 The first screen asks one question, answers are readable in the room, and the features have plain names.
