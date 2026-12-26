@@ -125,7 +125,7 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   if (/^\/api\/room-keys(\/|$)/.test(path)) return 'the keys of the room';
   // a default server is a program every agent of the room starts, with the keys in its env
   if (/^\/api\/payload-defaults(\/|$)/.test(path)) return 'the default tools and skills of the room';
-  if (/^\/api\/features(\/|$)/.test(path)) return 'the feature switches';
+  if (/^\/api\/features(\/|$)/.test(path)) return 'turning a feature on or off';
   // the user-scope MCP servers become tools of every agent (a program started with its rights, with its keys): turning them on asks, turning them off does not
   if (method === 'PUT' && path === '/api/global-mcp') return body === null || body.host === true || body.cleanRoom === true ? 'adding the global MCP servers to the agents' : null;
   // auto-review: reads pull requests of the linked repos and (with a click, or autoPost) comments on them as the Director; only turning it off asks for nothing
@@ -152,7 +152,7 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   // the project folder: every agent that starts afterwards starts there
   if (method === 'PUT' && path === '/api/project-folder') return 'changing the project folder of the room';
   // the runtime settings (hops, Max Q, the agent command, what is scrubbed, ...): every write asks again, like the keys of the room
-  if (method === 'PUT' && /^\/api\/settings\/[A-Za-z]+$/.test(path)) return `changing the runtime setting ${path.split('/').pop() ?? ''}`;
+  if (method === 'PUT' && /^\/api\/settings\/[A-Za-z]+$/.test(path)) return 'changing a setting of gonogo';
   // stopping rooms kills the agents in them at once (and stop-all every room), and removing a room takes it off the list: the password again. Starting one room is not asked (the server does it at boot anyway); starting all of them is.
   if (method === 'POST' && (/^\/api\/rooms\/(?:stop-all|start-all)$/.test(path) || /^\/api\/rooms\/[a-z][a-z0-9-]{0,23}\/stop$/.test(path))) return path.endsWith('start-all') ? 'starting every room' : path.endsWith('stop-all') ? 'stopping every room' : 'stopping a room and its agents';
   if (method === 'DELETE' && /^\/api\/rooms\/[a-z][a-z0-9-]{0,23}$/.test(path)) return 'removing a room';

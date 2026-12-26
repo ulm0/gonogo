@@ -12,7 +12,7 @@ import { STATUS_TEXT } from './notify.js';
 import { disableNotifications, enableNotifications, useNotifyStatus } from './notify-browser.js';
 import { useAgentList, useSeats } from './RoomView.js';
 import { PHONE_TEXT } from './settingsBlocksModel.js';
-import { openEdit, showLivery } from './store.js';
+import { openEdit, showLivery, useFeature } from './store.js';
 import { legendOf } from './wall.js';
 import './settings-form.css';
 import './settings-blocks.css';
@@ -87,9 +87,12 @@ const PHONE_HINT: Record<PhoneMode, string> = {
 /** Approve from the phone: where a permission or hire request that waits is sent. One select; the line under it says what the choice needs. */
 export function PhoneApprovalsBlock(): ReactElement {
   const id = useId();
+  const relayOn = useFeature('relay');
   const [view, setView] = useState<RelayView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    // the read belongs to Chat integrations and answers 404 without it; the choice itself can be saved all the same
+    if (!relayOn) return;
     let live = true;
     api.getRelay().then(
       (found) => live && setView(found),
@@ -98,20 +101,26 @@ export function PhoneApprovalsBlock(): ReactElement {
     return () => {
       live = false;
     };
-  }, []);
+  }, [relayOn]);
+  const unseen = view === null && !relayOn;
   return (
     <span className="set-inline">
       <NativeSelect
         data-fit
         aria-label="Where a request to approve is sent"
         aria-describedby={`${id}-hint`}
-        value={view?.phone ?? 'off'}
-        disabled={view === null}
+        value={unseen ? '' : (view?.phone ?? 'off')}
+        disabled={view === null && relayOn}
         onChange={(event) => {
           setError(null);
           api.setPhoneMode(event.target.value as PhoneMode).then(setView, (e: unknown) => setError(messageOf(e)));
         }}
       >
+        {unseen && (
+          <option value="" disabled>
+            Choose
+          </option>
+        )}
         {PHONE_MODES.map((m) => (
           <option key={m} value={m}>
             {PHONE_TEXT[m]}
@@ -119,7 +128,7 @@ export function PhoneApprovalsBlock(): ReactElement {
         ))}
       </NativeSelect>
       <p className="hint" id={`${id}-hint`}>
-        {view === null ? (error === null ? 'Reading the choice…' : '') : PHONE_HINT[view.phone]}
+        {unseen ? 'Chat integrations is off, so the present choice is not shown here. The Telegram buttons need it on; the Claude app does not.' : view === null ? (error === null ? 'Reading the choice…' : '') : PHONE_HINT[view.phone]}
       </p>
       {error !== null && (
         <p className="error" role="alert">

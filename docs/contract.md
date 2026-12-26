@@ -2338,3 +2338,5 @@ Checked in Chromium with the stand-in agent. Not run: a real engine CLI, Firefox
 ### Settings table, rooms list, look of the login pages (2026-12-26)
 
 Spec `docs/shell-spec.md`, section "Flight Rules". No route, frame, state file, option or protocol type changed. 8 client: Settings is drawn from one table, `src/client/settingsIndex.ts` (nine groups, one row a setting, the search, one Jump line a row); the addresses `#/rules/budget`, `#/rules/auto` and `#/rules/security` open `spending`, `connections` and `account`. Where the sections above name a group or a row of Flight Rules, `docs/features/flight-rules.md` has the name of today, and the sentences of the server that name a place in Settings say `Settings, <group>, <row>`. Login, setup and second-factor pages: besides `/login/form.js`, one inline script that puts on the look, allowed in `script-src` by its sha256 hash (`docs/login-spec.md`, CSP).
+
+Checked in Chromium on Linux with the stand-in agent. Not run: Firefox, Safari, a real phone, a screen reader. The forms of Account (password change, second factor, passkeys) were drawn, not submitted against a real authenticator.

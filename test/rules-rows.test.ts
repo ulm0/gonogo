@@ -100,6 +100,18 @@ describe('a row', () => {
     expect(rowOf(page('agents'), 'hold')).toContain('<span class="lay-row-now">none held</span>');
   });
 
+  it('with no control of its own can still take the keyboard, when the search or a key elsewhere asks for it', () => {
+    expect(page('room')).toMatch(/<div class="lay-row" data-row="room-view" tabindex="-1">/);
+    // a control that cannot be pressed is not where the keyboard goes
+    expect(rowSource).toContain("(row.querySelector<HTMLElement>(':is(summary, button, select, input, a[href]):not(:disabled)') ?? row).focus();");
+    expect(source).toContain('focusRow(row);');
+  });
+
+  it('that the search opened is kept in view while its block is drawn and filled, so that its fields are seen, not only its head', () => {
+    expect(source).toMatch(/const grows = new ResizeObserver\(\(\) => row\.scrollIntoView\(\{ block: 'nearest' \}\)\);\s*grows\.observe\(row\);/);
+    expect(source).toMatch(/delete row\.dataset\.asked;\s*grows\.disconnect\(\);/);
+  });
+
   it('asks for its value again when it closes and after a save, through the one helper', () => {
     expect(rowSource).toMatch(/export function useValue</);
     expect(rowSource).toContain('onClose?.()');
@@ -126,13 +138,66 @@ describe('a row whose feature is switched off', () => {
     expect(source).toMatch(/useValue\(.*, useFeature\('semantic-search'\)\);/);
     expect(source).toMatch(/useValue\(.*, useFeature\('relief'\)\);/);
     expect(source).toMatch(/useValue\(.*, useFeature\('missions'\)\);/);
+    // the targets of the chat integrations, which the row Chat integrations counts
+    expect(source).toMatch(/useValue\(.*, useFeature\('relay'\)\);/);
     for (const file of ['Rules.tsx', 'Row.tsx', 'Knowledge.tsx', 'Semantic.tsx', 'settingsBlocks.tsx']) expect(readFileSync(`src/client/${file}`, 'utf8'), file).not.toMatch(/(?:in|of) the Features block|Features block of this page/);
+  });
+
+  it('Approve from the phone is no such row: the Claude app choice does not need Chat integrations, so its select stays', () => {
+    const row = rowOf(page('notifications', ['relay']), 'phone-approvals');
+    expect(row).not.toContain('Turn on');
+    expect(row).toMatch(/<select[^>]*aria-label="Where a request to approve is sent"/);
+    expect(row).not.toMatch(/<select[^>]*disabled=""/);
+  });
+
+  it('comes back closed when its feature comes on, with the keyboard on it and a line that says so when its own switch did it', () => {
+    expect(rowSource).toMatch(/if \(!on\) \{\s*setOpen\(false\);\s*setOpened\(false\);\s*\}/);
+    expect(rowSource).toMatch(/if \(here && row !== null && document\.activeElement === document\.body\) focusRow\(row\);/);
+    expect(rowSource).toMatch(/<p className="sr-only" role="status">\s*\{setting\.name\} is on\.\s*<\/p>/);
+    // a switch that is `disabled` while the server answers cannot keep the keyboard
+    expect(rowSource).not.toMatch(/<Switch[^>]* disabled=/);
+  });
+
+  it('a password question that is closed gives the keyboard back to the key that asked: the dialog has no trigger of its own for Radix to go back to', () => {
+    const dialog = readFileSync('src/client/StepUpDialog.tsx', 'utf8');
+    // a second question while one is open must not take a field of the dialog for the key that asked
+    expect(dialog).toContain("if (document.activeElement?.closest('.stepup') == null) opener.current = document.activeElement as HTMLElement | null;");
+    expect(dialog).toMatch(/onCloseAutoFocus=\{\(e\) => \{\s*e\.preventDefault\(\);\s*opener\.current\?\.focus\(\);\s*\}\}/);
   });
 
   it('turns it on by the plan and the confirmation of the Features block, not by a way of its own', () => {
     expect(rowSource).toContain('useFeatureChange()');
     expect(rowSource).not.toMatch(/api\.(planFeatures|applyFeatures)/);
     expect(readFileSync('src/client/Features.tsx', 'utf8').match(/api\s*\.applyFeatures\(/g)).toHaveLength(1);
+  });
+});
+
+describe('System', () => {
+  const system = (engineUpdates: unknown): string => {
+    store.setState({ ...emptyState(), view: 'rules', rulesGroup: 'system', engineUpdates: engineUpdates as never });
+    return rowOf(renderToString(createElement(FlightRules)), 'auto-update');
+  };
+
+  it('Update gonogo by itself is the kind of row it will be while it is asked for: with no key where the install has no updates of its own', () => {
+    // no engine updates: not the Docker install, or not room main, and the same goes for this row
+    const none = system(null);
+    expect(none).toContain('Only for the Docker install, in the main room.');
+    expect(none).not.toContain('<summary');
+    expect(system({ engines: [] })).toContain('<summary');
+  });
+
+  it('a request that failed (a room other than main answers 404) is said as that, not as dots for ever', () => {
+    expect(source).not.toMatch(/api\.autoUpdate\(\)\.catch/);
+    expect(source).toContain("now={auto === 'unknown' ? 'not available here' : said(auto, autoUpdateNow)}");
+  });
+
+  it('Advanced holds the setting of a row whose feature is off: the name of this server, and the limit of agents at once for all rooms', () => {
+    expect(source).toContain('{!dockingOn && <RuntimeSettingsBlock row="docking" />}');
+    expect(source).toContain('{!maxqOn && <RuntimeSettingsBlock row="maxq" />}');
+  });
+
+  it('the limit for all rooms under the keys of Agents at once is read again when the keys change the limit of this room', () => {
+    expect(source).toContain('<RuntimeSettingsBlock row="maxq" key={limit} />');
   });
 });
 
@@ -163,12 +228,12 @@ describe('Settings says nothing twice', () => {
 describe('a column of rows, not a window of them', () => {
   const css = readFileSync('src/client/layout.css', 'utf8');
 
-  it('the head has the columns of the body: the title over the list, the field and the key back over the rows, ending where they end', () => {
+  it('the head has the columns of the body: the title over the list, the key back and the field over the rows, from their left edge to their right one', () => {
     expect(css).toMatch(/\.lay-rules-head, \.lay-cols \{[^}]*grid-template-columns: 200px minmax\(0, 760px\); gap: 0 24px;/);
     expect(css).toMatch(/\.lay-find-setting \{ flex: 1 1 auto;/);
     expect(css).toMatch(/\.lay-rules-tools > \.loop-room \{ flex: none; white-space: nowrap; \}/);
-    // the field, then the key: the order they are drawn in is the order of the keyboard
-    expect(page('room')).toMatch(/<div class="lay-rules-tools"><input[^>]*aria-label="Find a setting"[^>]*\/?><button[^>]*aria-label="Back to the room"/);
+    // the title, the key back, the field: the order of the keyboard is the order they are drawn in, on a phone too (the key is on the first line there)
+    expect(page('room')).toMatch(/<h1[^>]*>Settings<\/h1><div class="lay-rules-tools"><button[^>]*aria-label="Back to the room"[^>]*>[\s\S]*?<\/button><input[^>]*aria-label="Find a setting"/);
   });
 
   it('a row opens on its fields: the opening lines of a block are drawn after its controls', () => {
@@ -181,6 +246,20 @@ describe('a column of rows, not a window of them', () => {
     expect(css).toMatch(/\.lay-row-body \.wall-fuel \{ max-width: none; \}/);
     expect(css).toMatch(/\.lay-row-body \.fuel-table \{ width: auto;/);
     expect(css).toMatch(/\.lay-row-body \.wall-block \{[^}]*max-width: 420px/);
+  });
+
+  it('ticks that follow each other step by 44 px in every block; words that wrap keep a gap to the next tick, and a grid of ticks stays level', () => {
+    const tick = ':is\\(\\.staff-check, \\.set-switch, \\.win-check\\)';
+    expect(css).toMatch(new RegExp(`\\.lay-row-body ${tick} \\+ ${tick} \\{ margin-top: -12px; \\}`));
+    // on the label, which fills the line: the whole line stays the target
+    expect(css).toMatch(new RegExp(`\\.lay-row-body label${tick}, \\.lay-row-body ${tick} > label \\{ padding-block: 6px; \\}`));
+    expect(css).toMatch(/\.lay-row-body \.rules-checks > \.staff-check \{ margin-top: 0; \}/);
+  });
+
+  it('nothing typed in the field widens the page, a window lower than the list of groups lets it scroll, and a line for a screen reader between two rows takes no border away', () => {
+    expect(css).toMatch(/\.lay-found :is\(\.hint, p\) \{[^}]*overflow-wrap: anywhere;/);
+    expect(css).toMatch(/@media \(max-height: 440px\) \{ \.lay-group-nav \{ position: static; \} \}/);
+    expect(css).toMatch(/\.lay-row ~ \.lay-row, \.lay-found li \+ li \{ border-top:/);
   });
 
   it('a tool of the permissions grid has room for its name and its select', () => {

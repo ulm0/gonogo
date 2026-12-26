@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { authPage, authPageHeaders, FORM_SCRIPT } from '../src/server/authpage.js';
 import type { AuthPageKind } from '../src/server/authpage.js';
-import { BUILTIN_LIVERIES, LIVERY_NAMES, schemeOf } from '../src/shared/livery.js';
+import { LIVERY_NAMES } from '../src/shared/livery.js';
 
 const setup = (extra: object = {}): string => authPage({ kind: 'setup', stylesheet: null, ...extra });
 const login = (extra: object = {}): string => authPage({ kind: 'login', stylesheet: null, ...extra });
@@ -178,13 +178,9 @@ describe('the look of the login pages', () => {
     }
   });
 
-  it('a browser that has kept no look follows its dark preference with the dark look that ships, and stays as it is without one', () => {
-    expect(look(null, true).dataset).toEqual({ livery: 'night-shift', scheme: 'dark' });
-    expect(look(null, true).props).toEqual({});
-    expect(look(null, false).dataset).toEqual({});
-    // the look it names ships (tokens.css draws it from the attribute alone) and is a dark one
-    const ships = BUILTIN_LIVERIES.find((b) => b.slug === 'night-shift');
-    expect(ships && schemeOf(ships.tokens)).toBe('dark');
+  it('a browser that has kept no look stays in the default one, whatever it prefers: the app behind the form does not follow that preference either', () => {
+    for (const prefersDark of [false, true]) expect(look(null, prefersDark), String(prefersDark)).toEqual({ props: {}, dataset: {} });
+    expect(inline(login())[0]).not.toMatch(/matchMedia|prefers-color-scheme/);
   });
 
   it('a browser whose last visit was in the default look keeps it, whatever it prefers: the page it logs in to is light', () => {

@@ -60,8 +60,18 @@ describe('Find a setting', () => {
   it('a result opens the row by its id and empties the field; Enter takes the first, Escape empties the field', () => {
     expect(source).toMatch(/const pick = \(id: SettingId\): void => \{\s*setFind\(''\);\s*openRules\(id\);/);
     expect(source).toMatch(/if \(e\.key === 'Enter' && found\[0\] !== undefined\) pick\(found\[0\]\.id\);/);
-    expect(source).toMatch(/if \(e\.key === 'Escape'\) setFind\(''\);/);
+    expect(source).toMatch(/if \(e\.key === 'Escape'\) leave\(\);/);
+    // on a result too, and the keyboard goes back to the field: the result it was on is gone
+    expect(source).toContain("<div className=\"lay-found\" onKeyDown={(e) => e.key === 'Escape' && leave()}>");
+    expect(source).toMatch(/const leave = \(\): void => \{\s*setFind\(''\);\s*requestAnimationFrame\(\(\) => \(document\.querySelector<HTMLElement>\('\.lay-find-setting'\)/);
     expect(source).toContain('Nothing matches "{find.trim()}". Try another word, or ask in Help.');
+  });
+
+  it('text left in the field never hides what something else opened, and never stays with no field to empty it', () => {
+    // Jump to, the menu, a chip or the browser's Back change the group or ask for a row: the old search goes
+    expect(source).toContain("useLayoutEffect(() => setFind(''), [open, asks]);");
+    // a phone that shows a group draws no field, unless there is text in it
+    expect(source).toMatch(/\{\(list \|\| finding\) && \(\s*<Input/);
   });
 
   it('a row a key elsewhere asked for is found by its id, not by its words', () => {

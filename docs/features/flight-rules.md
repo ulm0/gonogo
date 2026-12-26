@@ -82,7 +82,7 @@ This room.
 | Row | What it is | Asks for the password | More |
 |---|---|---|---|
 | Budget | Limits in tokens and dollars per window, and the prices. | no | the same panel as in the room ([Budget](./propellant.md), [Cost](./cost.md)) |
-| Agents at once | At most this many agents work at the same time. | yes | called Max Q before; for this room, and inside the row the limit for all rooms ([The room](../guide/the-room.md#positions-t-minus-max-q-and-custom-agents)) |
+| Agents at once | At most this many agents work at the same time. | yes | called Max Q before; for this room, and inside the row the limit for all rooms, which is in System, **Advanced** while this row is off ([The room](../guide/the-room.md#positions-t-minus-max-q-and-custom-agents)) |
 | Message hops | How often agents may pass one message on before it stops. | yes | for this room or for all rooms ([Configuration](../reference/configuration.md)) |
 
 **Budget** and **Agents at once** are the panels of the room itself: a limit set here is the limit you see there. **Message hops** was one of the Runtime settings.
@@ -97,7 +97,7 @@ This browser only.
 | Push to this device | Notifications on this phone or computer while the page is closed. *This device only.* | no | [Phone app](./mobile.md) |
 | Approve from the phone | Answer a permission or a hire request from your phone. *This room.* | yes | [Phone approvals](./phone-approvals.md) |
 
-The first two were in the row This browser of the group Room. **Approve from the phone** is for the room, not the browser: every browser of the room shows the same choice.
+The first two were in the row This browser of the group Room. **Approve from the phone** is for the room, not the browser: every browser of the room shows the same choice. The row keeps its select while Chat integrations is switched off: the select then starts at **Choose**, because the present choice is not read, and the Claude app choice can still be saved.
 
 ## Connections
 
@@ -107,7 +107,7 @@ This room.
 |---|---|---|---|
 | Chat integrations | Slack, Telegram, GitHub and Linear: messages in and out. | yes | says which are connected, or `none connected` ([Chat integrations](./relay.md)) |
 | Webhooks | Addresses that other services call to start work here. | yes | [Webhooks](./uplink.md) |
-| Linked servers | A link to another gonogo server, to hand tasks over. | yes | with the setting **Server name** ([Linked servers](./docking.md)) |
+| Linked servers | A link to another gonogo server, to hand tasks over. | yes | with the setting **Server name**, which is in System, **Advanced** while this row is off ([Linked servers](./docking.md)) |
 | Schedules | Messages sent by themselves at the times you set. | no | the same list as the page [Schedules](./launch-window.md), which also has the history |
 
 **Start again after a restart** was here before; it is in the group Room now.
@@ -147,7 +147,7 @@ Every room of this install.
 | Restart after an update | Start the new version of gonogo after you updated it. | no | [Live reload](./live-reload.md) |
 | Advanced | The agent command, the scrubbed variables and the log level. | yes | for this room or for all rooms ([Configuration](../reference/configuration.md)) |
 
-**Advanced** has the runtime settings that have no row of their own. The others moved to the row they belong to: Sandbox image, Message hops, Agents at once, Server name (in **Linked servers**) and Update check (in **Version and updates**). The group was called System and update, and **Features** was its last row; it is in the group Room now.
+**Advanced** has the runtime settings that have no row of their own. The others moved to the row they belong to: Sandbox image, Message hops, Agents at once, Server name (in **Linked servers**) and Update check (in **Version and updates**). While Linked servers is switched off, Server name is in Advanced; while Agents at once is switched off, so is its limit for all rooms, as **Agents at once, for all rooms**. The group was called System and update, and **Features** was its last row; it is in the group Room now.
 
 ## Get started {#commissioning}
 

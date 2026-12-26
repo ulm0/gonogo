@@ -13,6 +13,11 @@
   max-width: 100%;
 }
 
+/* one of several blocks that stay mounted (the services of Chat integrations): the flex box would show it */
+.set-block[hidden] {
+  display: none;
+}
+
 .set-block > .set-form,
 .set-block > .set-list {
   align-self: stretch;
@@ -47,6 +52,13 @@
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+}
+
+/* a tick with its label beside it: the label fills the line, so a tap above or below the words counts */
+.set-switch > label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
 }
 
 /* one of several things to choose from, one shown at a time (the services of Chat integrations) */

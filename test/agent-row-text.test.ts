@@ -1,7 +1,7 @@
-/** What the rows of the groups Agents and Sandbox of Settings say now (src/client/agentRowText.ts): the state, never a list of what is inside. */
+/** What the rows of the group Agents of Settings say now (src/client/agentRowText.ts): the state, never a list of what is inside. */
 import { describe, expect, it } from 'vitest';
 import type { AutoReviewView, GlobalMcpView, RoomKeysView } from '../src/shared/protocol.js';
-import { autoReviewText, coauthorText, egressText, globalMcpText, holdText, modelText, modeText, permissionsText, sandboxText, serversText, startupText, STARTUP_TEXT, subagentsText, variablesText } from '../src/client/agentRowText.js';
+import { autoReviewText, globalMcpText, holdText, modelText, permissionsText, serversText, startupText, STARTUP_TEXT, variablesText } from '../src/client/agentRowText.js';
 
 const review = (enabled: boolean, repos: string[], done: number): Pick<AutoReviewView, 'settings' | 'jobs'> => ({ settings: { enabled, repos } as AutoReviewView['settings'], jobs: Array.from({ length: done }, () => ({ status: 'done' })) as AutoReviewView['jobs'] });
 const globals = (host: boolean, cleanRoom: boolean, servers: number): Pick<GlobalMcpView, 'host' | 'cleanRoom' | 'servers'> => ({ host, cleanRoom, servers: Array.from({ length: servers }, (_, i) => ({ name: `s${i}`, type: 'stdio', target: 'x', overriddenBy: null })) });
@@ -12,10 +12,6 @@ describe('the value of a row of the Agents group', () => {
     expect(modelText({ models: {} })).toBe('Claude Code');
     expect(modelText({ models: { claude: 'opus', pi: 'x' }, effort: 'high' })).toBe('Claude Code, opus, effort high');
     expect(modelText({ models: { claude: 'opus' }, engine: 'opencode' })).toBe('opencode');
-  });
-
-  it('Permission mode: the word of the select, Ask when none is set', () => {
-    expect([undefined, 'default', 'acceptEdits', 'auto', 'bypassPermissions'].map((m) => modeText(m as never))).toEqual(['Ask', 'Ask', 'Accept edits', 'Auto', 'Bypass']);
   });
 
   it('Tool permissions: how many rules, over the three lists', () => {
@@ -33,19 +29,6 @@ describe('the value of a row of the Agents group', () => {
     expect(globalMcpText(globals(true, false, 1))).toBe('on, 1 found');
     expect(globalMcpText(globals(true, true, 0))).toBe('on, in a sandbox too, none found');
     expect(globalMcpText(globals(false, true, 3))).toBe('on in a sandbox only, 3 found');
-  });
-
-  it('Subagents: allowed, a limit with its number, or none', () => {
-    expect(subagentsText({ mode: 'allow', limit: 4 })).toBe('allowed');
-    expect(subagentsText({ mode: 'limit', limit: 4 })).toBe('at most 4 at once');
-    expect(subagentsText({ mode: 'none', limit: 4 })).toBe('none');
-  });
-
-  it('Commit and pull request credit: which of the two is on', () => {
-    expect(coauthorText({ enabled: true, prFooter: true })).toBe('commits and pull requests');
-    expect(coauthorText({ enabled: true, prFooter: false })).toBe('commits only');
-    expect(coauthorText({ enabled: false, prFooter: true })).toBe('pull requests only');
-    expect(coauthorText({ enabled: false, prFooter: false })).toBe('off');
   });
 
   it('Environment variables for agents: how many are set, never a name or a value', () => {
@@ -67,17 +50,5 @@ describe('the value of a row of the Agents group', () => {
     expect(STARTUP_TEXT.boss).toBe('FLIGHT only');
     expect(startupText({ policy: 'running' })).toBe('Every agent that was running');
     expect(startupText({ policy: 'off' })).toBe('Nobody');
-  });
-});
-
-describe('the value of a row of the Sandbox group', () => {
-  it('Sandbox type: the flavor with its runtime, Docker when none is set', () => {
-    expect(sandboxText(undefined)).toBe('Docker (runc)');
-    expect(sandboxText('gvisor')).toBe('gVisor (runsc)');
-  });
-
-  it('API key in the sandbox: where the key is', () => {
-    expect(egressText({ anthropic: true })).toBe('kept out of the container');
-    expect(egressText({ anthropic: false })).toBe('in the container');
   });
 });

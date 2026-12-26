@@ -36,6 +36,9 @@ export function planText(plan: FeaturePlan, turningOn: boolean): string[] {
 /** A plan with nothing to say: the one feature goes on or off, nothing else moves, nothing is lost and nothing is refused. */
 export const planSaysNothing = (plan: FeaturePlan): boolean => planText(plan, true).length === 0;
 
+/** What a change that failed says. A password step the person cancelled says nothing: api.ts throws its first refusal again, which is the question, not an answer. */
+export const failText = (e: unknown): string => ((e as { stepUp?: boolean }).stepUp === true ? '' : e instanceof Error ? e.message : String(e));
+
 /**
  * One change of the features, for the Features block and for the row of a feature that is off (Row.tsx): the server's plan first, then the
  * confirmation. `ask(id, turnOn, true)` is the switch of a row: a plan with nothing to say is applied at once, any other waits to be confirmed.
@@ -45,7 +48,7 @@ export function useFeatureChange(): { pending: { feature: string; ask: string[];
   const [pending, setPending] = useState<{ feature: string; ask: string[]; plan: FeaturePlan } | null>(null);
   const [say, setSay] = useState('');
   const [busy, setBusy] = useState(false);
-  const failed = (e: unknown): void => setSay(e instanceof Error ? e.message : String(e));
+  const failed = (e: unknown): void => setSay(failText(e));
   const apply = (change: { feature: string; ask: string[]; plan: FeaturePlan }): Promise<void> =>
     api.applyFeatures(change.ask, change.plan.off).then(() => {
       setSay(`${nameOf(change.feature)} is ${off.includes(change.feature) ? 'on' : 'off'}.`);

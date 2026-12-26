@@ -104,7 +104,7 @@ const ROWS = [
 
   row('notifications', 'notify', 'Browser notifications', 'A notification from this browser when something needs you.', 'notify alerts desktop blocked'),
   row('notifications', 'push', 'Push to this device', 'Notifications on this phone or computer while the page is closed.', 'mobile lock screen web push ios android', { scope: 'device' }),
-  row('notifications', 'phone-approvals', 'Approve from the phone', 'Answer a permission or a hire request from your phone.', 'phone approvals buttons claude app remote control mobile', { ...ASKS, scope: 'room', feature: 'relay' }),
+  row('notifications', 'phone-approvals', 'Approve from the phone', 'Answer a permission or a hire request from your phone.', 'phone approvals buttons claude app remote control mobile', { ...ASKS, scope: 'room' }),
 
   row('connections', 'chat', 'Chat integrations', 'Slack, Telegram, GitHub and Linear: messages in and out.', 'relay slack telegram github linear bot token forward', { ...ASKS, feature: 'relay' }),
   row('connections', 'webhooks', 'Webhooks', 'Addresses that other services call to start work here.', 'uplink webhook signing secret deliveries http url', { ...ASKS, feature: 'uplink' }),

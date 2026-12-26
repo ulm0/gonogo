@@ -1,7 +1,7 @@
 /**
  * Settings: four small settings of the agents, each as the form of its row, with no heading and no paragraph (the row has the name and one line that says
  * what it is): Hold all agents (two keys), Subagents (one select), Commit and pull request credit (two switches), and Start again after a restart
- * (docs/features/autostart.md), which is a select and two ticks and so opens as a fold. `onSaved` is called after each change the server took.
+ * (docs/features/autostart.md), which is a select and two ticks and so opens as a fold, and calls `onSaved` after each change the server took.
  */
 import { useEffect, useId, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -15,8 +15,6 @@ import { Checkbox, Switch } from '@/ui/checkbox.js';
 import { Button } from '@/ui/button.js';
 import './settings-form.css';
 
-export { STARTUP_TEXT };
-
 const HINT: Record<StartupPolicy, string> = {
   boss: 'After a restart only FLIGHT starts; you start the others (the default, as before).',
   running: 'After a restart the agents that were running start again, FLIGHT first and then three at a time. An agent you stopped, held, or that tripped Auto-stop stays stopped. One agent can opt out, in the agent’s Edit form.',
@@ -25,14 +23,14 @@ const HINT: Record<StartupPolicy, string> = {
 const text = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Hold all agents: ALL STOP and ALL RESUME, the Hold of every agent at once (docs/features/hold.md). Neither asks for the password. */
-export function HoldKeys({ onSaved }: { onSaved?(): void }): ReactElement {
+export function HoldKeys(): ReactElement {
   // `seen`: the note says more than the count, which the row shows already as its value (an agent left alone, an error); the count alone is only read out
   const [note, setNote] = useState<{ text: string; seen: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = (work: () => Promise<{ text: string; seen: boolean }>): void => {
     if (busy) return;
     setBusy(true);
-    work().then((said) => (setNote(said), onSaved?.()), (e: unknown) => setNote({ text: text(e), seen: true })).finally(() => setBusy(false));
+    work().then(setNote, (e: unknown) => setNote({ text: text(e), seen: true })).finally(() => setBusy(false));
   };
   return (
     <div className="rules-inline">
@@ -52,7 +50,7 @@ export function HoldKeys({ onSaved }: { onSaved?(): void }): ReactElement {
 const SUB_TEXT: Record<SubagentMode, string> = { allow: 'Allowed', limit: 'At most N at once', none: 'None' };
 
 /** Subagents: what a Claude Code agent may do with the helpers it starts (docs/features/subagents.md). One select, and the number beside it when there is a limit. */
-export function SubagentsForm({ onSaved }: { onSaved?(): void }): ReactElement {
+export function SubagentsForm(): ReactElement {
   const [settings, setSettings] = useState<SubagentSettings | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
@@ -64,7 +62,7 @@ export function SubagentsForm({ onSaved }: { onSaved?(): void }): ReactElement {
   }, []);
   const change = (patch: Partial<SubagentSettings>): void => {
     setProblem(null);
-    api.setSubagentSettings(patch).then((next) => (setSettings(next), onSaved?.()), (e: unknown) => setProblem(text(e)));
+    api.setSubagentSettings(patch).then(setSettings, (e: unknown) => setProblem(text(e)));
   };
   return (
     <div className="rules-inline">
@@ -92,7 +90,7 @@ export function SubagentsForm({ onSaved }: { onSaved?(): void }): ReactElement {
 }
 
 /** Commit and pull request credit: the Co-Authored-By line of an agent's commits and the footer of its pull requests (docs/features/coauthor.md). Two switches. */
-export function CoauthorForm({ onSaved }: { onSaved?(): void }): ReactElement {
+export function CoauthorForm(): ReactElement {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [footer, setFooter] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -109,7 +107,7 @@ export function CoauthorForm({ onSaved }: { onSaved?(): void }): ReactElement {
   }, []);
   const change = (patch: { enabled?: boolean; prFooter?: boolean }): void => {
     setProblem(null);
-    api.setCoauthorSettings(patch).then((found) => (apply(found), onSaved?.()), (e: unknown) => setProblem(text(e)));
+    api.setCoauthorSettings(patch).then(apply, (e: unknown) => setProblem(text(e)));
   };
   return (
     <div className="rules-inline">

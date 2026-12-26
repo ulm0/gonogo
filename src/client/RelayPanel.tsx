@@ -221,8 +221,8 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
   );
 }
 
-/** One service: its steps, then Outgoing (where gonogo can post to it) and Incoming. */
-function Service({ info, connected, ...shared }: Shared & { info: ServiceInfo; connected: boolean }): ReactElement {
+/** One service: its steps, then Outgoing (where gonogo can post to it) and Incoming. `hidden`: another service is the one chosen; this one keeps what was typed in it. */
+function Service({ info, connected, hidden, ...shared }: Shared & { info: ServiceInfo; connected: boolean; hidden: boolean }): ReactElement {
   const id = useId();
   const uplinks = useStore((s) => s.uplinks).filter((u) => u.kind === info.kind);
   const [making, setMaking] = useState(false);
@@ -236,7 +236,7 @@ function Service({ info, connected, ...shared }: Shared & { info: ServiceInfo; c
     add.current?.focus();
   };
   return (
-    <div className="set-block">
+    <div className="set-block" hidden={hidden}>
       <p className="hint set-text">
         {info.target === null
           ? `${info.label} only sends to gonogo: there is one half to set up, Incoming.`
@@ -312,7 +312,7 @@ function Service({ info, connected, ...shared }: Shared & { info: ServiceInfo; c
   );
 }
 
-/** The body of the Chat integrations row: the four services to choose from, and the one that is chosen. */
+/** The body of the Chat integrations row: the four services to choose from, and the one that is chosen (the other three stay mounted, hidden). */
 export function RelayPanel(): ReactElement {
   const titleId = useId();
   const now = useNow();
@@ -331,11 +331,14 @@ export function RelayPanel(): ReactElement {
       alive = false;
     };
   }, []);
+  // the choice is fixed once the answer is in: a target removed later must not move the form to another service
+  useEffect(() => {
+    if (view !== null || problem !== null) setPicked((p) => p ?? chatConnected(view, uplinks)[0] ?? CHAT_SERVICES[0]);
+  }, [view, problem]);
   const shared: Shared = { view, setView, now, onNotice: setNotice };
   const connected = chatConnected(view, uplinks);
   // the one that is set up shows first; with none, the first of the list
   const kind = picked ?? connected[0] ?? CHAT_SERVICES[0];
-  const info = SERVICES.find((s) => s.kind === kind);
   return (
     <section className="set-block" aria-labelledby={titleId}>
       <h2 id={titleId} className="sr-only">
@@ -354,7 +357,7 @@ export function RelayPanel(): ReactElement {
           </Button>
         ))}
       </div>
-      {view === null && problem === null ? <p className="hint">Reading what is connected…</p> : info !== undefined && <Service key={kind} info={info} connected={connected.includes(kind)} {...shared} />}
+      {view === null && problem === null ? <p className="hint">Reading what is connected…</p> : SERVICES.map((info) => <Service key={info.kind} hidden={info.kind !== kind} info={info} connected={connected.includes(info.kind)} {...shared} />)}
       <p className="hint up-notice" role="status">
         {notice}
       </p>

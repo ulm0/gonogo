@@ -54,6 +54,18 @@ describe('the small blocks', () => {
     expect(html.match(/<select/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Where a request to approve is sent"');
     for (const word of ['Off', 'Telegram buttons', 'Claude app', 'Telegram buttons and Claude app']) expect(html).toContain(`>${word}</option>`);
+    // the choice is read with Chat integrations: until the answer is there the select waits
+    expect(html).toMatch(/<select[^>]*disabled=""/);
+    expect(html).toContain('Reading the choice…');
+  });
+
+  it('approvals from the phone can be chosen while Chat integrations is off: the choice is not read (that route answers 404), and can be saved all the same', () => {
+    store.setState({ ...emptyState(), features: ['relay'] });
+    const html = draw(PhoneApprovalsBlock);
+    expect(html).not.toMatch(/<select[^>]*disabled=""/);
+    expect(html).toMatch(/<option[^>]*disabled=""[^>]*>Choose<\/option>/);
+    expect(html).toContain('Chat integrations is off, so the present choice is not shown here. The Telegram buttons need it on; the Claude app does not.');
+    expect(readFileSync('src/client/settingsBlocks.tsx', 'utf8')).toMatch(/if \(!relayOn\) return;\s*let live = true;\s*api\.getRelay\(\)/);
   });
 
   it('the restart is one key, and the hired agents say so when there are none', () => {
@@ -66,12 +78,27 @@ describe('the small blocks', () => {
     expect(html.indexOf('role="status"')).toBeLessThan(html.indexOf('<button'));
     expect(html).toContain('Show who it is from and the first words on the lock screen');
   });
+
+  it('the word beside the tick of push fills the 44 px line: a tap above or below the text counts', () => {
+    expect(readFileSync('src/client/settings-blocks.css', 'utf8')).toMatch(/\.set-switch > label \{\s*align-self: stretch;\s*display: flex;\s*align-items: center;\s*\}/);
+  });
 });
 
 describe('Chat integrations', () => {
   it('offers the four services one at a time, the first of them chosen', () => {
     const html = draw(RelayPanel);
     expect([...html.matchAll(/aria-pressed="(true|false)"[^>]*>(Slack|Telegram|GitHub|Linear)/g)].map((m) => `${m[2]} ${m[1]}`)).toEqual(['Slack true', 'Telegram false', 'GitHub false', 'Linear false']);
+  });
+
+  it('keeps the service it opened on, and keeps the four mounted: a target removed does not move the form, a change of service drops no typed text', () => {
+    const source = readFileSync('src/client/RelayPanel.tsx', 'utf8');
+    const panel = source.slice(source.indexOf('export function RelayPanel('));
+    expect(panel).toMatch(/useEffect\(\(\) => \{\s*if \(view !== null \|\| problem !== null\) setPicked\(\(p\) => p \?\? chatConnected\(view, uplinks\)\[0\] \?\? CHAT_SERVICES\[0\]\);\s*\}, \[view, problem\]\);/);
+    expect(panel).toContain('SERVICES.map((info) => <Service key={info.kind} hidden={info.kind !== kind} info={info} connected={connected.includes(info.kind)} {...shared} />)');
+    expect(panel).not.toContain('key={kind}');
+    expect(source).toContain('<div className="set-block" hidden={hidden}>');
+    // the block is a flex box: the attribute alone would not hide it
+    expect(readFileSync('src/client/settings-blocks.css', 'utf8')).toMatch(/\.set-block\[hidden\] \{\s*display: none;\s*\}/);
   });
 
   it('names the two halves before the form, and puts the steps first', () => {

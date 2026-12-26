@@ -8,21 +8,25 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import type { ApiFailure } from './api.js';
 import * as api from './api.js';
-import type { RuntimeSettingRow, RuntimeSettingScope } from '../shared/protocol.js';
-import { APPLIES_TEXT, canReset, FROM_TEXT, layerValue, refusalText, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
+import type { RuntimeSettingKey, RuntimeSettingRow, RuntimeSettingScope } from '../shared/protocol.js';
+import { allRoomsLayer, APPLIES_TEXT, canReset, FROM_TEXT, layerValue, LIMIT_IN_ADVANCED, refusalText, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
 import type { RuntimeRowId } from './runtimeSettingsModel.js';
+import { useFeature } from './store.js';
 import './settings-form.css';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
 import { More } from './SettingsMore.js';
 
-/** The editor of one setting: for this room or for all rooms, a field (or a choice), SET, RESET of the layer, CANCEL. */
-function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(next: RuntimeSettingRow): void; onClose?(): void }): ReactElement {
+/** The settings that hold long text (a command, an image name, a list of names): the others keep the width of a form. */
+const LONG: readonly RuntimeSettingKey[] = ['agentCmd', 'cleanRoomImage', 'scrubEnv'];
+
+/** The editor of one setting: for this room or for all rooms, a field (or a choice), SET, RESET of the layer, CANCEL. `scope`: the one layer it writes, with no choice. */
+function Editor({ row, scope: fixed, onSaved, onClose }: { row: RuntimeSettingRow; scope?: RuntimeSettingScope; onSaved(next: RuntimeSettingRow): void; onClose?(): void }): ReactElement {
   const id = useId();
   const text = SETTING_TEXT[row.key];
-  const [scope, setScope] = useState<RuntimeSettingScope>(startScope(row));
-  const [value, setValue] = useState(layerValue(row, startScope(row)));
+  const [scope, setScope] = useState<RuntimeSettingScope>(fixed ?? startScope(row));
+  const [value, setValue] = useState(layerValue(row, fixed ?? startScope(row)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const choose = (next: RuntimeSettingScope): void => {
@@ -36,7 +40,7 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
     setError(null);
     api
       .setRuntimeSetting(row.key, scope, next)
-      .then(onSaved, (e: unknown) => setError(refusalText(e as ApiFailure, scope)))
+      .then(onSaved, (e: unknown) => setError(refusalText(e as ApiFailure, scope) || null))
       .finally(() => setBusy(false));
   };
   // an empty Max Q is a value (no limit, set on purpose); any other setting needs a word
@@ -46,18 +50,19 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
     if (ready) send(value);
   };
   return (
-    <form className="rt-editor set-form set-wide" onSubmit={submit} aria-label={`Change ${text.label}`}>
-      {row.scope === 'both' ? (
-        <div className="rt-scope" role="group" aria-label={`${text.label}: change it for`}>
-          {(['room', 'global'] as const).map((s) => (
-            <Button key={s} type="button" data-kind={scope === s ? 'primary' : 'quiet'} aria-pressed={scope === s} onClick={() => choose(s)}>
-              {s === 'room' ? 'This room' : 'All rooms'}
-            </Button>
-          ))}
-        </div>
-      ) : (
-        <p className="hint">All rooms: this is one setting for every room.</p>
-      )}
+    <form className={`rt-editor set-form${LONG.includes(row.key) ? ' set-wide' : ''}`} onSubmit={submit} aria-label={`Change ${text.label}`}>
+      {fixed === undefined &&
+        (row.scope === 'both' ? (
+          <div className="rt-scope" role="group" aria-label={`${text.label}: change it for`}>
+            {(['room', 'global'] as const).map((s) => (
+              <Button key={s} type="button" data-kind={scope === s ? 'primary' : 'quiet'} aria-pressed={scope === s} onClick={() => choose(s)}>
+                {s === 'room' ? 'This room' : 'All rooms'}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <p className="hint">All rooms: this is one setting for every room.</p>
+        ))}
       <div className="set-field">
         <label className="label" htmlFor={id}>{`${text.label} value`}</label>
         {text.input.kind === 'choice' ? (
@@ -112,10 +117,14 @@ function layers(row: RuntimeSettingRow): string | null {
   return held.length > 1 ? held.join(' · ') : null;
 }
 
-/** `named`: the row of Settings carries the name of this setting already, so it is not drawn again. `title`: the name it has beside a block of its own. */
-function Item({ row, named, title, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingRow; named: boolean; title?: string; editing: boolean; onEdit(): void; onClose(): void; onSaved(next: RuntimeSettingRow): void }): ReactElement {
+/**
+ * `named`: the row of Settings carries the name of this setting already, so it is not drawn again. `title`: the name it has beside a block of its own.
+ * `all`: the item is the value for all rooms only (Agents at once: the keys above it are the value of this room).
+ */
+function Item({ row, named, title, help, all, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingRow; named: boolean; title?: string; help?: string; all: boolean; editing: boolean; onEdit(): void; onClose(): void; onSaved(next: RuntimeSettingRow): void }): ReactElement {
   const text = SETTING_TEXT[row.key];
   const held = layers(row);
+  const now = all ? { ...row, ...allRoomsLayer(row) } : row;
   return (
     <li className="rt-item">
       {!named && <span className="rt-name">{title ?? text.label}</span>}
@@ -131,12 +140,12 @@ function Item({ row, named, title, editing, onEdit, onClose, onSaved }: { row: R
       ) : (
         <>
           <p className="rt-now">
-            <span className="rt-value" data-words={row.value === null || undefined}>{row.value === null ? SOURCE_TEXT.default : valueText(row)}</span>
-            <span className="hint">{APPLIES_TEXT[row.applies]}</span>
+            <span className="rt-value" data-words={now.value === null || undefined}>{now.value === null ? SOURCE_TEXT.default : valueText(now)}</span>
+            <span className="hint">A change {APPLIES_TEXT[row.applies]}.</span>
           </p>
-          <p className="hint set-text">{text.help}</p>
+          <p className="hint set-text">{help ?? text.help}</p>
           {editing ? (
-            <Editor row={row} onSaved={onSaved} onClose={onClose} />
+            <Editor row={row} scope={all ? 'global' : undefined} onSaved={onSaved} onClose={onClose} />
           ) : (
             <Button type="button" data-kind="quiet" aria-label={`Change ${text.label}`} onClick={onEdit}>
               Change
@@ -144,8 +153,8 @@ function Item({ row, named, title, editing, onEdit, onClose, onSaved }: { row: R
           )}
         </>
       )}
-      <More about="where the value comes from">
-        {FROM_TEXT[row.source]}
+      <More about={`where the value of ${text.label} comes from`}>
+        {FROM_TEXT[now.source]}
         {held !== null && ` ${held}.`} A value for this room wins over the one for all rooms, then the environment, then the built-in default; Reset goes back one step. In the environment it is <code>{row.env}</code>.
       </More>
     </li>
@@ -176,9 +185,12 @@ export function RuntimeSettingsBlock({ row, onSaved }: { row?: RuntimeRowId; onS
   // a row with one setting is named after it (Sandbox image, Message hops), or holds it beside a block of its own (Agents at once under the keys of this room, Linked servers, Version and updates)
   const one = row !== undefined && settingsOfRow(row).length === 1;
   const beside = row === 'docking' || row === 'version' || row === 'maxq';
+  // Agents at once is off: Advanced draws its limit for all rooms (Rules.tsx), far from the row and its keys
+  const maxqOn = useFeature('maxq');
+  const inAdvanced = row === 'maxq' && !maxqOn;
   const shown = rows?.filter((r) => row === undefined || runtimeRowOf(r.key) === row) ?? null;
   return (
-    <section className="module rules-block" aria-labelledby={beside ? undefined : `${id}-title`} aria-label={beside ? ROW_TITLE[row] : undefined}>
+    <section className="module rules-block" aria-labelledby={beside ? undefined : `${id}-title`} aria-label={beside ? (inAdvanced ? LIMIT_IN_ADVANCED.title : ROW_TITLE[row]) : undefined}>
       {!beside && (
         <h2 className="label" id={`${id}-title`}>
           {row === undefined ? 'Runtime settings' : ROW_TITLE[row]}
@@ -196,7 +208,9 @@ export function RuntimeSettingsBlock({ row, onSaved }: { row?: RuntimeRowId; onS
               key={r.key}
               row={r}
               named={one && !beside}
-              title={beside ? ROW_TITLE[row] : undefined}
+              title={beside ? (inAdvanced ? LIMIT_IN_ADVANCED.title : ROW_TITLE[row]) : undefined}
+              help={inAdvanced ? LIMIT_IN_ADVANCED.help : undefined}
+              all={row === 'maxq'}
               editing={editing === r.key}
               onEdit={() => setEditing(r.key)}
               onClose={() => setEditing(null)}

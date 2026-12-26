@@ -46,7 +46,7 @@ import { briefedBoss, commissioningSteps, loadMarks, nextStep, saveMarks, showCo
 import type { Mark, Step } from './shell.js';
 import { openConsole, setRulesGroup, showLivery, showRoom, useFeature, useStore } from './store.js';
 import { MaxQ, Propellant } from './WallView.js';
-import { Row, said, useValue } from './Row.js';
+import { focusRow, Row, said, useValue } from './Row.js';
 import { RoomViewKeys } from './RoomViewKeys.js';
 import { DockingPanel } from './DockingPanel.js';
 import { SchedulesBlock } from './LaunchWindow.js';
@@ -171,7 +171,8 @@ function SpendingRows(): ReactElement {
       {/* the keys are the limit of this room; the setting under them is the one for every room that has none of its own */}
       <Row id="maxq" now={atOnceNow(limit)}>
         <MaxQ />
-        <RuntimeSettingsBlock row="maxq" />
+        {/* read again when the keys above change the limit of this room */}
+        <RuntimeSettingsBlock row="maxq" key={limit} />
       </Row>
       <Row id="hops" now={hops} onClose={askHops}><RuntimeSettingsBlock row="hops" onSaved={askHops} /></Row>
     </>
@@ -235,10 +236,13 @@ function SystemRows(): ReactElement {
   const version = useStore((s) => s.info?.version ?? '');
   const rollout = useStore((s) => s.rollout);
   const engines = useStore((s) => s.engineUpdates);
-  // null: the request failed, which is what a room other than main answers
-  const [auto, askAuto] = useValue(() => api.autoUpdate().catch(() => null));
+  const dockingOn = useFeature('docking');
+  const maxqOn = useFeature('maxq');
+  // 'unknown': the request failed, which is what a room other than main answers
+  const [auto, askAuto] = useValue(() => api.autoUpdate());
   const [advanced, askAdvanced] = useValue(() => api.runtimeSettings().then((rows) => runtimeText(rows, 'advanced')));
-  const autoRow = auto === 'unknown' ? autoUpdateRow(null) : autoUpdateRow(auto);
+  // while it is asked for, the row is already the kind it will be (the engine updates are for the same installs): the keyboard and the mark of a search stay on it
+  const autoWhy = auto === null && engines !== null ? null : autoUpdateRow(auto === null || auto === 'unknown' ? null : auto).why;
   return (
     <>
       <Row id="version" now={versionNow(version, rollout)}>
@@ -246,12 +250,17 @@ function SystemRows(): ReactElement {
           <RuntimeSettingsBlock row="version" />
         </VersionCheckBlock>
       </Row>
-      <Row id="auto-update" now={said(auto, autoUpdateNow)} why={auto === null ? null : autoRow.why} onClose={askAuto}><AutoUpdateBlock /></Row>
+      <Row id="auto-update" now={auto === 'unknown' ? 'not available here' : said(auto, autoUpdateNow)} why={autoWhy} onClose={askAuto}><AutoUpdateBlock /></Row>
       <Row id="engines" now={engines === null ? 'not available here' : engineSummary(engines)} why={engines === null ? 'Only for the Docker install, in the main room.' : null}>
         {engines !== null && <EnginesBlock view={engines} />}
       </Row>
       <Row id="reload" inline><ReloadBlock /></Row>
-      <Row id="advanced" now={advanced} onClose={askAdvanced}><RuntimeSettingsBlock row="advanced" onSaved={askAdvanced} /></Row>
+      <Row id="advanced" now={advanced} onClose={askAdvanced}>
+        <RuntimeSettingsBlock row="advanced" onSaved={askAdvanced} />
+        {/* the setting of a row whose feature is off has no other place: the name of this server is also the name in the tab */}
+        {!dockingOn && <RuntimeSettingsBlock row="docking" />}
+        {!maxqOn && <RuntimeSettingsBlock row="maxq" />}
+      </Row>
     </>
   );
 }
@@ -305,13 +314,20 @@ export function FlightRules(): ReactElement {
       const row = document.querySelector<HTMLElement>(`.lay-row[data-row="${wanted.row}"]`);
       if (row === null) return;
       if (row instanceof HTMLDetailsElement) row.open = true;
-      (row.querySelector<HTMLElement>('summary, button, select, input, a[href]') ?? row).focus();
-      row.scrollIntoView({ block: 'nearest' });
+      focusRow(row);
+      // the block of a row is drawn, and often filled, after the row opened: while the row is marked it is kept in view as it grows, so that its fields are seen too
+      const grows = new ResizeObserver(() => row.scrollIntoView({ block: 'nearest' }));
+      grows.observe(row);
       // why this row and no other: it is marked for a moment
       row.dataset.asked = '';
-      setTimeout(() => delete row.dataset.asked, 2000);
+      setTimeout(() => {
+        delete row.dataset.asked;
+        grows.disconnect();
+      }, 2000);
     });
   }, [asks]);
+  // a group or a row that something else opened (Jump to, the menu, a chip, the browser's Back) is not left behind the results of an old search; a layout effect, so that the rows are shown again before the row above is looked for
+  useLayoutEffect(() => setFind(''), [open, asks]);
   const title = (id: GroupId): void => {
     requestAnimationFrame(() => {
       const h2 = document.getElementById(`set-t-${id}`);
@@ -335,17 +351,25 @@ export function FlightRules(): ReactElement {
   };
   // The page replaces the room: the keyboard starts at its title.
   useEffect(() => heading.current?.focus(), []);
+  // Escape: the results go with the text, so the keyboard goes back to the field, or to the title of the group where a phone then draws no field
+  const leave = (): void => {
+    setFind('');
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>('.lay-find-setting') ?? document.getElementById(`set-t-${open}`))?.focus());
+  };
   // a phone shows the list of groups alone, then one group alone
   const list = !phone || open === null;
   return (
     <section className="rules lay-rules" aria-labelledby={titleId} data-screen={open === null ? 'list' : 'group'}>
-      {/* the head has the two columns of the page: the title over the list of groups, the field and the key over the rows, so every edge is one of three lines */}
+      {/* the head has the two columns of the page: the title over the list of groups, the key and the field over the rows, so every edge is one of three lines */}
       <header className="loop-head lay-rules-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rules-title">
           {VIEW_NAMES.rules}
         </h1>
         <div className="lay-rules-tools">
-          {list && (
+          {/* "Room" is a group of the list and its title here: the key says where it goes in full */}
+          <BackToRoom text="Back to the room" />
+          {/* with text in it the field stays, on a phone's group screen too: it is the way out of the results */}
+          {(list || finding) && (
             <Input
               type="search"
               className="lay-find-setting"
@@ -356,12 +380,10 @@ export function FlightRules(): ReactElement {
               onChange={(e) => setFind(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && found[0] !== undefined) pick(found[0].id);
-                if (e.key === 'Escape') setFind('');
+                if (e.key === 'Escape') leave();
               }}
             />
           )}
-          {/* "Room" is a group of the list and its title here: the key says where it goes in full */}
-          <BackToRoom text="Back to the room" />
         </div>
       </header>
       <div className="lay-cols">
@@ -384,7 +406,7 @@ export function FlightRules(): ReactElement {
           </nav>
         )}
         {finding && (
-          <div className="lay-found" onKeyDown={(e) => e.key === 'Escape' && setFind('')}>
+          <div className="lay-found" onKeyDown={(e) => e.key === 'Escape' && leave()}>
             <p className="sr-only" role="status">
               {found.length === 1 ? '1 setting found' : `${found.length} settings found`}
             </p>

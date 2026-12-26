@@ -55,7 +55,7 @@
  * Settings (docs/shell-spec.md): the title line with "Find a setting"; under it the list of groups at the left and one column of rows beside it,
  * 760 px at most and at the left, not centred in the window. A row is one line of a list: its name and what it is, what it is now, its control or key.
  */
-/* the head and the body have the same two columns: the title starts where the list does, the field where the rows do, and the key back ends where they end */
+/* the head and the body have the same two columns: the title starts where the list does, the key back where the rows do, and the field ends where they end */
 .lay-rules-head, .lay-cols { display: grid; grid-template-columns: 200px minmax(0, 760px); gap: 0 24px; }
 .lay-rules-head { align-items: center; padding-inline: 0; }
 .lay-rules-tools { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -71,7 +71,8 @@
 .lay-group-back { align-self: flex-start; margin-bottom: 8px; }
 .lay-group-body, .lay-found ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
 .lay-group-body > * { min-width: 0; max-width: 100%; }
-.lay-row + .lay-row, .lay-found li + li { border-top: 1px solid var(--edge); }
+/* `~`: the line that says a feature came on stands between two rows, for a screen reader only */
+.lay-row ~ .lay-row, .lay-found li + li { border-top: 1px solid var(--edge); }
 /* the name and its line, then the value (or the control of a row that does not fold) always at the same place, then the key */
 .lay-row-line { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 44px; padding: 10px 12px; }
 summary.lay-row-line { cursor: pointer; list-style: none; }
@@ -98,7 +99,11 @@ summary.lay-row-line::-webkit-details-marker { display: none; }
 .lay-row-body .rules-block > h2:first-child + p.hint.set-text, .lay-row-body .wall-fuel > p.fuel-plan { order: 1; }
 .lay-row-body .wall-fuel > .fuel-fold { order: 2; }
 /* a tick or a switch is a line of 44 px already: two of them follow each other with no gap more, so their words are as far apart as the fields are (56 px between them before, 44 now) */
-.lay-row-body :is(.staff-check, .set-switch) + :is(.staff-check, .set-switch) { margin-top: -12px; }
+.lay-row-body :is(.staff-check, .set-switch, .win-check) + :is(.staff-check, .set-switch, .win-check) { margin-top: -12px; }
+/* words that wrap fill their line: they keep 6 px above and below, so two ticks never read as one paragraph (a line of 44 px stays 44, and the label still fills it) */
+.lay-row-body label:is(.staff-check, .set-switch, .win-check), .lay-row-body :is(.staff-check, .set-switch, .win-check) > label { padding-block: 6px; }
+/* in a grid of ticks nothing is pulled up: the first of a line would stand lower than the ones beside it */
+.lay-row-body .rules-checks > .staff-check { margin-top: 0; }
 /* a line of text in a row is read, not scanned: about 90 characters at most */
 .lay-row :is(p, li, .hint, .error) { max-width: 60ch; }
 /* a row that a key elsewhere, or a result of the search, opened: marked for a moment, so that it is plain why this one */
@@ -110,13 +115,16 @@ summary.lay-row-line::-webkit-details-marker { display: none; }
 .lay-group-nav a:hover { background: var(--key); }
 .lay-group-nav a[aria-current] { border-color: var(--edge); background: var(--key); color: var(--text); font-weight: 600; }
 .lay-group-holds { display: none; }
+/* a window lower than the list: the list scrolls with the page, or its last lines could never be reached */
+@media (max-height: 440px) { .lay-group-nav { position: static; } }
 
 /* what "Find a setting" found, in place of the groups: the name, the group it is in, the line that says what it is */
 .lay-found a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; min-height: 44px; padding: 10px 12px; color: inherit; text-decoration: none; }
 .lay-found a:hover { background: var(--key); }
 .lay-found-name { font-weight: 600; }
 .lay-found-about { grid-column: 1 / -1; }
-.lay-found :is(.hint, p) { margin: 0; }
+/* the line that repeats what was typed breaks anywhere: a long word with no space does not widen the page */
+.lay-found :is(.hint, p) { margin: 0; overflow-wrap: anywhere; }
 
 /* a phone: the list of groups is the first screen, each line with what the group holds; a group is a screen of its own */
 @media (max-width: 699px) {

@@ -22,13 +22,8 @@ body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px
 @media (prefers-color-scheme:dark){body{background:var(--body,#16171a);color:var(--text,#e8e6e1)}}
 `;
 
-/**
- * The look of the page, set before it is drawn: the one of the last visit, by the rule and the script of the rooms list (roomspage.ts LIVERY). A browser
- * that has kept none (a new one: the app keeps its look, the default too, from the first visit on) follows its dark preference with the dark look that
- * ships, which tokens.css draws from the attribute alone.
- */
-const THEME = `${LIVERY}try{if(!localStorage.getItem('gonogo.livery')&&matchMedia('(prefers-color-scheme:dark)').matches){const d=document.documentElement.dataset;d.livery='night-shift';d.scheme='dark'}}catch{}
-`;
+/** The look of the page, set before it is drawn: the one of the last visit only, by the rule and the script of the rooms list (roomspage.ts LIVERY). */
+const THEME = LIVERY;
 /**
  * The kinds that put the look on. authhttp.ts sends exactly these with a `script-src`; on the others the policy allows no script.
  * shortcut: the terminal sign-in pages and the three notices stay in the light look whatever is stored, give their policy a script hash when somebody asks for them dark.

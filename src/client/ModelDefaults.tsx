@@ -120,9 +120,9 @@ function Pick({ label, hint, saved, options, empty, set, onSaved }: { label: str
 
 /**
  * The row Permission mode: the room's default mode, one select for the row itself. Bypass is not saved by a click on the select: it asks for the same
- * confirmation a hire does. `onSaved` is called after each change the server took.
+ * confirmation a hire does.
  */
-export function PermissionModeSelect({ onSaved }: { onSaved?(): void }): ReactElement {
+export function PermissionModeSelect(): ReactElement {
   const id = useId();
   const defaults = useModelDefaults();
   const saved = defaults?.mode;
@@ -133,7 +133,6 @@ export function PermissionModeSelect({ onSaved }: { onSaved?(): void }): ReactEl
     run(async () => {
       publishModelDefaults(await api.setDefaultMode(mode, confirmBypass));
       setAsking(false);
-      onSaved?.();
     });
   return (
     <div className="rules-inline">
@@ -178,9 +177,9 @@ const FLAVOR_NOTE: Partial<Record<CleanRoomFlavor, string>> = { gvisor: ", not v
 
 /**
  * The row Sandbox type: the room's default sandbox of an agent in a sandbox, one select for the row itself. A type whose runtime Docker does not list shows
- * as not installed and cannot be picked. `onSaved` is called after each change the server took.
+ * as not installed and cannot be picked.
  */
-export function SandboxTypeSelect({ onSaved }: { onSaved?(): void }): ReactElement {
+export function SandboxTypeSelect(): ReactElement {
   const defaults = useModelDefaults();
   const saved = defaults?.sandbox;
   const { busy, error, run } = useRun();
@@ -201,10 +200,7 @@ export function SandboxTypeSelect({ onSaved }: { onSaved?(): void }): ReactEleme
         value={saved ?? ''}
         disabled={busy || defaults === null}
         onChange={(event) =>
-          run(async () => {
-            publishModelDefaults(await api.setDefaultSandbox(event.target.value === '' ? null : (event.target.value as CleanRoomFlavor)));
-            onSaved?.();
-          })
+          run(async () => publishModelDefaults(await api.setDefaultSandbox(event.target.value === '' ? null : (event.target.value as CleanRoomFlavor))))
         }
       >
         <option value="">{FLAVOR_TEXT.docker}</option>
@@ -300,15 +296,11 @@ function Positions({ defaults, onSaved }: { defaults: ModelDefaults; onSaved(nex
   );
 }
 
-/** The row Engine and model. `onSaved` is called after each change the server took, so that the row can say its new value. */
-export function ModelDefaultsBlock({ onSaved }: { onSaved?(): void }): ReactElement {
+/** The row Engine and model. */
+export function ModelDefaultsBlock(): ReactElement {
   const titleId = useId();
   // the page's one copy of the defaults (models.ts): the two selects of the rows Permission mode and Sandbox type read and change the same one
   const defaults = useModelDefaults();
-  const saved = (next: ModelDefaults): void => {
-    publishModelDefaults(next);
-    onSaved?.();
-  };
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -343,13 +335,13 @@ export function ModelDefaultsBlock({ onSaved }: { onSaved?(): void }): ReactElem
               empty="Claude Code"
               options={PROVIDERS.filter((p) => p !== 'custom' && p !== 'claude').map((p) => ({ value: p, text: providerInfo(p).label }))}
               set={(next) => api.setDefaultEngine(next as Provider | null)}
-              onSaved={saved}
+              onSaved={publishModelDefaults}
             />
-            <Pick label="Effort" hint="For the engines that take one: Claude Code, pi, opencode." saved={defaults.effort ?? ''} empty="its own" options={EFFORTS.map((e) => ({ value: e, text: e }))} set={(effort) => api.setDefaultEffort(effort as Effort | null)} onSaved={saved} />
+            <Pick label="Effort" hint="For the engines that take one: Claude Code, pi, opencode." saved={defaults.effort ?? ''} empty="its own" options={EFFORTS.map((e) => ({ value: e, text: e }))} set={(effort) => api.setDefaultEffort(effort as Effort | null)} onSaved={publishModelDefaults} />
           </div>
           <h3 className="label">Model by engine</h3>
-          <Engines defaults={defaults} onSaved={saved} />
-          <Positions defaults={defaults} onSaved={saved} />
+          <Engines defaults={defaults} onSaved={publishModelDefaults} />
+          <Positions defaults={defaults} onSaved={publishModelDefaults} />
         </>
       )}
     </section>

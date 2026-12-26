@@ -31,6 +31,9 @@ export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
   updateCheck: { label: 'Update check', help: 'Whether gonogo asks the npm registry once a day for a newer version. It is one setting for all rooms.', input: { kind: 'choice', options: ['on', 'off'] } },
 };
 
+/** Agents at once as Advanced draws it while its row is off: the title of the row is not there to say what the limit is of, and no keys stand above it. */
+export const LIMIT_IN_ADVANCED = { title: 'Agents at once, for all rooms', help: 'The limit for every room that has none of its own. Empty means no limit. Agents at once is switched off in this room, so no limit holds here.' };
+
 export const SOURCE_TEXT: Readonly<Record<RuntimeSettingRow['source'], string>> = { room: 'this room', global: 'all rooms', env: 'environment', default: 'built-in default' };
 
 /** Where the value comes from, as a sentence: said in the fold under a setting, not beside its value. */
@@ -64,6 +67,12 @@ export function startScope(row: Pick<RuntimeSettingRow, 'scope' | 'room' | 'glob
 /** What a layer holds, for the field (an unset layer starts empty). */
 export const layerValue = (row: Pick<RuntimeSettingRow, 'room' | 'global'>, scope: RuntimeSettingScope): string => (scope === 'room' ? row.room : row.global) ?? '';
 
+/** A setting as all rooms have it, without the value of this room: what all rooms hold, else the environment, else the built-in default (null). */
+export function allRoomsLayer(row: Pick<RuntimeSettingRow, 'global' | 'envValue'>): Pick<RuntimeSettingRow, 'value' | 'source'> {
+  if (row.global !== null) return { value: row.global, source: 'global' };
+  return row.envValue !== null ? { value: row.envValue, source: 'env' } : { value: null, source: 'default' };
+}
+
 /** Whether Reset has something to remove: the layer in question holds a value. */
 export const canReset = (row: Pick<RuntimeSettingRow, 'room' | 'global'>, scope: RuntimeSettingScope): boolean => (scope === 'room' ? row.room : row.global) !== null;
 
@@ -73,9 +82,10 @@ export function summary(rows: readonly Pick<RuntimeSettingRow, 'source'>[]): str
   return changed === 0 ? 'all as the environment has them' : `${changed} changed here`;
 }
 
-/** A refusal in words: the parser's reason as it is; the 403 of a setting only the owner's own login may change (any other 403, a cancelled password prompt or a terminal told to use the browser, says what the server says); the 409 of a room started by hand. */
+/** A refusal in words: the parser's reason as it is; nothing for a password step the person cancelled (api.ts throws the question again, which is no answer); the 403 of a setting only the owner's own login may change (any other 403, a terminal told to use the browser, says what the server says); the 409 of a room started by hand. */
 export function refusalText(error: { message: string; status?: number; stepUp?: boolean }, scope: RuntimeSettingScope): string {
-  if (error.status === 403 && error.stepUp !== true && /own login/.test(error.message)) return 'Only the owner’s own signed-in session can change this.';
+  if (error.stepUp === true) return '';
+  if (error.status === 403 && /own login/.test(error.message)) return 'Only the owner’s own signed-in session can change this.';
   if (error.status === 409 && scope === 'global') return 'This room was started by hand, without the supervisor, so there is no setting for all rooms to change. Change it for this room.';
   return error.message;
 }

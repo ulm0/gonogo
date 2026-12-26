@@ -16,10 +16,7 @@ import {
   instructionsNow,
   knowledgeNow,
   linkedNow,
-  notifyNow,
-  phoneNow,
   pushNow,
-  roomViewNow,
   schedulesNow,
   tabNameNow,
   templateNow,
@@ -37,9 +34,7 @@ const rollout = (over: Partial<RolloutView> = {}): RolloutView => ({ enabled: tr
 const auto = (over: Partial<AutoUpdateView> = {}): AutoUpdateView => ({ enabled: false, source: 'file', available: true, unavailable: null, windows: [], skipped: [], tried: [], note: null, latest: null, waiting: null, plan: null, ...over });
 
 describe('Room', () => {
-  it('the room view, the tab name, the two texts and Get started say their state', () => {
-    expect(roomViewNow('simple')).toBe('Simple');
-    expect(roomViewNow('full')).toBe('Full');
+  it('the theme, the tab name, the two texts and Get started say their state', () => {
     expect(themeNow(defaultView())).toBe(defaultView().liveries.find((l) => l.slug === defaultView().current)?.name);
     expect(themeNow({ ...defaultView(), current: 'no-such' }).length).toBeGreaterThan(0);
     expect(tabNameNow({ name: 'Review', fallback: 'lab' })).toBe('Review');
@@ -94,14 +89,6 @@ describe('Spending and limits', () => {
 });
 
 describe('Notifications', () => {
-  it('this browser: on, off, blocked by the browser, not supported', () => {
-    expect(notifyNow('on')).toBe('on in this browser');
-    expect(notifyNow('off')).toBe('off');
-    expect(notifyNow('denied')).toBe('blocked by the browser');
-    expect(notifyNow('unsupported')).toBe('not supported by this browser');
-    expect(notifyNow('insecure')).toBe('needs https');
-    expect(notifyNow('needs-permission')).toBe('on, the browser has not been asked');
-  });
   it('push: this device, and how many devices get one', () => {
     expect(pushNow('on', 1)).toBe('on for this device');
     expect(pushNow('on', 3)).toBe('on for this device, 3 devices in all');
@@ -112,12 +99,6 @@ describe('Notifications', () => {
     expect(pushNow('install-first', 0)).toBe('add gonogo to the Home Screen first');
     expect(pushNow('unsupported', 0)).toBe('not supported by this browser');
     expect(pushNow('insecure', 0)).toBe('needs https');
-  });
-  it('approving from the phone', () => {
-    expect(phoneNow('off')).toBe('off');
-    expect(phoneNow('telegram')).toBe('Telegram buttons');
-    expect(phoneNow('remote-control')).toBe('Claude app');
-    expect(phoneNow('both')).toBe('Telegram buttons and Claude app');
   });
 });
 

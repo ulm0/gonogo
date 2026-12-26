@@ -264,6 +264,14 @@ describe('the rooms list page script', () => {
     expect(applied(whole((n) => (n === '--body' ? 'rgb(250, 249, 246)' : '#222222')))['color-scheme']).toBe('light');
   });
 
+  it('reads a dark --body written as rgb() as dark, with commas, with spaces and in percent', () => {
+    for (const body of ['rgb(16, 20, 24)', 'rgb(16 20 24)', 'rgb(6%, 8%, 9%)', ' RGB( 16 , 20 , 24 ) ']) {
+      const { root } = run({ rooms: [], livery: JSON.stringify({ slug: 'night', tokens: whole((n) => (n === '--body' ? body : '#e0e0e0')) }) });
+      expect(root.style.props['color-scheme'], body).toBe('dark');
+      expect(root.dataset.scheme, body).toBe('dark');
+    }
+  });
+
   it('applies nothing of a partial livery, one with an extra name or one bad value (the app\'s all-or-nothing rule)', () => {
     const tokens = whole('#223344');
     expect(applied({ '--body': '#101418', '--text': '#eeeeee' })).toEqual({});
@@ -664,6 +672,8 @@ describe('the layout rules of the rooms list', () => {
     expect(rule('.rl-card')).toMatchObject({ display: 'grid', 'grid-template-rows': 'subgrid', 'grid-row': 'span 4' });
     expect(rule('.rl-acts>.rl-keys')).toMatchObject({ display: 'grid', 'grid-template-columns': '1fr 1fr' });
     expect(rule('.rl-acts>.rl-keys>:first-child')['grid-column']).toBe('1/-1');
+    // a lone second key (STOP on the card of room main) takes the line too: no hole beside it
+    expect(rule('.rl-acts>.rl-keys>:nth-child(2):last-child')['grid-column']).toBe('1/-1');
   });
 
   it('the state word of a card is never the part that gives way to a long name, and the path of main\'s files wraps instead of losing its end', () => {

@@ -33,8 +33,8 @@ Since the Settings table (`docs/shell-spec.md`) each runtime setting is in exact
 |---|---|---|
 | `cleanRoomImage` | Sandbox image | Sandbox, Sandbox image (the row is the setting) |
 | `maxHops` | Message hops | Spending and limits, Message hops (the row is the setting) |
-| `maxWorking` | Agents at once | Spending and limits, Agents at once: under the keys that set it for this room, titled "Where the limit comes from" |
-| `station` | Server name | Connections, Linked servers: beside the block of the links |
+| `maxWorking` | Agents at once | Spending and limits, Agents at once: under the keys that set it for this room, titled "The limit for all rooms". While Agents at once is off: System, Advanced, titled "Agents at once, for all rooms" |
+| `station` | Server name | Connections, Linked servers: beside the block of the links. While Linked servers is off: System, Advanced |
 | `updateCheck` | Update check | System, Version and updates: beside the version and CHECK NOW |
 | `agentCmd` | Agent command | System, Advanced |
 | `scrubEnv` | Scrubbed variables | System, Advanced |

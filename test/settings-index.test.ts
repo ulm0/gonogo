@@ -126,7 +126,6 @@ describe('the rows of Settings', () => {
       'ritual-template': 'missions',
       relief: 'relief',
       maxq: 'maxq',
-      'phone-approvals': 'relay',
       chat: 'relay',
       webhooks: 'uplink',
       docking: 'docking',

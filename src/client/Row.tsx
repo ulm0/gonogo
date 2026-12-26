@@ -4,7 +4,7 @@
  * sits in it (`inline`), a row that folds open on its block (details.lay-row), and a row whose feature is off, which stays in its place with
  * the switch that turns the feature on.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ArrowUp01Icon } from '@hugeicons/core-free-icons';
@@ -45,6 +45,9 @@ export function useValue<T = string>(ask: () => Promise<T>, on = true): readonly
 /** The words of an answer that is more than a line of text (one request that serves two rows): the dots and 'unknown' pass through. */
 export const said = <T extends object>(value: T | 'unknown' | null, text: (value: T) => string): string | null => (value === null || value === 'unknown' ? value : text(value));
 
+/** Puts the keyboard on a row: its summary, or its first control that can be pressed; the row itself where it has neither. */
+export const focusRow = (row: HTMLElement): void => (row.querySelector<HTMLElement>(':is(summary, button, select, input, a[href]):not(:disabled)') ?? row).focus();
+
 function Text({ setting, why, off }: { setting: Setting; why?: string | null; off?: boolean }): ReactElement {
   return (
     <span className="lay-row-text">
@@ -54,9 +57,20 @@ function Text({ setting, why, off }: { setting: Setting; why?: string | null; of
   );
 }
 
-/** The feature of the row is off: the switch asks the server for its plan, as the Features block does, and a plan that says something waits to be confirmed. */
-function OffRow({ setting, feature }: { setting: Setting; feature: string }): ReactElement {
+/**
+ * The feature of the row is off: the switch asks the server for its plan, as the Features block does, and a plan that says something waits to be confirmed.
+ * `mine`: set once this row's own switch asked for the feature, so that Row knows the change is its own when the feature comes on.
+ */
+function OffRow({ setting, feature, mine }: { setting: Setting; feature: string; mine: { current: boolean } }): ReactElement {
   const { pending, say, busy, ask, confirm, cancel } = useFeatureChange();
+  const turnOn = (): void => {
+    mine.current = true;
+    ask(feature, true, true);
+  };
+  const leave = (): void => {
+    mine.current = false;
+    cancel();
+  };
   return (
     <div className="lay-row" data-row={setting.id} data-off="">
       <div className="lay-row-line">
@@ -64,14 +78,15 @@ function OffRow({ setting, feature }: { setting: Setting; feature: string }): Re
         <span className="lay-row-control">
           <span className="lay-row-now">Off</span>
           <label className="set-switch">
-            <Switch role="switch" checked={false} disabled={busy} aria-label={`Turn on ${setting.name}`} onChange={() => ask(feature, true, true)} />
+            {/* not `disabled`: a switch that cannot take the keyboard would drop it to the page while the server answers */}
+            <Switch role="switch" checked={false} aria-disabled={busy || undefined} aria-label={`Turn on ${setting.name}`} onChange={turnOn} />
             <span aria-hidden="true">Turn on</span>
           </label>
         </span>
       </div>
       {(pending !== null || say !== '') && (
         <div className="lay-row-body">
-          {pending !== null && <FeaturePlanBox plan={pending.plan} turnOn name={setting.name} busy={busy} onConfirm={confirm} onCancel={cancel} />}
+          {pending !== null && <FeaturePlanBox plan={pending.plan} turnOn name={setting.name} busy={busy} onConfirm={confirm} onCancel={leave} />}
           <p className="hint" role="status" aria-live="polite">
             {say}
           </p>
@@ -101,7 +116,29 @@ export function Row({ id, now, inline = false, why = null, onClose, children }: 
   const [open, setOpen] = useState(false);
   // the block is drawn the first time the row opens and stays, so that what was typed in it is still there when the row, or its group, is shown again
   const [opened, setOpened] = useState(false);
-  if (!on && setting.feature !== null) return <OffRow setting={setting} feature={setting.feature} />;
+  // the feature was turned on by the switch of this row
+  const mine = useRef(false);
+  const [cameOn, setCameOn] = useState(false);
+  useEffect(() => {
+    // the block went with the row when its feature went off: the row that comes back is closed, and its key says so
+    if (!on) {
+      setOpen(false);
+      setOpened(false);
+    }
+    const here = on && mine.current;
+    mine.current = false;
+    setCameOn(here);
+    // the switch that was pressed is gone with the off row: the keyboard goes on at the row that took its place, not at the top of the page
+    const row = document.querySelector<HTMLElement>(`.lay-row[data-row="${id}"]`);
+    if (here && row !== null && document.activeElement === document.body) focusRow(row);
+  }, [on, id]);
+  if (!on && setting.feature !== null) return <OffRow setting={setting} feature={setting.feature} mine={mine} />;
+  // said once the feature is on: the line of the off row went with it (a sibling of the row: a closed fold hides what is in it)
+  const status = cameOn && (
+    <p className="sr-only" role="status">
+      {setting.name} is on.
+    </p>
+  );
   // a long value is cut in the middle for the eye; the whole of it is in the title and is what a screen reader reads
   const cut = cutMiddle(now ?? '…');
   const value =
@@ -115,41 +152,48 @@ export function Row({ id, now, inline = false, why = null, onClose, children }: 
     );
   if (inline || why !== null) {
     return (
-      <div className="lay-row" data-row={id}>
-        <div className="lay-row-line">
-          <Text setting={setting} why={why} />
-          <span className="lay-row-control">
-            {value}
-            {why === null && children}
-          </span>
+      <>
+        {/* tabIndex: a row with nothing to press can still be where the search leaves the keyboard */}
+        <div className="lay-row" data-row={id} tabIndex={-1}>
+          <div className="lay-row-line">
+            <Text setting={setting} why={why} />
+            <span className="lay-row-control">
+              {value}
+              {why === null && children}
+            </span>
+          </div>
         </div>
-      </div>
+        {status}
+      </>
     );
   }
   return (
-    <details
-      className="lay-row"
-      data-row={id}
-      onToggle={(e) => {
-        // a fold inside the block has a toggle of its own
-        if (e.target !== e.currentTarget) return;
-        setOpen(e.currentTarget.open);
-        if (e.currentTarget.open) setOpened(true);
-        else onClose?.();
-      }}
-    >
-      <summary className="lay-row-line">
-        <Text setting={setting} />
-        {value}
-        <Button asChild>
-          <span className="lay-row-edit" data-kind="quiet" aria-hidden="true">
-            {/* on a phone the arrow alone: the words of the row get the width (layout.css) */}
-            <span className="lay-row-verb">{open ? 'Close' : setting.verb}</span>
-            <HugeiconsIcon icon={open ? ArrowUp01Icon : ArrowDown01Icon} className="size-3.5" aria-hidden="true" />
-          </span>
-        </Button>
-      </summary>
-      {opened && <div className="lay-row-body">{children}</div>}
-    </details>
+    <>
+      <details
+        className="lay-row"
+        data-row={id}
+        onToggle={(e) => {
+          // a fold inside the block has a toggle of its own
+          if (e.target !== e.currentTarget) return;
+          setOpen(e.currentTarget.open);
+          if (e.currentTarget.open) setOpened(true);
+          else onClose?.();
+        }}
+      >
+        <summary className="lay-row-line">
+          <Text setting={setting} />
+          {value}
+          <Button asChild>
+            <span className="lay-row-edit" data-kind="quiet" aria-hidden="true">
+              {/* on a phone the arrow alone: the words of the row get the width (layout.css) */}
+              <span className="lay-row-verb">{open ? 'Close' : setting.verb}</span>
+              <HugeiconsIcon icon={open ? ArrowUp01Icon : ArrowDown01Icon} className="size-3.5" aria-hidden="true" />
+            </span>
+          </Button>
+        </summary>
+        {opened && <div className="lay-row-body">{children}</div>}
+      </details>
+      {status}
+    </>
   );
 }

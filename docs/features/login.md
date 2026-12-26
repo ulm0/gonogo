@@ -29,11 +29,11 @@ Cookie `HttpOnly`, `SameSite=Strict`: `__Host-gonogo` (`Secure`) on a public nam
 | a public name | 2 hours | 7 days |
 | this machine or your network | 12 hours | 30 days |
 
-- [Settings](./flight-rules.md), **Account**, **Sessions** lists the sessions, each as its browser and system (Chrome on macOS), when it was last used and from which address, with **End**; **End all others** and **Log out** are under the list. A password change ends all but the session that made it.
+- [Settings](./flight-rules.md), **Account**, **Sessions** lists the sessions, each as its browser and system (Chrome on Mac), when it was last used and from which address, with **End**; **End all others** and **Log out** are under the list. A password change ends all but the session that made it.
 - Typing in a terminal keeps a session alive (once a minute at most); terminal output does not.
 - WebSockets are checked every minute and close when their session is revoked, logged out, expired, or the password changes.
 - A cookie-authenticated change without an `Origin` of this address is refused (CSRF), as is a WebSocket from another site.
-- Pages carry a strict policy (`script-src 'self'`, `connect-src 'self'`, no frames). The login, setup and second-factor pages have one inline script besides their own file: it puts on the look of your last visit, and the dark look when the browser prefers dark and has kept none. The policy allows that one script by its sha256 hash; there is no `unsafe-inline`.
+- Pages carry a strict policy (`script-src 'self'`, `connect-src 'self'`, no frames). The login, setup and second-factor pages have one inline script besides their own file: it puts on the look of your last visit; a browser that has kept none shows the default look. The policy allows that one script by its sha256 hash; there is no `unsafe-inline`.
 - **A socket is a terminal**: only a session, the local socket, the old token or a `full` key may open one. A key's socket ends when the key is revoked or expires; old-token sockets end when the account is made.
 
 ## Too many tries

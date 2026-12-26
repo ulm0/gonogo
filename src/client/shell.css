@@ -477,10 +477,6 @@
 }
 
 /* what a fold holds (a line, a table, its note, a form) stands apart by one step */
-.fuel-fold {
-  overflow-x: auto;
-}
-
 .fuel-fold > :not(summary) ~ *,
 .fuel-days > * + *,
 .fuel-kinds > * + * {
@@ -517,7 +513,12 @@
   font-size: 12px;
 }
 
-/* a word breaks only when a line cannot hold it: a column is as wide as its longest word, so "Input" is never "Inp" and "ut"; a table too wide for a narrow panel scrolls in its fold */
+/* a table too wide for a narrow panel scrolls in a box of its own: a fold that clipped would cut the focus ring of its summary and keys */
+.fuel-scroll {
+  overflow-x: auto;
+}
+
+/* a word breaks only when a line cannot hold it: a column is as wide as its longest word, so "Input" is never "Inp" and "ut" */
 .fuel-table th,
 .fuel-table td {
   padding: 4px 6px;

@@ -102,6 +102,15 @@ describe('the cost screens', () => {
     expect(css).not.toMatch(/\.fuel-table[^{]*\{[^}]*overflow-wrap: anywhere/);
   });
 
+  it('a table too wide scrolls in a box of its own: the fold clips nothing, so the focus ring of its summary and keys is whole', () => {
+    const css = readFileSync('src/client/shell.css', 'utf8');
+    expect(css).not.toMatch(/\.fuel-fold[^{]*\{[^}]*overflow/);
+    expect(css).toMatch(/\.fuel-scroll \{\s*overflow-x: auto;\s*\}/);
+    const source = readFileSync('src/client/Propellant.tsx', 'utf8');
+    expect(source.match(/<table className="fuel-table"/g)).toHaveLength(4);
+    expect(source.match(/<div className="fuel-scroll">\s*<table className="fuel-table"/g)).toHaveLength(4);
+  });
+
   it('puts two Budget lines in the Jump panel', () => {
     const lines = commands({ agents: [], legends: {}, poll: null, unread: 0, livery: { current: '', liveries: [] } as never });
     expect(lines.filter((c) => c.label.startsWith('Budget:')).map((c) => c.label)).toEqual(['Budget: prices', 'Budget: limits']);

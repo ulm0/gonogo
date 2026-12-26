@@ -195,37 +195,39 @@ export function BreakdownTable({ rows, caption }: { rows: FuelBreakdownRow[]; ca
   const sum = (pick: (r: FuelBreakdownRow) => number): number => rows.reduce((s, r) => s + pick(r), 0);
   const dollars = (r: Pick<FuelBreakdownRow, 'usd' | 'unpriced' | 'free' | 'estimated'>): string => (r.estimated === true ? `${moneyText(r.usd)} estimated (unpriced)` : r.free ? 'free' : r.unpriced > 0 && r.usd === 0 ? `no price (${tokenText(r.unpriced)})` : moneyText(r.usd) + (r.unpriced > 0 ? ` + ${tokenText(r.unpriced)} unpriced` : ''));
   return (
-    <table className="fuel-table" data-testid="fuel-breakdown">
-      <caption>{caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Engine</th>
-          <th scope="col">Provider</th>
-          <th scope="col">Model</th>
-          <th scope="col">Tokens</th>
-          <th scope="col">Estimate</th>
-          <th scope="col">Counts against</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={`${r.engine}|${r.provider}|${r.model}`}>
-            <td>{r.engine}</td>
-            <td>{r.provider}</td>
-            <th scope="row" title={Object.entries(r.agents).map(([name, a]) => `${name}: ${tokenText(a.tokens)}`).join(', ')}>{r.model}</th>
-            <td>{tokenText(r.tokens)}</td>
-            <td data-free={r.free || undefined}>{dollars(r)}</td>
-            <td>{r.claudePlan ? 'Claude plan' : r.engine === 'unknown' ? 'unknown' : 'API or other'}</td>
+    <div className="fuel-scroll">
+      <table className="fuel-table" data-testid="fuel-breakdown">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Engine</th>
+            <th scope="col">Provider</th>
+            <th scope="col">Model</th>
+            <th scope="col">Tokens</th>
+            <th scope="col">Estimate</th>
+            <th scope="col">Counts against</th>
           </tr>
-        ))}
-        <tr>
-          <th scope="row" colSpan={3}>the room</th>
-          <td>{tokenText(sum((r) => r.tokens))}</td>
-          <td>{moneyText(sum((r) => r.usd))}</td>
-          <td />
-        </tr>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={`${r.engine}|${r.provider}|${r.model}`}>
+              <td>{r.engine}</td>
+              <td>{r.provider}</td>
+              <th scope="row" title={Object.entries(r.agents).map(([name, a]) => `${name}: ${tokenText(a.tokens)}`).join(', ')}>{r.model}</th>
+              <td>{tokenText(r.tokens)}</td>
+              <td data-free={r.free || undefined}>{dollars(r)}</td>
+              <td>{r.claudePlan ? 'Claude plan' : r.engine === 'unknown' ? 'unknown' : 'API or other'}</td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" colSpan={3}>the room</th>
+            <td>{tokenText(sum((r) => r.tokens))}</td>
+            <td>{moneyText(sum((r) => r.usd))}</td>
+            <td />
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -309,39 +311,41 @@ export function CostKindsTable({ report }: { report: CostReport }): ReactElement
   const cache = (s: { usdSplit: { cacheWrite: number; cacheRead: number } }): number => s.usdSplit.cacheWrite + s.usdSplit.cacheRead;
   return (
     <div className="fuel-kinds">
-      <table className="fuel-table">
-        <caption>{`Estimated dollars, ${report.from} to ${report.to}, by kind of token`}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Agent</th>
-            <th scope="col">Total</th>
-            <th scope="col">Input</th>
-            <th scope="col">Output</th>
-            <th scope="col">Cache</th>
-            <th scope="col">Reported</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, s]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>{moneyText(s.usd)}</td>
-              <td>{moneyText(s.usdSplit.input)}</td>
-              <td>{moneyText(s.usdSplit.output)}</td>
-              <td>{moneyText(cache(s))}</td>
-              <td data-basis={s.basis}>{s.reported === null ? '—' : `at least ${moneyText(s.reported)}`}</td>
+      <div className="fuel-scroll">
+        <table className="fuel-table">
+          <caption>{`Estimated dollars, ${report.from} to ${report.to}, by kind of token`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Agent</th>
+              <th scope="col">Total</th>
+              <th scope="col">Input</th>
+              <th scope="col">Output</th>
+              <th scope="col">Cache</th>
+              <th scope="col">Reported</th>
             </tr>
-          ))}
-          <tr>
-            <th scope="row">the room</th>
-            <td>{moneyText(report.room.usd)}</td>
-            <td>{moneyText(report.room.usdSplit.input)}</td>
-            <td>{moneyText(report.room.usdSplit.output)}</td>
-            <td>{moneyText(cache(report.room))}</td>
-            <td>{report.room.reported === null ? '—' : `at least ${moneyText(report.room.reported)} (${report.room.reportedAgents.have} of ${report.room.reportedAgents.of} agents)`}</td>
-          </tr>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(([name, s]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{moneyText(s.usd)}</td>
+                <td>{moneyText(s.usdSplit.input)}</td>
+                <td>{moneyText(s.usdSplit.output)}</td>
+                <td>{moneyText(cache(s))}</td>
+                <td data-basis={s.basis}>{s.reported === null ? '—' : `at least ${moneyText(s.reported)}`}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">the room</th>
+              <td>{moneyText(report.room.usd)}</td>
+              <td>{moneyText(report.room.usdSplit.input)}</td>
+              <td>{moneyText(report.room.usdSplit.output)}</td>
+              <td>{moneyText(cache(report.room))}</td>
+              <td>{report.room.reported === null ? '—' : `at least ${moneyText(report.room.reported)} (${report.room.reportedAgents.have} of ${report.room.reportedAgents.of} agents)`}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       {report.breakdown !== undefined && report.breakdown.length > 0 && <BreakdownTable rows={report.breakdown} caption={`Use ${report.from} to ${report.to}, by engine, provider and model`} />}
       <p className="hint">
         Total, Input, Output and Cache are <strong>estimates</strong> at list prices (tokens times price), not a bill, and are what the budgets use. Reported is what Claude Code says its sessions cost, shown beside them and never added to them: at least that much, and for a claude.ai subscription it is an equivalent, not a charge. Other engines have no reported figure. Prices as of {report.priceAsOf} unless you changed them.
@@ -387,27 +391,29 @@ export function CostDays({ cost }: { cost: CostView }): ReactElement {
           </li>
         ))}
       </ul>
-      <table className="fuel-table">
-        <caption className="sr-only">Dollars per day and agent</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Total</th>
-            <th scope="col">By agent</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days
-            .filter((d) => d.usd > 0 || d.unpriced > 0)
-            .map((d) => (
-              <tr key={d.date}>
-                <th scope="row">{d.date}</th>
-                <td>{moneyText(d.usd)}</td>
-                <td>{Object.entries(d.byAgent).map(([n, v]) => `${n} ${moneyText(v)}`).join(', ')}</td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
+      <div className="fuel-scroll">
+        <table className="fuel-table">
+          <caption className="sr-only">Dollars per day and agent</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Total</th>
+              <th scope="col">By agent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days
+              .filter((d) => d.usd > 0 || d.unpriced > 0)
+              .map((d) => (
+                <tr key={d.date}>
+                  <th scope="row">{d.date}</th>
+                  <td>{moneyText(d.usd)}</td>
+                  <td>{Object.entries(d.byAgent).map(([n, v]) => `${n} ${moneyText(v)}`).join(', ')}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
       <p className="hint">
         An API-equivalent estimate, not a bill. Subagent (Task tool) spend is counted with its agent; agents in a sandbox are not.
         {unpriced > 0 && ` ${tokenText(unpriced)} tokens in these days are unpriced.`}
@@ -460,41 +466,43 @@ export function PricesFold({ since }: { since: number | null }): ReactElement {
       )}
       {view !== null && (
         <>
-          <table className="fuel-table">
-            <caption className="sr-only">Model prices in dollars per million tokens</caption>
-            <thead>
-              <tr>
-                <th scope="col">Model prefix</th>
-                {PRICE_FIELDS.map(([k, label]) => (
-                  <th key={k} scope="col">
-                    {label}
-                  </th>
-                ))}
-                <th scope="col">Source</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(view.rows)
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([p, r]) => (
-                  <tr key={p}>
-                    <th scope="row">{p}</th>
-                    {PRICE_FIELDS.map(([k]) => (
-                      <td key={k}>{r[k]}</td>
-                    ))}
-                    <td>
-                      {r.source === 'file' ? (
-                        <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => run(async () => setView(await api.removePrice(p)))}>
-                          RESET {p}
-                        </Button>
-                      ) : (
-                        `default ${r.asOf ?? ''}`
-                      )}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <div className="fuel-scroll">
+            <table className="fuel-table">
+              <caption className="sr-only">Model prices in dollars per million tokens</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Model prefix</th>
+                  {PRICE_FIELDS.map(([k, label]) => (
+                    <th key={k} scope="col">
+                      {label}
+                    </th>
+                  ))}
+                  <th scope="col">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(view.rows)
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([p, r]) => (
+                    <tr key={p}>
+                      <th scope="row">{p}</th>
+                      {PRICE_FIELDS.map(([k]) => (
+                        <td key={k}>{r[k]}</td>
+                      ))}
+                      <td>
+                        {r.source === 'file' ? (
+                          <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => run(async () => setView(await api.removePrice(p)))}>
+                            RESET {p}
+                          </Button>
+                        ) : (
+                          `default ${r.asOf ?? ''}`
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
           <form className="fuel-form fuel-prices-form" onSubmit={submit}>
             <span className="fuel-price-field fuel-price-prefix">
               <label className="label" htmlFor="price-prefix">

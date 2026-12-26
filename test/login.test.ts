@@ -939,7 +939,10 @@ describe('the second factor and step-up through the supervisor (PR 2)', () => {
       const refused = await put(path);
       expect(refused.status, path).toBe(403);
       expect(JSON.parse(refused.text)).toMatchObject({ stepUp: true });
+      // the sentence of the password dialog says what the person is doing, not the name of the key
+      expect(refused.text, path).toContain('to do this: changing a setting of gonogo.');
     }
+    expect((await call('PUT', '/api/features', h, JSON.stringify({ off: [] }))).text).toContain('to do this: turning a feature on or off.');
     expect((await call('GET', '/api/settings', cookieHeader(cookies))).status).toBe(200);
   });
 

@@ -7,17 +7,14 @@ import { featureById } from '../shared/features.js';
 import type { FeatureGroup } from '../shared/features.js';
 import { tokenText } from '../shared/fuel.js';
 import { FUEL_WINDOWS, tabTitle } from '../shared/protocol.js';
-import type { AutoUpdateView, FuelWindow, LiveryView, PageMode, PhoneMode, PropellantView, RelayView, RolloutView, TabNameView, UplinkKind } from '../shared/protocol.js';
+import type { AutoUpdateView, FuelWindow, LiveryView, PhoneMode, PropellantView, RelayView, RolloutView, TabNameView, UplinkKind } from '../shared/protocol.js';
 import { currentEntry } from './look.js';
-import type { NotifyStatus } from './notify.js';
 import type { PushStatus } from './push.js';
 import { limitText } from './simple.js';
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /* ---- Room ---- */
-
-export const roomViewNow = (mode: PageMode): string => (mode === 'simple' ? 'Simple' : 'Full');
 
 /** The name of the theme every device shows. */
 export const themeNow = (livery: LiveryView): string => currentEntry(livery).name;
@@ -72,16 +69,6 @@ export const atOnceNow = (limit: number | null): string => (limit === null ? 'no
 
 /* ---- Notifications ---- */
 
-const NOTIFY_NOW: Record<NotifyStatus, string> = {
-  on: 'on in this browser',
-  off: 'off',
-  denied: 'blocked by the browser',
-  unsupported: 'not supported by this browser',
-  insecure: 'needs https',
-  'needs-permission': 'on, the browser has not been asked',
-};
-export const notifyNow = (status: NotifyStatus): string => NOTIFY_NOW[status];
-
 const PUSH_BLOCKED: Record<Exclude<PushStatus, 'on' | 'off'>, string> = {
   denied: 'blocked by the browser',
   unsupported: 'not supported by this browser',
@@ -95,9 +82,8 @@ export function pushNow(status: PushStatus, devices: number): string {
   return devices === 0 ? 'off' : `off for this device, on for ${count(devices, 'other')}`;
 }
 
-/** The choices of Approve from the phone, as the select and the row say them. */
+/** The choices of Approve from the phone, as the select says them. */
 export const PHONE_TEXT: Record<PhoneMode, string> = { off: 'Off', telegram: 'Telegram buttons', 'remote-control': 'Claude app', both: 'Telegram buttons and Claude app' };
-export const phoneNow = (mode: PhoneMode): string => (mode === 'off' ? 'off' : PHONE_TEXT[mode]);
 
 /* ---- Connections ---- */
 

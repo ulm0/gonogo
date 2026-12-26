@@ -44,7 +44,7 @@ body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px
 .rl-keys [data-slot=button]{flex:1 1 auto;white-space:nowrap}
 .rl-form .rl-keys [data-slot=button],.rl-confirm .rl-keys [data-slot=button]{flex:1 1 0}
 .rl-acts>.rl-keys{display:grid;grid-template-columns:1fr 1fr}
-.rl-acts>.rl-keys>:first-child{grid-column:1/-1}
+.rl-acts>.rl-keys>:first-child,.rl-acts>.rl-keys>:nth-child(2):last-child{grid-column:1/-1}
 .rl-new{display:flex;align-items:flex-start;justify-content:center;min-height:120px}
 .rl-form,.rl-gate{display:grid;gap:12px;padding:14px;max-width:560px}
 .rl-form[hidden],.rl-gate[hidden],.rl-error[hidden]{display:none}
@@ -97,7 +97,7 @@ try{
     let rgb=null,m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(body);
     if(m)rgb=[1,2,3].map(i=>parseInt(m[i],16)/255);
     else if((m=/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(body)))rgb=[1,2,3].map(i=>parseInt(m[i]+m[i],16)/255);
-    else if((m=/^rgb\(\s*([^()]*?)\s*\)$/i.exec(body))){const q=m[1].split(/\s*,\s*|\s+/),pc=q[0].includes('%');rgb=q.map(v=>parseFloat(v)/(pc?100:255))}
+    else if((m=/^rgb\\(\\s*([^()]*?)\\s*\\)$/i.exec(body))){const q=m[1].split(/\\s*,\\s*|\\s+/),pc=q[0].includes('%');rgb=q.map(v=>parseFloat(v)/(pc?100:255))}
     const dark=rgb!==null&&0.2126*lin(rgb[0])+0.7152*lin(rgb[1])+0.0722*lin(rgb[2])<0.18;
     root.dataset.livery=k.slug;root.dataset.scheme=dark?'dark':'light';css.setProperty('color-scheme',dark?'dark':'light');
   }

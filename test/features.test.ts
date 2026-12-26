@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FEATURES, FEATURE_TOOLS, featureById, featureOfRoute, planFeatures, toolsOff } from '../src/shared/features.js';
 import { createFeatureStore } from '../src/server/features.js';
 import { commands, VIEW_FEATURE } from '../src/client/shell.js';
-import { planSaysNothing, planText } from '../src/client/Features.js';
+import { failText, planSaysNothing, planText } from '../src/client/Features.js';
 import { MCP_TOOL_NAMES } from '../src/shared/protocol.js';
 
 describe('the table', () => {
@@ -102,6 +102,13 @@ describe('plan', () => {
     // tools come back only at the next start of a running agent
     expect(planSaysNothing(planFeatures(['knowledge-anchors'], [], { running: ['flight'] }))).toBe(false);
     expect(planSaysNothing(planFeatures([], ['redline']))).toBe(false);
+  });
+
+  it('keeps no sentence of a password step the person cancelled; any other refusal is said', () => {
+    // api.ts throws the first refusal again, with its mark, when the dialog is cancelled
+    expect(failText(Object.assign(new Error('Confirm your password to do this: turning a feature on or off.'), { status: 403, stepUp: true }))).toBe('');
+    expect(failText(Object.assign(new Error('The plan changed. Look at it again.'), { status: 409 }))).toBe('The plan changed. Look at it again.');
+    expect(failText('offline')).toBe('offline');
   });
 
   it('says of a feature that comes back what is still to do, not that it loses something', () => {

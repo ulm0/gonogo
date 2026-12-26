@@ -5,10 +5,9 @@ import { Switch } from '@/ui/checkbox.js';
 
 /**
  * Settings, Sandbox: API key in the sandbox, one switch for the row itself (docs/features/egress.md). On: an agent in a sandbox gets a placeholder and gonogo
- * adds the real Anthropic API key to its requests, so the key is not in the container. Saving asks for the password again. `onSaved` is called after each
- * change the server took.
+ * adds the real Anthropic API key to its requests, so the key is not in the container. Saving asks for the password again.
  */
-export function EgressSwitch({ onSaved }: { onSaved?(): void }): ReactElement {
+export function EgressSwitch(): ReactElement {
   const [on, setOn] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
@@ -27,7 +26,7 @@ export function EgressSwitch({ onSaved }: { onSaved?(): void }): ReactElement {
             checked={on}
             onChange={(event) => {
               setProblem(null);
-              api.setEgressSettings({ anthropic: event.target.checked }).then((saved) => (setOn(saved.anthropic), onSaved?.()), (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)));
+              api.setEgressSettings({ anthropic: event.target.checked }).then((saved) => setOn(saved.anthropic), (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)));
             }}
           />
           Keep the key out of the container
