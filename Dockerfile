@@ -115,7 +115,7 @@ RUN mkdir /app \
 # Stage 2: runtime. Debian slim (glibc), never Alpine: the pty library ships glibc-only binaries.
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
-ARG CLAUDE_CODE_VERSION=2.1.325
+ARG CLAUDE_CODE_VERSION=2.1.358
 ARG PI_VERSION=1.6.0
 ARG OPENCODE_VERSION=2.4.1
 ARG PNPM_VERSION
