@@ -1,5 +1,7 @@
 /** The words of the runtime settings (src/client/runtimeSettingsModel.ts) and the row of Settings each one is in. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SETTINGS } from '../src/client/settingsIndex.js';
 import type { RuntimeSettingKey, RuntimeSettingRow } from '../src/shared/protocol.js';
 import { APPLIES_TEXT, canReset, layerValue, refusalText, rowText, RUNTIME_ROWS, RUNTIME_SETTING_IDS, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, summary, valueText } from '../src/client/runtimeSettingsModel.js';
 
@@ -82,12 +84,28 @@ describe('the rows of Settings that hold the runtime settings', () => {
     for (const key of RUNTIME_SETTING_IDS) expect(RUNTIME_ROWS.filter((r) => settingsOfRow(r).includes(key)), key).toEqual([runtimeRowOf(key)]);
   });
 
-  it('the image is in Sandbox image, the hops in Message hops, the server name in Linked servers, the update check in Version and updates, the rest in Advanced', () => {
+  it('the image is in Sandbox image, the hops in Message hops, the limit of agents in Agents at once, the server name in Linked servers, the update check in Version and updates, the rest in Advanced', () => {
     expect(settingsOfRow('sandbox-image')).toEqual(['cleanRoomImage']);
     expect(settingsOfRow('hops')).toEqual(['maxHops']);
+    // one home: the stepper of the row is this same setting for this room
+    expect(settingsOfRow('maxq')).toEqual(['maxWorking']);
+    // under the keys of this room it has a name of its own: the row is called Agents at once already
+    const block = readFileSync('src/client/RuntimeSettings.tsx', 'utf8');
+    expect(block).toContain("maxq: 'Where the limit comes from'");
+    expect(block).toContain("const beside = row === 'docking' || row === 'version' || row === 'maxq';");
+    expect(block).toContain('{!named && <span className="rt-name">{title ?? text.label}</span>}');
     expect(settingsOfRow('docking')).toEqual(['station']);
     expect(settingsOfRow('version')).toEqual(['updateCheck']);
-    expect([...settingsOfRow('advanced')].sort()).toEqual(['agentCmd', 'logLevel', 'maxWorking', 'scrubEnv']);
+    expect([...settingsOfRow('advanced')].sort()).toEqual(['agentCmd', 'logLevel', 'scrubEnv']);
+  });
+
+  it('each of those rows is a row of the table of Settings, and Settings draws the settings of each once', () => {
+    const rules = readFileSync('src/client/Rules.tsx', 'utf8');
+    for (const id of RUNTIME_ROWS) {
+      expect(SETTINGS.map((s) => s.id), id).toContain(id);
+      expect(rules.split(`<RuntimeSettingsBlock row="${id}"`), id).toHaveLength(2);
+    }
+    expect(rules.match(/<RuntimeSettingsBlock\b/g)).toHaveLength(RUNTIME_ROWS.length);
   });
 
   it('a setting the words do not know yet (a newer server) goes to Advanced, not to nowhere', () => {

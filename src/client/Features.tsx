@@ -6,7 +6,7 @@
 import { useId, useState } from 'react';
 import type { ReactElement } from 'react';
 import { FEATURE_GROUPS, FEATURES } from '../shared/features.js';
-import type { Feature, FeaturePlan } from '../shared/features.js';
+import type { FeaturePlan } from '../shared/features.js';
 import * as api from './api.js';
 import { openRules, ROOM_VIEW_ROW } from './rulesTarget.js';
 import { featureGroupName, featureName } from './settingsBlocksModel.js';
@@ -27,40 +27,72 @@ export function planText(plan: FeaturePlan, turningOn: boolean): string[] {
   if (plan.turnOff.length > 0) lines.push(`Turning off ${names(plan.turnOff)}${plan.forced.length > 0 ? ` also turns off ${names(plan.forced)}, which need${plan.forced.length === 1 ? 's' : ''} it` : ''}.`);
   else if (plan.forced.length > 0) lines.push(`${names(plan.forced)} go${plan.forced.length === 1 ? 'es' : ''} off too.`);
   if (plan.turnOn.length > 0) lines.push(`Turning on ${turningOn ? 'this' : 'that'} also turns on ${names(plan.turnOn)}, which ${plan.turnOn.length === 1 ? 'it needs' : 'it needs'}.`);
-  for (const d of plan.degraded) lines.push(`${nameOf(d.id)} loses something: ${d.lines.join(' ')}`);
+  // a feature that comes back loses nothing: its line says what is still to do (the agents that run get its tools at their next start)
+  for (const d of plan.degraded) lines.push(`${nameOf(d.id)} ${turningOn ? 'is on at once, and one thing more' : 'loses something'}: ${d.lines.join(' ')}`);
   for (const b of plan.blocked) lines.push(b.why);
   return lines;
 }
 
-export function FeaturesBlock(): ReactElement {
-  const id = useId();
+/** A plan with nothing to say: the one feature goes on or off, nothing else moves, nothing is lost and nothing is refused. */
+export const planSaysNothing = (plan: FeaturePlan): boolean => planText(plan, true).length === 0;
+
+/**
+ * One change of the features, for the Features block and for the row of a feature that is off (Row.tsx): the server's plan first, then the
+ * confirmation. `ask(id, turnOn, true)` is the switch of a row: a plan with nothing to say is applied at once, any other waits to be confirmed.
+ */
+export function useFeatureChange(): { pending: { feature: string; ask: string[]; plan: FeaturePlan } | null; say: string; busy: boolean; ask(id: string, turnOn: boolean, atOnce?: boolean): void; confirm(): void; cancel(): void } {
   const off = useStore((s) => s.features);
   const [pending, setPending] = useState<{ feature: string; ask: string[]; plan: FeaturePlan } | null>(null);
   const [say, setSay] = useState('');
   const [busy, setBusy] = useState(false);
+  const failed = (e: unknown): void => setSay(e instanceof Error ? e.message : String(e));
+  const apply = (change: { feature: string; ask: string[]; plan: FeaturePlan }): Promise<void> =>
+    api.applyFeatures(change.ask, change.plan.off).then(() => {
+      setSay(`${nameOf(change.feature)} is ${off.includes(change.feature) ? 'on' : 'off'}.`);
+      setPending(null);
+    });
 
-  const ask = (feature: Feature, turnOn: boolean): void => {
+  const ask = (id: string, turnOn: boolean, atOnce = false): void => {
     if (busy) return;
-    const next = turnOn ? off.filter((x) => x !== feature.id) : [...off, feature.id];
+    const next = turnOn ? off.filter((x) => x !== id) : [...off, id];
     setBusy(true);
     api
       .planFeatures(next)
-      .then((plan) => setPending({ feature: feature.id, ask: next, plan }))
-      .catch((e: unknown) => setSay(e instanceof Error ? e.message : String(e)))
+      .then((plan) => (atOnce && planSaysNothing(plan) ? apply({ feature: id, ask: next, plan }) : setPending({ feature: id, ask: next, plan })))
+      .catch(failed)
       .finally(() => setBusy(false));
   };
   const confirm = (): void => {
     if (pending === null || busy) return;
     setBusy(true);
-    api
-      .applyFeatures(pending.ask, pending.plan.off)
-      .then(() => {
-        setSay(`${nameOf(pending.feature)} is ${off.includes(pending.feature) ? 'on' : 'off'}.`);
-        setPending(null);
-      })
-      .catch((e: unknown) => setSay(e instanceof Error ? e.message : String(e)))
+    apply(pending)
+      .catch(failed)
       .finally(() => setBusy(false));
   };
+  return { pending, say, busy, ask, confirm, cancel: () => setPending(null) };
+}
+
+/** The plan of a change that waits: what it would do, the key that does it and the key that leaves it. */
+export function FeaturePlanBox({ plan, turnOn, name, busy, onConfirm, onCancel }: { plan: FeaturePlan; turnOn: boolean; name: string; busy: boolean; onConfirm(): void; onCancel(): void }): ReactElement {
+  return (
+    <div className="feat-plan" role="group" aria-label={`Plan for ${name}`}>
+      {planText(plan, turnOn).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      <Button type="button" data-kind="primary" aria-disabled={busy || plan.blocked.length > 0 || undefined} onClick={() => plan.blocked.length === 0 && onConfirm()}>
+        {turnOn ? 'Turn on' : 'Turn off'}
+      </Button>
+      <Button type="button" data-kind="quiet" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+export function FeaturesBlock(): ReactElement {
+  const id = useId();
+  const off = useStore((s) => s.features);
+  const { pending, say, busy, ask, confirm, cancel } = useFeatureChange();
 
   // a part of gonogo that has no switch (it is always on, or its switch is not built yet) is not in the list of switches: it is folded under it
   const fixed = FEATURES.filter((feature) => feature.core !== undefined || (!feature.wired && !off.includes(feature.id)));
@@ -87,7 +119,7 @@ export function FeaturesBlock(): ReactElement {
                 const usedBy = FEATURES.filter((other) => other.requires.includes(feature.id)).map((other) => nameOf(other.id));
                 return (
                   <li key={feature.id} className="feat-row" data-off={isOff ? '' : undefined}>
-                    <Switch id={`${id}-${feature.id}`} role="switch" checked={!isOff} aria-describedby={`${id}-${feature.id}-about`} onChange={() => ask(feature, isOff)} />
+                    <Switch id={`${id}-${feature.id}`} role="switch" checked={!isOff} aria-describedby={`${id}-${feature.id}-about`} onChange={() => ask(feature.id, isOff)} />
                     <label htmlFor={`${id}-${feature.id}`} className="feat-name">
                       {nameOf(feature.id)}
                     </label>
@@ -96,19 +128,7 @@ export function FeaturesBlock(): ReactElement {
                     </span>
                     {needs.length > 0 && <Badge data-tone="quiet">needs {needs.join(', ')}</Badge>}
                     {usedBy.length > 0 && <Badge data-tone="quiet">used by {usedBy.join(', ')}</Badge>}
-                    {pending?.feature === feature.id && (
-                      <div className="feat-plan" role="group" aria-label={`Plan for ${nameOf(feature.id)}`}>
-                        {planText(pending.plan, isOff).map((line) => (
-                          <p key={line}>{line}</p>
-                        ))}
-                        <Button type="button" data-kind="primary" aria-disabled={busy || pending.plan.blocked.length > 0 || undefined} onClick={() => pending.plan.blocked.length === 0 && confirm()}>
-                          {isOff ? 'Turn on' : 'Turn off'}
-                        </Button>
-                        <Button type="button" data-kind="quiet" onClick={() => setPending(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    )}
+                    {pending?.feature === feature.id && <FeaturePlanBox plan={pending.plan} turnOn={isOff} name={nameOf(feature.id)} busy={busy} onConfirm={confirm} onCancel={cancel} />}
                   </li>
                 );
               })}

@@ -109,13 +109,13 @@ function layers(row: RuntimeSettingRow): string | null {
   return held.length > 1 ? held.join(' · ') : null;
 }
 
-/** `named`: the row of Settings carries the name of this setting already, so it is not drawn again. */
-function Item({ row, named, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingRow; named: boolean; editing: boolean; onEdit(): void; onClose(): void; onSaved(next: RuntimeSettingRow): void }): ReactElement {
+/** `named`: the row of Settings carries the name of this setting already, so it is not drawn again. `title`: the name it has beside a block of its own. */
+function Item({ row, named, title, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingRow; named: boolean; title?: string; editing: boolean; onEdit(): void; onClose(): void; onSaved(next: RuntimeSettingRow): void }): ReactElement {
   const text = SETTING_TEXT[row.key];
   const held = layers(row);
   return (
     <li className="rt-item">
-      {!named && <span className="rt-name">{text.label}</span>}
+      {!named && <span className="rt-name">{title ?? text.label}</span>}
       <p className="rt-now">
         <span className="rt-value">{valueText(row)}</span>
         <Badge data-tone="quiet">
@@ -138,7 +138,7 @@ function Item({ row, named, editing, onEdit, onClose, onSaved }: { row: RuntimeS
   );
 }
 
-const ROW_TITLE: Readonly<Record<RuntimeRowId, string>> = { 'sandbox-image': 'Sandbox image', hops: 'Message hops', docking: 'Server name', version: 'Update check', advanced: 'Advanced' };
+const ROW_TITLE: Readonly<Record<RuntimeRowId, string>> = { 'sandbox-image': 'Sandbox image', hops: 'Message hops', maxq: 'Where the limit comes from', docking: 'Server name', version: 'Update check', advanced: 'Advanced' };
 
 /**
  * The runtime settings of one row of Settings (`row`), or every one of them when no row is named. `onSaved` is called after each change that the server took,
@@ -159,9 +159,9 @@ export function RuntimeSettingsBlock({ row, onSaved }: { row?: RuntimeRowId; onS
       live = false;
     };
   }, []);
-  // a row with one setting is named after it (Sandbox image, Message hops), or holds it beside a block of its own (Linked servers, Version and updates)
+  // a row with one setting is named after it (Sandbox image, Message hops), or holds it beside a block of its own (Agents at once under the keys of this room, Linked servers, Version and updates)
   const one = row !== undefined && settingsOfRow(row).length === 1;
-  const beside = row === 'docking' || row === 'version';
+  const beside = row === 'docking' || row === 'version' || row === 'maxq';
   const shown = rows?.filter((r) => row === undefined || runtimeRowOf(r.key) === row) ?? null;
   return (
     <section className="module rules-block" aria-labelledby={beside ? undefined : `${id}-title`} aria-label={beside ? ROW_TITLE[row] : undefined}>
@@ -183,6 +183,7 @@ export function RuntimeSettingsBlock({ row, onSaved }: { row?: RuntimeRowId; onS
               key={r.key}
               row={r}
               named={one && !beside}
+              title={beside ? ROW_TITLE[row] : undefined}
               editing={editing === r.key}
               onEdit={() => setEditing(r.key)}
               onClose={() => setEditing(null)}

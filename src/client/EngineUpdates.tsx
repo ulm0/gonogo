@@ -7,7 +7,6 @@ import type { ReactElement } from 'react';
 import { type BundledEngine, type EngineUpdateRow, type EngineUpdatesView, PROVIDER_INFO } from '../shared/protocol.js';
 import * as api from './api.js';
 import { checkedAgo } from './CheckNow.js';
-import { Row } from './Row.js';
 import { More } from './SettingsMore.js';
 import './settings-form.css';
 import './settings-blocks.css';
@@ -158,16 +157,5 @@ export function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElemen
       </p>
       <More about="what it installs, and when">It installs a release once it has been out for a day, for engines your agents use, never a new major version. Running agents keep the old copy. Going back to the image&apos;s copy turns this off.</More>
     </section>
-  );
-}
-
-/** Flight Rules: nothing where there are no engine updates (outside the Docker install, or a room other than main). */
-export function EnginesRow(): ReactElement | null {
-  const view = useStore((s) => s.engineUpdates);
-  if (view === null) return null;
-  return (
-    <Row name="Engines" now={engineSummary(view)}>
-      <EnginesBlock view={view} />
-    </Row>
   );
 }

@@ -1,6 +1,7 @@
 // The blocks of Settings as the body of a row that is already named (docs/shell-spec.md): no second title, never an empty box, one control where one is enough.
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
+import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AutoUpdateBlock } from '../src/client/AutoUpdateRules.js';
@@ -15,7 +16,7 @@ import { emptyState, store } from '../src/client/store.js';
 import { UplinkPanel } from '../src/client/UplinkPanel.js';
 import { FEATURES } from '../src/shared/features.js';
 
-const draw = (block: Parameters<typeof createElement>[0], props: Record<string, unknown> = {}): string => renderToString(createElement(block as never, props)).replace(/<!-- -->/g, '');
+const draw = <P extends object>(block: (props: P) => ReactElement | null, props?: P): string => renderToString(createElement(block as never, props)).replace(/<!-- -->/g, '');
 afterEach(() => store.setState(emptyState()));
 
 /** A heading that can be seen: every block here is the body of a row that already has the name. */
@@ -38,7 +39,7 @@ describe('the small blocks', () => {
     expect(draw(ThemeBlock)).toMatch(/^<button[^>]*>Choose a theme<\/button>$/);
     expect(draw(GetStartedBlock, { marks: new Set(['away']), onShowAgain: () => undefined })).toMatch(/^<button[^>]*>Show it again<\/button>$/);
     // nothing was put away: the key says it cannot be pressed
-    expect(draw(GetStartedBlock, { marks: new Set(), onShowAgain: () => undefined })).toContain('aria-disabled="true"');
+    expect(draw(GetStartedBlock, { marks: new Set<string>(), onShowAgain: () => undefined })).toContain('aria-disabled="true"');
   });
 
   it('notifications are one switch for this browser, with its name', () => {

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BUDGET_ROW, DOCKING_ROW, openRules, ROOM_VIEW_ROW, takeRulesTarget } from '../src/client/rulesTarget.js';
 import { emptyState, showRules, store } from '../src/client/store.js';
 import { featureById } from '../src/shared/features.js';
-import { GROUPS, SCOPE_TEXT, SETTINGS, groupAlias, groupById, groupOnOpen, groupStep, scopeNote, searchSettings, settingById } from '../src/client/settingsIndex.js';
+import { GROUPS, SCOPE_TEXT, SETTINGS, groupAlias, groupById, groupOnOpen, groupStep, rowAbout, scopeNote, searchSettings, settingById, shownGroup } from '../src/client/settingsIndex.js';
 
 /** The brief's table: group, row id, name, in its order. */
 const TABLE = `
@@ -143,8 +143,8 @@ describe('the rows of Settings', () => {
 
   it('knows which rows ask for the password again, and which never do', () => {
     const asks = SETTINGS.filter((s) => s.asksPassword).map((s) => s.id);
-    for (const id of ['project-folder', 'room-rules', 'ritual-template', 'features', 'permission-mode', 'tool-permissions', 'payload', 'global-mcp', 'skills', 'room-keys', 'auto-review', 'relief', 'sandbox-type', 'sandbox-image', 'sandbox-key', 'hops', 'phone-approvals', 'chat', 'webhooks', 'docking', 'knowledge', 'semantic', 'password', 'second-factor', 'passkeys', 'sessions', 'api-keys', 'version', 'auto-update', 'engines', 'advanced']) expect(asks, id).toContain(id);
-    for (const id of ['room-view', 'theme', 'tab-name', 'startup', 'get-started', 'subagents', 'coauthor', 'hold', 'budget', 'maxq', 'notify', 'push', 'schedules', 'reload']) expect(asks, id).not.toContain(id);
+    for (const id of ['project-folder', 'room-rules', 'ritual-template', 'features', 'permission-mode', 'tool-permissions', 'payload', 'global-mcp', 'skills', 'room-keys', 'auto-review', 'relief', 'sandbox-type', 'sandbox-image', 'sandbox-key', 'hops', 'phone-approvals', 'chat', 'webhooks', 'docking', 'knowledge', 'semantic', 'password', 'second-factor', 'passkeys', 'sessions', 'api-keys', 'version', 'auto-update', 'engines', 'advanced', 'maxq']) expect(asks, id).toContain(id);
+    for (const id of ['room-view', 'theme', 'tab-name', 'startup', 'get-started', 'subagents', 'coauthor', 'hold', 'budget', 'notify', 'push', 'schedules', 'reload']) expect(asks, id).not.toContain(id);
   });
 
   it('a row says its scope only when it is not the one of its group', () => {
@@ -295,5 +295,35 @@ describe('a key elsewhere that leads to one row of Settings', () => {
     expect(read('PatchPanel.tsx')).toContain('\n  rules: showRules,\n');
     expect(read('PatchPanel.tsx')).toMatch(/case 'setting':\n\s+openRules\(act\.row\);/);
     expect(read('PatchPanel.tsx')).toMatch(/case 'propellant':[\s\S]{0,200}openRules\(BUDGET_ROW\);/);
+  });
+});
+
+describe('what a row says under its name', () => {
+  it('is its line, then its scope when that is not the one of its group, then that it asks for the password', () => {
+    expect(rowAbout(settingById('tab-name'))).toBe('What the tab of the browser calls this room.');
+    expect(rowAbout(settingById('get-started'))).toBe('The first steps above the room. Show them again here. This browser only.');
+    expect(rowAbout(settingById('project-folder'))).toBe('The folder on this machine that FLIGHT works in. Asks for your password.');
+    expect(rowAbout(settingById('phone-approvals'))).toBe('Answer a permission or a hire request from your phone. This room. Asks for your password.');
+  });
+
+  it('says why a row has nothing to change in this install, in place of the password line', () => {
+    expect(rowAbout(settingById('auto-update'), 'Only for the Docker install.')).toBe('New versions of gonogo, installed in the hours you set. Only for the Docker install.');
+  });
+
+  it('a row whose feature is off says that turning it on asks for the password, whatever the row itself asks', () => {
+    expect(rowAbout(settingById('schedules'), null, true)).toBe('Messages sent by themselves at the times you set. Asks for your password.');
+    expect(rowAbout(settingById('chat'), null, true)).toBe('Slack, Telegram, GitHub and Linear: messages in and out. Asks for your password.');
+  });
+});
+
+describe('the screen of Settings', () => {
+  it('a desktop shows a group beside the list, Room when the address names none', () => {
+    expect(shownGroup('', false)).toBe('room');
+    expect(shownGroup('agents', false)).toBe('agents');
+  });
+
+  it('a phone shows the list of groups alone until one is chosen', () => {
+    expect(shownGroup('', true)).toBeNull();
+    expect(shownGroup('system', true)).toBe('system');
   });
 });

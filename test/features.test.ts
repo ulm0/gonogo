@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FEATURES, FEATURE_TOOLS, featureById, featureOfRoute, planFeatures, toolsOff } from '../src/shared/features.js';
 import { createFeatureStore } from '../src/server/features.js';
 import { commands, VIEW_FEATURE } from '../src/client/shell.js';
-import { planText } from '../src/client/Features.js';
+import { planSaysNothing, planText } from '../src/client/Features.js';
 import { MCP_TOOL_NAMES } from '../src/shared/protocol.js';
 
 describe('the table', () => {
@@ -92,6 +92,23 @@ describe('plan', () => {
   it('puts the lines of a plan in words', () => {
     expect(planText(planFeatures([], ['tminus']), false)).toEqual(['Turning off Poll also turns off Stress test, which needs it.']);
     expect(planText(planFeatures([], ['redline']), false)[0]).toContain('core');
+  });
+
+  it('a plan that turns one feature on and says nothing more needs no second press; one that turns on another, loses something or is refused does', () => {
+    // Schedules back on: nothing else moves
+    expect(planSaysNothing(planFeatures(['launch-window'], []))).toBe(true);
+    // Stress test back on turns Poll on too
+    expect(planSaysNothing(planFeatures(['tminus', 'static-fire'], ['tminus']))).toBe(false);
+    // tools come back only at the next start of a running agent
+    expect(planSaysNothing(planFeatures(['knowledge-anchors'], [], { running: ['flight'] }))).toBe(false);
+    expect(planSaysNothing(planFeatures([], ['redline']))).toBe(false);
+  });
+
+  it('says of a feature that comes back what is still to do, not that it loses something', () => {
+    const back = planText(planFeatures(['knowledge-anchors'], [], { running: ['flight'] }), true);
+    expect(back).toHaveLength(1);
+    expect(back[0]).toMatch(/^Knowledge is on at once, and one thing more: restart flight /);
+    expect(back[0]).not.toContain('loses something');
   });
 });
 

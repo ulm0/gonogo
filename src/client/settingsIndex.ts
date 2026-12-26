@@ -70,7 +70,7 @@ const ASKS = { asks: true } as const;
 // `keywords`: the names before this table, what is inside the row and what a new user would type; lower case, never drawn.
 const ROWS = [
   row('room', 'project-folder', 'Project folder', 'The folder on this machine that FLIGHT works in.', 'directory dir path workspace repository repo cwd', ASKS),
-  row('room', 'room-view', 'Room view', 'Simple shows what needs you. Full shows every panel.', 'simple full layout panels less'),
+  row('room', 'room-view', 'Room view', 'Simple shows what needs you, Full every panel. Nothing is switched off.', 'simple full layout panels less'),
   row('room', 'theme', 'Theme', 'The colours and the look of this room, on every device.', 'dark light colors appearance livery', { feature: 'livery' }),
   row('room', 'tab-name', 'Name in the tab', 'What the tab of the browser calls this room.', 'tab name title room name'),
   row('room', 'room-rules', 'Instructions for agents', 'Text that every agent of this room reads when it starts.', 'room rules flight rules system prompt agents.md claude.md', ASKS),
@@ -99,7 +99,7 @@ const ROWS = [
   row('sandbox', 'sandbox-key', 'API key in the sandbox', 'Keep the Anthropic API key out of the containers of agents.', 'clean room egress proxy placeholder secret', ASKS),
 
   row('spending', 'budget', 'Budget', 'Limits in tokens and dollars per window, and the prices.', 'propellant cost spend quota money usd 5 h day week month'),
-  row('spending', 'maxq', 'Agents at once', 'At most this many agents work at the same time.', 'max q concurrency parallel load limit gonogo_max_working', { feature: 'maxq' }),
+  row('spending', 'maxq', 'Agents at once', 'At most this many agents work at the same time.', 'max q concurrency parallel load limit gonogo_max_working all rooms', { ...ASKS, feature: 'maxq' }),
   row('spending', 'hops', 'Message hops', 'How often agents may pass one message on before it stops.', 'loop limit gonogo_max_hops', ASKS),
 
   row('notifications', 'notify', 'Browser notifications', 'A notification from this browser when something needs you.', 'notify alerts desktop blocked'),
@@ -121,7 +121,7 @@ const ROWS = [
   row('account', 'api-keys', 'API keys', 'Keys for the scripts and tools that call gonogo.', 'login token bearer revoke read act full', ASKS),
 
   row('system', 'version', 'Version and updates', 'The version that runs, the check for a newer one, how to update.', 'upgrade release npm update check gonogo_update_check', ASKS),
-  row('system', 'auto-update', 'Update gonogo by itself', 'New versions in the hours you set. Only for the Docker install.', 'auto-update automatic window self-update skip this version', ASKS),
+  row('system', 'auto-update', 'Update gonogo by itself', 'New versions of gonogo, installed in the hours you set.', 'auto-update automatic window self-update skip this version', ASKS),
   row('system', 'engines', 'Engine updates', 'Newer versions of the programs that run the agents.', 'engines claude code opencode cli npm automatic', ASKS),
   row('system', 'reload', 'Restart after an update', 'Start the new version of gonogo after you updated it.', 'reload hand over pty-host'),
   row('system', 'advanced', 'Advanced', 'The agent command, the scrubbed variables and the log level.', 'runtime settings gonogo_agent_cmd gonogo_scrub_env gonogo_log_level env debug', ASKS),
@@ -156,6 +156,15 @@ export const groupById = (id: GroupId): SettingsGroup => GROUP_BY_ID.get(id) as 
 /** The scope of a row in words, when it is not the one its group says; else null. */
 export const scopeNote = (setting: Setting): string | null => (setting.scope === groupById(setting.group).scope ? null : SCOPE_TEXT[setting.scope]);
 
+/**
+ * The line under the name of a row: what it is, its scope when that is not the one of its group, then that it asks for the password. `why`: the row has
+ * nothing to change in this install, and says that instead. `off`: its feature is off, and turning a feature on always asks.
+ */
+export function rowAbout(setting: Setting, why: string | null = null, off = false): string {
+  const last = why ?? (setting.asksPassword || off ? 'Asks for your password.' : null);
+  return [setting.about, scopeNote(setting), last].filter((part) => part !== null).join(' ');
+}
+
 /** The ids of the groups before this table, which an address or a bookmark may still hold. */
 const OLD_GROUPS: Readonly<Record<string, GroupId>> = { budget: 'spending', auto: 'connections', security: 'account' };
 
@@ -189,6 +198,9 @@ export function searchSettings(text: string): Setting[] {
 
 /** The group Settings opens on: the one a key names; else the last one used on a desktop, and the list of groups (none) on a phone. */
 export const groupOnOpen = (asked: GroupId | undefined, last: GroupId | '', phone: boolean): GroupId | '' => asked ?? (phone ? '' : last);
+
+/** The group Settings draws: the one in the address; with none, Room on a desktop and no group (the list of groups alone) on a phone. */
+export const shownGroup = (asked: GroupId | '', phone: boolean): GroupId | null => (asked !== '' ? asked : phone ? null : 'room');
 
 /**
  * Whether a change of group is a step for the browser's Back. On a desktop the groups are beside their list: never. On a phone the list

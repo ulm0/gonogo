@@ -69,8 +69,6 @@ export const TOPBAR_CLASS = [
 /** The logo's heading and the logo: the picture keeps its own colours, turned on a dark livery (light and dark swap, the hues stay) so the word still reads. */
 export const MARK_CLASS = 'mark m-0 flex items-center gap-2.5';
 export const MARK_NAME_CLASS = 'mark-name block h-[26px] w-auto max-[699px]:h-[18px] [:root[data-scheme=dark]_&]:invert [:root[data-scheme=dark]_&]:hue-rotate-180';
-/** The word by the logo (ROOMS): a phone has no room for it. */
-export const MARK_UNIT_CLASS = 'max-[699px]:hidden';
 /** The running version by the logo, small and mono, a link to the changelog. */
 export const TOPBAR_VERSION_CLASS = 'inline-flex flex-none items-baseline gap-1.5 font-mono text-[12px] leading-[1.4]';
 export const VERSION_MARK_CLASS = 'version-mark cursor-pointer border-0 bg-transparent px-0.5 [font:inherit] text-[var(--text-2)] no-underline hover:underline focus-visible:underline';

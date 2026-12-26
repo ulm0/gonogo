@@ -12,7 +12,7 @@ export interface SettingText {
 
 export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
   maxHops: { label: 'Message hops', help: 'How many times a message may be passed on from agent to agent before gonogo stops it. The built-in limit is 8.', input: { kind: 'text', placeholder: 'a number from 1 to 100' } },
-  maxWorking: { label: 'Agents at once', help: 'How many agents may work at once. Empty means no limit. “Agents at once” in Spending and limits, and in the room, is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
+  maxWorking: { label: 'Agents at once', help: 'The limit for every room that has none of its own. Empty means no limit. The keys above, and Agents at once in the room, set it for this room: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
   agentCmd: {
     label: 'Agent command',
     help: 'The program that runs an agent, in place of claude. Read at the next start of an agent; the ones that are running keep theirs.',
@@ -75,11 +75,11 @@ export function refusalText(error: { message: string; status?: number; stepUp?: 
 /** Every runtime setting, in the order the page lists them. */
 export const RUNTIME_SETTING_IDS: readonly RuntimeSettingKey[] = ['maxHops', 'maxWorking', 'agentCmd', 'cleanRoomImage', 'scrubEnv', 'logLevel', 'station', 'updateCheck'];
 
-/** The rows of Settings (src/client/settingsIndex.ts) that show runtime settings. Linked servers and Version and updates hold one beside their own block. */
-export const RUNTIME_ROWS = ['sandbox-image', 'hops', 'docking', 'version', 'advanced'] as const;
+/** The rows of Settings (src/client/settingsIndex.ts) that show runtime settings. Agents at once, Linked servers and Version and updates hold one beside their own block. */
+export const RUNTIME_ROWS = ['sandbox-image', 'hops', 'maxq', 'docking', 'version', 'advanced'] as const;
 export type RuntimeRowId = (typeof RUNTIME_ROWS)[number];
 
-const PLACED: Partial<Record<RuntimeSettingKey, RuntimeRowId>> = { cleanRoomImage: 'sandbox-image', maxHops: 'hops', station: 'docking', updateCheck: 'version' };
+const PLACED: Partial<Record<RuntimeSettingKey, RuntimeRowId>> = { cleanRoomImage: 'sandbox-image', maxHops: 'hops', maxWorking: 'maxq', station: 'docking', updateCheck: 'version' };
 
 /** The one row a setting is shown in: its own place, or Advanced for every other, so that a new setting is never lost. */
 export const runtimeRowOf = (key: RuntimeSettingKey): RuntimeRowId => PLACED[key] ?? 'advanced';

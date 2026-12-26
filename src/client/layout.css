@@ -51,24 +51,74 @@
   .lay-phone-term .term-wrap { flex: 1 1 auto; min-height: 240px; }
 }
 
-/* Flight Rules in groups: an index, one open group, rows (name, what it is now, Edit) that open the block in place */
-.lay-group { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; scroll-margin-top: 72px; }
-.lay-group-title { margin: 0; font-size: 18px; }
-.lay-group-body { display: flex; flex-direction: column; gap: 12px; }
+/*
+ * Settings (docs/shell-spec.md): the title line with "Find a setting"; under it the list of groups at the left and one column of rows beside it,
+ * 760 px at most and at the left, not centred in the window. A row is one line of a list: its name and what it is, what it is now, its control or key.
+ */
+.lay-rules-head { max-width: 984px; }
+.lay-find-setting { flex: 0 1 280px; }
+.lay-cols { display: grid; grid-template-columns: 200px minmax(0, 760px); align-items: start; gap: 0 24px; }
+.lay-cols > [hidden], .lay-group[hidden] { display: none; }
+.lay-cols-rows, .lay-found { grid-column: 2; min-width: 0; }
+.lay-group { display: flex; flex-direction: column; gap: 4px; }
+.lay-group-title { margin: 0; font-size: 18px; scroll-margin-top: 72px; }
+.lay-group-title:focus-visible { outline: none; }
+.lay-group-scope { margin: 0 0 8px; }
+.lay-group-back { align-self: flex-start; margin-bottom: 8px; }
+.lay-group-body, .lay-found ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
 .lay-group-body > * { min-width: 0; max-width: 100%; }
-.lay-row { border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
-.lay-row > summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 12px; cursor: pointer; list-style: none; }
-.lay-row > summary::-webkit-details-marker { display: none; }
-.lay-row-name { font-weight: 600; flex: 1 1 200px; }
-.lay-row-now { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; opacity: 0.8; }
-.lay-row-edit { pointer-events: none; white-space: nowrap; flex: none; }
-.lay-row-body { padding: 8px 12px 12px; }
+.lay-row + .lay-row, .lay-found li + li { border-top: 1px solid var(--edge); }
+/* the name and its line, then the value (or the control of a row that does not fold) always at the same place, then the key */
+.lay-row-line { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 44px; padding: 10px 12px; }
+summary.lay-row-line { cursor: pointer; list-style: none; }
+summary.lay-row-line::-webkit-details-marker { display: none; }
+.lay-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lay-row-name { font-weight: 600; }
+.lay-row-now { min-width: 0; overflow-wrap: anywhere; color: var(--text-2); }
+.lay-row-control { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+/* a choice as wide as its longest line still ends inside the row */
+.lay-row-control > *, .lay-row-control [data-slot=native-select] { min-width: 0; max-width: 100%; }
+/* what a control has to say (a question, a result, an error) takes the line under it */
+.lay-row-control > :is(p, .error, .hint):not(.lay-row-now) { flex-basis: 100%; margin: 0; }
+.lay-row-edit { pointer-events: none; white-space: nowrap; }
+.lay-row-body { padding: 4px 12px 16px; }
 .lay-row-body .module { border: 0; box-shadow: none; padding: 0; background: none; }
-@media (max-width: 700px) {
+/* the two modules of the room's wall (Budget, Agents at once) were made for a narrow panel: in a row they keep to that width */
+.lay-row-body .wall-block { max-width: 420px; }
+.lay-row-body > * + * { margin-top: 16px; }
+/* a line of text in a row is read, not scanned: about 90 characters at most */
+.lay-row :is(p, li, .hint, .error) { max-width: 60ch; }
+/* a row that a key elsewhere, or a result of the search, opened: marked for a moment, so that it is plain why this one */
+.lay-row[data-asked] { background: var(--key); }
+
+/* the list of the groups: a line for each, the open one marked */
+.lay-group-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
+.lay-group-nav a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 4px 12px; border: 1px solid transparent; border-radius: 6px; color: var(--text-2); font-weight: 500; text-decoration: none; }
+.lay-group-nav a:hover { background: var(--key); }
+.lay-group-nav a[aria-current] { border-color: var(--edge); background: var(--key); color: var(--text); font-weight: 600; }
+.lay-group-holds { display: none; }
+
+/* what "Find a setting" found, in place of the groups: the name, the group it is in, the line that says what it is */
+.lay-found a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; min-height: 44px; padding: 10px 12px; color: inherit; text-decoration: none; }
+.lay-found a:hover { background: var(--key); }
+.lay-found-name { font-weight: 600; }
+.lay-found-about { grid-column: 1 / -1; }
+.lay-found :is(.hint, p) { margin: 0; }
+
+/* a phone: the list of groups is the first screen, each line with what the group holds; a group is a screen of its own */
+@media (max-width: 699px) {
+  .lay-cols { display: block; }
+  .lay-find-setting { order: 1; flex-basis: 100%; }
+  .lay-group-nav { position: static; gap: 0; padding: 0; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
+  .lay-group-nav a { padding: 8px 12px; border: 0; border-radius: 0; color: var(--text); font-weight: 600; }
+  .lay-group-nav a + a { border-top: 1px solid var(--edge); }
+  .lay-group-holds { display: block; font-weight: 400; }
   .lay-group [data-slot=button] { min-height: 44px; min-width: 44px; }
-  /* the name over its value, the key beside both */
-  .lay-row > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; }
+  /* the name over its value, the key beside both; a control takes the line under the name */
+  .lay-row-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .lay-row-line > .lay-row-now { grid-column: 1; }
   .lay-row-edit { grid-area: 1 / 2 / span 2; }
+  .lay-row-control { grid-column: 1 / -1; }
 }
 
 /* the Layout popover */
@@ -83,22 +133,18 @@
   .lay-layout .lay-pop { width: auto; }
 }
 
-/* a row names its block already (the summary has the name and what it is now): the block's own title and value line stay for a screen reader and are not drawn twice */
+/* a row names its block already (the summary has the name and what it is now): the block's own title stays for a screen reader and is not drawn twice */
 .lay-row-body :is(.rules-block, .wall-block) > h2.label:first-child,
 .lay-row-body .wall-head > h2.label,
-.lay-row-body :is(.up, .rl, .dk) > .loop-head > h2,
-.lay-row-body .rules-value {
+.lay-row-body :is(.up, .rl, .dk) > .loop-head > h2 {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 
-/* the index of the groups of Flight Rules: one key for each, at the top, always in reach */
-.lay-group-nav { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 0; z-index: 5; padding: 8px 0; background: var(--body); }
-/* the seven groups stay on one line at 1000 px */
-.lay-group-nav > [data-slot=button] { padding-inline: 12px; }
-@media (max-width: 700px) {
-  .lay-group-nav > * { min-height: 44px; }
-  /* a phone has one list in place of the keys (Rules.tsx) */
-  .lay-group-nav > [data-slot=native-select] { flex: 1; }
-}
-.lay-row-body :is(.win-block, .up, .rl, .dk) > .loop-head { justify-content: flex-start; }
+.lay-row-body :is(.win-block, .up, .rl, .dk) > .loop-head { justify-content: flex-start; padding-inline: 0; }
+/* in a row everything starts at the left edge of the row: the dial of Agents at once too, which the wall centres */
+.lay-row-body .wall-maxq { align-items: flex-start; }
+.lay-row-body .wall-maxq-note { text-align: left; }
+/* a key after a line of text takes its own place, not the middle of the sentence */
+.lay-row-body .check-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lay-row-body .model-list-status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 

@@ -194,8 +194,3 @@ export function StartupBlock({ onSaved }: { onSaved?(): void }): ReactElement {
     </section>
   );
 }
-
-/** The old names, kept until Rules.tsx puts the forms in their rows. */
-export const AllStopBlock = HoldKeys;
-export const SubagentsBlock = SubagentsForm;
-export const CoauthorBlock = CoauthorForm;

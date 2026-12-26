@@ -9,6 +9,8 @@ import type { AgentView } from '../src/shared/protocol.js';
 import { RoomDesktop } from '../src/client/RoomLayout.js';
 import { RoomScreen } from '../src/client/RoomScreen.js';
 import { RoomViewKeys } from '../src/client/RoomViewKeys.js';
+import { ROOM_VIEW_ROW } from '../src/client/rulesTarget.js';
+import { SETTINGS, settingById } from '../src/client/settingsIndex.js';
 import { needsTerminal, outOfView, spendingText } from '../src/client/simple.js';
 import { applyServerFrame, emptyState, isSimple, NO_PROPELLANT, store } from '../src/client/store.js';
 import type { ClientState } from '../src/client/store.js';
@@ -172,11 +174,12 @@ describe('when the view is Simple', () => {
     const layout = readFileSync('src/client/LayoutPop.tsx', 'utf8');
     expect(layout).toContain('<RoomViewKeys />');
     expect(layout.indexOf('<RoomViewKeys />')).toBeLessThan(layout.indexOf('aria-label="Density"'));
-    const rules = readFileSync('src/client/Rules.tsx', 'utf8');
-    const group = rules.slice(rules.indexOf('<Group id="room"'));
-    expect(group.indexOf('<Row name={ROOM_VIEW_ROW.row}')).toBeGreaterThan(-1);
-    expect(group.indexOf('<Row name={ROOM_VIEW_ROW.row}')).toBeLessThan(group.indexOf('<Row name="Theme"'));
-    expect(rules).toContain('Nothing is switched off: agents keep every tool.');
+    // a row of the group Room, before Theme, with its two keys in the row itself
+    const room = SETTINGS.filter((row) => row.group === 'room').map((row) => row.id);
+    expect(room.indexOf(ROOM_VIEW_ROW)).toBeGreaterThan(-1);
+    expect(room.indexOf(ROOM_VIEW_ROW)).toBeLessThan(room.indexOf('theme'));
+    expect(readFileSync('src/client/Rules.tsx', 'utf8')).toContain('<Row id="room-view" inline><RoomViewKeys /></Row>');
+    expect(settingById(ROOM_VIEW_ROW).about).toContain('Nothing is switched off.');
     expect(readFileSync('src/client/Features.tsx', 'utf8')).toMatch(/openRules\(ROOM_VIEW_ROW\)[\s\S]*To see less without switching anything off, use Room view\./);
   });
 });

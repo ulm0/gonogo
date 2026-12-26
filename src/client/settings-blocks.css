@@ -183,8 +183,23 @@
   list-style: none;
 }
 
-/* the line that says what a feature is keeps to a readable measure and takes the line under the name when it is long */
-.feat-row > .hint {
-  flex: 1 1 240px;
-  max-width: 70ch;
+/* a feature is a line of a list: the switch, the name, then what it is, each always at the same place; what it needs and the plan take the line under */
+.rules-features .feat-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 170px) minmax(0, 1fr);
+}
+
+.rules-features .feat-row > :is([data-slot=badge], .feat-plan) {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
+@media (max-width: 699px) {
+  .rules-features .feat-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rules-features .feat-row > .hint {
+    grid-column: 2;
+  }
 }

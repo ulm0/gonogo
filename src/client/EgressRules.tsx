@@ -41,6 +41,3 @@ export function EgressSwitch({ onSaved }: { onSaved?(): void }): ReactElement {
     </div>
   );
 }
-
-/** The old name, kept until Rules.tsx puts EgressSwitch in the row. */
-export const EgressBlock = EgressSwitch;
