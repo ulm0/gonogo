@@ -129,7 +129,8 @@ describe('the layout rules of the login pages', () => {
 });
 
 describe('the look of the login pages', () => {
-  const inline = (html: string): string[] => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] as string);
+  // split, as test/roomspage.test.ts does: the page is the server's own text, and this reads it, it filters nothing
+  const inline = (html: string): string[] => html.split('<script>').slice(1).map((part) => part.split('</script>')[0] ?? '');
   const sha = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
   const themed: AuthPageKind[] = ['login', 'setup', 'second'];
   const bare: AuthPageKind[] = ['unset', 'damaged', 'locked', 'device', 'deviceDetails', 'deviceDone'];
