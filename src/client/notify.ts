@@ -109,7 +109,7 @@ export const STATUS_TEXT: Record<NotifyStatus, string> = {
   insecure: 'Notifications need https or localhost, and this address is plain http. The tab title still counts what is unread.',
   denied: 'The browser blocks notifications for this address. Allow them in its site settings; until then the tab title counts what is unread.',
   off: 'Off. Turn it on to be told when a message for you, a poll or a hire request arrives while this tab is not in front.',
-  'needs-permission': 'On, but the browser has not been asked yet. Press the key again to ask.',
+  'needs-permission': 'On, but the browser has not been asked yet. Press the switch again to ask.',
   on: 'On in this browser. A notification shows only while this tab is hidden or not focused.',
 };
 

@@ -1,30 +1,48 @@
 /**
  * The login, setup and "not set up" pages of the supervisor (docs/login-spec.md). Plain forms posted to `/api/auth/...`: they work with no
- * script; the login and setup forms load one small file of the server's own (FORM_SCRIPT), so the page needs no inline-script exception. Dressed with the built client's stylesheet when there is one.
+ * script; the login and setup forms load one small file of the server's own (FORM_SCRIPT). Dressed with the built client's stylesheet when there is one.
+ * Login, setup and the second factor also put on the look of the last visit, as the rooms list does: one inline script in the head (THEME), which the
+ * policy allows by its hash alone. The pages that answer a terminal and the three notices carry no script at all.
  */
 import { createHash } from 'node:crypto';
 import { BUTTON_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS } from '../shared/controls.js';
+import { LIVERY } from './roomspage.js';
 
 const STYLE = `
 body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px/1.4 var(--font-ui,system-ui,sans-serif)}
 .lg-main{max-width:460px;margin:8vh auto 0;padding:0 16px;display:grid;gap:12px}
 .lg-form{display:grid;gap:12px;padding:16px}
 .lg-form label{display:grid;gap:4px}
+.lg-form label+.hint[id]{margin-top:-8px}
 .lg-form p{margin:0}
 .lg-form code{overflow-wrap:anywhere}
 .lg-warn{padding:10px 12px;margin:0}
-.lg-main h1{margin:0}
+.hint.lg-warn{padding:0}
+.lg-main h1{margin:0;padding-left:17px}
 @media (prefers-color-scheme:dark){body{background:var(--body,#16171a);color:var(--text,#e8e6e1)}}
 `;
+
+/**
+ * The look of the page, set before it is drawn: the one of the last visit, by the rule and the script of the rooms list (roomspage.ts LIVERY). A browser
+ * that has kept none (a new one: the app keeps its look, the default too, from the first visit on) follows its dark preference with the dark look that
+ * ships, which tokens.css draws from the attribute alone.
+ */
+const THEME = `${LIVERY}try{if(!localStorage.getItem('gonogo.livery')&&matchMedia('(prefers-color-scheme:dark)').matches){const d=document.documentElement.dataset;d.livery='night-shift';d.scheme='dark'}}catch{}
+`;
+/**
+ * The kinds that put the look on. authhttp.ts sends exactly these with a `script-src`; on the others the policy allows no script.
+ * shortcut: the terminal sign-in pages and the three notices stay in the light look whatever is stored, give their policy a script hash when somebody asks for them dark.
+ */
+const THEMED: readonly AuthPageKind[] = ['login', 'second', 'setup'];
 
 const hash = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 const esc = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The same strict policy as the room pages (docs/login-spec.md, threat model 3): nothing but the page's own files, no frame. `form`: its one script, which may call nothing; `connect`: the passkey script too, which calls this server. */
+/** The same strict policy as the room pages (docs/login-spec.md, threat model 3): nothing but the page's own files, no frame. `form`: its one script file and the inline one of the look (by its hash), which may call nothing; `connect`: the passkey script too, which calls this server. */
 export const authPageHeaders = (script: 'none' | 'form' | 'connect' = 'none'): Record<string, string> => ({
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'no-store',
-  'Content-Security-Policy': `default-src 'none'; ${script === 'none' ? '' : `script-src 'self'; ${script === 'connect' ? "connect-src 'self'; " : ''}`}style-src 'self' ${hash(STYLE)}; font-src 'self' data:; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  'Content-Security-Policy': `default-src 'none'; ${script === 'none' ? '' : `script-src ${hash(THEME)} 'self'; ${script === 'connect' ? "connect-src 'self'; " : ''}`}style-src 'self' ${hash(STYLE)}; font-src 'self' data:; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
   'X-Content-Type-Options': 'nosniff',
   // not no-referrer: under it a browser sends `Origin: null` on a same-origin POST, and the Origin check refuses the form
   'Referrer-Policy': 'same-origin',
@@ -66,7 +84,7 @@ const LOCAL_NOTE = 'Opened over plain http: on a shared network anyone listening
 export function authPage(input: AuthPageInput): string {
   const head =
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>gonogo</title>` +
-    `${input.stylesheet === null ? '' : `<link rel="stylesheet" href="/rooms/assets/${esc(input.stylesheet)}">`}<style>${STYLE}</style></head><body><main class="lg-main">` +
+    `${input.stylesheet === null ? '' : `<link rel="stylesheet" href="/rooms/assets/${esc(input.stylesheet)}">`}<style>${STYLE}</style>${THEMED.includes(input.kind) ? `<script>${THEME}</script>` : ''}</head><body><main class="lg-main">` +
     `<h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo" height="28"></h1>`;
   const tail = `</main></body></html>`;
   const error = input.message === undefined ? '' : `<p class="error lg-warn" role="alert">${esc(input.message)}</p>`;

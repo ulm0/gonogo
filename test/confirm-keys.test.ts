@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /** They destroy nothing: a password that says the account file change was yours, and the copy of an error. */
-const NOT_DESTRUCTIVE = ['AccountBlock.tsx', 'App.tsx'];
+const NOT_DESTRUCTIVE = ['AccountPassword.tsx', 'App.tsx'];
 
 /** The source of each red question: from its opening tag to the closing tag at the same indent. */
 function questions(source: string): string[] {

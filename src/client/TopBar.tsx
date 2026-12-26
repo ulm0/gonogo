@@ -19,7 +19,6 @@ import { useNeeds } from './NeedsYou.js';
 import { CHANGELOG_URL, inMain, ROLLOUT_SHOW, useNewer, useRolloutDismissed } from './newer.js';
 import { activeOf, activeText } from './plan.js';
 import { showBlackBox, showComms, showLivery, showLog, showLoop, showMissions, showPlan, showRoom, showRules, showWindow, useSimple, useStore } from './store.js';
-import { LOGIN_ROW, openRules } from './rulesTarget.js';
 import { noStripFor } from './selfupdate.js';
 import { VIEW_NAMES } from './shell.js';
 import type { View } from './shell.js';
@@ -252,14 +251,8 @@ function AccountItems({ close }: { close(): void }): ReactElement | null {
   if (!account) return null;
   return (
     <>
-      <Item
-        label="Account"
-        run={() => {
-          openRules(LOGIN_ROW.group, LOGIN_ROW.row);
-          showRules(LOGIN_ROW.group);
-        }}
-        close={close}
-      />
+      {/* the group, with no row forced open: its five rows say what each is */}
+      <Item label="Account" run={() => showRules('account')} close={close} />
       {/* no question first: the agents keep running and nothing is lost */}
       <Button type="button" className="w-full justify-start text-left" data-kind="quiet" onClick={() => api.authLogout().then(() => location.assign(LOGIN_PATH), (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
         Log out

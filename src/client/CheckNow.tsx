@@ -3,9 +3,13 @@
  * answers the seconds to wait inside that time. The answer reaches every page as the rollout frame; this only says when the last check was and how it went.
  */
 import { useState } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import * as api from './api.js';
+import { inMain } from './newer.js';
+import { howToUpdate } from './settingsBlocksModel.js';
 import { useStore } from './store.js';
+import './settings-form.css';
+import './settings-blocks.css';
 import { Button } from '@/ui/button.js';
 
 /** "just now", "12 min ago", "3 h ago", "2 d ago". */
@@ -17,17 +21,21 @@ export function checkedAgo(at: number, now: number = Date.now()): string {
   return `${Math.round(s / 86_400)} d ago`;
 }
 
-/** Flight Rules: the block of room main's version check (any install, not only Docker); nothing in a room that runs no check. */
-export function VersionCheckBlock(): ReactElement | null {
-  const enabled = useStore((s) => s.rollout?.enabled === true);
-  if (!enabled) return null;
+/**
+ * Settings, System: the body of the row Version and updates. One line on how THIS install is updated (what the server says of itself: how it was
+ * installed and whether it can update from the page), then the daily check with its key. It is never empty: where no check runs, it says so.
+ * `children` is the place of the setting that turns the daily check on or off (Advanced settings own it).
+ */
+export function VersionCheckBlock({ children }: { children?: ReactNode } = {}): ReactElement {
+  const rollout = useStore((s) => s.rollout);
   return (
-    <section className="module rules-block" aria-labelledby="version-check-title">
-      <h2 className="label" id="version-check-title">
-        Version check
+    <section className="set-block" aria-labelledby="version-check-title">
+      <h2 className="sr-only" id="version-check-title">
+        Version and updates
       </h2>
-      <p className="hint">gonogo asks the registry for the newest version once a day. If one came out since, ask now.</p>
-      <CheckNow />
+      <p className="hint set-text">{howToUpdate(rollout, inMain)}</p>
+      {inMain && (rollout?.enabled === true ? <CheckNow /> : <p className="hint set-text">gonogo does not ask for a newer version by itself here: the daily check is off.</p>)}
+      {children}
     </section>
   );
 }

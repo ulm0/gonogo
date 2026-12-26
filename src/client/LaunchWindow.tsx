@@ -18,6 +18,7 @@ import { BackToRoom } from './BackToRoom.js';
 import { VIEW_NAMES } from './shell.js';
 import './loop.css';
 import './launch.css';
+import './settings-blocks.css';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Textarea } from '@/ui/textarea.js';
@@ -100,7 +101,7 @@ function Editor({ schedule, onDone }: { schedule: ScheduleView | null; onDone():
   };
 
   return (
-    <form className="win-form module" aria-label={schedule === null ? 'New schedule' : `Edit ${schedule.name}`} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
+    <form className="win-form set-wide module" aria-label={schedule === null ? 'New schedule' : `Edit ${schedule.name}`} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
       <h2 className="label">{schedule === null ? 'New schedule' : 'Edit schedule'}</h2>
       <fieldset className="win-fields" disabled={busy}>
         <div className="field" data-invalid={problemAt('name') !== undefined ? '' : undefined}>
@@ -143,7 +144,7 @@ function Editor({ schedule, onDone }: { schedule: ScheduleView | null; onDone():
             The page shows it as “{plainPrefix(scheduleSubject(values.name.trim() === '' ? 'name' : values.name.trim(), values.subject.trim()))}”. The agent reads “Launch Window:” in place of “Schedule:”.
           </p>
         </div>
-        <div className="field">
+        <div className="field set-long">
           <label htmlFor={`${id}-body`}>Message</label>
           <Textarea variant="field"
             id={`${id}-body`}
@@ -332,7 +333,7 @@ export function SchedulesBlock(): ReactElement {
     <section className="win-block" aria-labelledby={titleId}>
       <header className="loop-head">
         <h2 id={titleId} className="sr-only">
-          SCHEDULES
+          Schedules
         </h2>
         <Button type="button" ref={add} data-kind="primary" aria-disabled={schedules.length >= SCHEDULES_MAX || undefined} onClick={() => schedules.length < SCHEDULES_MAX && setEditing('new')}>
           New schedule

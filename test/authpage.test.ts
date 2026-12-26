@@ -1,6 +1,10 @@
 /** The two forms a newcomer and a returning Director meet: what the setup page says of its token, and the one script of the forms. */
+import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { authPage, FORM_SCRIPT } from '../src/server/authpage.js';
+import { authPage, authPageHeaders, FORM_SCRIPT } from '../src/server/authpage.js';
+import type { AuthPageKind } from '../src/server/authpage.js';
+import { BUILTIN_LIVERIES, LIVERY_NAMES, schemeOf } from '../src/shared/livery.js';
 
 const setup = (extra: object = {}): string => authPage({ kind: 'setup', stylesheet: null, ...extra });
 const login = (extra: object = {}): string => authPage({ kind: 'login', stylesheet: null, ...extra });
@@ -83,5 +87,107 @@ describe('the script of the forms', () => {
     expect(run('login', '#/comms/inbox').action()).toBe('/api/auth/login#/comms/inbox');
     expect(run('login', '#/plan').action()).toBe('/api/auth/login#/plan');
     for (const other of ['', '#', '#brief', '#//evil.example', '#/comms/inbox/x', '#/x=1', '#/javascript:alert(1)']) expect(run('login', other).action(), other).toBe('/api/auth/login');
+  });
+});
+
+/** What one selector of the page's own style sheet is given (no media rule in it carries a layout rule). */
+function rule(html: string, selector: string): Record<string, string> {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+  const out: Record<string, string> = {};
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(selectors as string).split(',').map((x) => x.trim()).includes(selector)) continue;
+    for (const line of (body as string).split(';')) if (line.includes(':')) out[line.slice(0, line.indexOf(':')).trim()] = line.slice(line.indexOf(':') + 1).trim();
+  }
+  return out;
+}
+
+describe('the layout rules of the login pages', () => {
+  it('a hint under a field belongs to it: as close as a label is to its own field, not as far as the next block', () => {
+    const html = setup();
+    const gap = Number.parseInt(rule(html, '.lg-form').gap ?? '', 10);
+    const inLabel = Number.parseInt(rule(html, '.lg-form label').gap ?? '', 10);
+    // a hint that a field names (aria-describedby, so it has an id) is the one that belongs to the field above it
+    expect(gap + Number.parseInt(rule(html, '.lg-form label+.hint[id]')['margin-top'] ?? '', 10)).toBe(inLabel);
+    expect(html).toMatch(/aria-describedby="t"><\/label><p id="t" class="hint">/);
+    // the line before the password of a terminal sign-in leads to the field under it: it keeps its distance from the one above
+    expect(authPage({ kind: 'device', stylesheet: null, stepUp: { code: false } })).toContain('</label><p class="hint">It is more than five minutes');
+  });
+
+  it('the logo starts where the text of the card starts: the padding of the card and its edge', () => {
+    const html = login();
+    expect(rule(html, '.lg-form').padding).toBe('16px');
+    expect(rule(html, '.lg-main h1')['padding-left']).toBe('17px');
+  });
+
+  it('the note over the login fields is grey text on the line of the other text: only a red box has the padding of a box', () => {
+    const html = authPage({ kind: 'login', stylesheet: null, note: 'Log in to go on.' });
+    expect(html).toContain('<p class="hint lg-warn" role="status">Log in to go on.</p>');
+    expect(rule(html, '.hint.lg-warn').padding).toBe('0');
+    // it comes after the rule of the box, so it wins
+    expect(html.indexOf('.hint.lg-warn{')).toBeGreaterThan(html.indexOf('.lg-warn{'));
+  });
+});
+
+describe('the look of the login pages', () => {
+  const inline = (html: string): string[] => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] as string);
+  const sha = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+  const themed: AuthPageKind[] = ['login', 'setup', 'second'];
+  const bare: AuthPageKind[] = ['unset', 'damaged', 'locked', 'device', 'deviceDetails', 'deviceDone'];
+  const device = { code: 'WXYZ-1234', label: 'l', address: '127.0.0.1', agent: 'a', asked: 'now', far: true, again: true };
+
+  it('login, setup and the second factor put the look on in the head, with one inline script that the policy allows by its hash and by nothing wider', () => {
+    for (const kind of themed) {
+      const html = authPage({ kind, stylesheet: 'index-x.css', pending: 'p' });
+      const scripts = inline(html);
+      expect(scripts, kind).toHaveLength(1);
+      // before the body, so the page is never drawn in the wrong look
+      expect(html.indexOf('<script>'), kind).toBeLessThan(html.indexOf('</head>'));
+      for (const script of ['form', 'connect'] as const) {
+        const csp = authPageHeaders(script)['Content-Security-Policy'] ?? '';
+        expect(csp, kind).toContain(`script-src ${sha(scripts[0] as string)} 'self';`);
+        expect(csp).not.toMatch(/unsafe/);
+        expect(csp).toMatch(/^default-src 'none'; /);
+      }
+      // a control character would be changed by the browser, and the hash would no longer fit
+      expect(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(html), kind).toBe(false);
+    }
+  });
+
+  it('the pages that answer a terminal, and the three notices, stay without any script, and their policy allows none', () => {
+    for (const kind of bare) expect(authPage({ kind, stylesheet: 'index-x.css', device, stepUp: { code: true }, done: 'Approved' }), kind).not.toMatch(/<script/i);
+    expect(authPageHeaders()['Content-Security-Policy']).not.toContain('script-src');
+  });
+
+  /** Runs the head script of the login page against a root element of our own. */
+  function look(stored: string | null, prefersDark: boolean): { props: Record<string, string>; dataset: Record<string, string> } {
+    const props: Record<string, string> = {};
+    const root = { dataset: {} as Record<string, string>, style: { setProperty: (n: string, v: string) => void (props[n] = v) } };
+    const context = { document: { documentElement: root }, localStorage: { getItem: (k: string) => (k === 'gonogo.livery' ? stored : null) }, matchMedia: (q: string) => ({ matches: prefersDark && /prefers-color-scheme:\s*dark/.test(q) }), JSON, Object, String, Math, parseInt, parseFloat, RegExp, Array };
+    vm.createContext(context);
+    vm.runInContext(inline(login())[0] as string, context);
+    return { props, dataset: root.dataset };
+  }
+  const night = JSON.stringify({ slug: 'night', tokens: Object.fromEntries(LIVERY_NAMES.map((n) => [n, n === '--body' ? '#101418' : '#e0e0e0'])) });
+  const instrument = JSON.stringify({ slug: 'instrument', tokens: Object.fromEntries(LIVERY_NAMES.map((n) => [n, '#e4e2dc'])) });
+
+  it('the look of the last visit wins, as on the rooms list', () => {
+    for (const prefersDark of [false, true]) {
+      const page = look(night, prefersDark);
+      expect(page.props).toMatchObject({ '--body': '#101418', 'color-scheme': 'dark' });
+      expect(page.dataset).toEqual({ livery: 'night', scheme: 'dark' });
+    }
+  });
+
+  it('a browser that has kept no look follows its dark preference with the dark look that ships, and stays as it is without one', () => {
+    expect(look(null, true).dataset).toEqual({ livery: 'night-shift', scheme: 'dark' });
+    expect(look(null, true).props).toEqual({});
+    expect(look(null, false).dataset).toEqual({});
+    // the look it names ships (tokens.css draws it from the attribute alone) and is a dark one
+    const ships = BUILTIN_LIVERIES.find((b) => b.slug === 'night-shift');
+    expect(ships && schemeOf(ships.tokens)).toBe('dark');
+  });
+
+  it('a browser whose last visit was in the default look keeps it, whatever it prefers: the page it logs in to is light', () => {
+    expect(look(instrument, true)).toEqual({ props: {}, dataset: {} });
   });
 });

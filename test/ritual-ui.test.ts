@@ -6,6 +6,7 @@ import { Missions } from '../src/client/Missions.js';
 import { ritualProgress, ritualTextProblem, sourceText, tickedText } from '../src/client/missionsModel.js';
 import { RitualTemplateBlock, RoomRulesBlock } from '../src/client/RoomRules.js';
 import { asSaved, bytesOf, bytesText, RULES_MAX_BYTES, rulesProblem } from '../src/client/roomRulesModel.js';
+import { settingById } from '../src/client/settingsIndex.js';
 import { emptyState, selectMission, showMissions, store } from '../src/client/store.js';
 import type { Mission, RitualItem } from '../src/shared/protocol.js';
 
@@ -138,10 +139,12 @@ describe('the rules text', () => {
     expect(rulesProblem('a\tb\nc')).toBeNull();
   });
 
-  it('the block draws its title, its note about the role text and the password, and nothing of the rules before they arrive', () => {
+  it('the block draws the name of its row for a screen reader and its note about the role text, and nothing of the rules before they arrive; its row says the password is asked', () => {
     const html = renderToString(createElement(RoomRulesBlock));
-    expect(html).toContain('Room rules');
-    expect(html).toContain('password is asked again');
+    expect(html).toContain('Instructions for agents');
+    // the row says it before anything is pressed (settingsIndex.ts), so the block does not say it a second time
+    expect(settingById('room-rules').asksPassword).toBe(true);
+    expect(settingById('ritual-template').asksPassword).toBe(true);
     expect(html).toContain('AGENTS.md');
     expect(html).toContain('Room rules, written by the Director');
     expect(html).toContain('a custom command, get nothing');

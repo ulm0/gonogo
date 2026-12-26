@@ -1,11 +1,14 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as api from './api.js';
 import { Switch } from '@/ui/checkbox.js';
 
-/** Flight Rules: whether a Clean Room agent holds the Anthropic API key (docs/features/egress.md). Saving asks for the password again. */
-export function EgressBlock(): ReactElement {
-  const id = useId();
+/**
+ * Settings, Sandbox: API key in the sandbox, one switch for the row itself (docs/features/egress.md). On: an agent in a sandbox gets a placeholder and gonogo
+ * adds the real Anthropic API key to its requests, so the key is not in the container. Saving asks for the password again. `onSaved` is called after each
+ * change the server took.
+ */
+export function EgressSwitch({ onSaved }: { onSaved?(): void }): ReactElement {
   const [on, setOn] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
@@ -16,10 +19,7 @@ export function EgressBlock(): ReactElement {
     };
   }, []);
   return (
-    <section className="module rules-block" aria-labelledby={`${id}-title`}>
-      <h2 className="label" id={`${id}-title`}>
-        Sandbox API key
-      </h2>
+    <div className="rules-inline">
       {on !== null && (
         <label className="staff-check">
           <Switch
@@ -27,20 +27,20 @@ export function EgressBlock(): ReactElement {
             checked={on}
             onChange={(event) => {
               setProblem(null);
-              api.setEgressSettings({ anthropic: event.target.checked }).then((saved) => setOn(saved.anthropic), (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)));
+              api.setEgressSettings({ anthropic: event.target.checked }).then((saved) => (setOn(saved.anthropic), onSaved?.()), (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)));
             }}
           />
-          Keep the Anthropic API key out of the containers of sandboxed agents
+          Keep the key out of the container
         </label>
       )}
-      <p className="hint">
-        On: an agent in a sandbox gets a placeholder and a web address of this gonogo, and gonogo adds the real key to its requests to api.anthropic.com, so the key is not in the container. Off (the default): the key is in the container&apos;s environment, as before. It applies at the next start of each agent in a sandbox, and one agent can follow or override it in its own form. It covers an API key; a subscription login (CLAUDE_CODE_OAUTH_TOKEN) is not covered yet. Changing it asks for your password. Nothing on this page shows a key.
-      </p>
       {problem !== null && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-    </section>
+    </div>
   );
 }
+
+/** The old name, kept until Rules.tsx puts EgressSwitch in the row. */
+export const EgressBlock = EgressSwitch;

@@ -1,0 +1,76 @@
+/*
+ * A form inside a row of Settings (docs/shell-spec.md): label over field, one column, keys in one line under the fields.
+ * A block imports this file and uses these classes in place of a grid of its own, so every row reads the same way.
+ */
+
+.set-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+}
+
+/* long text (a text area, a path, a command) may take more room */
+.set-form.set-wide {
+  max-width: 560px;
+}
+
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.set-field > .hint {
+  margin: 0;
+}
+
+/* the keys of a form, and any other keys that belong together */
+.set-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* a paragraph of explanation: a line a person can read without turning the head */
+.set-text {
+  max-width: 70ch;
+  margin: 0;
+}
+
+/* a list of things that exist (sessions, keys, devices): what it is at the left, its key at the right */
+.set-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 6px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.set-list > li:first-child {
+  border-top: 0;
+}
+
+.set-list > li > :first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

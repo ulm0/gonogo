@@ -2,9 +2,10 @@
  * Addresses: what the page shows, as the part after # of its address, so that a reload, a bookmark and the browser's Back work. The room has
  * none, and the segments are the ids of the code, not the names on the screen. Only `#/word` and `#/word/part` are ours: with no = in it,
  * an address of ours is never read as the setup token (`#token=`), and the token is never read as one of ours.
- * shortcut: a settings row, a task, a note and a filter have no address, give Row an id when people ask for links to one setting.
+ * shortcut: a settings row, a task, a note and a filter have no address, add a second part (#/rules/<group>/<row>, the ids of settingsIndex.ts) when people ask for links to one setting.
  * shortcut: with a dialog open on the first entry of a tab, Back leaves the page as it always did, give a dialog an entry of its own when that catches people.
  */
+import { groupAlias, groupStep } from './settingsIndex.js';
 import { COMMS_TABS, store } from './store.js';
 import type { ClientState, CommsTab } from './store.js';
 
@@ -50,7 +51,8 @@ export function routeOf(hash: string): Partial<ClientState> | null {
     case 'comms':
       return { ...room, view: 'comms', commsTab: (COMMS_TABS as readonly (string | null)[]).includes(part) ? (part as CommsTab) : 'inbox' };
     case 'rules':
-      return { ...room, view: 'rules', rulesGroup: part ?? 'room' };
+      // no group is the first one on a desktop and the list of groups on a phone; an old id is its new group, and `go` then rewrites the address
+      return { ...room, view: 'rules', rulesGroup: part === null ? '' : groupAlias(part) };
     case 'missions':
       return { ...room, view: 'missions', selectedMission: part };
     case 'window':
@@ -70,9 +72,12 @@ export function routeOf(hash: string): Partial<ClientState> | null {
 const wordOf = (hash: string): string => hash.split('/')[1] ?? '';
 const phone = (): boolean => window.matchMedia('(max-width: 699px)').matches;
 
-/** A change inside one screen (a tab, a group, an agent) is not a step for Back; nor is a console on a wide page, where it is beside the room. A mission opened from the list is one. */
+const partOf = (hash: string): string => hash.split('/')[2] ?? '';
+
+/** A change inside one screen (a tab, a group, an agent) is not a step for Back; nor is a console on a wide page, where it is beside the room. A mission opened from the list is one, and so is a group of Settings on a phone, where the list of groups is a screen of its own. */
 function sameScreen(from: string, to: string): boolean {
   const [a, b] = [wordOf(from), wordOf(to)];
+  if (a === 'rules' && b === 'rules') return !groupStep(partOf(from), partOf(to), phone());
   if (a === b) return a !== 'missions';
   return ['', 'console'].includes(a) && ['', 'console'].includes(b) && !phone();
 }

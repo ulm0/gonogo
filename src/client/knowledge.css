@@ -92,6 +92,12 @@
 .know-form {
   display: grid;
   gap: 8px;
+  max-width: 560px;
+}
+
+/* a line of explanation inside a repository keeps to a measure a person can read */
+.know-repo .hint {
+  max-width: 70ch;
 }
 
 .know-anchors {

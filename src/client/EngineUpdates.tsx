@@ -8,6 +8,9 @@ import { type BundledEngine, type EngineUpdateRow, type EngineUpdatesView, PROVI
 import * as api from './api.js';
 import { checkedAgo } from './CheckNow.js';
 import { Row } from './Row.js';
+import { More } from './SettingsMore.js';
+import './settings-form.css';
+import './settings-blocks.css';
 import { readStored, useStore, writeStored } from './store.js';
 import { Button } from '@/ui/button.js';
 import { Checkbox } from '@/ui/checkbox.js';
@@ -104,13 +107,14 @@ export function EngineStrip(): ReactElement | null {
   );
 }
 
-function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
+/** The body of the row Engine updates: each engine with its version and its keys, when the registry was asked, then the switch that lets it update by itself. */
+export function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
   const { error, update, back, setAuto } = useEngineActions();
   const busy = view.engines.some((row) => row.state === 'installing');
   return (
-    <section className="module rules-block" aria-labelledby="engines-title">
-      <h2 className="label" id="engines-title">
-        Engines
+    <section className="set-block" aria-labelledby="engines-title">
+      <h2 className="sr-only" id="engines-title">
+        Engine updates
       </h2>
       <ul className="engine-rows">
         {view.engines.map((row) => {
@@ -139,19 +143,20 @@ function EnginesBlock({ view }: { view: EngineUpdatesView }): ReactElement {
           );
         })}
       </ul>
-      <label className="staff-check">
-        <Checkbox checked={view.auto} disabled={!view.checking && !view.auto} onChange={(event) => setAuto(event.target.checked)} />
-        Update these engines by itself
-      </label>
-      <p className="hint">
-        It installs a release once it has been out for a day, for engines your agents use, never a new major version. Running agents keep the old copy. Going back to the image&apos;s copy turns this off. <strong>With it on, the publisher&apos;s code runs on this machine without you clicking.</strong>
-      </p>
+      <p className="hint set-text">{checkedText(view)}</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <p className="hint">{checkedText(view)}</p>
+      <label className="set-switch">
+        <Checkbox checked={view.auto} disabled={!view.checking && !view.auto} onChange={(event) => setAuto(event.target.checked)} />
+        Update these engines by itself
+      </label>
+      <p className="hint set-text">
+        <strong>With it on, the publisher&apos;s code runs on this machine without you clicking.</strong>
+      </p>
+      <More about="what it installs, and when">It installs a release once it has been out for a day, for engines your agents use, never a new major version. Running agents keep the old copy. Going back to the image&apos;s copy turns this off.</More>
     </section>
   );
 }

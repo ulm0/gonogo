@@ -1,4 +1,4 @@
-/** The words of the Runtime settings row of Flight Rules (docs/runtime-settings-spec.md): what each setting is called and says, where its value comes from, when it applies, and what a refusal means. */
+/** The words of the runtime settings in Settings (docs/runtime-settings-spec.md): what each setting is called and says, where its value comes from, when it applies, what a refusal means, and which row of Settings holds it. */
 import type { RuntimeSettingKey, RuntimeSettingRow, RuntimeSettingScope } from '../shared/protocol.js';
 
 export interface SettingText {
@@ -12,7 +12,7 @@ export interface SettingText {
 
 export const SETTING_TEXT: Readonly<Record<RuntimeSettingKey, SettingText>> = {
   maxHops: { label: 'Message hops', help: 'How many times a message may be passed on from agent to agent before gonogo stops it. The built-in limit is 8.', input: { kind: 'text', placeholder: 'a number from 1 to 100' } },
-  maxWorking: { label: 'Agents at once', help: 'How many agents may work at once. Empty means no limit. “Agents at once” in the room is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
+  maxWorking: { label: 'Agents at once', help: 'How many agents may work at once. Empty means no limit. “Agents at once” in Spending and limits, and in the room, is this same setting: once it is moved, this room keeps its own value and no longer follows the one for all rooms.', input: { kind: 'text', placeholder: 'a number, or empty for no limit' } },
   agentCmd: {
     label: 'Agent command',
     help: 'The program that runs an agent, in place of claude. Read at the next start of an agent; the ones that are running keep theirs.',
@@ -59,7 +59,7 @@ export const layerValue = (row: Pick<RuntimeSettingRow, 'room' | 'global'>, scop
 /** Whether Reset has something to remove: the layer in question holds a value. */
 export const canReset = (row: Pick<RuntimeSettingRow, 'room' | 'global'>, scope: RuntimeSettingScope): boolean => (scope === 'room' ? row.room : row.global) !== null;
 
-/** The line of the row of Flight Rules: how many settings are changed from the built-in or the environment. */
+/** The line of a row that holds several settings: how many are changed from the built-in or the environment. */
 export function summary(rows: readonly Pick<RuntimeSettingRow, 'source'>[]): string {
   const changed = rows.filter((r) => r.source === 'room' || r.source === 'global').length;
   return changed === 0 ? 'all as the environment has them' : `${changed} changed here`;
@@ -70,4 +70,28 @@ export function refusalText(error: { message: string; status?: number; stepUp?: 
   if (error.status === 403 && error.stepUp !== true && /own login/.test(error.message)) return 'Only the owner’s own signed-in session can change this.';
   if (error.status === 409 && scope === 'global') return 'This room was started by hand, without the supervisor, so there is no setting for all rooms to change. Change it for this room.';
   return error.message;
+}
+
+/** Every runtime setting, in the order the page lists them. */
+export const RUNTIME_SETTING_IDS: readonly RuntimeSettingKey[] = ['maxHops', 'maxWorking', 'agentCmd', 'cleanRoomImage', 'scrubEnv', 'logLevel', 'station', 'updateCheck'];
+
+/** The rows of Settings (src/client/settingsIndex.ts) that show runtime settings. Linked servers and Version and updates hold one beside their own block. */
+export const RUNTIME_ROWS = ['sandbox-image', 'hops', 'docking', 'version', 'advanced'] as const;
+export type RuntimeRowId = (typeof RUNTIME_ROWS)[number];
+
+const PLACED: Partial<Record<RuntimeSettingKey, RuntimeRowId>> = { cleanRoomImage: 'sandbox-image', maxHops: 'hops', station: 'docking', updateCheck: 'version' };
+
+/** The one row a setting is shown in: its own place, or Advanced for every other, so that a new setting is never lost. */
+export const runtimeRowOf = (key: RuntimeSettingKey): RuntimeRowId => PLACED[key] ?? 'advanced';
+
+/** The settings a row shows. */
+export const settingsOfRow = (row: RuntimeRowId): RuntimeSettingKey[] => RUNTIME_SETTING_IDS.filter((key) => runtimeRowOf(key) === row);
+
+/** What a row says now: the value of its one setting (or that it is the built-in default); Advanced counts what is changed among its own. */
+export function rowText(rows: readonly Pick<RuntimeSettingRow, 'key' | 'value' | 'source'>[], row: RuntimeRowId): string {
+  const mine = rows.filter((r) => runtimeRowOf(r.key) === row);
+  if (row === 'advanced') return summary(mine);
+  const one = mine[0];
+  if (one === undefined) return 'unknown';
+  return one.value === null ? SOURCE_TEXT.default : valueText(one);
 }

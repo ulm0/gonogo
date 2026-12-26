@@ -1,14 +1,17 @@
 /**
- * Flight Rules → System and update: RUNTIME SETTINGS (docs/runtime-settings-spec.md). The GONOGO_* values the Director can change here instead of in the compose
- * file, for this room or for all rooms. One line for each: the value, where it comes from (this room, all rooms, environment, built-in default) and when a change
- * applies. A write asks for the password again (the dialog of api.ts, as Room keys do); a refusal is said in the editor, in the words of the server.
+ * Settings: the runtime settings (docs/runtime-settings-spec.md). The GONOGO_* values the Director can change here instead of in the compose file, for this room
+ * or for all rooms. One item for each: the value, where it comes from (this room, all rooms, environment, built-in default) and when a change applies. A row of
+ * Settings shows the ones that are its own (runtimeRowOf in runtimeSettingsModel.ts): each setting is in one row only. A write asks for the password again (the
+ * dialog of api.ts); a refusal is said in the editor, in the words of the server.
  */
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import type { ApiFailure } from './api.js';
 import * as api from './api.js';
 import type { RuntimeSettingRow, RuntimeSettingScope } from '../shared/protocol.js';
-import { APPLIES_TEXT, canReset, layerValue, refusalText, SETTING_TEXT, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
+import { APPLIES_TEXT, canReset, layerValue, refusalText, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, valueText } from './runtimeSettingsModel.js';
+import type { RuntimeRowId } from './runtimeSettingsModel.js';
+import './settings-form.css';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
@@ -43,7 +46,7 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
     if (ready) send(value);
   };
   return (
-    <form className="rt-editor" onSubmit={submit} aria-label={`Change ${text.label}`}>
+    <form className="rt-editor set-form set-wide" onSubmit={submit} aria-label={`Change ${text.label}`}>
       {row.scope === 'both' ? (
         <div className="rt-scope" role="group" aria-label={`${text.label}: change it for`}>
           {(['room', 'global'] as const).map((s) => (
@@ -55,24 +58,27 @@ function Editor({ row, onSaved, onClose }: { row: RuntimeSettingRow; onSaved(nex
       ) : (
         <p className="hint">All rooms: this is one setting for every room.</p>
       )}
-      {text.input.kind === 'choice' ? (
-        <NativeSelect id={id} data-fit aria-label={`${text.label} value`} value={value} onChange={(e) => setValue(e.target.value)}>
-          <option value="">Choose…</option>
-          {text.input.options.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </NativeSelect>
-      ) : (
-        <Input id={id} type="text" autoComplete="off" spellCheck={false} aria-label={`${text.label} value`} placeholder={text.input.placeholder} value={value} onChange={(e) => setValue(e.target.value)} />
-      )}
+      <div className="set-field">
+        <label className="label" htmlFor={id}>{`${text.label} value`}</label>
+        {text.input.kind === 'choice' ? (
+          <NativeSelect id={id} data-fit value={value} onChange={(e) => setValue(e.target.value)}>
+            <option value="">Choose…</option>
+            {text.input.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : (
+          <Input id={id} type="text" autoComplete="off" spellCheck={false} placeholder={text.input.placeholder} value={value} onChange={(e) => setValue(e.target.value)} />
+        )}
+      </div>
       {text.warning !== undefined && (
         <p className="flood rt-warning" data-tone="amber" role="note">
           {text.warning}
         </p>
       )}
-      <div className="rules-keys">
+      <div className="set-keys">
         <Button type="submit" data-kind="primary" aria-disabled={busy || !ready || undefined}>
           Set
         </Button>
@@ -103,15 +109,13 @@ function layers(row: RuntimeSettingRow): string | null {
   return held.length > 1 ? held.join(' · ') : null;
 }
 
-function Item({ row, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingRow; editing: boolean; onEdit(): void; onClose(): void; onSaved(next: RuntimeSettingRow): void }): ReactElement {
+/** `named`: the row of Settings carries the name of this setting already, so it is not drawn again. */
+function Item({ row, named, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingRow; named: boolean; editing: boolean; onEdit(): void; onClose(): void; onSaved(next: RuntimeSettingRow): void }): ReactElement {
   const text = SETTING_TEXT[row.key];
   const held = layers(row);
   return (
     <li className="rt-item">
-      <div className="rt-top">
-        <span className="rt-name">{text.label}</span>
-        <code className="rt-env">{row.env}</code>
-      </div>
+      {!named && <span className="rt-name">{text.label}</span>}
       <p className="rt-now">
         <span className="rt-value">{valueText(row)}</span>
         <Badge data-tone="quiet">
@@ -120,7 +124,9 @@ function Item({ row, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingR
         <span className="hint">{APPLIES_TEXT[row.applies]}</span>
       </p>
       {held !== null && <p className="hint">{held}</p>}
-      <p className="hint">{text.help}</p>
+      <p className="hint set-text">
+        {text.help} In the environment it is <code>{row.env}</code>.
+      </p>
       {editing ? (
         <Editor row={row} onSaved={onSaved} onClose={onClose} />
       ) : (
@@ -132,7 +138,13 @@ function Item({ row, editing, onEdit, onClose, onSaved }: { row: RuntimeSettingR
   );
 }
 
-export function RuntimeSettingsBlock(): ReactElement {
+const ROW_TITLE: Readonly<Record<RuntimeRowId, string>> = { 'sandbox-image': 'Sandbox image', hops: 'Message hops', docking: 'Server name', version: 'Update check', advanced: 'Advanced' };
+
+/**
+ * The runtime settings of one row of Settings (`row`), or every one of them when no row is named. `onSaved` is called after each change that the server took,
+ * so that the row can ask for its value again.
+ */
+export function RuntimeSettingsBlock({ row, onSaved }: { row?: RuntimeRowId; onSaved?(): void }): ReactElement {
   const id = useId();
   const [rows, setRows] = useState<RuntimeSettingRow[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -147,29 +159,37 @@ export function RuntimeSettingsBlock(): ReactElement {
       live = false;
     };
   }, []);
+  // a row with one setting is named after it (Sandbox image, Message hops), or holds it beside a block of its own (Linked servers, Version and updates)
+  const one = row !== undefined && settingsOfRow(row).length === 1;
+  const beside = row === 'docking' || row === 'version';
+  const shown = rows?.filter((r) => row === undefined || runtimeRowOf(r.key) === row) ?? null;
   return (
-    <section className="module rules-block" aria-labelledby={`${id}-title`}>
-      <h2 className="label" id={`${id}-title`}>
-        Runtime settings
-      </h2>
-      <p className="hint">Settings of gonogo that you can change here instead of in the compose file, for this room or for all rooms. This room&apos;s value wins, then the one for all rooms, then the environment, then the built-in default. Reset goes back to the next one.</p>
+    <section className="module rules-block" aria-labelledby={beside ? undefined : `${id}-title`} aria-label={beside ? ROW_TITLE[row] : undefined}>
+      {!beside && (
+        <h2 className="label" id={`${id}-title`}>
+          {row === undefined ? 'Runtime settings' : ROW_TITLE[row]}
+        </h2>
+      )}
+      {!one && <p className="hint set-text">A value for this room wins over the one for all rooms, then the environment, then the built-in default. Reset goes back one step.</p>}
       {problem !== null && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-      {rows !== null && (
+      {shown !== null && (
         <ul className="rt-list">
-          {rows.map((row) => (
+          {shown.map((r) => (
             <Item
-              key={row.key}
-              row={row}
-              editing={editing === row.key}
-              onEdit={() => setEditing(row.key)}
+              key={r.key}
+              row={r}
+              named={one && !beside}
+              editing={editing === r.key}
+              onEdit={() => setEditing(r.key)}
               onClose={() => setEditing(null)}
               onSaved={(next) => {
-                setRows((all) => (all === null ? all : all.map((r) => (r.key === next.key ? next : r))));
+                setRows((all) => (all === null ? all : all.map((x) => (x.key === next.key ? next : x))));
                 setEditing(null);
+                onSaved?.();
               }}
             />
           ))}

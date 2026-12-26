@@ -1,8 +1,7 @@
-/** The words of the Runtime settings row (src/client/runtimeSettingsModel.ts) and its place in Flight Rules. */
-import { readFileSync } from 'node:fs';
+/** The words of the runtime settings (src/client/runtimeSettingsModel.ts) and the row of Settings each one is in. */
 import { describe, expect, it } from 'vitest';
-import type { RuntimeSettingRow } from '../src/shared/protocol.js';
-import { APPLIES_TEXT, canReset, layerValue, refusalText, SETTING_TEXT, SOURCE_TEXT, startScope, summary, valueText } from '../src/client/runtimeSettingsModel.js';
+import type { RuntimeSettingKey, RuntimeSettingRow } from '../src/shared/protocol.js';
+import { APPLIES_TEXT, canReset, layerValue, refusalText, rowText, RUNTIME_ROWS, RUNTIME_SETTING_IDS, runtimeRowOf, SETTING_TEXT, settingsOfRow, SOURCE_TEXT, startScope, summary, valueText } from '../src/client/runtimeSettingsModel.js';
 
 const row = (patch: Partial<RuntimeSettingRow> = {}): RuntimeSettingRow => ({ key: 'maxHops', env: 'GONOGO_MAX_HOPS', scope: 'both', applies: 'live', sensitive: false, value: null, source: 'default', envValue: null, room: null, global: null, ...patch });
 
@@ -68,10 +67,42 @@ describe('the row of Flight Rules', () => {
     expect(summary([row(), row({ source: 'env' })])).toBe('all as the environment has them');
     expect(summary([row({ source: 'room' }), row({ source: 'global' }), row()])).toBe('2 changed here');
   });
+});
 
-  it('is in System and update, next to Features, with its block', () => {
-    const rules = readFileSync('src/client/Rules.tsx', 'utf8');
-    expect(rules).toMatch(/<Row name="Runtime settings" now=\{runtime\}><RuntimeSettingsBlock \/><\/Row>/);
-    expect(rules.indexOf('Runtime settings')).toBeGreaterThan(rules.indexOf('<Group id="system"'));
+describe('the rows of Settings that hold the runtime settings', () => {
+  it('lists every setting the words know, once', () => {
+    expect([...RUNTIME_SETTING_IDS].sort()).toEqual(Object.keys(SETTING_TEXT).sort());
+    expect(new Set(RUNTIME_SETTING_IDS).size).toBe(RUNTIME_SETTING_IDS.length);
+  });
+
+  it('puts each setting in exactly one row: none is lost and none is shown twice', () => {
+    const shown = RUNTIME_ROWS.flatMap((r) => settingsOfRow(r));
+    expect([...shown].sort()).toEqual([...RUNTIME_SETTING_IDS].sort());
+    expect(new Set(shown).size).toBe(shown.length);
+    for (const key of RUNTIME_SETTING_IDS) expect(RUNTIME_ROWS.filter((r) => settingsOfRow(r).includes(key)), key).toEqual([runtimeRowOf(key)]);
+  });
+
+  it('the image is in Sandbox image, the hops in Message hops, the server name in Linked servers, the update check in Version and updates, the rest in Advanced', () => {
+    expect(settingsOfRow('sandbox-image')).toEqual(['cleanRoomImage']);
+    expect(settingsOfRow('hops')).toEqual(['maxHops']);
+    expect(settingsOfRow('docking')).toEqual(['station']);
+    expect(settingsOfRow('version')).toEqual(['updateCheck']);
+    expect([...settingsOfRow('advanced')].sort()).toEqual(['agentCmd', 'logLevel', 'maxWorking', 'scrubEnv']);
+  });
+
+  it('a setting the words do not know yet (a newer server) goes to Advanced, not to nowhere', () => {
+    expect(runtimeRowOf('somethingNew' as RuntimeSettingKey)).toBe('advanced');
+  });
+
+  it('a row of one setting says its value, or that it is the built-in default; Advanced counts what is changed among its own', () => {
+    const all = [row({ key: 'maxHops', value: '12', source: 'room' }), row({ key: 'cleanRoomImage' }), row({ key: 'agentCmd', source: 'global', value: 'wrap' }), row({ key: 'logLevel' }), row({ key: 'updateCheck', value: 'off', source: 'env' })];
+    expect(rowText(all, 'hops')).toBe('12');
+    expect(rowText(all, 'sandbox-image')).toBe('built-in default');
+    expect(rowText(all, 'version')).toBe('off');
+    // the hops are changed here too, but they are not a setting of Advanced
+    expect(rowText(all, 'advanced')).toBe('1 changed here');
+    expect(rowText([row({ key: 'logLevel' })], 'advanced')).toBe('all as the environment has them');
+    // an older server that does not send the setting
+    expect(rowText(all, 'docking')).toBe('unknown');
   });
 });

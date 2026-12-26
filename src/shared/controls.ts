@@ -40,6 +40,8 @@ export const BUTTON_CLASS = [
   // disabled (cannot be used) and aria-disabled (busy: it keeps the keyboard focus) look the same: solid, flat and dimmed (a dashed line is an open seat)
   'disabled:border-b disabled:border-border disabled:bg-transparent disabled:text-muted-foreground disabled:cursor-not-allowed',
   'aria-disabled:border-b aria-disabled:border-border aria-disabled:bg-transparent aria-disabled:text-muted-foreground aria-disabled:cursor-not-allowed',
+  // a raised key that goes flat loses 2 px of its bottom edge: it gets them back as padding, so its label stays on the line of the keys beside it
+  'disabled:not-data-[kind=plain]:not-data-[kind=readout]:pb-0.5 aria-disabled:not-data-[kind=plain]:not-data-[kind=readout]:pb-0.5',
 ].join(' ');
 
 /** A chip: a status in a few letters, mono capitals in a pill. The caller gives its tone as data-tone (lit, amber, go, nogo, quiet, ink). */

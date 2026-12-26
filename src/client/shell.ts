@@ -6,6 +6,8 @@ import type { BlockId } from '../shared/layout.js';
 import type { ActivityItem, AgentView, LiveryView, PollView, PropellantView, RoomView } from '../shared/protocol.js';
 import type { ClientState, CommsTab } from './store.js';
 import { readStored, writeStored } from './store.js';
+import { SETTINGS } from './settingsIndex.js';
+import type { SettingId } from './settingsIndex.js';
 import { pollButtons, pollTargets } from './wall.js';
 
 // The Jump panel (the command bar) and Get started (the first-run checklist), kept out of the .tsx files so that the tests can run them.
@@ -33,12 +35,13 @@ export type Act =
   | { kind: 'all-stop' }
   | { kind: 'all-resume' }
   | { kind: 'livery'; slug: string }
-  | { kind: 'propellant'; part: 'prices' | 'budget' };
+  | { kind: 'propellant'; part: 'prices' | 'budget' }
+  | { kind: 'setting'; row: SettingId };
 
 export interface Command {
   id: string;
   label: string;
-  group: 'Agent' | 'View' | 'Action';
+  group: 'Agent' | 'View' | 'Action' | 'Setting';
   /** More words that match but are not shown, such as an agent's own name under its call sign. */
   also: string;
   act: Act;
@@ -74,7 +77,7 @@ export const VIEW_NAMES: Record<View, string> = {
 
 /** The names before 0.29, and other words for a view: they still find its line in the Jump panel. */
 const OLD_WORDS: Partial<Record<View, string>> = {
-  room: 'sequence operations consoles link up link down',
+  room: 'sequence operations consoles link down link up',
   board: 'plot board',
   blackbox: 'black box',
   hangar: 'hangar editor tree',
@@ -83,7 +86,8 @@ const OLD_WORDS: Partial<Record<View, string>> = {
   plan: 'flight plan board',
   log: 'mission log memory star chart graph',
   livery: 'livery look theme colours',
-  rules: 'flight rules redline max q payload uplink relay docking station relief clean room clearance commissioning mass budget reflect telemetry',
+  // the old names of one row (redline, max q, payload, ...) are the keywords of that row in settingsIndex.ts
+  rules: 'flight rules mass budget reflect telemetry',
 };
 
 export interface CommandInput {
@@ -119,6 +123,8 @@ export function commands({ agents, legends, poll, unread, livery, room, off = []
   }
   out.push({ id: 'propellant:prices', label: 'Budget: prices', group: 'Action', also: 'propellant: prices cost model dollars', act: { kind: 'propellant', part: 'prices' } });
   out.push({ id: 'propellant:budget', label: 'Budget: limits', group: 'Action', also: 'propellant: budget cost dollars spend', act: { kind: 'propellant', part: 'budget' } });
+  // one line per row of Settings, found by the words of the table; a row whose feature is off keeps its line, since the row offers Turn on
+  for (const row of SETTINGS) out.push({ id: `setting:${row.id}`, label: `Settings: ${row.name}`, group: 'Setting', also: row.keywords, act: { kind: 'setting', row: row.id } });
   out.push({ id: 'help', label: 'Help: what the words mean', group: 'Action', also: 'documentation glossary guide how to start', act: { kind: 'help' } });
   out.push({ id: 'docs', label: 'Docs', group: 'Action', also: 'documentation help manual website online', act: { kind: 'docs' } });
   if (inRoom) out.push({ id: 'rooms', label: 'Rooms', group: 'Action', also: 'switch list other room supervisor', act: { kind: 'rooms' } });
@@ -146,29 +152,41 @@ export function commands({ agents, legends, poll, unread, livery, room, off = []
 
 /**
  * How well a query matches a text: null when its letters are not in the text in order, else the cost (lower is better). A letter
- * that follows the last one costs nothing, one at the start of a word costs 1, any other costs the letters skipped plus 2.
+ * that follows the last one costs nothing, one at the start of a word costs 1, any other costs the letters skipped plus 2. The match
+ * may start at any place the first letter is: the cheapest counts, so that a word late in a long text is found as well as the first.
  */
 export function fuzzyCost(query: string, text: string): number | null {
   const q = query.toLowerCase().replace(/\s+/g, '');
   const t = text.toLowerCase();
-  let cost = 0;
-  let at = -1;
-  for (const ch of q) {
-    const i = t.indexOf(ch, at + 1);
-    if (i < 0) return null;
-    if (i !== at + 1) cost += i === 0 || /[^a-z0-9]/.test(t[i - 1] as string) ? 1 : i - at + 1;
-    at = i;
+  if (q === '') return 0;
+  let best: number | null = null;
+  for (let start = t.indexOf(q[0] as string); start >= 0; start = t.indexOf(q[0] as string, start + 1)) {
+    let cost = 0;
+    let at = -1;
+    let from = start;
+    for (const ch of q) {
+      const i = t.indexOf(ch, from);
+      if (i < 0) return best;
+      if (i !== at + 1) cost += i === 0 || /[^a-z0-9]/.test(t[i - 1] as string) ? 1 : i - at + 1;
+      at = i;
+      from = i + 1;
+    }
+    if (best === null || cost < best) best = cost;
   }
-  return cost;
+  return best;
 }
 
-/** The lines that match, best first; equal ones keep the panel's order. A match in the hidden words costs 3 more than the same in the label. With nothing typed the themes are left out: a line for each is most of the list. */
+/**
+ * The lines that match, best first; equal ones keep the panel's order. A match in the hidden words costs 3 more than the same in the label,
+ * and a row of Settings 2 more than another line: an agent, a view or an action that matches as well comes first. With nothing typed the
+ * themes and the rows of Settings are left out: a line for each is most of the list.
+ */
 export function matchCommands(list: readonly Command[], query: string): Command[] {
-  if (query.trim() === '') return list.filter((c) => c.act.kind !== 'livery');
+  if (query.trim() === '') return list.filter((c) => c.act.kind !== 'livery' && c.act.kind !== 'setting');
   const scored: { c: Command; cost: number; i: number }[] = [];
   list.forEach((c, i) => {
     const costs = [fuzzyCost(query, c.label), c.also === '' ? null : fuzzyCost(query, c.also)].map((x, k) => (x === null ? Infinity : x + k * 3));
-    const cost = Math.min(...costs);
+    const cost = Math.min(...costs) + (c.act.kind === 'setting' ? 2 : 0);
     if (cost !== Infinity) scored.push({ c, cost, i });
   });
   return scored.sort((a, b) => a.cost - b.cost || a.i - b.i).map((s) => s.c);

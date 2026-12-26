@@ -179,7 +179,7 @@ describe('the page', () => {
   it('shows the field in Flight Rules with the default as its hint and what the tab will say', () => {
     store.setState({ ...emptyState(), tabName: { name: 'Review', fallback: 'lab' } });
     const out = renderToString(createElement(TabNameBlock));
-    expect(out).toContain('Tab name');
+    expect(out).toContain('Name in the tab');
     expect(out).toContain('value="Review"');
     expect(out).toContain('placeholder="lab"');
     expect(out.replace(/<!-- -->/g, '')).toContain('The tab says: Review · gonogo');

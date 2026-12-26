@@ -6,6 +6,8 @@ import { Switch } from '@/ui/checkbox.js';
 import { Textarea } from '@/ui/textarea.js';
 import { Badge } from '@/ui/badge.js';
 import { Button } from '@/ui/button.js';
+import { More } from './SettingsMore.js';
+import './settings-form.css';
 
 const STATUS_TEXT: Record<AutoReviewJob['status'], string> = { queued: 'queued', running: 'reviewers working', done: 'draft ready', posted: 'posted', skipped: 'skipped', superseded: 'superseded by a new commit', failed: 'failed' };
 /** Lists are typed one per line or separated by commas. */
@@ -41,8 +43,11 @@ export function DraftView({ draft }: { draft: AutoReviewDraft }): ReactElement {
   );
 }
 
-/** Flight Rules: auto-review (docs/features/auto-review.md). The setting, the jobs of the watched repos, and the draft with its POST. */
-export function AutoReviewBlock(): ReactElement {
+/**
+ * Settings, Agents: Auto-review (docs/features/auto-review.md). The setting, the jobs of the watched repos, and the draft with its POST. Turning it on or
+ * changing what it watches asks for the password. `onSaved` is called after each change the server took.
+ */
+export function AutoReviewBlock({ onSaved }: { onSaved?(): void }): ReactElement {
   const id = useId();
   const [view, setView] = useState<AutoReviewView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -72,7 +77,7 @@ export function AutoReviewBlock(): ReactElement {
   const save = (patch: Partial<AutoReviewSettings>): void => {
     setBusy(true);
     setProblem(null);
-    api.setAutoReview(patch).then(setView, fail).finally(() => setBusy(false));
+    api.setAutoReview(patch).then((next) => (setView(next), onSaved?.()), fail).finally(() => setBusy(false));
   };
   const show = (job: AutoReviewJob): void => {
     setOpen({ job: job.id, draft: null });
@@ -81,41 +86,53 @@ export function AutoReviewBlock(): ReactElement {
   const act = (what: Promise<unknown>): void => {
     setBusy(true);
     setProblem(null);
-    what.then(() => (setOpen(null), load()), fail).finally(() => setBusy(false));
+    what.then(() => (setOpen(null), load(), onSaved?.()), fail).finally(() => setBusy(false));
   };
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
       <h2 className="label" id={`${id}-title`}>
         Auto-review
       </h2>
-      <p className="hint">
-        Reviews the pull requests of the repos you link: a branch of the same repo, by you or the authors you list, never a fork or a draft. RSO and RETRO read the diff, read-only, and write findings; nothing is posted until you click POST (or turn on auto-post). It comments under your own GitHub login and never approves or merges. Turning it on or changing what it watches asks for your password.
-      </p>
+      <p className="hint set-text">Reviews the pull requests of the repos you list. Nothing is posted until you click POST, unless you turn on posting without your click.</p>
       {view !== null && (
         <>
-          <label className="staff-check">
-            <Switch role="switch" checked={view.settings.enabled} disabled={busy} onChange={(e) => save({ enabled: e.target.checked })} />
-            Review pull requests of the linked repos
-          </label>
-          <label className="staff-check">
-            <Switch role="switch" checked={view.settings.autoPost} disabled={busy} onChange={(e) => save({ autoPost: e.target.checked })} />
-            Post the review without my click (comments appear as you)
-          </label>
-          <div className="field">
-            <label htmlFor={`${id}-repos`}>Repos (owner/repo, one per line)</label>
-            <Textarea variant="field" id={`${id}-repos`} rows={2} value={repos} autoComplete="off" spellCheck={false} onChange={(e) => setRepos(e.target.value)} />
+          <div className="set-form set-wide">
+            <label className="staff-check">
+              <Switch role="switch" checked={view.settings.enabled} disabled={busy} onChange={(e) => save({ enabled: e.target.checked })} />
+              Review pull requests of the linked repos
+            </label>
+            <label className="staff-check">
+              <Switch role="switch" checked={view.settings.autoPost} disabled={busy} onChange={(e) => save({ autoPost: e.target.checked })} />
+              Post the review without my click (comments appear as you)
+            </label>
+            <div className="set-field">
+              <label className="label" htmlFor={`${id}-repos`}>
+                Repos
+              </label>
+              <Textarea variant="field" id={`${id}-repos`} rows={2} value={repos} autoComplete="off" spellCheck={false} aria-describedby={`${id}-repos-hint`} onChange={(e) => setRepos(e.target.value)} />
+              <p className="hint" id={`${id}-repos-hint`}>
+                owner/repo, one per line.
+              </p>
+            </div>
+            <div className="set-field">
+              <label className="label" htmlFor={`${id}-authors`}>
+                Authors to review
+              </label>
+              <Textarea variant="field" id={`${id}-authors`} rows={2} value={authors} autoComplete="off" spellCheck={false} aria-describedby={`${id}-authors-hint`} onChange={(e) => setAuthors(e.target.value)} />
+              <p className="hint" id={`${id}-authors-hint`}>
+                GitHub logins, one per line. Empty means only the login this room uses.
+              </p>
+            </div>
+            <div className="set-keys">
+              <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && save({ repos: lines(repos), authors: lines(authors) })}>
+                Save the lists
+              </Button>
+              <Button type="button" data-kind="quiet" aria-disabled={busy || !view.settings.enabled || undefined} onClick={() => !busy && view.settings.enabled && act(api.pollAutoReview())}>
+                Look now
+              </Button>
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor={`${id}-authors`}>Authors to review (GitHub logins; empty means only the login this room uses)</label>
-            <Textarea variant="field" id={`${id}-authors`} rows={2} value={authors} autoComplete="off" spellCheck={false} onChange={(e) => setAuthors(e.target.value)} />
-          </div>
-          <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && save({ repos: lines(repos), authors: lines(authors) })}>
-            Save the lists
-          </Button>{' '}
-          <Button type="button" data-kind="quiet" aria-disabled={busy || !view.settings.enabled || undefined} onClick={() => !busy && view.settings.enabled && act(api.pollAutoReview())}>
-            Look now
-          </Button>
-          <p className="hint">
+          <p className="hint set-text">
             Up to ${view.settings.maxUsdPerPr} a pull request and ${view.settings.maxUsdPerDay} a day (estimates); larger than {view.settings.maxFiles} files or {view.settings.maxLines} lines is skipped. {view.lastPoll === null ? 'Not looked yet.' : view.lastPoll.error === null ? `Last look ${new Date(view.lastPoll.at).toLocaleTimeString()}.` : `Last look failed: ${view.lastPoll.error}`}
           </p>
           {view.jobs.length === 0 ? (
@@ -149,21 +166,26 @@ export function AutoReviewBlock(): ReactElement {
           {open !== null && (
             <div className="module" role="region" aria-label="Draft review">
               {open.draft === null ? <p className="hint">Nothing written yet.</p> : <DraftView draft={open.draft} />}
-              {view.jobs.find((j) => j.id === open.job)?.status === 'done' && (
-                <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && act(api.postReview(open.job))}>
-                  POST to the pull request
+              <div className="set-keys">
+                {view.jobs.find((j) => j.id === open.job)?.status === 'done' && (
+                  <Button type="button" aria-disabled={busy || undefined} onClick={() => !busy && act(api.postReview(open.job))}>
+                    POST to the pull request
+                  </Button>
+                )}
+                {['done', 'running', 'queued'].includes(view.jobs.find((j) => j.id === open.job)?.status ?? '') && (
+                  <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => !busy && act(api.skipReview(open.job))}>
+                    Skip this job
+                  </Button>
+                )}
+                <Button type="button" data-kind="quiet" onClick={() => setOpen(null)}>
+                  Close
                 </Button>
-              )}{' '}
-              {['done', 'running', 'queued'].includes(view.jobs.find((j) => j.id === open.job)?.status ?? '') && (
-                <Button type="button" data-kind="quiet" aria-disabled={busy || undefined} onClick={() => !busy && act(api.skipReview(open.job))}>
-                  Skip this job
-                </Button>
-              )}{' '}
-              <Button type="button" data-kind="quiet" onClick={() => setOpen(null)}>
-                Close
-              </Button>
+              </div>
             </div>
           )}
+          <More about="what is reviewed">
+            A branch of the same repo, by you or the authors you list, never a fork or a draft. RSO and RETRO read the diff, read-only, and write findings. It comments under your own GitHub login and never approves or merges. Turning it on or changing what it watches asks for your password.
+          </More>
         </>
       )}
       {problem !== null && (

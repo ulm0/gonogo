@@ -721,6 +721,20 @@
   margin: 0;
 }
 
+/* in Settings (Tool permissions): a capped width, and each name directly beside its own select, not at the far end of its cell */
+.rules-perms .perm-editor {
+  width: 100%;
+  max-width: 560px;
+}
+
+.rules-perms .perm-tools li {
+  justify-content: flex-start;
+}
+
+.rules-perms .perm-tools label {
+  flex: 0 0 6em;
+}
+
 /* The Payload fold: the items this console starts with, the room's and its own, one line each (a word says where it comes from, never the colour). */
 .staff-room-list {
   display: grid;

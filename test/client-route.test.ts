@@ -92,7 +92,8 @@ describe('the address of what is shown', () => {
     ['#/comms/inbox', { view: 'comms', commsTab: 'inbox' }],
     ['#/comms/traffic', { view: 'comms', commsTab: 'traffic' }],
     ['#/comms/threads', { view: 'comms', commsTab: 'threads' }],
-    ['#/rules/security', { view: 'rules', rulesGroup: 'security' }],
+    ['#/rules', { view: 'rules', rulesGroup: '' }],
+    ['#/rules/account', { view: 'rules', rulesGroup: 'account' }],
     ['#/missions', { view: 'missions' }],
     ['#/missions/ms1', { view: 'missions', selectedMission: 'ms1' }],
     ['#/window', { view: 'window' }],
@@ -120,6 +121,14 @@ describe('the address of what is shown', () => {
     for (const hash of ['#token=0123abcd', '#brief', '#:r1:-g-room', '#/rules/a/b', '#/Rules', '#/x=1&y=2']) expect(route.routeOf(hash), hash).toBeNull();
   });
 
+  it('a group of Settings under its old id is the new one, and a group it does not know is Room', () => {
+    for (const [old, group] of [['security', 'account'], ['budget', 'spending'], ['auto', 'connections'], ['nothing', 'room'], ['constructor', 'room']] as const) {
+      const found = route.routeOf(`#/rules/${old}`);
+      expect(found, old).toMatchObject({ view: 'rules', rulesGroup: group });
+      expect(at(found ?? {}), old).toBe(`#/rules/${group}`);
+    }
+  });
+
   it('a word it does not know is the room, a missing or wrong part is the first of its kind', () => {
     for (const hash of ['#/nowhere', '#/constructor', '#/room', '#/edit']) expect(route.routeOf(hash), hash).toMatchObject({ view: 'room', form: null, consoleOpen: false });
     expect(route.routeOf('#/comms/nothing')).toMatchObject({ view: 'comms', commsTab: 'inbox' });
@@ -137,14 +146,14 @@ describe('the browser history', () => {
   it('two views are two entries, and Back walks through them', () => {
     start('/r/main/?x=1', 'flight', 'ana');
     stores.showPlan();
-    stores.showRules('security');
-    expect(tab.entries.map((e) => e.url)).toEqual(['/r/main/?x=1', '/r/main/?x=1#/plan', '/r/main/?x=1#/rules/security']);
+    stores.showRules('account');
+    expect(tab.entries.map((e) => e.url)).toEqual(['/r/main/?x=1', '/r/main/?x=1#/plan', '/r/main/?x=1#/rules/account']);
     tab.go(-1);
     expect(now().view).toBe('plan');
     tab.go(-1);
     expect(now().view).toBe('room');
     tab.go(2);
-    expect(now()).toMatchObject({ view: 'rules', rulesGroup: 'security' });
+    expect(now()).toMatchObject({ view: 'rules', rulesGroup: 'account' });
     expect(tab.entries).toHaveLength(3);
   });
 
@@ -154,9 +163,49 @@ describe('the browser history', () => {
     stores.showPlan();
     stores.showRules('room');
     expect(tops).toBe(2);
-    stores.setRulesGroup('security');
+    stores.setRulesGroup('account');
     tab.go(-1);
     expect(tops).toBe(2);
+  });
+
+  it('an old address of a group of Settings is rewritten to the new one, at the start and when it is typed', () => {
+    start('/r/main/#/rules/security', 'flight');
+    expect(now()).toMatchObject({ view: 'rules', rulesGroup: 'account' });
+    expect(hashes()).toEqual(['#/rules/account']);
+    tab.type('/r/main/#/rules/budget');
+    expect(now().rulesGroup).toBe('spending');
+    expect(hashes()).toEqual(['#/rules/account', '#/rules/spending']);
+  });
+
+  it('the Settings key opens the group last used on a desktop: none at first, and a change of group replaces the entry', () => {
+    start('/r/main/', 'flight');
+    stores.showRules();
+    expect(now()).toMatchObject({ view: 'rules', rulesGroup: '' });
+    stores.setRulesGroup('agents');
+    stores.setRulesGroup('system');
+    expect(hashes()).toEqual(['', '#/rules/system']);
+    stores.showRoom();
+    stores.showRules();
+    expect(now().rulesGroup).toBe('system');
+    stores.showRules('account');
+    expect(hashes()).toEqual(['', '#/rules/system', '', '#/rules/account']);
+  });
+
+  it('on a phone the Settings key opens the list of groups, and a group is a step of its own: Back returns to the list', () => {
+    start('/r/main/', 'flight');
+    phone = true;
+    stores.showRules('agents');
+    stores.showRoom();
+    stores.showRules();
+    expect(now().rulesGroup).toBe('');
+    stores.setRulesGroup('system');
+    expect(hashes()).toEqual(['', '#/rules/agents', '', '#/rules', '#/rules/system']);
+    tab.go(-1);
+    expect(now()).toMatchObject({ view: 'rules', rulesGroup: '' });
+    // "All settings" is a step too, as a link would be
+    tab.go(1);
+    stores.setRulesGroup('');
+    expect(hashes().slice(-3)).toEqual(['#/rules', '#/rules/system', '#/rules']);
   });
 
   it('another tab, group or agent of the same screen replaces the entry; a mission is one of its own', () => {

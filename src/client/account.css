@@ -1,0 +1,53 @@
+/*
+ * The Account rows of Settings (AccountPassword, AccountSecondFactor, AccountPasskeys, AccountSessions, AccountApiKeys):
+ * what settings-form.css does not hold. Every class starts with acct.
+ */
+
+/* the body of one row: its form, its list and its lines, one under the other */
+.acct {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.acct p {
+  margin: 0;
+}
+
+/* a box that is on the page for one thing only: a secret shown once, or a question that needs the password */
+.acct-once {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  padding: 10px 12px;
+}
+
+/* a field in the box is no wider than a field of a form; the secret itself may take the whole box */
+.acct-once label.set-field {
+  max-width: 420px;
+}
+
+/* on a tinted box the name of a field takes the colour of the text of the box, so that it stays readable in every theme */
+.acct-once .label {
+  color: inherit;
+}
+
+/* a secret as text: it breaks inside its box, and one click selects all of it where the browser refuses the clipboard */
+.acct-secret {
+  padding: 6px 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+/* a check box with its words beside it, the whole line the target */
+.acct-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}

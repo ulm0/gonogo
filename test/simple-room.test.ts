@@ -177,7 +177,7 @@ describe('when the view is Simple', () => {
     expect(group.indexOf('<Row name={ROOM_VIEW_ROW.row}')).toBeGreaterThan(-1);
     expect(group.indexOf('<Row name={ROOM_VIEW_ROW.row}')).toBeLessThan(group.indexOf('<Row name="Theme"'));
     expect(rules).toContain('Nothing is switched off: agents keep every tool.');
-    expect(readFileSync('src/client/Features.tsx', 'utf8')).toMatch(/openRules\(ROOM_VIEW_ROW\.group, ROOM_VIEW_ROW\.row\)[\s\S]*To see less without switching anything off, use Room view\./);
+    expect(readFileSync('src/client/Features.tsx', 'utf8')).toMatch(/openRules\(ROOM_VIEW_ROW\)[\s\S]*To see less without switching anything off, use Room view\./);
   });
 });
 

@@ -1,9 +1,9 @@
 /**
- * Relay: Slack, GitHub, Linear and Telegram. A section of the Launch Window view, under UPLINK, because it makes uplinks and
- * posts what the Director would otherwise have to come and see. The top says which kinds of item are forwarded; each service has
- * a card with its target (Slack and Telegram: a token and a place, Test and Remove), its setup steps, the uplinks of its kind
- * with their addresses and a key that makes one. The token is typed here once and never comes back: the page asks the server for
- * the view again after each change (no frame), and the view has no token.
+ * Chat integrations, the body of its row in Settings (docs/shell-spec.md): Slack, Telegram, GitHub and Linear, one at a time. A service shows its
+ * steps first, then its two halves by name: Outgoing (what gonogo posts to it: a token and a place, Test and Remove, and which kinds of item
+ * are posted) and Incoming (what it sends to gonogo: the webhooks of its kind with their addresses, and a key that makes one). GitHub and Linear
+ * only send. The token is typed here once and never comes back: the page asks the server for the view again after each change, and the view has
+ * no token.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { roomOrigin } from './base.js';
@@ -13,6 +13,8 @@ import type { RelayService, RelayTargetView, RelayView } from '../shared/protoco
 import * as api from './api.js';
 import { FORWARD_LABELS, lastText, parts, SERVICES, TARGET_FIELDS, targetProblems, toggled } from './relay.js';
 import type { ServiceInfo, TargetProblems } from './relay.js';
+import { CHAT_NAMES, CHAT_SERVICES, chatConnected } from './settingsBlocksModel.js';
+import type { ChatService } from './settingsBlocksModel.js';
 import { useNow, useStore, showHistory } from './store.js';
 import { copyText, endpointOf, lastText as deliveryText } from './uplink.js';
 import { Editor, SecretPanel } from './UplinkPanel.js';
@@ -22,6 +24,8 @@ import './loop.css';
 import './launch.css';
 import './uplink.css';
 import './relay.css';
+import './settings-form.css';
+import './settings-blocks.css';
 import { Checkbox } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
@@ -38,17 +42,21 @@ interface Shared {
 }
 type Acts = Omit<Shared, 'view'>;
 
+/** Which kinds of item gonogo posts: one list for every saved target, shown with each service gonogo can post to. */
 function Forward({ view, setView, onNotice }: Shared): ReactElement {
   const id = useId();
   const { busy, error, run } = useRun();
   return (
-    <fieldset className="rl-forward module" disabled={view === null}>
-      <legend className="label">Forwarded to the targets</legend>
+    <div className="set-form" role="group" aria-labelledby={`${id}-title`}>
+      <h4 className="label" id={`${id}-title`}>
+        What gonogo posts
+      </h4>
       {RELAY_FORWARD_KINDS.map((kind) => (
         <div className="win-check" key={kind}>
           <Checkbox
             id={`${id}-${kind}`}
             checked={view?.forward.includes(kind) ?? false}
+            disabled={view === null}
             aria-disabled={busy || undefined}
             onChange={(e) => {
               const on = e.target.checked;
@@ -63,13 +71,13 @@ function Forward({ view, setView, onNotice }: Shared): ReactElement {
           <label htmlFor={`${id}-${kind}`}>{FORWARD_LABELS[kind]}</label>
         </div>
       ))}
-      <p className="hint">A kind that is ticked goes to every target that is saved below, as soon as it happens.</p>
+      <p className="hint">One list for Slack and Telegram: what is ticked goes to every saved target as soon as it happens.</p>
       {error !== null && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -117,8 +125,8 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
   const last = saved?.last ?? null;
 
   return (
-    <form className="rl-target" aria-label={`${label} target`} noValidate onSubmit={(e) => void submit(e)}>
-      <div className="field" data-invalid={problems.token !== undefined ? '' : undefined}>
+    <form className="rl-target set-form" aria-label={`${label} target`} noValidate onSubmit={(e) => void submit(e)}>
+      <div className="field set-field" data-invalid={problems.token !== undefined ? '' : undefined}>
         <label htmlFor={`${id}-token`}>Bot token</label>
         <Input
           id={`${id}-token`}
@@ -137,7 +145,7 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
         />
         {fieldError('token')}
       </div>
-      <div className="field" data-invalid={problems.to !== undefined ? '' : undefined}>
+      <div className="field set-field" data-invalid={problems.to !== undefined ? '' : undefined}>
         <label htmlFor={`${id}-to`}>{place.to}</label>
         <Input
           id={`${id}-to`}
@@ -156,7 +164,7 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
           {place.hint}
         </p>
       </div>
-      <div className="rl-keys">
+      <div className="set-keys">
         <Button type="submit" data-kind="primary" aria-label={`Save target for ${label}`} aria-disabled={busy || undefined}>
           {busy ? 'Saving…' : 'Save target'}
         </Button>
@@ -213,85 +221,106 @@ function Target({ service, label, saved, setView, now, onNotice }: Acts & { serv
   );
 }
 
-function Card({ info, ...shared }: Shared & { info: ServiceInfo }): ReactElement {
+/** One service: its steps, then Outgoing (where gonogo can post to it) and Incoming. */
+function Service({ info, connected, ...shared }: Shared & { info: ServiceInfo; connected: boolean }): ReactElement {
   const id = useId();
   const uplinks = useStore((s) => s.uplinks).filter((u) => u.kind === info.kind);
   const [making, setMaking] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
   const add = useRef<HTMLButtonElement | null>(null);
   const { onNotice, now } = shared;
+  // the steps are open until the service is connected; decided once, so that saving a target does not fold the steps a person is following
+  const [stepsOpen] = useState(!connected);
   const closeTo = (clear: () => void): void => {
     clear();
     add.current?.focus();
   };
   return (
-    <article className="rl-card module" aria-labelledby={id}>
-      <h3 id={id} className="label">
-        {info.label}
-      </h3>
-      {info.target !== null && <Target {...shared} service={info.target} label={info.label} saved={shared.view?.[info.target] ?? null} />}
-      {info.target === 'telegram' && shared.view?.telegram != null && shared.view.telegramInbound !== undefined && (
-        <p className={shared.view.telegramInbound.mode === 'error' ? 'error' : 'hint'} data-inbound={shared.view.telegramInbound.mode}>
-          {shared.view.telegramInbound.note}
-        </p>
-      )}
-      <details className="up-log rl-steps">
-        <summary>Setup steps</summary>
-        <ol>
+    <div className="set-block">
+      <p className="hint set-text">
+        {info.target === null
+          ? `${info.label} only sends to gonogo: there is one half to set up, Incoming.`
+          : `Two halves: Outgoing, where gonogo posts to ${info.label}, and Incoming, where ${info.label} sends to gonogo. Each works without the other.`}
+      </p>
+      <details className="rules-fold" open={stepsOpen}>
+        <summary className="hint">Steps to connect {info.label}</summary>
+        <ol className="set-steps">
           {info.steps.map((step) => (
             <li key={step}>{parts(step).map((p, i) => (p.code ? <code key={i}>{p.text}</code> : p.text))}</li>
           ))}
         </ol>
       </details>
-      {uplinks.length > 0 && (
-        <ul className="rl-uplinks" aria-label={`${info.label} uplinks`}>
-          {uplinks.map((u) => {
-            const url = endpointOf(roomOrigin(), u.id);
-            return (
-              <li key={u.id}>
-                <h4 className="win-name">{u.name}</h4>
-                <div className="up-url">
-                  <Input readOnly className="up-value" aria-label={`Address of ${u.name}`} value={url} spellCheck={false} onFocus={selectAll} />
-                  <Button type="button" aria-label={`Copy address of ${u.name}`} onClick={() => void copyText(url).then((ok) => onNotice(ok ? `Address of ${u.name} copied.` : 'Could not copy. Select the address and copy it.'))}>
-                    Copy
-                  </Button>
-                </div>
-                <p className="win-last">
-                  {deliveryText(u, now)}{' '}
-                  <Button type="button" data-kind="quiet" aria-label={`History of ${u.name}`} onClick={() => showHistory({ source: u.id })}>
-                    History
-                  </Button>
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+      {info.target !== null && (
+        <section className="set-part" aria-labelledby={`${id}-out`}>
+          <h3 id={`${id}-out`} className="label">
+            Outgoing: gonogo posts to {info.label}
+          </h3>
+          <Target {...shared} service={info.target} label={info.label} saved={shared.view?.[info.target] ?? null} />
+          <Forward {...shared} />
+        </section>
       )}
-      {making && (
-        <Editor
-          uplink={null}
-          kind={info.kind}
-          name={info.label}
-          hint={info.kind === 'slack' ? 'Slack, Basic Information, App Credentials, Signing Secret.' : info.kind === 'linear' ? 'The Signing secret that Linear shows for the webhook.' : undefined}
-          onDone={() => closeTo(() => setMaking(false))}
-          onSecret={setShown}
-        />
-      )}
-      {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(() => setShown(null))} onNotice={onNotice} />}
-      <Button type="button" ref={add} className="rl-make" aria-label={`Make a ${info.label} webhook`} onClick={() => setMaking(true)}>
-        Make webhook
-      </Button>
-    </article>
+      <section className="set-part" aria-labelledby={`${id}-in`}>
+        <h3 id={`${id}-in`} className="label">
+          Incoming: {info.label} sends to gonogo
+        </h3>
+        <p className="hint set-text">A webhook is an address {info.label} posts to; each post reaches an agent as a message. The address needs a public HTTPS name that is allowed here: see Reverse proxy in the docs.</p>
+        {info.target === 'telegram' && shared.view?.telegram != null && shared.view.telegramInbound !== undefined && (
+          <p className={shared.view.telegramInbound.mode === 'error' ? 'error' : 'hint set-text'} data-inbound={shared.view.telegramInbound.mode}>
+            {shared.view.telegramInbound.note}
+          </p>
+        )}
+        {uplinks.length > 0 && (
+          <ul className="rl-uplinks" aria-label={`${info.label} webhooks`}>
+            {uplinks.map((u) => {
+              const url = endpointOf(roomOrigin(), u.id);
+              return (
+                <li key={u.id}>
+                  <h4 className="win-name">{u.name}</h4>
+                  <div className="up-url">
+                    <Input readOnly className="up-value" aria-label={`Address of ${u.name}`} value={url} spellCheck={false} onFocus={selectAll} />
+                    <Button type="button" aria-label={`Copy address of ${u.name}`} onClick={() => void copyText(url).then((ok) => onNotice(ok ? `Address of ${u.name} copied.` : 'Could not copy. Select the address and copy it.'))}>
+                      Copy
+                    </Button>
+                  </div>
+                  <p className="win-last">
+                    {deliveryText(u, now)}{' '}
+                    <Button type="button" data-kind="quiet" aria-label={`History of ${u.name}`} onClick={() => showHistory({ source: u.id })}>
+                      History
+                    </Button>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {making && (
+          <Editor
+            uplink={null}
+            kind={info.kind}
+            name={info.label}
+            hint={info.kind === 'slack' ? 'Slack, Basic Information, App Credentials, Signing Secret.' : info.kind === 'linear' ? 'The Signing secret that Linear shows for the webhook.' : undefined}
+            onDone={() => closeTo(() => setMaking(false))}
+            onSecret={setShown}
+          />
+        )}
+        {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(() => setShown(null))} onNotice={onNotice} />}
+        <Button type="button" ref={add} aria-label={`Make a ${info.label} webhook`} onClick={() => setMaking(true)}>
+          Make webhook
+        </Button>
+      </section>
+    </div>
   );
 }
 
-/** The RELAY module of the Launch Window view. */
+/** The body of the Chat integrations row: the four services to choose from, and the one that is chosen. */
 export function RelayPanel(): ReactElement {
   const titleId = useId();
   const now = useNow();
+  const uplinks = useStore((s) => s.uplinks);
   const [view, setView] = useState<RelayView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [picked, setPicked] = useState<ChatService | null>(null);
   useEffect(() => {
     let alive = true;
     api.getRelay().then(
@@ -303,27 +332,29 @@ export function RelayPanel(): ReactElement {
     };
   }, []);
   const shared: Shared = { view, setView, now, onNotice: setNotice };
+  const connected = chatConnected(view, uplinks);
+  // the one that is set up shows first; with none, the first of the list
+  const kind = picked ?? connected[0] ?? CHAT_SERVICES[0];
+  const info = SERVICES.find((s) => s.kind === kind);
   return (
-    <section className="rl" aria-labelledby={titleId}>
-      <header className="loop-head">
-        <h2 id={titleId} className="disp loop-title up-title">
-          CHAT INTEGRATIONS
-        </h2>
-      </header>
-      <p className="hint">
-        Slack, GitHub, Linear and Telegram. They reach gonogo from the internet, so the address of a webhook needs a public HTTPS name that is on the allow-list; see Reverse proxy in the reference.
-      </p>
+    <section className="set-block" aria-labelledby={titleId}>
+      <h2 id={titleId} className="sr-only">
+        Chat integrations
+      </h2>
       {problem !== null && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-      <Forward {...shared} />
-      <div className="rl-cards">
-        {SERVICES.map((info) => (
-          <Card key={info.kind} info={info} {...shared} />
+      <div className="set-tabs" role="group" aria-label="Service">
+        {CHAT_SERVICES.map((s) => (
+          <Button key={s} type="button" data-kind={s === kind ? 'primary' : 'quiet'} aria-pressed={s === kind} onClick={() => setPicked(s)}>
+            {CHAT_NAMES[s]}
+            {connected.includes(s) && <span className="sr-only">, connected</span>}
+          </Button>
         ))}
       </div>
+      {view === null && problem === null ? <p className="hint">Reading what is connected…</p> : info !== undefined && <Service key={kind} info={info} connected={connected.includes(kind)} {...shared} />}
       <p className="hint up-notice" role="status">
         {notice}
       </p>

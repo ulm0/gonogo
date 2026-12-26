@@ -6,6 +6,7 @@ import * as api from './api.js';
 import { patchOf, RULE_FIELDS, STALE_HELP, staleProblem, TRUST_LABEL, TRUST_TEXT, valueOf } from './dockRules.js';
 import { Switch } from '@/ui/checkbox.js';
 import { useRun } from './WallView.js';
+import './settings-form.css';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
@@ -53,7 +54,7 @@ export function DockRulesBlock({ dock }: { dock: DockView }): ReactElement {
       )}
       {rules === null && loadError === null && <p className="hint">Reading the rules…</p>}
       {rules !== null && (
-        <div className="dk-rules-body">
+        <div className="dk-rules-body set-form">
           {RULE_FIELDS.map((f) => (
             <div className="field" key={f.key}>
               <label htmlFor={`${id}-${f.key}`}>{f.label}</label>
