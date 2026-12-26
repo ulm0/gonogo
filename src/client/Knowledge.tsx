@@ -8,8 +8,11 @@ import type { FormEvent, ReactElement } from 'react';
 import type { Claim, ClaimResult, KnowledgeRepo, KnowledgeView, Proposal } from '../shared/protocol.js';
 import * as api from './api.js';
 import { useFeature, useStore } from './store.js';
+import { More } from './SettingsMore.js';
 import { ShareMarks } from './ShareMarks.js';
 import './knowledge.css';
+import './settings-form.css';
+import './settings-blocks.css';
 import { anchorsText, atText, countsOf, folderOf, legText, plain, proposalsOrder, resultsOf, retryText, severityOf, shortId, sourceBadge, STATE_WORDS } from './knowledgeModel.js';
 import { Input } from '@/ui/input.js';
 import { Textarea } from '@/ui/textarea.js';
@@ -413,7 +416,7 @@ export function RepoCard({ repo, onSaved }: { repo: KnowledgeRepo; onSaved(next:
   );
 }
 
-export function KnowledgeBlock(): ReactElement {
+export function KnowledgeBlock(): ReactElement | null {
   const id = useId();
   const [view, setView] = useState<KnowledgeView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -434,23 +437,25 @@ export function KnowledgeBlock(): ReactElement {
   }, [on, rev]);
   const put = (next: KnowledgeRepo): void => setView((v) => (v === null ? v : { ...v, repos: v.repos.map((r) => (r.repoId === next.repoId ? next : r)) }));
   const off = !on || view?.enabled === false;
+  // while it is off the row offers Turn on and draws no block: nothing here says where the switch is
+  if (off) return null;
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
-      <h2 className="label" id={`${id}-title`}>
+      <h2 className="sr-only" id={`${id}-title`}>
         Knowledge
       </h2>
-      <p className="hint">
-        What you want to stay true about a repository, checked read-only against each checkout an agent works in. &ldquo;Not confirmed&rdquo; means the check did not find it on that branch: it is a prompt to look, never a verdict, and nothing is ever blocked by it. Claims are yours; an agent can only
-        propose one, and a proposal does nothing until you accept it. What a repository&apos;s own files say is shown here and never handed to an agent.
-      </p>
-      {!off && problem !== null && (
+      <p className="hint set-text">What you want to stay true about a repository, checked read-only against each checkout an agent works in.</p>
+      <More about="what a check means">
+        &ldquo;Not confirmed&rdquo; means the check did not find it on that branch: it is a prompt to look, never a verdict, and nothing is ever blocked by it. Claims are yours; an agent can only propose one, and a proposal does nothing until you accept it. What a repository&apos;s own files
+        say is shown here and never handed to an agent.
+      </More>
+      {problem !== null && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-      {off && <p className="hint">Off. Turn on “Knowledge anchors” in the Features block of this page to check claims.</p>}
-      {!off && view !== null && view.repos.length === 0 && <p className="hint">No repository yet. One appears here once an agent of this room works in a git folder.</p>}
-      {!off && view !== null && view.repos.map((repo) => <RepoCard key={repo.repoId} repo={repo} onSaved={put} />)}
+      {view !== null && view.repos.length === 0 && <p className="hint set-text">No repository yet. One appears here once an agent of this room works in a git folder.</p>}
+      {view !== null && view.repos.map((repo) => <RepoCard key={repo.repoId} repo={repo} onSaved={put} />)}
     </section>
   );
 }

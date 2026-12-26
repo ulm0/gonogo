@@ -14,7 +14,7 @@ import { activityText, chipHasState, currentMission, fuelValue, leftStoppedText,
 import { GLOSS } from './wording.js';
 import { PANELS, useRoomPrefs } from './roomPrefs.js';
 import type { PanelId } from './roomPrefs.js';
-import { showRules, useFeature, useNow, useSimple, useStore } from './store.js';
+import { useFeature, useNow, useSimple, useStore } from './store.js';
 import { MaxQ, Mission, Propellant, Sequence, TMinus, useRun } from './WallView.js';
 import { Button } from '@/ui/button.js';
 
@@ -130,7 +130,7 @@ export function StatusStrip({ phone }: { phone: boolean }): ReactElement | null 
           })}
           {dockText !== null && (
             <span className="lay-anchor">
-              <Button type="button" className="dock-chip inline-flex items-center gap-1.5 data-[tone=amber]:border-[var(--you-key)] data-[tone=amber]:bg-accent" data-tone={docks.some((d) => d.status === 'down') ? 'amber' : undefined} aria-label={`${dockText}. ${dockChipName(docks)}`} onClick={() => { openRules(DOCKING_ROW.group, DOCKING_ROW.row); showRules(); }}>
+              <Button type="button" className="dock-chip inline-flex items-center gap-1.5 data-[tone=amber]:border-[var(--you-key)] data-[tone=amber]:bg-accent" data-tone={docks.some((d) => d.status === 'down') ? 'amber' : undefined} aria-label={`${dockText}. ${dockChipName(docks)}`} onClick={() => openRules(DOCKING_ROW)}>
                 {docks.map((d) => <span key={d.id} className="led" data-on={d.status === 'ok'} data-kind={d.status === 'ok' ? 'idle' : d.status === 'down' ? 'needs' : 'stopped'} aria-hidden="true" />)}
                 {dockText}
               </Button>

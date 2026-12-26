@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Feature toggles at the top of docs/features/features.md: the FEATURES block of Settings, with a plan open under one row.
+// Feature toggles at the top of docs/features/features.md: the row Features of Settings (group Room), with a plan open under one row.
 import '../landing/landing.css';
 const ROWS = [
   ['Agents at once', 'on', ''],
@@ -10,7 +10,7 @@ const ROWS = [
 </script>
 
 <template>
-  <div class="module lp-visual fm" role="img" aria-label="FEATURES block: Agents at once on, Poll off, Stress test off because it needs Poll, Hire requests on; Audit log locked as core; a plan open for turning on Stress test: it also turns on Poll.">
+  <div class="module lp-visual fm" role="img" aria-label="Settings, Room, Features: Agents at once on, Poll off, Stress test off because it needs Poll, Hire requests on; Audit log locked as core; a plan open for turning on Stress test: it also turns on Poll.">
     <span class="label">Features</span>
     <div v-for="r in ROWS" :key="r[0]" class="fm-row">
       <input type="checkbox" role="switch" class="switch" :class="$ui.switch" :checked="r[1] === 'on'" :aria-label="r[0]" disabled />
@@ -20,7 +20,7 @@ const ROWS = [
     <div class="fm-row"><span class="icon" data-icon="lock" aria-hidden="true" /><strong>Audit log</strong><span class="hint">Core: an audit trail that can be switched off is not one.</span></div>
     <div class="flood fm-plan">
       <span class="hint">Turning on this also turns on Poll, which it needs.</span>
-      <span class="btn" :class="$ui.button">CANCEL</span><span class="btn" :class="$ui.button" data-kind="primary">TURN ON</span>
+      <span class="btn" :class="$ui.button" data-kind="primary">Turn on</span><span class="btn" :class="$ui.button">Cancel</span>
     </div>
   </div>
 </template>

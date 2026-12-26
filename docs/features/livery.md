@@ -2,7 +2,7 @@
 
 <LiveryMock class="doc-mock" />
 
-**Theme** (called Livery before 0.29) picks the look of gonogo and can ask an agent to design a new one. Open it from **More > Theme** in the top bar, from **Settings > Room > Theme**, or in [Jump to](./patch-panel.md), where `Apply theme` and a name puts one on. The look is the room's, so every device that opens the room shows it. Design: [`docs/livery-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/livery-spec.md).
+**Theme** (called Livery before 0.29) picks the look of gonogo and can ask an agent to design a new one. Open it from **More > Theme** in the top bar, from **Settings**, **Room**, **Theme**, or in [Jump to](./patch-panel.md), where `Apply theme` and a name puts one on. The look is the room's, so every device that opens the room shows it. Design: [`docs/livery-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/livery-spec.md).
 
 ## Themes {#liveries}
 

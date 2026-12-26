@@ -39,6 +39,15 @@ const SHOW: Record<View, () => void> = {
   rules: showRules,
 };
 
+/** Runs `then` on the element of that id once the page has drawn it: Settings draws the block of a row when it has opened the row. It gives up after a second. */
+function whenDrawn(id: string, then: (el: HTMLElement) => void, tries = 60): void {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    if (el !== null) then(el);
+    else if (tries > 0) whenDrawn(id, then, tries - 1);
+  });
+}
+
 /** Runs a line. A store change is at once; a request to the server keeps the panel open until it answers, so an error can show. */
 function perform(act: Act, onBrief: () => void): Promise<unknown> | null {
   switch (act.kind) {
@@ -91,20 +100,23 @@ function perform(act: Act, onBrief: () => void): Promise<unknown> | null {
       return api.resumeAll();
     case 'livery':
       return api.selectLivery(act.slug);
+    case 'setting':
+      openRules(act.row);
+      return null;
     case 'propellant':
       // the room's budget is a row of Settings: open the fold of the prices, or switch the meter to dollars, once the page has drawn it
-      openRules(BUDGET_ROW.group, BUDGET_ROW.row);
-      showRules(BUDGET_ROW.group);
-      requestAnimationFrame(() => {
-        if (act.part === 'prices') {
-          const fold = document.getElementById('fuel-prices');
+      openRules(BUDGET_ROW);
+      if (act.part === 'prices') {
+        whenDrawn('fuel-prices', (fold) => {
           if (fold instanceof HTMLDetailsElement) fold.open = true;
-          fold?.querySelector('summary')?.focus();
-        } else {
-          document.getElementById('fuel-the room-dollars')?.click();
+          fold.querySelector('summary')?.focus();
+        });
+      } else {
+        whenDrawn('fuel-the room-dollars', (key) => {
+          key.click();
           requestAnimationFrame(() => document.getElementById('fuel-the room')?.focus());
-        }
-      });
+        });
+      }
       return null;
   }
 }
@@ -202,14 +214,14 @@ export function PatchPanel({ open, onClose, onBrief }: { open: boolean; onClose(
           className="patch-input"
           type="text"
           role="combobox"
-          aria-label="An agent, a view or an action"
+          aria-label="An agent, a view, a setting or an action"
           aria-expanded="true"
           aria-controls={`${id}-list`}
           aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Type an agent, a view or an action"
+          placeholder="Agent, view, setting or action"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

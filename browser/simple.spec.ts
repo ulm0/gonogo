@@ -238,8 +238,8 @@ test('a new home: the login strip, a brief, the answer, the terminal, a limit, t
       await page.reload();
       await expect(question(page)).toBeVisible();
       await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click();
-      const row = page.locator('.lay-row', { hasText: 'Room view' });
-      await row.locator('summary').first().click();
+      // the two keys sit in the row: nothing to open first
+      const row = page.locator('.lay-row[data-row="room-view"]');
       await row.getByRole('button', { name: 'Full', exact: true }).click();
       await expect(row.getByRole('button', { name: 'Full', exact: true })).toHaveAttribute('aria-pressed', 'true');
     });

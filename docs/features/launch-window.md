@@ -2,7 +2,7 @@
 
 <LaunchWindowMock class="doc-mock" />
 
-**Schedules** (called Launch Window before 0.29) are messages gonogo sends by itself on a rule, as if you had typed them into the Brief box. Open the page from **Work > Schedules** in the top bar (in the [Simple room](./simple-room.md): **More > Schedules**) or in [Jump to](./patch-panel.md). The same schedules are a row of [Settings](./flight-rules.md), in **Automation and connections**, where [Webhooks](./uplink.md), [Chat integrations](./relay.md) and [Linked servers](./docking.md) are too. Design: [`docs/launch-window-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/launch-window-spec.md).
+**Schedules** (called Launch Window before 0.29) are messages gonogo sends by itself on a rule, as if you had typed them into the Brief box. Open the page from **Work > Schedules** in the top bar (in the [Simple room](./simple-room.md): **More > Schedules**) or in [Jump to](./patch-panel.md). The same schedules are a row of [Settings](./flight-rules.md), in **Connections**, where [Webhooks](./uplink.md), [Chat integrations](./relay.md) and [Linked servers](./docking.md) are too. Design: [`docs/launch-window-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/launch-window-spec.md).
 
 ## A schedule
 

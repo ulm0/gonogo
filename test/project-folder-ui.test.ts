@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bossNeedsRestart, rowText, sourceText } from '../src/client/projectFolderModel.js';
+import { SETTINGS } from '../src/client/settingsIndex.js';
 
 describe('the project folder row', () => {
   it('says where the folder comes from, and marks the default in the line of the row', () => {
@@ -17,18 +18,18 @@ describe('the project folder row', () => {
     expect(bossNeedsRestart({ dir: '/a', boss: null })).toBe(false);
   });
 
-  it('is a row of the Room group, and Reset only comes when a folder is set', () => {
+  it('is the first row of the Room group, and Reset only comes when a folder is set', () => {
     const rules = readFileSync('src/client/Rules.tsx', 'utf8');
-    expect(rules).toContain('<Row name="Project folder" now={folderNow ?? folder}><ProjectFolderBlock onChanged={(next) => setFolderNow(folderRowText(next))} /></Row>');
-    expect(rules.indexOf('Project folder')).toBeLessThan(rules.indexOf('<Group id="agents"'));
+    // the first row of the group Room (the table), and the line of the row is asked for again after a change made in the block
+    expect(SETTINGS[0]).toMatchObject({ id: 'project-folder', group: 'room', name: 'Project folder' });
+    expect(rules).toContain('<Row id="project-folder" now={folder} onClose={askFolder}><ProjectFolderBlock onChanged={askFolder} /></Row>');
+    expect(rules).toContain('const [folder, askFolder] = useValue(() => api.projectFolder().then(folderRowText));');
     const block = readFileSync('src/client/ProjectFolder.tsx', 'utf8');
     expect(block).toMatch(/!oneKey && view\.source === 'set' && \(\s*<Button[^>]*onClick=\{\(\) => send\(null\)\}/);
     // the keys have names of their own (the Tab name block above has a Set too)
     expect(block).toContain("aria-label={oneKey ? undefined : 'Set the project folder'}");
     expect(block).toContain('aria-label="Reset the project folder"');
     expect(block).toContain('Restart FLIGHT now');
-    // the line of the row follows a change made in the block
-    expect(rules).toContain('setFolderNow(folderRowText(next))');
     expect(block).toContain('onChanged?.(next);');
     // the server's warning about the folder (gonogo's own, or a broad one) is shown in the warning tone, next to the value, and never blocks the Set key
     expect(block).toMatch(/view\.warning === 'string' && view\.warning !== ''/);

@@ -7,6 +7,7 @@ import type { CommandInput } from '../src/client/shell.js';
 import { COMMS_NAMES, commsName } from '../src/client/inbox.js';
 import { plainError, plainPrefix } from '../src/client/wording.js';
 import { NO_PROPELLANT } from '../src/client/store.js';
+import { SETTINGS } from '../src/client/settingsIndex.js';
 
 function agent(name: string, extra: Partial<AgentView> = {}): AgentView {
   return { name, boss: false, provider: 'claude', position: null, state: 'idle', transition: null, ...extra } as AgentView;
@@ -71,9 +72,9 @@ describe('fuzzy match', () => {
     expect(matchCommands(list, 'loop')[0]?.label).toBe('All messages');
     expect(matchCommands(list, 'settings')[0]?.label).toBe('Settings');
     expect(matchCommands(list, 'ana')[0]?.label).toBe('Open FIDO');
-    // with nothing typed: every line but the themes, which are most of the list and come with a letter or two
-    expect(matchCommands(list, ' ')).toEqual(list.filter((c) => !c.id.startsWith('livery:')));
-    expect(list.length - matchCommands(list, '').length).toBe(5);
+    // with nothing typed: every line but the themes and the rows of Settings, which are most of the list and come with a letter or two
+    expect(matchCommands(list, ' ')).toEqual(list.filter((c) => !c.id.startsWith('livery:') && !c.id.startsWith('setting:')));
+    expect(list.length - matchCommands(list, '').length).toBe(5 + SETTINGS.length);
     expect(matchCommands(list, 'night')[0]?.label).toBe('Apply theme Night Shift');
     expect(matchCommands(list, 'zzzz')).toEqual([]);
   });
@@ -100,17 +101,17 @@ describe('fuzzy match', () => {
     ['Consoles', 'Room'],
     ['Link up', 'Room'],
     ['Flight Rules', 'Settings'],
-    ['Redline', 'Settings'],
-    ['Max Q', 'Settings'],
-    ['Payload', 'Settings'],
-    ['Uplink', 'Settings'],
-    ['Relay', 'Settings'],
-    ['Docking', 'Settings'],
-    ['Station', 'Settings'],
-    ['Relief', 'Settings'],
-    ['Clean Room', 'Settings'],
-    ['Clearance', 'Settings'],
-    ['Commissioning', 'Settings'],
+    ['Redline', 'Settings: Hold all agents'],
+    ['Max Q', 'Settings: Agents at once'],
+    ['Payload', 'Settings: Tools and skills'],
+    ['Uplink', 'Settings: Webhooks'],
+    ['Relay', 'Settings: Chat integrations'],
+    ['Docking', 'Settings: Linked servers'],
+    ['Station', 'Settings: Linked servers'],
+    ['Relief', 'Settings: Hire requests'],
+    ['Clean Room', 'Settings: Sandbox type'],
+    ['Clearance', 'Settings: Environment variables for agents'],
+    ['Commissioning', 'Settings: Get started'],
     ['Mass Budget', 'Settings'],
     ['Reflect', 'Settings'],
     ['Telemetry', 'Settings'],
@@ -124,6 +125,70 @@ describe('fuzzy match', () => {
     ['Apply livery', 'Apply theme Night Shift'],
   ])('finds the old name %s first at %s', (old, label) => {
     expect(matchCommands(commands(input({ unread: 1 })), old)[0]?.label).toBe(label);
+  });
+
+  it('has one line for every row of Settings, which opens that row; a row whose feature is off keeps its line', () => {
+    const list = commands(input({ off: ['livery', 'missions', 'relief', 'maxq', 'relay', 'uplink', 'docking', 'launch-window', 'knowledge-anchors', 'semantic-search'] }));
+    for (const s of SETTINGS) expect(list.find((c) => c.id === `setting:${s.id}`), s.id).toEqual({ id: `setting:${s.id}`, label: `Settings: ${s.name}`, group: 'Setting', also: s.keywords, act: { kind: 'setting', row: s.id } });
+    expect(list.filter((c) => c.act.kind === 'setting')).toHaveLength(SETTINGS.length);
+    // the line of the whole view and the two of the budget are still there
+    expect(list.map((c) => c.id)).toEqual(expect.arrayContaining(['view:rules', 'propellant:prices', 'propellant:budget']));
+    expect(list.findIndex((c) => c.id === 'view:rules')).toBeLessThan(list.findIndex((c) => c.act.kind === 'setting'));
+  });
+
+  // the plain words of a setting find its row, before any other line
+  it.each([
+    ['password', 'Password'],
+    ['login', 'Password'],
+    ['2fa', 'Second factor'],
+    ['totp', 'Second factor'],
+    ['second factor', 'Second factor'],
+    ['passkey', 'Passkeys'],
+    ['notifications', 'Browser notifications'],
+    ['push', 'Push to this device'],
+    ['webhook', 'Webhooks'],
+    ['slack', 'Chat integrations'],
+    ['sandbox', 'Sandbox type'],
+    ['features', 'Features'],
+    ['project folder', 'Project folder'],
+    ['tab name', 'Name in the tab'],
+    ['knowledge', 'Knowledge'],
+    ['co-author', 'Commit and pull request credit'],
+    ['subagents', 'Subagents'],
+    ['phone', 'Approve from the phone'],
+    ['linked servers', 'Linked servers'],
+    ['hire requests', 'Hire requests'],
+    ['model', 'Engine and model'],
+    ['mcp', 'Your own MCP servers'],
+    ['version', 'Version and updates'],
+    ['update', 'Version and updates'],
+    ['restart', 'Start again after a restart'],
+    ['search', 'Search by meaning'],
+    ['room view', 'Room view'],
+    ['permission', 'Permission mode'],
+    ['bypass', 'Permission mode'],
+    ['room rules', 'Instructions for agents'],
+    ['room keys', 'Environment variables for agents'],
+    ['runtime settings', 'Advanced'],
+  ])('%s finds Settings: %s first', (typed, name) => {
+    expect(matchCommands(commands(input({ unread: 1 })), typed)[0]?.label).toBe(`Settings: ${name}`);
+  });
+
+  it('a view or an action of the same word comes before the row of Settings', () => {
+    const list = commands(input({ unread: 1 }));
+    expect(matchCommands(list, 'budget').slice(0, 3).map((c) => c.label)).toEqual(['Budget: prices', 'Budget: limits', 'Settings: Budget']);
+    expect(matchCommands(list, 'dollars')[0]?.label).toBe('Budget: prices');
+    expect(matchCommands(list, 'theme')[0]?.label).toBe('Theme');
+    expect(matchCommands(list, 'schedules').slice(0, 2).map((c) => c.label)).toEqual(['Schedules', 'Settings: Schedules']);
+    expect(matchCommands(list, 'hold').slice(0, 2).map((c) => c.label)).toEqual(['ALL STOP: hold every agent', 'Settings: Hold all agents']);
+    expect(matchCommands(list, 'settings').slice(0, 2).map((c) => c.label)).toEqual(['Settings', 'Settings: Project folder']);
+  });
+
+  it('finds a word wherever it is in the text, not only where its first letter is first', () => {
+    expect(fuzzyCost('factor', 'settings: second factor')).toBe(1);
+    expect(fuzzyCost('clearance', 'room keys env secrets clearance')).toBe(1);
+    expect(fuzzyCost('ab', 'a x ab')).toBe(1);
+    expect(fuzzyCost('abz', 'a x ab')).toBeNull();
   });
 
   it('finds every new name first too', () => {

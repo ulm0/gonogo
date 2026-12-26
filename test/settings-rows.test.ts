@@ -1,11 +1,7 @@
-/** What a closed row of the settings says now: a value, never "see Edit". */
+/** What a closed row of the settings says now: a value, never "see Edit". The five rows of the account are in account-model.test.ts. */
 import { describe, expect, it } from 'vitest';
 import { RELIEF_RULES_DEFAULT } from '../src/shared/protocol.js';
-import type { AccountView } from '../src/client/api.js';
-import { accountText, hireText, loginText, semanticText, skillsText } from '../src/client/settingsRows.js';
-
-const account = (sessions: number, enabled: boolean): AccountView => ({ user: 'admin', sessions: Array.from({ length: sessions }, () => ({})), mfa: { enabled } }) as unknown as AccountView;
-const failed = (status?: number): Promise<never> => Promise.reject(Object.assign(new Error('no'), { status }));
+import { cutMiddle, hireText, semanticText, skillsText, VALUE_MAX } from '../src/client/settingsRows.js';
 
 describe('the value of a settings row', () => {
   it('counts the skills', () => {
@@ -17,24 +13,21 @@ describe('the value of a settings row', () => {
     expect(semanticText({ configured: false, mode: 'managed', model: '' })).toBe('not set up');
   });
 
-  it('says who is signed in, the sessions and the second factor', () => {
-    expect(accountText(account(1, false))).toBe('admin, 1 session, second factor off');
-    expect(accountText(account(3, true))).toBe('admin, 3 sessions, second factor on');
-  });
-
-  it('asks for the account only when there is one, and tells "not signed in" from a failure', async () => {
-    let asked = 0;
-    const ask = (): Promise<AccountView> => ((asked += 1), Promise.resolve(account(1, false)));
-    expect(await loginText(Promise.resolve({ state: 'fresh' }), ask)).toBe('no login yet');
-    expect(asked).toBe(0);
-    expect(await loginText(Promise.resolve({ state: 'account' }), ask)).toBe('admin, 1 session, second factor off');
-    expect(await loginText(Promise.resolve({ state: 'account' }), () => failed(401))).toBe('not signed in here');
-    await expect(loginText(Promise.resolve({ state: 'account' }), () => failed())).rejects.toThrow('no');
-  });
-
   it('says whether FLIGHT may hire by rule', () => {
     expect(hireText(undefined)).toBe('asks you each time');
     expect(hireText(RELIEF_RULES_DEFAULT)).toBe('asks you each time');
     expect(hireText({ ...RELIEF_RULES_DEFAULT, autoApprove: true, maxCrew: 3 })).toBe('by rule, at most 3');
+  });
+
+  it('a long value (a path, an image, a command) is cut in the middle, so that the row keeps to two lines and both ends are read', () => {
+    expect(cutMiddle('/home/user/gonogo (default)')).toBe('/home/user/gonogo (default)');
+    const path = `/Users/director/projects/clients/${'very-long-folder-name/'.repeat(4)}the-repository (default)`;
+    const cut = cutMiddle(path);
+    expect(cut).toHaveLength(VALUE_MAX);
+    expect(cut.startsWith('/Users/director/projects/')).toBe(true);
+    expect(cut.endsWith('the-repository (default)')).toBe(true);
+    expect(cut).toContain('…');
+    // exactly at the limit: nothing is cut
+    expect(cutMiddle('x'.repeat(VALUE_MAX))).toBe('x'.repeat(VALUE_MAX));
   });
 });

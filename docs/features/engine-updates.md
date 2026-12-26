@@ -18,7 +18,7 @@ Claude Code 2.1.356 is out (this is 2.1.325). 3 agents use it.   [Update Claude 
 
 **Dismiss** hides what the strip shows now, in this browser. A later release shows again.
 
-[Settings](./flight-rules.md) > **System and update** > **Engines** (room main) lists all three engines, used or not, with the version, where it comes from (the image, or updated here) and when gonogo last checked.
+[Settings](./flight-rules.md), **System**, **Engine updates** (room main) lists all three engines, used or not, with the version, where it comes from (the image, or updated here) and when gonogo last checked.
 
 ## Update
 

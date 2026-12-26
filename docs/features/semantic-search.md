@@ -1,6 +1,6 @@
 # Search by meaning
 
-**Off until you turn it on** ([Settings](./flight-rules.md) > **System and update** > **Features** > **Search by meaning**, and then **Knowledge** > **Semantic search**: the mode, the model, and the endpoint or the managed Ollama). Design and the security rules: [`docs/semantic-search-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/semantic-search-spec.md).
+**Off until you turn it on** (the switch **Turn on** of [Settings](./flight-rules.md), **Knowledge**, **Search by meaning**; the row then has the mode, the model, and the endpoint or the managed Ollama). Design and the security rules: [`docs/semantic-search-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/semantic-search-spec.md).
 
 The [Shared notes](./mission-log.md) search matches words (with light stemming: `builds` finds `build`). With this on it also searches by what an entry means: "compiling the code" finds the entry titled "Build steps". The two rankings are fused by reciprocal rank (no score tuning), and a result list says which search it was: **"Word search."** or **"Meaning + word search."**. If meaning has no answer (off, no endpoint, nothing indexed yet, over the budget, or too slow) the search is the word search, byte for byte, with no error.
 

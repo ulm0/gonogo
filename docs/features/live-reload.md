@@ -8,7 +8,7 @@ With **`--pty-host`** (or `GONOGO_PTY_HOST=1`) agents' terminals live in a small
 
 1. Start with `gonogo --pty-host` (the host starts on the first agent).
 2. Update gonogo the way you installed it (`gonogo update` prints the command).
-3. Run `gonogo reload [--home <dir>]`, or press **Reload gonogo** in [Settings](./flight-rules.md) > **System and update** > **Reload after an update**. It signals the server of that home (SIGUSR2). The old server lets go of the port and home; the new one starts with the same arguments (same file as the old, or `gonogo` on the PATH if gone) and takes over the agents. The page reconnects in a second or two.
+3. Run `gonogo reload [--home <dir>]`, or press **Reload gonogo** in [Settings](./flight-rules.md), **System**, **Restart after an update**. It signals the server of that home (SIGUSR2). The old server lets go of the port and home; the new one starts with the same arguments (same file as the old, or `gonogo` on the PATH if gone) and takes over the agents. The page reconnects in a second or two.
 
 Without `--pty-host`, reload still hands over, but the agents stop and start again (Claude agents resume).
 

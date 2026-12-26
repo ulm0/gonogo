@@ -40,8 +40,8 @@ const tick = (id: string): void => {
       </ol>
     </section>
     <div v-else class="mk-away">
-      <span class="hint">Put away. Settings, Room, This browser has the key that shows it again.</span>
-      <button type="button" class="btn" :class="$ui.button" @click="away = false">Show Get started again</button>
+      <span class="hint">Put away. Settings, Room, Get started has the key that shows it again.</span>
+      <button type="button" class="btn" :class="$ui.button" @click="away = false">Show it again</button>
     </div>
   </div>
 </template>

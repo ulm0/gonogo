@@ -281,7 +281,7 @@ Each is built from the keys, chips, lights, modules and fields above, so it foll
 <span class="label">Expose check lines</span>
 <pre class="lcd" style="margin: 0; font-size: 12px; overflow-x: auto">pass  /api/state answers 401 with no credential
 FAIL  /hook/x/Stop answered 200: it must be 404</pre>
-<span class="label">Exposed to (Settings, Login)</span>
+<span class="label">Exposed to (Settings, Account, Sessions)</span>
 <span class="hint">Exposed to: gonogo.example.com (page), hooks.example.com (webhooks only). Login: ready (account and second factor).</span>
 <span class="label">History row (Schedules)</span>
 <div style="display: grid; grid-template-columns: auto auto 1fr auto; gap: 4px 10px; align-items: center"><span class="lcd-num">08:12</span><span class="chip" :class="$ui.badge" data-tone="quiet">Webhook</span><b>Deploys</b><span class="chip" :class="$ui.badge" data-tone="nogo">refused</span><span class="hint" style="grid-column: 1 / -1">deploy finished · ana is not in the room</span></div>

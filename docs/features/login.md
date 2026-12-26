@@ -29,11 +29,11 @@ Cookie `HttpOnly`, `SameSite=Strict`: `__Host-gonogo` (`Secure`) on a public nam
 | a public name | 2 hours | 7 days |
 | this machine or your network | 12 hours | 30 days |
 
-- [Settings](./flight-rules.md) > **Security**, block LOGIN, lists sessions (REVOKE, LOG OUT EVERYWHERE). A password change ends all but the session that made it.
+- [Settings](./flight-rules.md), **Account**, **Sessions** lists the sessions, each as its browser and system (Chrome on Mac), when it was last used and from which address, with **End**; **End all others** and **Log out** are under the list. A password change ends all but the session that made it.
 - Typing in a terminal keeps a session alive (once a minute at most); terminal output does not.
 - WebSockets are checked every minute and close when their session is revoked, logged out, expired, or the password changes.
 - A cookie-authenticated change without an `Origin` of this address is refused (CSRF), as is a WebSocket from another site.
-- Pages carry a strict policy (`script-src 'self'`, `connect-src 'self'`, no frames).
+- Pages carry a strict policy (`script-src 'self'`, `connect-src 'self'`, no frames). The login, setup and second-factor pages have one inline script besides their own file: it puts on the look of your last visit; a browser that has kept none shows the default look. The policy allows that one script by its sha256 hash; there is no `unsafe-inline`.
 - **A socket is a terminal**: only a session, the local socket, the old token or a `full` key may open one. A key's socket ends when the key is revoked or expires; old-token sockets end when the account is made.
 
 ## Too many tries
@@ -47,7 +47,7 @@ Cookie `HttpOnly`, `SameSite=Strict`: `__Host-gonogo` (`Secure`) on a public nam
 
 ## Second factor (TOTP)
 
-- In the block LOGIN, SECOND FACTOR (TOTP), **TURN ON** shows a secret as text and an `otpauth://` address (**no QR code**). Add it to an authenticator, give the first code, and save the ten **recovery codes** (shown once).
+- In Settings, **Account**, **Second factor**, **Turn on** shows a key as text, with **Copy**, and an `otpauth://` address (**no QR code**). Add it to an authenticator, give the first code, and save the ten **recovery codes** (shown once).
 - Login becomes password, then a six-digit code (or a recovery code, once). A code works once, in its 30-second step and one either side. A wrong code counts like a wrong password; the password again does not clear the waits.
 - **No command for it.** Use the page from this machine or your network; headless: `ssh -L 8080:127.0.0.1:<port> <host>`, then `http://127.0.0.1:8080` (counts as this machine).
 - **A public name cannot be signed in to without it.** On this machine or your network a password alone works, with the plain-http warning.
@@ -55,7 +55,7 @@ Cookie `HttpOnly`, `SameSite=Strict`: `__Host-gonogo` (`Secure`) on a public nam
 
 ## Passkeys
 
-Password and second factor in one step. In the block LOGIN, PASSKEYS, press **ADD A PASSKEY FOR** the name of the page; the login page then shows **LOG IN WITH A PASSKEY** and the step-up offers USE A PASSKEY.
+Password and second factor in one step. In Settings, **Account**, **Passkeys**, press **Add a passkey for** the name of the page; the login page then shows **LOG IN WITH A PASSKEY** and the step-up offers USE A PASSKEY.
 
 - **Public name over https only.** The rp id must be a domain (not an IP, `localhost`, this machine or your network's names). A passkey works **only at the name it was made for**; elsewhere the password stays. Behind a tunnel https is read from the origin the authenticator signed; a page over http is refused.
 - Not slowed by the failure waits, but fully verified (signature, origin, rp id, a challenge used once within 5 minutes, user verification). A counter that does not rise raises an alert and is refused.
@@ -68,7 +68,7 @@ Password and second factor in one step. In the block LOGIN, PASSKEYS, press **AD
 
 A session whose password was checked over 5 minutes ago must re-confirm (password and code, or a passkey) before: a hire with its own command, a mode that works without asking, no sandbox, remote control or own keys, any agent edit except name, position, autostart, co-author line, model and effort (fields added later are asked too), room permissions, Features, the rules of the room, secrets of [webhooks](./uplink.md), [chat integrations](./relay.md) and [linked servers](./docking.md), engine keys, writing a file in an agent's folder, a commit, a Docker update, an engine update or turning automatic engine updates on, and the account's own changes. The page opens CONFIRM IT IS YOU and repeats the change; sockets stay open. Keys, the local socket and the old token are not asked.
 
-**This is a speed bump, not a wall.** Typing into an agent, a message to an agent, GO on a permission dialog, hold, resume, and starting or restarting an agent are not behind it, and each can make an agent that is allowed to do anything run anything. What protects a session: the second factor, short lifetimes, REVOKE, alerts.
+**This is a speed bump, not a wall.** Typing into an agent, a message to an agent, GO on a permission dialog, hold, resume, and starting or restarting an agent are not behind it, and each can make an agent that is allowed to do anything run anything. What protects a session: the second factor, short lifetimes, **End** in the row Sessions, alerts.
 
 ## Alerts
 
@@ -79,7 +79,7 @@ A line SECURITY in the [Inbox](./downlink.md) for: account made, `gonogo auth re
 
 ## API keys
 
-`gonogo auth key add <name> [--scope read|act|full] [--expires 90d] [--remote]`, or Settings. Shown **once**, stored hashed, expires (90 days default), shows last use and address. Send `Authorization: Bearer gnk_...` (or the WebSocket subprotocol).
+`gonogo auth key add <name> [--scope read|act|full] [--expires 90d] [--remote]`, or Settings, **Account**, **API keys** (a new key has a **Copy** key). Shown **once**, stored hashed, expires (90 days default), shows last use and address. Send `Authorization: Bearer gnk_...` (or the WebSocket subprotocol).
 
 | Scope | Allows |
 |---|---|
@@ -91,7 +91,7 @@ A line SECURITY in the [Inbox](./downlink.md) for: account made, `gonogo auth re
 
 ## A terminal on another machine
 
-`gonogo tui --url https://...` shows a code; type it in the browser and approve ([TUI](tui.md)). The terminal gets its own session (a week idle, 30 days in all), listed in LOGIN as TERMINAL, able to do what a browser session can except step-up routes and the account. It is a Bearer credential in `tui.json` on that machine: a stolen file is a stolen session, so revoke it here. First use from another network is a notice.
+`gonogo tui --url https://...` shows a code; type it in the browser and approve ([TUI](tui.md)). The terminal gets its own session (a week idle, 30 days in all), listed in Settings, **Account**, **Sessions** as Terminal and its name, able to do what a browser session can except step-up routes and the account. It is a Bearer credential in `tui.json` on that machine: a stolen file is a stolen session, so end it there. First use from another network is a notice.
 
 ## On this machine: a unix socket
 
@@ -104,7 +104,7 @@ A line SECURITY in the [Inbox](./downlink.md) for: account made, `gonogo auth re
 
 `gonogo auth reset` empties the account, writes a new setup token (not printed) and ends every session and key. A running gonogo raises the alert, closes sockets, and answers "login is not set up" on public names until you set up again from this machine.
 
-An agent outside a sandbox runs as you and can write `<home>/auth.json`. gonogo makes that loud: it hashes the file after each own write and checks on a request (once a second) and every 5 seconds. An unknown change raises an alert, ends sessions, keys and devices it cannot match, rewrites the file from memory, and **pauses remote logins until you confirm on the machine** (Settings, or `gonogo auth confirm` with the password on standard input; checked against memory, never the file).
+An agent outside a sandbox runs as you and can write `<home>/auth.json`. gonogo makes that loud: it hashes the file after each own write and checks on a request (once a second) and every 5 seconds. An unknown change raises an alert, ends sessions, keys and devices it cannot match, rewrites the file from memory, and **pauses remote logins until you confirm on the machine** (Settings, **Account**, **Password**, or `gonogo auth confirm` with the password on standard input; checked against memory, never the file).
 
 **When the page is exposed, any agent not in a sandbox can open the remote door** (this alarm, or its own `reset` and setup). Run agents in a sandbox.
 

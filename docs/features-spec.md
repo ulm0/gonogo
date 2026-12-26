@@ -59,6 +59,8 @@ page hides it, the server refuses it, the agents' tools disappear, background wo
 ## The block in Flight Rules
 
 FEATURES lists the rows by group (Room, Records, Spend, Work, Outside, Look) with a switch, one line of what it is, and `needs X` / `used by Y` chips. Pressing a switch opens an inline panel with the server's plan: "Turning off T-minus poll also turns off Static fire. These lose something: Phone approvals (no go/no-go events)." and CANCEL / TURN OFF.
+
+Since the Settings table (`docs/shell-spec.md`, `src/client/settingsIndex.ts`) the block is the row **Features** of the group Room, and a feature is also turned on from its own row: a row of the table names its feature (`feature`), and while that is off the row draws no block, says `Off` and has the switch `Turn on` (`OffRow` in `Row.tsx`). Both use `useFeatureChange` and `FeaturePlanBox` (`Features.tsx`): the plan first, then the confirmation, through `PUT /api/features` with the same step-up. The switch of a row applies a plan with nothing to say at once (`planSaysNothing`); any other waits for the key. The words of a plan (`planText`): a feature in `degraded` "loses something" when the change turns one off, and "is on at once, and one thing more" when it turns one on, since a feature that comes back loses nothing and its lines say what is still to do. The keys are `Turn on`, `Turn off` and `Cancel`. No text sends the person to "the Features block" to turn a row on.
 A row for a core feature has a lock and the reason on one line. The block is keyboard-complete and says the result in a live region. No top-bar key.
 
 ## Options

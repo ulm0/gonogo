@@ -1,6 +1,6 @@
 /**
- * Uplink: webhooks that start work. A section of the Launch Window view, because both are work that starts by itself. A
- * list with the address of each, an on switch, Test, Rotate secret, Edit and Delete, the recent deliveries, and a form.
+ * Webhooks that start work, the body of the Webhooks row of Settings (docs/shell-spec.md). The key that makes one, then a list with the address
+ * of each, an on switch, Test, Rotate secret, Edit and Delete and the recent deliveries. The form is label over field.
  * The secret is shown once, in a panel that only holds it in this component's state: leaving the page loses it.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -16,9 +16,12 @@ import { atText, copyText, emptyValues, endpointOf, FIELDS, lastText, needsSecre
 import type { Field, Problems, Values } from './uplink.js';
 import { useRun } from './WallView.js';
 import { plainPrefix } from './wording.js';
+import { CHAT_NAMES } from './settingsBlocksModel.js';
 import './loop.css';
 import './launch.css';
 import './uplink.css';
+import './settings-form.css';
+import './settings-blocks.css';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Checkbox, Switch } from '@/ui/checkbox.js';
@@ -28,6 +31,8 @@ import { Badge } from '@/ui/badge.js';
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const isField = (name: unknown): name is Field => typeof name === 'string' && (FIELDS as readonly string[]).includes(name);
 const selectAll = (event: { currentTarget: HTMLInputElement }): void => event.currentTarget.select();
+/** The service a webhook is for, in the words of the page; a plain one (any sender that signs its JSON) has none. */
+const serviceOf = (kind: UplinkKind): string | null => (kind === 'generic' ? null : CHAT_NAMES[kind]);
 
 /** What the panel shows once: the secret that create or rotate just answered with. */
 export interface Shown {
@@ -114,10 +119,11 @@ export function Editor({
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && !event.nativeEvent.isComposing) onDone();
   };
+  const title = serviceOf(own) === null ? 'New webhook' : `New ${serviceOf(own)} webhook`;
 
   return (
-    <form className="win-form module" aria-label={uplink === null ? `New ${own} webhook` : `Edit ${uplink.name}`} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
-      <h3 className="label">{uplink === null ? (own === 'generic' ? 'New webhook' : `New ${own} webhook`) : 'Edit webhook'}</h3>
+    <form className="win-form module" aria-label={uplink === null ? title : `Edit ${uplink.name}`} noValidate onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown}>
+      <h3 className="label">{uplink === null ? title : 'Edit webhook'}</h3>
       <fieldset className="win-fields" disabled={busy}>
         <div className="field" data-invalid={problems.name !== undefined ? '' : undefined}>
           <label htmlFor={`${id}-name`}>Name</label>
@@ -243,7 +249,7 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
       <div className="win-main">
         <h3 className="win-name">{name}</h3>
         <p className="win-to">to {toText(uplink.to, agents)}</p>
-        <p className="win-to">{uplink.kind}</p>
+        {serviceOf(uplink.kind) !== null && <p className="win-to">for {serviceOf(uplink.kind)}</p>}
       </div>
       <div className="up-url">
         <Input readOnly className="up-value" aria-label={`Address of ${name}`} value={url} spellCheck={false} onFocus={selectAll} />
@@ -344,7 +350,7 @@ function Row({ uplink, now, onEdit, onNotice, onSecret }: { uplink: UplinkView; 
   );
 }
 
-/** The UPLINK module of the Launch Window view. */
+/** The body of the Webhooks row of Settings. */
 export function UplinkPanel(): ReactElement {
   const titleId = useId();
   const uplinks = useStore((s) => s.uplinks);
@@ -362,28 +368,24 @@ export function UplinkPanel(): ReactElement {
     add.current?.focus();
   };
   return (
-    <section className="up" aria-labelledby={titleId}>
-      <header className="loop-head">
-        <h2 id={titleId} className="disp loop-title up-title">
-          WEBHOOKS
-        </h2>
-        <Button type="button" ref={add} data-kind="primary" aria-disabled={uplinks.length >= UPLINKS_MAX || undefined} onClick={() => uplinks.length < UPLINKS_MAX && setEditing('new')}>
-          New webhook
-        </Button>
-      </header>
+    <section className="set-block" aria-labelledby={titleId}>
+      <h2 id={titleId} className="sr-only">
+        Webhooks
+      </h2>
+      <Button type="button" ref={add} data-kind="primary" aria-disabled={uplinks.length >= UPLINKS_MAX || undefined} onClick={() => uplinks.length < UPLINKS_MAX && setEditing('new')}>
+        New webhook
+      </Button>
       {open && <Editor key={editing} uplink={target} onDone={() => closeTo(setEditing)} onSecret={setShown} />}
       {shown !== null && <SecretPanel shown={shown} onDone={() => closeTo(setShown)} onNotice={setNotice} />}
-      <div className="win-list module">
-        {uplinks.length === 0 ? (
-          <p className="loop-empty">No webhooks yet. A webhook is an address that a service or a script posts JSON to; each post reaches an agent as a message.</p>
-        ) : (
-          <ul className="win-rows">
-            {uplinks.map((u) => (
-              <Row key={u.id} uplink={u} now={now} onEdit={() => setEditing(u.id)} onNotice={setNotice} onSecret={setShown} />
-            ))}
-          </ul>
-        )}
-      </div>
+      {uplinks.length === 0 ? (
+        <p className="hint set-text">No webhooks yet. A webhook is an address that a service or a script posts JSON to; each post reaches an agent as a message.</p>
+      ) : (
+        <ul className="win-rows set-wide-list">
+          {uplinks.map((u) => (
+            <Row key={u.id} uplink={u} now={now} onEdit={() => setEditing(u.id)} onNotice={setNotice} onSecret={setShown} />
+          ))}
+        </ul>
+      )}
       <p className="hint up-notice" role="status">
         {notice}
       </p>

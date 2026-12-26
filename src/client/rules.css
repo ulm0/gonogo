@@ -15,12 +15,6 @@
   outline: none;
 }
 
-.rules-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-}
-
 .rules-block {
   display: flex;
   flex-direction: column;
@@ -30,30 +24,8 @@
 }
 
 .rules-block > .label,
-.rules-block > .hint,
-.rules-value {
+.rules-block > .hint {
   margin: 0;
-}
-
-.rules-value {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.rules-consoles {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-self: stretch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rules-consoles li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .rules-call {
@@ -66,12 +38,6 @@ label.rules-call {
   color: var(--text-2);
   font-family: var(--font-ui);
   font-weight: 500;
-}
-
-.rules-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* ---- Commissioning ---- */
@@ -116,13 +82,6 @@ label.rules-call {
 
 .commission-next > .commission-text {
   flex: 1 1 260px;
-}
-
-.rules-roomview {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
 }
 
 .commission-steps {
@@ -184,9 +143,8 @@ label.rules-call {
     display: flex;
   }
 
+  /* in a row of Settings a module has no frame of its own (layout.css) */
   .rules .wall-block.module:not(.flood) {
-    padding: 14px;
-    border: 1px solid var(--edge);
     font-size: inherit;
   }
 
@@ -205,75 +163,110 @@ label.rules-call {
   }
 }
 
-/* Default models: a line for each engine, the name field growing and the key beside it. */
+/* ---- the blocks of the groups Agents and Sandbox: forms are label over field (settings-form.css); what is here is what those classes do not have ---- */
+
 .rules-models {
   width: 100%;
 }
 
-.rules-model-list {
-  display: grid;
+/* a form that is the control of a row itself (one select, one switch, two keys), and under it only what it has to say: a question, a result, an error */
+.rules-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.rules-inline > :is(.hint, .error) {
+  margin: 0;
+}
+
+/* two switches side by side, each a 44 px line */
+.rules-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+/* a field with its key beside it: the field takes the room */
+.rules-pair {
+  display: flex;
+  gap: 8px;
+}
+
+.rules-pair > [data-slot=input] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* a list of fields (ul.set-form) */
+.rules-fields {
+  padding: 0;
+  list-style: none;
+}
+
+/* what a block holds beyond its first screen (the models by position, Autoscale, the rest of an explanation): closed until asked for */
+.rules-fold {
   width: 100%;
+  max-width: 560px;
+}
+
+.rules-fold > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.rules-fold .hint {
+  margin: 0;
+}
+
+/* a list of things that exist (settings-form.css, .set-list) whose items have a line of their own under the name and the key */
+.rules-items > li > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Hire requests: the positions and the engines, a tick each, in columns */
+.rules-set {
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rules-set > .hint {
+  margin: 0;
+}
+
+.rules-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.rules-model {
-  display: grid;
-  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-
-/* the question before Bypass has its own line: beside the select it covers it */
-.rules-model > .staff-check {
-  grid-column: 1 / -1;
-}
-
-.rules-model .error {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-@media (max-width: 480px) {
-  .rules-model {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .rules-model > label {
-    grid-column: 1 / -1;
-  }
-}
-
-/* Notifications: the switch of this browser. */
-.rules-notify {
+.rules-crew {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 6px;
+  width: 100%;
+  max-width: 560px;
 }
 
-.rules-notify > .label,
-.rules-notify > .hint {
+.rules-crew > :is(.label, .hint) {
   margin: 0;
 }
 
 .commission-extra {
   margin: 8px 0 0;
-}
-
-/* Tab name: the field and its key on one line. */
-.rules-tabname {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
-
-.rules-tabname :is([data-slot=input], [data-slot=native-select]) {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 /* ---- features: a switch for each, the plan under the row it was asked for ---- */
@@ -322,86 +315,6 @@ label.rules-call {
   margin: 0;
 }
 
-/* the login block: lists of sessions and keys, and the rows of its forms */
-.rules-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.rules-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  overflow-wrap: anywhere;
-}
-
-.rules-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.rules-row :is([data-slot=input], [data-slot=native-select]) {
-  flex: 1 1 10em;
-  min-width: 0;
-}
-
-.rules-confirm {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-}
-
-.rules-confirm p {
-  margin: 0;
-}
-
-/* Push to this device: the check on its own row, and the devices that get a push, each with its keys. */
-.rules-push {
-  margin-top: 12px;
-}
-
-.rules-push .check-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-}
-
-.rules-push .check-row label {
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-}
-
-.rules-devices {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-self: stretch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rules-devices li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-}
-
-.rules-devices .rules-name {
-  flex: 1 1 12em;
-}
-
 /* ROOM RULES: the text box and its keys */
 .rules-text {
   min-height: 160px;
@@ -448,31 +361,21 @@ label.rules-call {
   max-width: 100%;
 }
 
-/* a form whose fields have long placeholders: on a phone each field has the line to itself */
-@media (max-width: 700px) {
-  .rules-row-stack :is([data-slot=input], [data-slot=native-select]) {
-    flex-basis: 100%;
-  }
-}
-
-/* RUNTIME SETTINGS: one item for each GONOGO_* value */
-.rt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+/* RUNTIME SETTINGS: one item for each GONOGO_* value; its editor is a form of settings-form.css */
+.rt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px; }
 .rt-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 10px; border-top: 1px solid var(--edge); min-width: 0; }
 .rt-item:first-child { border-top: 0; padding-top: 0; }
-.rt-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .rt-name { font-weight: 600; }
-.rt-env { font-family: var(--font-mono); font-size: 12px; opacity: 0.75; }
 .rt-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; max-width: 100%; }
 .rt-value { font-family: var(--font-mono); overflow-wrap: anywhere; }
+/* words of the page ("built-in default"), not a value someone typed */
+.rt-value[data-words] { font-family: var(--font-ui); }
 .rt-item .hint { margin: 0; }
-.rt-editor { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; max-width: 560px; }
-.rt-editor :is([data-slot=input], [data-slot=native-select]):not([data-fit]) { width: 100%; box-sizing: border-box; }
 .rt-scope { display: flex; flex-wrap: wrap; gap: 6px; }
 .rt-warning { margin: 0; padding: 8px 10px; }
 
 /* PROJECT FOLDER */
 .pf-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; max-width: 100%; }
-.pf-dir { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .pf-warning { margin: 0; padding: 8px 10px; }
 .pf-editor { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 560px; }
 .pf-editor :is([data-slot=input], [data-slot=native-select]) { width: 100%; box-sizing: border-box; }

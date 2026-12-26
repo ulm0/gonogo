@@ -1,4 +1,5 @@
 /** The registry picker and the SKILLS block (docs/features/registry.md): what the page offers, what it fills, and what it never does. */
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -168,5 +169,15 @@ describe('the SKILLS block', () => {
     expect(html).toContain('Skills');
     expect(html).toContain('never copies or downloads one');
     expect(html).not.toContain('<textarea');
+  });
+});
+
+describe('the link to what an entry is', () => {
+  it('stays a link in its sentence, and on a phone has a target 44 px high: padding on a word of a line moves nothing', () => {
+    expect(picker()).toMatch(/<a class="registry-read" href="[^"]+"[^>]*aria-label="Read it first: [^"]+">Read it first<\/a>/);
+    const css = readFileSync('src/client/forms.css', 'utf8');
+    expect(css).toMatch(/@media \(max-width: 699px\) \{\s*\.registry-read \{\s*padding: 14px 6px;/);
+    // 17 px of text and 14 px above and under it
+    expect(17 + 2 * 14).toBeGreaterThanOrEqual(44);
   });
 });

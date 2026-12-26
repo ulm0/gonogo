@@ -74,25 +74,47 @@ async function phone(browser: Browser, width: number, height: number): Promise<P
   return page;
 }
 
-test('the settings on a phone: one list with every group, and no failed request while a feature is off', async ({ browser }) => {
+test('the settings on a phone: the list of groups is the first screen, a group is a screen of its own, and no failed request while a feature is off', async ({ browser }) => {
   const page = await phone(browser, 390, 844);
   await expect(page.locator('.lamp')).toHaveAttribute('data-link', 'up', { timeout: 30_000 });
   // Knowledge anchors and Search by meaning are off in a new room: their routes answer 404, so the page must not ask
   const failed: string[] = [];
   page.on('response', (r) => void (r.status() >= 400 && failed.push(`${r.status()} ${new URL(r.url()).pathname}`)));
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Settings', exact: true }).tap();
-  const list = page.getByRole('combobox', { name: 'Group of settings', exact: true });
+  // the first screen: the list of the nine groups with the search field, and no group open
+  await expect(page).toHaveURL(`${base}/r/main/#/rules`);
+  const list = page.getByRole('navigation', { name: 'Groups of settings' });
   await expect(list).toBeVisible();
-  expect(await page.locator('.lay-group-nav').evaluate((nav) => nav.scrollWidth <= nav.clientWidth), 'the groups run off the edge').toBe(true);
-  expect((await list.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  for (const group of ['Knowledge', 'System and update']) {
-    await list.selectOption({ label: group });
-    await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
-    await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
-    // every row has its value: nothing is still asked for
-    await expect(page.locator('.lay-row-now', { hasText: '…' })).toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Find a setting' })).toBeVisible();
+  const shown = page.locator('.lay-group:not([hidden])');
+  await expect(shown).toHaveCount(0);
+  expect(await list.evaluate((nav) => nav.scrollWidth <= nav.clientWidth), 'the groups run off the edge').toBe(true);
+  const lines = await list.locator('a').evaluateAll((links) => links.map((link) => ({ name: link.querySelector('.lay-group-name')?.textContent ?? '', holds: link.querySelector('.lay-group-holds')?.textContent ?? '', height: link.getBoundingClientRect().height })));
+  expect(lines.map((line) => line.name)).toEqual(['Room', 'Agents', 'Sandbox', 'Spending and limits', 'Notifications', 'Connections', 'Knowledge', 'Account', 'System']);
+  for (const line of lines) {
+    expect(line.holds, `${line.name} says what is in it`).not.toBe('');
+    expect(line.height, `the line of ${line.name}`).toBeGreaterThanOrEqual(44);
   }
-  await expect(page.locator('.lay-row-name', { hasText: 'Features' })).toBeVisible();
+  // a group is a screen of its own: the list is gone, and the key All settings or the Back of the browser returns to it
+  const back = [() => page.getByRole('button', { name: 'All settings', exact: true }).tap(), () => page.goBack()];
+  for (const [i, [id, group]] of ([['knowledge', 'Knowledge'], ['system', 'System']] as const).entries()) {
+    await list.locator(`a[href="#/rules/${id}"]`).tap();
+    await expect(page).toHaveURL(`${base}/r/main/#/rules/${id}`);
+    await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
+    await expect(shown).toHaveCount(1);
+    await expect(list).toHaveCount(0);
+    expect((await page.getByRole('button', { name: 'All settings', exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await shown.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
+    // every row has its value: nothing is still asked for
+    await expect(shown.locator('.lay-row-now', { hasText: /^…$/ })).toHaveCount(0);
+    await back[i]!();
+    await expect(page).toHaveURL(`${base}/r/main/#/rules`);
+    await expect(list).toBeVisible();
+    await expect(shown).toHaveCount(0);
+  }
+  // the row of the feature switches is in Room
+  await list.locator('a[href="#/rules/room"]').tap();
+  await expect(shown.locator('.lay-row[data-row="features"] .lay-row-name')).toBeVisible();
   expect(failed).toEqual([]);
   await page.context().close();
 });

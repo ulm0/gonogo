@@ -1,12 +1,12 @@
 /**
- * Docking: stations that are connected to this one. A section of the Launch Window view, under RELAY, because it too is a way
+ * Docking: stations that are connected to this one. The body of the Linked servers row of Settings (docs/shell-spec.md): it too is a way
  * for work to arrive that the Director did not type. It shows this station's name, one row for each docked station (the state
  * of its last answer, its agents, Undock) and the two keys that make a connection: Make a code (here) and Pair (with a code
  * from the other station). The code holds a one-time token and is on screen once, in the state of this component.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { roomOrigin } from './base.js';
-import type { FormEvent, KeyboardEvent, ReactElement } from 'react';
+import type { FormEvent, KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { DOCKS_MAX } from '../shared/protocol.js';
 import type { DockCode, DockView, Task, TaskStatus } from '../shared/protocol.js';
 import * as api from './api.js';
@@ -24,6 +24,8 @@ import './loop.css';
 import './launch.css';
 import './uplink.css';
 import './docking.css';
+import './settings-form.css';
+import './settings-blocks.css';
 import { Input } from '@/ui/input.js';
 import { NativeSelect } from '@/ui/native-select.js';
 import { Button } from '@/ui/button.js';
@@ -255,14 +257,16 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
         </Button>
       </div>
       {editing && (
-        <div className="win-confirm" role="group" aria-label={`Address of ${dock.name}`}>
-          <label htmlFor={`addr-${dock.id}`}>Address of {dock.name}</label>
-          <Input id={`addr-${dock.id}`} value={url} spellCheck={false} aria-invalid={problem !== undefined} onChange={(e) => setUrl(e.target.value)} />
-          {problem !== undefined && <p className="error">{problem}</p>}
-          <p className="hint">Where this server calls {dock.name}. The link stays: its name and its secret do not change. If it lives in another room of that server, end the address with /r/&lt;room&gt;. Its name has to be allowed there (--allow-host).</p>
-          <Button type="button" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
+        <div className="dk-address set-form" role="group" aria-label={`Address of ${dock.name}`}>
+          <div className="field set-field">
+            <label htmlFor={`addr-${dock.id}`}>Address of {dock.name}</label>
+            <Input id={`addr-${dock.id}`} value={url} spellCheck={false} aria-invalid={problem !== undefined} aria-describedby={`addr-${dock.id}-hint`} onChange={(e) => setUrl(e.target.value)} />
+            {problem !== undefined && <p className="error">{problem}</p>}
+            <p className="hint" id={`addr-${dock.id}-hint`}>
+              Where this server calls {dock.name}. The link stays: its name and its secret do not change. If it lives in another room of that server, end the address with /r/&lt;room&gt;. Its name has to be allowed there (--allow-host).
+            </p>
+          </div>
+          <div className="set-keys">
           <Button
             type="button"
             data-kind="primary"
@@ -278,6 +282,10 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
           >
             Save address
           </Button>
+          <Button type="button" data-kind="quiet" onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
+          </div>
         </div>
       )}
       {confirming && (
@@ -310,8 +318,11 @@ function Row({ dock, now, onNotice }: { dock: DockView; now: number; onNotice(te
   );
 }
 
-/** The DOCKING module of the Launch Window view. */
-export function DockingPanel(): ReactElement {
+/**
+ * The body of the Linked servers row of Settings. `serverName` is the place for the setting that names this server (Advanced settings own it):
+ * it is drawn right under the line that says the name, where a person who wants another one looks.
+ */
+export function DockingPanel({ serverName }: { serverName?: ReactNode } = {}): ReactElement {
   const titleId = useId();
   const docking = useStore((s) => s.docking);
   const now = useNow();
@@ -326,36 +337,35 @@ export function DockingPanel(): ReactElement {
     add.current?.focus();
   };
   return (
-    <section className="dk" aria-labelledby={titleId}>
-      <header className="loop-head">
-        <h2 id={titleId} className="disp loop-title up-title">
-          LINKED SERVERS
-        </h2>
+    <section className="dk set-block" aria-labelledby={titleId}>
+      <h2 id={titleId} className="sr-only">
+        Linked servers
+      </h2>
+      {docking.station !== '' && (
+        <p className="dk-station set-text">
+          This server is <strong>{docking.station}</strong>: its agents are written to as name@{docking.station}. Link only with people you trust: their agents can reach yours.
+        </p>
+      )}
+      {serverName}
+      <div className="set-keys">
         <Button type="button" ref={add} data-kind="primary" aria-disabled={full || undefined} onClick={() => !full && setMode('code')}>
           Make a code
         </Button>
         <Button type="button" aria-disabled={full || undefined} onClick={() => !full && setMode('pair')}>
           Pair
         </Button>
-      </header>
-      {docking.station !== '' && (
-        <p className="dk-station">
-          This server is <strong>{docking.station}</strong>. Its agents are written to as name@{docking.station}. Link only with people you trust: their agents can reach yours.
-        </p>
-      )}
+      </div>
       {mode !== null && <Form key={mode} mode={mode} onDone={() => closeTo(() => setMode(null))} onMade={setMade} onNotice={setNotice} />}
       {made !== null && <CodePanel made={made} now={now} onDone={() => closeTo(() => setMade(null))} onNotice={setNotice} />}
-      <div className="win-list module">
-        {docking.docks.length === 0 ? (
-          <p className="loop-empty">No server is linked. A link connects this server to another gonogo so that their agents can message each other and hand off tasks. One side makes a code and the other pairs with it.</p>
-        ) : (
-          <ul className="win-rows">
-            {docking.docks.map((d) => (
-              <Row key={d.id} dock={d} now={now} onNotice={setNotice} />
-            ))}
-          </ul>
-        )}
-      </div>
+      {docking.docks.length === 0 ? (
+        <p className="hint set-text">No server is linked. A link connects this server to another gonogo so that their agents can message each other and hand off tasks. One side makes a code and the other pairs with it.</p>
+      ) : (
+        <ul className="win-rows set-wide-list">
+          {docking.docks.map((d) => (
+            <Row key={d.id} dock={d} now={now} onNotice={setNotice} />
+          ))}
+        </ul>
+      )}
       <LinkBoard />
       <p className="hint up-notice" role="status">
         {notice}

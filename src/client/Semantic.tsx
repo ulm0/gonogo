@@ -1,5 +1,5 @@
 /**
- * Flight Rules: SEARCH BY MEANING (docs/features/semantic-search.md). One line when the feature is off. Two modes: MANAGED (gonogo runs its own Ollama on this machine:
+ * Settings, Knowledge: SEARCH BY MEANING (docs/features/semantic-search.md). Nothing while the feature is off (the row offers Turn on). Two modes: MANAGED (gonogo runs its own Ollama on this machine:
  * it downloads the pinned release once, starts it when an entry has to be indexed, stops it when it is idle; the block shows what it is doing, the model, the keep-alive,
  * the idle time, the CPU threads, a memory limit and its log) and REMOTE (an Ollama server you run: the endpoint, the host you confirm when it is not this machine, and an
  * API key for one behind a proxy). Everything is saved behind the password again (api.ts turns the server's step-up answer into the dialog). The page shows counts and fixed
@@ -10,15 +10,18 @@ import type { ReactElement } from 'react';
 import type { SemanticRequest, SemanticView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { EMBEDDING_MODELS, managedStatusText, semanticStatusText } from './semanticview.js';
+import { More } from './SettingsMore.js';
 import { useFeature, useStore } from './store.js';
 import { useRun } from './WallView.js';
+import './settings-form.css';
+import './settings-blocks.css';
 import { Checkbox, Radio } from '@/ui/checkbox.js';
 import { Input } from '@/ui/input.js';
 import { Button } from '@/ui/button.js';
 
 type Mode = 'managed' | 'remote';
 
-export function SemanticBlock(): ReactElement {
+export function SemanticBlock(): ReactElement | null {
   const on = useFeature('semantic-search');
   const known = useStore((s) => s.info !== null);
   const id = useId();
@@ -69,16 +72,8 @@ export function SemanticBlock(): ReactElement {
     // `view` is only read to tell the first answer from the next ones
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, known, logRev]);
-  if (!on) {
-    return (
-      <section className="module rules-block" aria-labelledby={`${id}-title`}>
-        <h2 className="label" id={`${id}-title`}>
-          Search by meaning
-        </h2>
-        <p className="hint">Off. Turn on “Search by meaning” in the Features block of this page to search the Shared notes by what an entry means.</p>
-      </section>
-    );
-  }
+  // while it is off the row offers Turn on and draws no block
+  if (!on) return null;
   const managed = view?.managed ?? null;
   // the managed server has no login, and the Clean Rooms of this gonogo reach 127.0.0.1: saving managed needs his word
   const needsAck = mode === 'managed' && managed?.shared === true && !(view?.acknowledged ?? false);
@@ -110,13 +105,11 @@ export function SemanticBlock(): ReactElement {
   const percent = managed?.progress != null && managed.progress.total > 0 ? Math.min(100, Math.floor((managed.progress.done / managed.progress.total) * 100)) : null;
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
-      <h2 className="label" id={`${id}-title`}>
+      <h2 className="sr-only" id={`${id}-title`}>
         Search by meaning
       </h2>
-      <p className="hint">
-        The Shared notes are also searched by what an entry means. The text of every entry is sent to an Ollama server to be turned into vectors, either one that gonogo runs on this machine (managed) or
-        one you run (remote). Search without an answer is a word search. The index is kept in this room, and everything here is changed behind your password.
-      </p>
+      <p className="hint set-text">The text of every entry of the Shared notes is sent to an Ollama server, which turns it into numbers to search by.</p>
+      <More about="where the notes go">Either to an Ollama that gonogo runs on this machine (managed) or to one you run (remote). While it does not answer, search is a word search. The index is kept in this room.</More>
       {view !== null && (
         <>
           <fieldset className="rules-keys" aria-label="Mode">
@@ -129,75 +122,115 @@ export function SemanticBlock(): ReactElement {
           </fieldset>
           {mode === 'managed' && managed !== null && (
             <>
-              <p className="hint">
-                gonogo downloads Ollama {managed.version} once (the file is 1.6 GB, of which about 80 MB are kept), checks its checksum before it opens it, and runs it only on 127.0.0.1 with a port of its own.
-                It starts when an entry has to be indexed and stops after the idle time. Indexing on a CPU is slow: about half a second a piece of an entry, so a large log takes a while (the progress is below, and search by words works meanwhile).
-              </p>
+              <More about="what gonogo downloads and runs">
+                gonogo downloads Ollama {managed.version} once (the file is 1.6 GB, of which about 80 MB are kept), checks its checksum before it opens it, and runs it only on 127.0.0.1 with a port of its own. It starts when an entry has to be indexed and stops after the idle time. Indexing on
+                a CPU is slow: about half a second a piece of an entry, so a large log takes a while (the progress is below, and search by words works meanwhile).
+              </More>
               {managed.shared && (
-                <div className="hint" role="note">
+                <div className="hint set-text" role="note">
                   <p>
-                    <strong>Agents in a sandbox can reach this Ollama.</strong> The sandboxes of this gonogo share its network, so an agent in one can reach the Ollama that gonogo runs on 127.0.0.1. Ollama has no login: such an agent could
-                    pull or delete models, chat with it, and fill the disk, and a flaw in Ollama would be a way out of the sandbox. Remote (an Ollama outside this container) does not have this problem.
+                    <strong>Agents in a sandbox can reach this Ollama.</strong> The sandboxes of this gonogo share its network, so an agent in one can reach the Ollama that gonogo runs on 127.0.0.1. Ollama has no login: such an agent could pull or delete models, chat with it, and fill the
+                    disk, and a flaw in Ollama would be a way out of the sandbox. Remote (an Ollama outside this container) does not have this problem.
                   </p>
                   <label>
                     <Checkbox checked={ack || view.acknowledged} disabled={view.acknowledged} onChange={(e) => setAck(e.target.checked)} /> I understand, and I want the managed Ollama anyway
                   </label>
                 </div>
               )}
-              <p className="hint" role="status">
+              <p className="hint set-text" role="status">
                 {managedStatusText(managed)}
               </p>
               {percent !== null && <progress aria-label="Progress" max={100} value={percent} />}
-              <label htmlFor={`${id}-keep`}>Keep the model in memory for</label>
-              <Input id={`${id}-keep`} value={keepAlive} autoComplete="off" spellCheck={false} placeholder="5m" onChange={(e) => setKeepAlive(e.target.value)} />
-              <label htmlFor={`${id}-idle`}>Stop Ollama after this many minutes without a request (0: never)</label>
-              <Input id={`${id}-idle`} inputMode="numeric" value={idle} autoComplete="off" onChange={(e) => setIdle(e.target.value)} />
-              <label htmlFor={`${id}-threads`}>CPU threads for an embedding (0: Ollama chooses)</label>
-              <Input id={`${id}-threads`} inputMode="numeric" value={threads} autoComplete="off" onChange={(e) => setThreads(e.target.value)} />
-              <label htmlFor={`${id}-mem`}>Memory limit in MB (0: none; over it Ollama is stopped)</label>
-              <Input id={`${id}-mem`} inputMode="numeric" value={memory} autoComplete="off" onChange={(e) => setMemory(e.target.value)} />
             </>
           )}
-          {mode === 'remote' && (
-            <>
-              <label htmlFor={`${id}-endpoint`}>Endpoint</label>
-              <Input id={`${id}-endpoint`} value={endpoint} autoComplete="off" spellCheck={false} onChange={(e) => setEndpoint(e.target.value)} />
-              <label htmlFor={`${id}-confirm`}>Send my notes to this host (only when it is not this machine)</label>
-              <Input id={`${id}-confirm`} value={confirm} autoComplete="off" spellCheck={false} placeholder="the host name, as in the endpoint" onChange={(e) => setConfirm(e.target.value)} />
-              <label htmlFor={`${id}-key`}>API key (for an Ollama behind a proxy; sent as Authorization: Bearer, over https or to this machine only)</label>
-              <Input
-                id={`${id}-key`}
-                type="password"
-                value={key}
-                autoComplete="new-password"
-                spellCheck={false}
-                placeholder={view.apiKeySet ? 'a key is saved: type another to replace it' : 'none'}
-                onChange={(e) => {
-                  setKey(e.target.value);
-                  setRemoveKey(false);
-                }}
-              />
-              {view.apiKeySet && (
-                <label>
-                  <Checkbox checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} /> Remove the saved key
-                </label>
-              )}
-            </>
-          )}
-          <label htmlFor={`${id}-model`}>Model</label>
-          <Input id={`${id}-model`} list={`${id}-models`} value={model} autoComplete="off" spellCheck={false} onChange={(e) => setModel(e.target.value)} />
-          <datalist id={`${id}-models`}>
-            {EMBEDDING_MODELS.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.note}
-              </option>
-            ))}
-          </datalist>
-          <p className="hint" role="status">
+          <div className="set-form">
+            {mode === 'managed' && managed !== null && (
+              <>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-keep`}>Keep the model in memory for</label>
+                  <Input id={`${id}-keep`} value={keepAlive} autoComplete="off" spellCheck={false} aria-describedby={`${id}-keep-h`} onChange={(e) => setKeepAlive(e.target.value)} />
+                  <p className="hint" id={`${id}-keep-h`}>
+                    A time such as 5m.
+                  </p>
+                </div>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-idle`}>Stop Ollama after minutes without a request</label>
+                  <Input id={`${id}-idle`} inputMode="numeric" value={idle} autoComplete="off" aria-describedby={`${id}-idle-h`} onChange={(e) => setIdle(e.target.value)} />
+                  <p className="hint" id={`${id}-idle-h`}>
+                    0: never.
+                  </p>
+                </div>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-threads`}>CPU threads for an embedding</label>
+                  <Input id={`${id}-threads`} inputMode="numeric" value={threads} autoComplete="off" aria-describedby={`${id}-threads-h`} onChange={(e) => setThreads(e.target.value)} />
+                  <p className="hint" id={`${id}-threads-h`}>
+                    0: Ollama chooses.
+                  </p>
+                </div>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-mem`}>Memory limit in MB</label>
+                  <Input id={`${id}-mem`} inputMode="numeric" value={memory} autoComplete="off" aria-describedby={`${id}-mem-h`} onChange={(e) => setMemory(e.target.value)} />
+                  <p className="hint" id={`${id}-mem-h`}>
+                    0: none. Over it Ollama is stopped.
+                  </p>
+                </div>
+              </>
+            )}
+            {mode === 'remote' && (
+              <>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-endpoint`}>Endpoint</label>
+                  <Input id={`${id}-endpoint`} value={endpoint} autoComplete="off" spellCheck={false} onChange={(e) => setEndpoint(e.target.value)} />
+                </div>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-confirm`}>Send my notes to this host</label>
+                  <Input id={`${id}-confirm`} value={confirm} autoComplete="off" spellCheck={false} aria-describedby={`${id}-confirm-h`} onChange={(e) => setConfirm(e.target.value)} />
+                  <p className="hint" id={`${id}-confirm-h`}>
+                    The host name, as in the endpoint. Only when it is not this machine.
+                  </p>
+                </div>
+                <div className="field set-field">
+                  <label htmlFor={`${id}-key`}>API key</label>
+                  <Input
+                    id={`${id}-key`}
+                    type="password"
+                    value={key}
+                    autoComplete="new-password"
+                    spellCheck={false}
+                    aria-describedby={`${id}-key-h`}
+                    onChange={(e) => {
+                      setKey(e.target.value);
+                      setRemoveKey(false);
+                    }}
+                  />
+                  <p className="hint" id={`${id}-key-h`}>
+                    {view.apiKeySet ? 'A key is saved: type another to replace it. ' : ''}For an Ollama behind a proxy. Sent as Authorization: Bearer, over https or to this machine only.
+                  </p>
+                </div>
+                {view.apiKeySet && (
+                  <label>
+                    <Checkbox checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} /> Remove the saved key
+                  </label>
+                )}
+              </>
+            )}
+            <div className="field set-field">
+              <label htmlFor={`${id}-model`}>Model</label>
+              <Input id={`${id}-model`} list={`${id}-models`} value={model} autoComplete="off" spellCheck={false} onChange={(e) => setModel(e.target.value)} />
+              <datalist id={`${id}-models`}>
+                {EMBEDDING_MODELS.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.note}
+                  </option>
+                ))}
+              </datalist>
+            </div>
+          </div>
+          <p className="hint set-text" role="status">
             {semanticStatusText(view)}
             {tested !== null ? ` ${tested}` : ''}
           </p>
-          <div className="rules-keys">
+          <div className="set-keys">
             <Button type="button" data-kind="primary" aria-disabled={!changed || busy || (needsAck && !ack) || undefined} onClick={() => changed && !busy && !(needsAck && !ack) && save()}>
               Save
             </Button>

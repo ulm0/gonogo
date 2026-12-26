@@ -20,7 +20,7 @@
 
 ## Room defaults {#room-defaults-payload-defaults-in-flight-rules}
 
-The same servers and skills for **every** agent, set in [Settings](flight-rules.md) > **Agents** > **Tools and skills**. The folders of skills are also in the row **Skills registry**.
+The same servers and skills for **every** agent, set in [Settings](flight-rules.md), **Agents**, **Tools and skills**. The folders of skills are also in the row **Skills registry**.
 
 - Set one at a time: a server has a name and its JSON; setting a name again replaces it whole. A skill is a folder. **Remove** removes one. The page lists type and command (or address without path or query), argument count, and the *names* of env variables or headers. **No argument, env value, header value or query is ever shown or sent to the page**: to change a server, set it again. Stored in `payload-defaults.json` (0600), plain text.
 - **The agent wins.** The fold of an agent lists what it starts with and the origin (GLOBAL, ROOM or THIS AGENT). A room item has a switch: off leaves it out for this agent only. An agent's own server or skill with the same name (skill: folder name) **replaces** the room's whole; nothing merges inside a server.

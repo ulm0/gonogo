@@ -295,4 +295,11 @@ describe('the route of a room', () => {
     logger.info('said again');
     expect(lines).toHaveLength(2);
   });
+
+  it('a limit that is reset is lifted on the hub: with no value in the files the environment\'s holds again', async () => {
+    expect((await call('PUT', '/api/settings/maxWorking', { scope: 'global', value: '5' }, 'session')).status).toBe(200);
+    expect((await call('GET', '/api/state')).json.governor).toMatchObject({ limit: 5 });
+    expect((await call('PUT', '/api/settings/maxWorking', { scope: 'global', value: null }, 'session')).status).toBe(200);
+    expect((await call('GET', '/api/state')).json.governor).toMatchObject({ limit: null });
+  });
 });

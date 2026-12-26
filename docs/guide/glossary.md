@@ -25,7 +25,7 @@ The words you meet on the first screens.
 | **Console** | | The panel that shows one agent's terminal, its budget and its memory file. |
 | **Messages** | Comms | One view with two tabs: Inbox and All messages ([Messages](../features/comms.md)). |
 | **Inbox** | Downlink | What agents send you, and what gonogo noticed ([Inbox](../features/downlink.md)). |
-| **Settings** | Flight Rules | Every switch and limit of the room, in seven groups ([Settings](../features/flight-rules.md)). |
+| **Settings** | Flight Rules | Every setting of gonogo, in nine groups with a search field ([Settings](../features/flight-rules.md)). |
 | **Jump to** | Patch Panel | Type a few letters to reach any agent, view or action ([Jump to](../features/patch-panel.md)). |
 | **Budget** | Propellant | How many tokens or dollars the room and each agent may use ([Budget](../features/propellant.md)). |
 | **Auto-stop** | Redline | Stops an agent by itself after a loop, an error storm or a budget that is used up ([Auto-stop](../features/redline.md)). |
@@ -42,7 +42,7 @@ The other names you meet, in the order of the sidebar.
 | **Engine** | Engine Bay | The CLI an agent runs (Claude Code, Codex, Gemini CLI, pi, opencode and more), picked in the hire form ([Engine](../features/engine-bay.md)). |
 | **Tools and skills** | Payload | MCP servers and skills for one agent, on top of the gonogo tools ([Tools and skills](../features/payload.md)). |
 | **Registry** | | A short list of checked MCP servers and skills. Picking one fills the box; gonogo installs nothing ([Registry](../features/registry.md)). |
-| **Keys** | Clearance | Environment variables (an API key, a cloud login) of one agent; room keys are for every agent ([Room keys](../features/room-keys.md)). |
+| **Keys** | Clearance | Environment variables (an API key, a cloud login) of one agent; the ones for every agent are in Settings, Agents, Environment variables for agents ([Environment variables for agents](../features/room-keys.md)). |
 | **Tasks** | Flight Plan | The task board you and the agents share ([Tasks](../features/flight-plan.md)). |
 | **Mission** | | A named goal with a status and a lead; its tasks are on the task board ([Missions](../features/missions.md)). |
 | **Plan** | Plot Board | One page of text, the room's current plan. Every agent reads it; only FLIGHT and you write it ([Plan](../features/plot-board.md)). |

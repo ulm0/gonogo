@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUTTON_CLASS, CHIP_CLASS, GROW_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS, MARK_UNIT_CLASS, TOPBAR_CLASS, TOPBAR_VERSION_CLASS, VERSION_MARK_CLASS } from '../shared/controls.js';
+import { BUTTON_CLASS, CHIP_CLASS, GROW_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS, TOPBAR_CLASS, TOPBAR_VERSION_CLASS, VERSION_MARK_CLASS } from '../shared/controls.js';
 import { LIVERY_NAMES } from '../shared/livery.js';
 import { TOKEN_FRAGMENT_KEY, TOKEN_STORAGE_KEY } from '../shared/protocol.js';
 
@@ -21,35 +21,43 @@ export const ROOMS_PATH = '/rooms';
 
 const STYLE = `
 body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px/1.4 var(--font-ui,system-ui,sans-serif)}
+.topbar{max-width:1120px;margin:0 auto;box-sizing:border-box;padding-left:24px;padding-right:24px}
 .rl-main{max-width:1120px;margin:0 auto;padding:16px 24px 48px;display:grid;gap:14px}
-.rl-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.rl-head h2{margin:0 8px 0 0}
-.rl-cards{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
-.rl-card{gap:10px;padding:12px;cursor:default}
+.rl-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.rl-head h2{margin:0 10px 0 0}
+#sum{display:contents}
+.rl-all{display:flex;flex-wrap:wrap;gap:8px}
+.rl-cards{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:stretch}
+.rl-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:span 4;gap:10px;padding:12px;cursor:default}
 .rl-card.rl-open{cursor:pointer}
 .rl-card .tile-sub{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .rl-card .tile-lcd .tile-sub{white-space:nowrap;overflow-wrap:normal}
 .rl-card .tile-head{min-height:28px}
 .rl-name{flex:1 1 auto;min-width:0;margin:0;overflow-wrap:anywhere}
-.rl-card .tile-state{margin-left:auto;white-space:nowrap}
+.rl-card .tile-state{margin-left:auto;flex:none;white-space:nowrap}
 .rl-card .tile-lcd{min-height:0;padding:8px 10px;font-size:12px}
-.rl-card .tile-foot{font-family:var(--font-mono);font-size:12px;color:var(--muted);overflow:hidden;flex-wrap:wrap}
-.rl-card .tile-foot span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.rl-keys{display:flex;flex-wrap:wrap;gap:8px}
+.rl-card .tile-foot{font-family:var(--font-mono);font-size:12px;color:var(--muted);flex-wrap:wrap}
+.rl-card .tile-foot span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.rl-acts{display:grid;gap:10px;align-content:start;min-width:0}
+.rl-keys{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .version-mark{display:inline-flex;align-items:center;min-height:24px}
-.rl-keys [data-slot=button]{flex:1 1 auto}
-.rl-keys [data-slot=button][data-kind=primary]{flex-grow:2}
-.rl-keys input{flex:1 1 9em;min-width:0}
-.rl-new{align-items:flex-start;justify-content:center;min-height:120px}
+.rl-keys [data-slot=button]{flex:1 1 auto;white-space:nowrap}
+.rl-form .rl-keys [data-slot=button],.rl-confirm .rl-keys [data-slot=button]{flex:1 1 0}
+.rl-acts>.rl-keys{display:grid;grid-template-columns:1fr 1fr}
+.rl-acts>.rl-keys>:first-child,.rl-acts>.rl-keys>:nth-child(even):last-child{grid-column:1/-1}
+.rl-new{display:flex;align-items:flex-start;justify-content:center;min-height:120px}
 .rl-form,.rl-gate{display:grid;gap:12px;padding:14px;max-width:560px}
 .rl-form[hidden],.rl-gate[hidden],.rl-error[hidden]{display:none}
 .rl-fields{display:flex;flex-wrap:wrap;gap:10px}
-.rl-fields label{display:grid;gap:4px;flex:1 1 12em;min-width:0}
+.rl-fields label,.rl-field{display:grid;gap:4px;align-content:start;min-width:0}
+.rl-fields label{flex:1 1 12em}
 .rl-confirm{display:grid;gap:8px;padding:10px 12px}
-.rl-move{margin:0 0 12px}.rl-move:empty{display:none}
-.rl-confirm p{margin:0}
+.rl-move{display:grid;gap:12px;margin:0}.rl-move:empty{display:none}
+.rl-move>.rl-confirm{max-width:560px;box-sizing:border-box}
+.rl-step{display:grid;gap:8px}
+.rl-confirm p{margin:0;overflow-wrap:anywhere}
 .rl-error{padding:10px 12px;margin:0}
-@media (max-width:699px){.version-mark{min-height:44px}.rl-main{padding:10px 12px 40px}.rl-keys [data-slot=button][data-kind=primary]{flex-basis:100%}}
+@media (max-width:699px){.version-mark{min-height:44px}.topbar{padding-left:12px;padding-right:12px}.rl-main{padding:10px 12px 40px}.rl-form .rl-keys [data-slot=button]{flex:1 1 100%}}
 `;
 
 /**
@@ -60,7 +68,7 @@ body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px
  * and the browser's own widgets) is worked out here for hex and rgb() bodies only: shortcut: another form of --body reads as light, so
  * the logo may not turn on a dark livery written in hsl() or oklch(); upgrade by sharing the colour maths with the page.
  */
-const LIVERY = `
+export const LIVERY = `
 try{
   const NAMES=${JSON.stringify(LIVERY_NAMES)};
   const N='[+-]?(?:\\\\d+\\\\.?\\\\d*|\\\\.\\\\d+)',NR=new RegExp('^'+N+'$'),PR=new RegExp('^'+N+'%$'),AR=new RegExp('^'+N+'(?:deg)?$');
@@ -89,7 +97,7 @@ try{
     let rgb=null,m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(body);
     if(m)rgb=[1,2,3].map(i=>parseInt(m[i],16)/255);
     else if((m=/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(body)))rgb=[1,2,3].map(i=>parseInt(m[i]+m[i],16)/255);
-    else if((m=/^rgb\(\s*([^()]*?)\s*\)$/i.exec(body))){const q=m[1].split(/\s*,\s*|\s+/),pc=q[0].includes('%');rgb=q.map(v=>parseFloat(v)/(pc?100:255))}
+    else if((m=/^rgb\\(\\s*([^()]*?)\\s*\\)$/i.exec(body))){const q=m[1].split(/\\s*,\\s*|\\s+/),pc=q[0].includes('%');rgb=q.map(v=>parseFloat(v)/(pc?100:255))}
     const dark=rgb!==null&&0.2126*lin(rgb[0])+0.7152*lin(rgb[1])+0.0722*lin(rgb[2])<0.18;
     root.dataset.livery=k.slug;root.dataset.scheme=dark?'dark':'light';css.setProperty('color-scheme',dark?'dark':'light');
   }
@@ -110,6 +118,7 @@ try{
 const BTN=${JSON.stringify(BUTTON_CLASS)},CHIP=${JSON.stringify(CHIP_CLASS)};
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(cls===BTN)e.dataset.slot='button';if(cls===CHIP)e.dataset.slot='badge';if(text!==undefined)e.textContent=text;return e}
 function key(label,kind,fn,f,aria){const b=el('button',BTN,label);b.type='button';if(kind)b.dataset.kind=kind;if(f)b.dataset.f=f;if(aria)b.setAttribute('aria-label',aria);b.addEventListener('click',fn);return b}
+function field(text,input){const l=el('label','rl-field');l.append(el('span','label',text),input);return l}
 function ago(at){
   const s=Math.max(0,(Date.now()-at)/1000);
   if(s<45)return 'just now';if(s<3300)return Math.round(s/60)+' min ago';if(s<84600)return Math.round(s/3600)+' h ago';return Math.round(s/86400)+' d ago';
@@ -133,17 +142,7 @@ function card(r){
   if(kind)li.dataset.kind=kind;
   const head=el('div','tile-head'),led=el('span','led');
   led.dataset.on=String(kind!=='stopped');if(kind==='needs'||kind==='starting')led.dataset.blink='true';
-  head.append(led);
-  if(renaming===r.id){
-    const input=el('input',${JSON.stringify(INPUT_CLASS)});input.value=r.name;input.maxLength=40;input.dataset.f='name:'+r.id;input.setAttribute('aria-label','New name of '+name);
-    const save=async()=>{try{await call('PATCH','/api/rooms/'+encodeURIComponent(r.id),{name:input.value});renaming=null;clear();load()}catch(e){fail(e)}};
-    input.addEventListener('keydown',e=>{if(e.key==='Enter')save();if(e.key==='Escape'){renaming=null;draw();focus('rename:'+r.id)}});
-    const row=el('div','rl-keys');
-    row.append(input,key('SAVE','primary',save,'save:'+r.id),key('CANCEL','',()=>{renaming=null;draw();focus('rename:'+r.id)},'cancel:'+r.id));
-    li.append(row);
-    return li;
-  }
-  head.append(el('h3','tile-legend rl-name',name),el('span','tile-state',WORD[kind]));
+  head.append(led,el('h3','tile-legend rl-name',name),el('span','tile-state',WORD[kind]));
   li.append(head);
   const lcd=el('div','tile-lcd');
   if(up&&r.agents!==null){
@@ -157,23 +156,33 @@ function card(r){
   li.append(lcd);
   const foot=el('div','tile-foot');foot.append(el('span','','r/'+r.id));if(r.tabName)foot.append(el('span','','tab: '+r.tabName));if(r.id==='main'&&layout)foot.append(el('span','','files: '+layout.path));
   li.append(foot);
-  const keys=el('div','rl-keys');
+  // the keys and the question they open are one line of the card, so the keys of a row of cards stay on one line while one card asks
+  const acts=el('div','rl-acts'),keys=el('div','rl-keys');
+  li.append(acts);
+  if(renaming===r.id){
+    const input=el('input',${JSON.stringify(INPUT_CLASS)});input.value=r.name;input.maxLength=40;input.dataset.f='name:'+r.id;input.setAttribute('aria-label','New name of '+name);
+    const save=async()=>{try{await call('PATCH','/api/rooms/'+encodeURIComponent(r.id),{name:input.value});renaming=null;clear();load()}catch(e){fail(e)}};
+    input.addEventListener('keydown',e=>{if(e.key==='Enter')save();if(e.key==='Escape'){renaming=null;draw();focus('rename:'+r.id)}});
+    keys.append(field('New name',input),key('SAVE','primary',save,'save:'+r.id),key('CANCEL','',()=>{renaming=null;draw();focus('rename:'+r.id)},'cancel:'+r.id));
+    acts.append(keys);
+    return li;
+  }
   if(up){const a=el('a',BTN,'OPEN');a.dataset.kind='primary';a.dataset.f='open:'+r.id;a.href='/r/'+encodeURIComponent(r.id)+'/';a.setAttribute('aria-label','Open '+name);keys.append(a);
     // a tap anywhere on a running room's card opens it (the OPEN key stays the one for a keyboard and a screen reader)
-    li.className+=' rl-open';li.addEventListener('click',e=>{if(renaming!==r.id&&removing!==r.id&&!e.target.closest('a,button,input'))location.assign(a.href)})}
+    li.className+=' rl-open';li.addEventListener('click',e=>{if(renaming!==r.id&&removing!==r.id&&stopping!==r.id&&forcing!==r.id&&!e.target.closest('a,button,input'))location.assign(a.href)})}
   else{const b=key('OPEN','primary',()=>{},'open:'+r.id,'Open '+name);b.disabled=true;keys.append(b)}
   const path='/api/rooms/'+encodeURIComponent(r.id);
   if(r.state==='stopped'||r.state==='crashed')keys.append(key('START','',()=>power(path+'/start'),'start:'+r.id,'Start '+name));
   if(r.state!=='stopped')keys.append(key('STOP','',()=>{stopping=r.id;forcing=null;removing=null;renaming=null;draw();focus('keep-running:'+r.id)},'stop:'+r.id,'Stop '+name));
   if(r.id!=='main')keys.append(key('AT BOOT: '+(r.autostart?'YES':'NO'),'',()=>boot(r),'boot:'+r.id,'At boot: '+(r.autostart?'yes':'no')+'. Press to change whether '+name+' starts when gonogo starts'));
   if(r.id!=='main'){keys.append(key('RENAME','',()=>{renaming=r.id;removing=null;draw();focus('name:'+r.id)},'rename:'+r.id,'Rename '+name),key('REMOVE','danger',()=>{removing=r.id;renaming=null;draw();focus('keep:'+r.id)},'remove:'+r.id,'Remove '+name))}
-  li.append(keys);
+  acts.append(keys);
   if(removing===r.id){
     const box=el('div','flood rl-confirm');box.dataset.tone='nogo';box.setAttribute('role','group');box.setAttribute('aria-label','Remove '+name);
     box.append(el('p','','Remove '+name+'? gonogo stops the room and its agents. Its folder stays on disk (rooms/'+r.id+'); nothing is deleted.'));
     const row=el('div','rl-keys');
     row.append(key('KEEP','',()=>{removing=null;draw();focus('remove:'+r.id)},'keep:'+r.id,'Keep '+name),key('REMOVE','danger',async()=>{try{await call('DELETE','/api/rooms/'+encodeURIComponent(r.id));removing=null;clear();load();title.focus()}catch(e){fail(e)}},'confirm:'+r.id,'Remove '+name+' now'));
-    box.append(row);li.append(box);
+    box.append(row);acts.append(box);
   }
   if(stopping===r.id){
     const box=el('div','flood rl-confirm');box.dataset.tone='nogo';box.setAttribute('role','group');box.setAttribute('aria-label','Stop '+name);
@@ -181,14 +190,14 @@ function card(r){
     if(r.id==='main')box.append(el('p','','Room main also carries the updates, the Telegram poll, phone approvals and webhooks: they are off until it starts, and alerts are held until then.'));
     const row=el('div','rl-keys');
     row.append(key('KEEP RUNNING','',()=>{stopping=null;draw();focus('stop:'+r.id)},'keep-running:'+r.id,'Keep '+name+' running'),key('STOP','danger',()=>power(path+'/stop'),'stop-go:'+r.id,'Stop '+name+' now'));
-    box.append(row);li.append(box);
+    box.append(row);acts.append(box);
   }
   if(forcing===r.id){
     const box=el('div','flood rl-confirm');box.dataset.tone='amber';box.setAttribute('role','group');box.setAttribute('aria-label','Stop '+name+' anyway');
     box.append(el('p','','The room didn\u2019t answer whether it\u2019s busy. Stop it anyway?'));
     const row=el('div','rl-keys');
     row.append(key('KEEP RUNNING','',()=>{forcing=null;draw();focus('stop:'+r.id)},'force-keep:'+r.id,'Keep '+name+' running'),key('STOP ANYWAY','danger',()=>power(path+'/stop',{force:true}),'force:'+r.id,'Stop '+name+' anyway'));
-    box.append(row);li.append(box);
+    box.append(row);acts.append(box);
   }
   return li;
 }
@@ -265,14 +274,15 @@ function moveBox(){
   }
   if(ask){
     const st=el('div','rl-step');
-    const pw=el('input',${JSON.stringify(INPUT_CLASS)});pw.type='password';pw.name='password';pw.autocomplete='current-password';pw.dataset.f='step:password';pw.setAttribute('aria-label','Password');
-    st.append(el('p','',ask.msg),pw);
-    if(ask.second){const c=el('input',${JSON.stringify(INPUT_CLASS)});c.name='code';c.inputMode='numeric';c.autocomplete='one-time-code';c.setAttribute('aria-label','Code');st.append(c)}
+    const pw=el('input',${JSON.stringify(INPUT_CLASS)});pw.type='password';pw.name='password';pw.autocomplete='current-password';pw.dataset.f='step:password';
+    st.append(el('p','',ask.msg),field('Password',pw));
+    if(ask.second){const c=el('input',${JSON.stringify(INPUT_CLASS)});c.name='code';c.inputMode='numeric';c.autocomplete='one-time-code';st.append(field('Code',c))}
     pw.addEventListener('keydown',e=>{if(e.key==='Enter')confirmStep()});
-    st.append(key('CONFIRM','primary',confirmStep,'step:go'),key('CANCEL','',()=>{ask=null;seen='';draw()},'step:cancel'));
-    box.append(st);
+    const go=el('div','rl-keys');go.append(key('CONFIRM','primary',confirmStep,'step:go'),key('CANCEL','',()=>{ask=null;seen='';draw()},'step:cancel'));
+    st.append(go);box.append(st);
   }
-  if(row.childNodes.length)box.append(row);
+  // while the password is asked the box has one pair of keys, CONFIRM and CANCEL: the keys of the move come back after it
+  if(row.childNodes.length&&!ask)box.append(row);
   return box;
 }
 function focus(f){const t=list.querySelector('[data-f="'+f+'"]')||$('move').querySelector('[data-f="'+f+'"]')||sum.querySelector('[data-f="'+f+'"]');if(t){t.focus();if(t.select)t.select()}return !!t}
@@ -290,8 +300,10 @@ function draw(){
   const needs=rooms.reduce((n,r)=>n+(r.needsYou||0),0);
   sum.replaceChildren(el('span',CHIP,rooms.length+(rooms.length===1?' room':' rooms')));
   if(needs){const c=el('span',CHIP,needs+' need you');c.dataset.tone='amber';sum.append(c)}
-  if(rooms.some(r=>r.state==='stopped'||r.state==='crashed'))sum.append(key('START ALL','',()=>power('/api/rooms/start-all'),'start-all','Start every stopped room'));
-  if(rooms.some(r=>r.state!=='stopped'))sum.append(key('STOP ALL','',()=>{stopping='*';forcing=null;draw();focus('keep-all')},'stop-all','Stop every room'));
+  const all=el('span','rl-all');
+  if(rooms.some(r=>r.state==='stopped'||r.state==='crashed'))all.append(key('START ALL','',()=>power('/api/rooms/start-all'),'start-all','Start every stopped room'));
+  if(rooms.some(r=>r.state!=='stopped'))all.append(key('STOP ALL','',()=>{stopping='*';forcing=null;draw();focus('keep-all')},'stop-all','Stop every room'));
+  if(all.childNodes.length)sum.append(all);
   // said aloud only when the count changes, not at every redraw
   if(needs!==said){said=needs;$('live').textContent=needs===0?'No room needs you.':needs+(needs===1?' agent needs you.':' agents need you.')}
   document.title=(needs?'('+needs+') ':'')+'rooms \\u00b7 gonogo';
@@ -372,7 +384,7 @@ export const roomsPage = (stylesheet: string | null, version: string | null = nu
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>rooms · gonogo</title>${
     stylesheet === null ? '' : `<link rel="stylesheet" href="/rooms/assets/${stylesheet}">`
   }<style>${STYLE}</style><script>${LIVERY}</script></head><body>` +
-  `<header class="${TOPBAR_CLASS}"><h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo"><span class="label ${MARK_UNIT_CLASS}">Rooms</span></h1>${version === null ? '' : `<span class="${TOPBAR_VERSION_CLASS}"><a class="${VERSION_MARK_CLASS}" href="${CHANGELOG_URL}" target="_blank" rel="noreferrer noopener" aria-label="gonogo ${esc(version)}, open the changelog">${esc(version)}</a></span>`}<span class="${GROW_CLASS}"></span><button id="new" type="button" class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" aria-expanded="false" aria-controls="add">NEW ROOM</button></header>` +
+  `<header class="${TOPBAR_CLASS}"><h1 class="${MARK_CLASS}"><img class="${MARK_NAME_CLASS}" src="/rooms/lockup.svg" alt="gonogo"></h1>${version === null ? '' : `<span class="${TOPBAR_VERSION_CLASS}"><a class="${VERSION_MARK_CLASS}" href="${CHANGELOG_URL}" target="_blank" rel="noreferrer noopener" aria-label="gonogo ${esc(version)}, open the changelog">${esc(version)}</a></span>`}<span class="${GROW_CLASS}"></span><button id="new" type="button" class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" aria-expanded="false" aria-controls="add">NEW ROOM</button></header>` +
   `<main class="rl-main">` +
   `<div class="rl-head"><h2 id="title" class="label" tabindex="-1">Rooms</h2><span id="sum"></span><span id="live" class="sr-only" role="status"></span></div>` +
   `<section id="gate" class="module rl-gate" hidden><h2 class="label"></h2><p class="hint"></p></section>` +

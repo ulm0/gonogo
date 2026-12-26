@@ -1075,7 +1075,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     if (options.exposureCheck === false || localReqs.has(req) || publicNotReady({ pages: [...split.pages], account: auth.state(), mfa: auth.mfa().enabled, bindHost: options.host, inContainer: options.inContainer === true }) === null) return false;
     return authHttp.whoOf(req).cls === 'public';
   };
-  const NOT_READY_TEXT = (port: number): string => `not ready\n\nThis gonogo is not set up for its public address yet. On the computer it runs on, open http://127.0.0.1:${port}/ and finish the setup: make the account and turn on the second factor (Settings, LOGIN). This page goes away by itself when that is done.`;
+  const NOT_READY_TEXT = (port: number): string => `not ready\n\nThis gonogo is not set up for its public address yet. On the computer it runs on, open http://127.0.0.1:${port}/ and finish the setup: make the account and turn on the second factor (Settings, Account, Second factor). This page goes away by itself when that is done.`;
   const onRequest = (req: http.IncomingMessage, res: http.ServerResponse): void => {
     // a hooks-only host (`--allow-host name:hooks`) has no login, no list and no page: the proxy serves its webhooks, everything else is 404
     const asked = req.headers.host === undefined ? null : hostName(req.headers.host);

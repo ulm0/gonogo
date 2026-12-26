@@ -1,0 +1,217 @@
+/*
+ * The blocks inside the rows of Settings (docs/shell-spec.md): what settings-form.css does not have. The form itself (label over field, the
+ * keys under it, the measure of a line of text) is in settings-form.css.
+ */
+
+/* the body of a row that folds: its parts under each other, each starting at the left edge */
+.set-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* one of several blocks that stay mounted (the services of Chat integrations): the flex box would show it */
+.set-block[hidden] {
+  display: none;
+}
+
+.set-block > .set-form,
+.set-block > .set-list {
+  align-self: stretch;
+}
+
+/* a line that holds a command or a path breaks anywhere, so a long one never pushes the row wider */
+.set-block > .hint {
+  overflow-wrap: anywhere;
+}
+
+/* the control of a row that does not fold, with the one line that belongs to it under it */
+.set-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.set-inline > .hint,
+.set-inline > .error {
+  margin: 0;
+}
+
+/* a switch with its word beside it: the whole line is the target */
+.set-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* a tick with its label beside it: the label fills the line, so a tap above or below the words counts */
+.set-switch > label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+/* one of several things to choose from, one shown at a time (the services of Chat integrations) */
+.set-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* a part of a block with its own small heading (Outgoing, Incoming) */
+.set-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+
+.set-part > .label,
+.set-part > .hint {
+  margin: 0;
+}
+
+.set-part > .set-form,
+.set-part > .set-list {
+  align-self: stretch;
+}
+
+/* numbered steps: text a person follows line by line */
+.set-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 70ch;
+  margin: 0;
+  padding: 0 0 0 22px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.set-steps code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* inside a row the forms of Schedules, Webhooks and Linked servers keep to the width of a form (the Schedules view keeps its own) */
+.lay-row-body .win-form {
+  max-width: 420px;
+}
+
+.lay-row-body .win-form.set-wide {
+  max-width: 560px;
+}
+
+/* in a wide form only the long text is wide */
+.lay-row-body .win-form.set-wide .field:not(.set-long) {
+  max-width: 420px;
+}
+
+.lay-row-body :is(.up-secret, .dk-code) {
+  max-width: 560px;
+}
+
+/* the webhooks of one service, under Incoming */
+.set-part > .rl-uplinks {
+  align-self: stretch;
+  max-width: 560px;
+}
+
+/* an address with its Copy key */
+.lay-row-body .up-url {
+  max-width: 560px;
+}
+
+/* a row of Settings is a narrow column: an entry of a list has its keys under it, at the left, not in a third column */
+@media (min-width: 700px) {
+  .lay-row-body .win-row {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas:
+      'main next'
+      'last last'
+      'buttons buttons'
+      'confirm confirm'
+      'error error';
+  }
+
+  .lay-row-body .up-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'main'
+      'url'
+      'last'
+      'log'
+      'buttons'
+      'confirm'
+      'error';
+  }
+
+  .lay-row-body :is(.win-row, .up-row) .win-buttons {
+    justify-content: flex-start;
+  }
+}
+
+/* a list of entries that each hold more than a line (a webhook, a linked server, a schedule) */
+.set-wide-list {
+  align-self: stretch;
+  max-width: 560px;
+}
+
+/* the form that changes the address of a linked server, in the place of its entry where a question is asked */
+.dk-address {
+  grid-area: confirm;
+}
+
+/* the keys of a form stand in one line at their own width, not stretched over the form */
+.lay-row-body .win-actions [data-slot='button'] {
+  flex: 0 0 auto;
+}
+
+/* Features: the parts that have no switch, each with why */
+.feat-fixed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 70ch;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+/* a feature is a line of a list: the switch, the name, then what it is, each always at the same place; what it needs and the plan take the line under */
+.rules-features .feat-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 170px) minmax(0, 1fr);
+}
+
+.rules-features .feat-row > :is([data-slot=badge], .feat-plan) {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
+@media (max-width: 699px) {
+  .rules-features .feat-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rules-features .feat-row > .hint {
+    grid-column: 2;
+  }
+}

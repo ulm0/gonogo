@@ -120,9 +120,9 @@ describe('a fresh install', () => {
     expect(page.text).toContain('Set up the login');
     expect(page.text).toContain('can run anything on this machine');
     expect(page.text).toContain('Agents ask you before they change a file or run a command, until you change that.');
-    // one script, a file of the server's own; nothing inline, and it may not talk to anything
-    expect(page.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
-    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'self'; style-src.*frame-ancestors 'none'/);
+    // two scripts: the look of the last visit, inline in the head and allowed by its hash alone, and a file of the server's own; neither may talk to anything
+    expect(page.text.match(/<script[^>]*>/gi)).toEqual(['<script>', '<script src="/login/form.js" defer>']);
+    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}=' 'self'; style-src.*frame-ancestors 'none'/);
     expect(page.headers['content-security-policy']).not.toMatch(/connect-src|script-src[^;]*unsafe/);
     expect(sup.setupToken).toMatch(/^[0-9a-f]{64}$/);
     expect(setupToken()).toBe(sup.setupToken);
@@ -780,7 +780,7 @@ describe('the second factor and step-up through the supervisor (PR 2)', () => {
     const first = await call('POST', '/api/auth/login', { ...FORM, ...origin() }, form({ user: 'director', password: PASSWORD }));
     expect(first.status).toBe(200);
     expect(first.text).toContain('Second factor');
-    expect(first.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
+    expect(first.text.match(/<script[^>]*>/gi)).toEqual(['<script>', '<script src="/login/form.js" defer>']);
     expect(first.text).not.toContain(PASSWORD);
     expect(first.setCookie).toEqual([]);
     const pending = /name="pending" value="([^"]+)"/.exec(first.text)?.[1] as string;
@@ -939,7 +939,10 @@ describe('the second factor and step-up through the supervisor (PR 2)', () => {
       const refused = await put(path);
       expect(refused.status, path).toBe(403);
       expect(JSON.parse(refused.text)).toMatchObject({ stepUp: true });
+      // the sentence of the password dialog says what the person is doing, not the name of the key
+      expect(refused.text, path).toContain('to do this: changing a setting of gonogo.');
     }
+    expect((await call('PUT', '/api/features', h, JSON.stringify({ off: [] }))).text).toContain('to do this: turning a feature on or off.');
     expect((await call('GET', '/api/settings', cookieHeader(cookies))).status).toBe(200);
   });
 
@@ -1101,11 +1104,11 @@ describe('passkeys through the supervisor', () => {
     const pub = await call('GET', '/login', { host: NAME });
     expect(pub.text).toContain('LOG IN WITH A PASSKEY');
     expect(pub.text).toContain('<script src="/login/passkey.js" defer></script>');
-    expect(pub.headers['content-security-policy']).toMatch(/script-src 'self'; connect-src 'self'/);
+    expect(pub.headers['content-security-policy']).toMatch(/script-src 'sha256-[A-Za-z0-9+/]{43}=' 'self'; connect-src 'self'/);
     const local = await call('GET', '/login');
     expect(local.text).not.toContain('PASSKEY');
-    expect(local.text.match(/<script[^>]*>/gi)).toEqual(['<script src="/login/form.js" defer>']);
-    expect(local.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'self'; style-src/);
+    expect(local.text.match(/<script[^>]*>/gi)).toEqual(['<script>', '<script src="/login/form.js" defer>']);
+    expect(local.headers['content-security-policy']).toMatch(/default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}=' 'self'; style-src/);
     const js = await call('GET', '/login/passkey.js', { host: NAME });
     expect(js.status).toBe(200);
     expect(js.headers['content-type']).toMatch(/javascript/);

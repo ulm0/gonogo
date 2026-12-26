@@ -1,6 +1,6 @@
 # Runtime settings: the GONOGO_* env from the UI, per room or global
 
-Status: built (t112), server side; the page row is CONTROL's. Server side by GUIDO; the Flight Rules → System and update row is CONTROL's.
+Status: built (t112). Server side by GUIDO; the page was one row, Runtime settings, in the group System and update of Flight Rules, and is now six rows of Settings (below, "Where each one lives on the page").
 
 ## What it is
 
@@ -24,6 +24,23 @@ The environment value is always shown as the default; **Reset** removes the stor
 | `updateCheck` | `GONOGO_UPDATE_CHECK` | global | restart (the supervisor and main read it) | `updateCheckOff` |
 
 "Restart" and "next start" are said in the answer of the route (`applies: 'live' | 'next-start' | 'restart'`) so the page can print it.
+
+## Where each one lives on the page
+
+Since the Settings table (`docs/shell-spec.md`) each runtime setting is in exactly one row of Settings, the one `runtimeRowOf` gives it (`src/client/runtimeSettingsModel.ts`). `RuntimeSettingsBlock` takes the id of the row and draws the settings of that row only.
+
+| Key | Name on the page | Settings, group, row |
+|---|---|---|
+| `cleanRoomImage` | Sandbox image | Sandbox, Sandbox image (the row is the setting) |
+| `maxHops` | Message hops | Spending and limits, Message hops (the row is the setting) |
+| `maxWorking` | Agents at once | Spending and limits, Agents at once: under the keys that set it for this room, titled "The limit for all rooms". While Agents at once is off: System, Advanced, titled "Agents at once, for all rooms" |
+| `station` | Server name | Connections, Linked servers: beside the block of the links. While Linked servers is off: System, Advanced |
+| `updateCheck` | Update check | System, Version and updates: beside the version and CHECK NOW |
+| `agentCmd` | Agent command | System, Advanced |
+| `scrubEnv` | Scrubbed variables | System, Advanced |
+| `logLevel` | Log level | System, Advanced |
+
+A key with no place of its own falls to **Advanced**, so a new setting is never lost. The value a row shows is the value of its one setting, or that it is the built-in default; Advanced says how many of its settings are changed here (`rowText`).
 
 ## Files
 

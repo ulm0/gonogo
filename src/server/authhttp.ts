@@ -259,7 +259,7 @@ export function createAuthHttp(options: AuthHttpOptions): AuthHttp {
     damaged: [503, 'The account file is damaged. Run `gonogo auth reset` on the machine gonogo runs on.'],
     weak: [400, 'The password needs 12 to 256 characters, and the name letters, digits, dots, dashes or spaces (64 at most).'],
     setup: [403, 'Login is not set up: open gonogo from this machine or your local network.'],
-    needmfa: [403, 'This address needs a second factor. Turn on TOTP from this machine or your local network first (Settings, LOGIN).'],
+    needmfa: [403, 'This address needs a second factor. Turn on TOTP from this machine or your local network first (Settings, Account, Second factor).'],
   };
 
   const cookiesFor = (who: Who, ok: Extract<LoginResult, { ok: true }>): string[] => {

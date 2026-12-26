@@ -30,7 +30,7 @@ and type this code (it is not in the address):
     ABCD-2345
 ```
 
-In the browser, type the code, check the terminal's address, name and program, confirm your password if more than 5 minutes passed, then approve or deny. The terminal gets its own session: a week unused, 30 days in all, shown in [Settings](./flight-rules.md) > **Security**, block LOGIN, as TERMINAL with REVOKE. It can do what a browser session can **except** what step-up and account settings guard ("do this in the browser"). `--logout` ends and forgets it.
+In the browser, type the code, check the terminal's address, name and program, confirm your password if more than 5 minutes passed, then approve or deny. The terminal gets its own session: a week unused, 30 days in all, shown in [Settings](./flight-rules.md), **Account**, **Sessions**, as Terminal and its name, with **End**. It can do what a browser session can **except** what step-up and account settings guard ("do this in the browser"). `--logout` ends and forgets it.
 
 **Approve only if you started it, on your own terminal, just now.** Whoever talks you into entering their code gets a terminal as strong as your browser session. A request you did not start shows as a notice on your open pages.
 

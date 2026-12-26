@@ -3,7 +3,7 @@
  * a session whose password was checked more than five minutes ago asks for it again. The server says so with a 403 `stepUp`; api.ts calls this
  * dialog, confirms with the answer and runs the change once more. A modal dialog (Radix), so the keyboard stays in it; Esc cancels, a press outside does not.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import * as api from './api.js';
 import type { StepUpAnswer } from './api.js';
@@ -24,19 +24,21 @@ export function StepUpDialog(): ReactElement {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  // the key that asked: Radix gives the keyboard back to the trigger of a dialog, and this one has none
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(
     () =>
-      api.onStepUp(
-        (needsCode, message, passkey) =>
-          new Promise<StepUpAnswer | null>((resolve) =>
-            setAsking((old) => {
-              // a second ask while one is open: the first one is cancelled, so its call does not wait for ever
-              old?.resolve(null);
-              return { needsCode, passkey: passkey && passkeysSupported(), message, resolve };
-            }),
-          ),
-      ),
+      api.onStepUp((needsCode, message, passkey) => {
+        if (document.activeElement?.closest('.stepup') == null) opener.current = document.activeElement as HTMLElement | null;
+        return new Promise<StepUpAnswer | null>((resolve) =>
+          setAsking((old) => {
+            // a second ask while one is open: the first one is cancelled, so its call does not wait for ever
+            old?.resolve(null);
+            return { needsCode, passkey: passkey && passkeysSupported(), message, resolve };
+          }),
+        );
+      }),
     [],
   );
 
@@ -60,7 +62,15 @@ export function StepUpDialog(): ReactElement {
 
   return (
     <Dialog open={asking !== null} onOpenChange={(open) => !open && finish(null)}>
-      <DialogContent className="stepup module block w-[min(92vw,380px)] p-4 text-inherit sm:max-w-none" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent
+        className="stepup module block w-[min(92vw,380px)] p-4 text-inherit sm:max-w-none"
+        aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          opener.current?.focus();
+        }}
+      >
         <form onSubmit={submit} className="grid gap-2.5 [&_p]:m-0">
           <DialogTitle className="label leading-normal">Confirm it is you</DialogTitle>
           <p>{asking?.message ?? ''}</p>

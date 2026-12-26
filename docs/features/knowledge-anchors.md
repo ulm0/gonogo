@@ -1,6 +1,6 @@
 # Knowledge anchors: say what an entry rests on
 
-An entry of the [Shared notes](./mission-log.md) like "the limit is 5" goes stale when the code changes. An **anchor** ties an entry to a literal text in a repository, and the page and the log tools say when it is **not confirmed**. It is a hint: nothing is blocked, and no model reads anything. Off until you turn it on: [Settings](./flight-rules.md) > **System and update** > **Features** > **Knowledge anchors** (it needs Shared notes). Design: [`docs/knowledge-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/knowledge-spec.md) section 0.3.
+An entry of the [Shared notes](./mission-log.md) like "the limit is 5" goes stale when the code changes. An **anchor** ties an entry to a literal text in a repository, and the page and the log tools say when it is **not confirmed**. It is a hint: nothing is blocked, and no model reads anything. Off until you turn it on: [Settings](./flight-rules.md), **Room**, **Features**, **Knowledge anchors**, or the switch **Turn on** of the row **Knowledge** in the group Knowledge (it needs Shared notes). Design: [`docs/knowledge-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/knowledge-spec.md) section 0.3.
 
 ## An anchor
 

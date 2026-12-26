@@ -4,7 +4,7 @@
 
 gonogo prices the tokens that the [Budget](propellant.md) counts, and lets you set budgets in dollars. Dollars are an **API-equivalent estimate at list prices**: on a Pro or Max subscription nothing is billed per token.
 
-- **Switch.** The Budget panel (in the full room, in [Settings](./flight-rules.md) > **Budget and limits**, and the BUDGET fold of each agent) has the keys TOKENS and DOLLARS. DOLLARS shows the windows (5 h, day, week, month) against a **budget** typed as `10`, `$12.40` or `1.5k`.
+- **Switch.** The Budget panel (in the full room, in [Settings](./flight-rules.md), **Spending and limits**, **Budget**, and the BUDGET fold of each agent) has the keys TOKENS and DOLLARS. DOLLARS shows the windows (5 h, day, week, month) against a **budget** typed as `10`, `$12.40` or `1.5k`.
 - **Budget.** At 80 % the meter turns amber and the [Inbox](./downlink.md) gets one line ("ana is at 80 % of its day budget") until the window drops below 80 %. At 100 % [Auto-stop](./redline.md) stops the agent (agent budget) or every Claude agent (room budget), as for a token limit: `out of propellant: ana spent $12.40 of $10.00 in 24 h`. Resume while still over allows one more turn.
 - **Cost by day.** Chart of the last 14 local calendar days, one colour per agent, plus a table by agent and kind of token (Total, Input, Output, Cache write and read), from `GET /api/cost`. All are estimates: counted tokens times list price. This is the one basis of the meter, budgets and Auto-stop.
 - **Room list.** Each room's card shows "about $x today (estimate)" when above zero.

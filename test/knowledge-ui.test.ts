@@ -4,9 +4,9 @@ import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { knowledge } from '../src/client/api.js';
-import { applyServerFrame, emptyState } from '../src/client/store.js';
+import { applyServerFrame, emptyState, store } from '../src/client/store.js';
 import { Reader } from '../src/client/MissionLog.js';
-import { RepoCard } from '../src/client/Knowledge.js';
+import { KnowledgeBlock, RepoCard } from '../src/client/Knowledge.js';
 import { anchorsText, atText, countsOf, folderOf, legText, plain, proposalsOrder, retryText, severityOf, shortId, sourceBadge, STATE_WORDS } from '../src/client/knowledgeModel.js';
 import type { Claim, ClaimResult, KnowledgeRepo, Leg, LogEntry, Proposal } from '../src/shared/protocol.js';
 
@@ -203,11 +203,16 @@ describe('Knowledge with its switch off', () => {
     answer({ enabled: false, repos: [], agents: {} }, 200);
     expect((await knowledge()).enabled).toBe(false);
   });
-  it('the block shows the off line, and no alert, for that answer', () => {
-    // the block asks on mount; what it draws for enabled: false is the hint (tested through the source: the branch is the one that reads view.enabled)
+  it('the block draws nothing, and no alert, for that answer: its row offers Turn on, and no line sends a person to look for the switch', () => {
+    // the block asks on mount; for enabled: false it takes the same branch as for the feature switched off (tested through the source)
     const src = readFileSync(new URL('../src/client/Knowledge.tsx', import.meta.url), 'utf8');
     expect(src).toContain('const off = !on || view?.enabled === false;');
-    expect(src).toContain('!off && problem !== null');
-    expect(src).toContain('Turn on “Knowledge anchors” in the Features block');
+    expect(src).toContain('if (off) return null;');
+    expect(src).not.toContain('Features block');
+    store.setState({ ...emptyState(), features: ['knowledge-anchors'] });
+    expect(renderToString(createElement(KnowledgeBlock))).toBe('');
+    store.setState(emptyState());
+    // on, it is named once, for a screen reader: the row has the name
+    expect(renderToString(createElement(KnowledgeBlock))).toMatch(/<h2 class="sr-only"[^>]*>Knowledge<\/h2>/);
   });
 });

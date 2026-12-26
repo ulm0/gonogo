@@ -14,7 +14,7 @@ gonogo starts every agent with `--strict-mcp-config` and its own `mcp.json`, so 
 
 ## Who gets them
 
-| Setting ([Settings](flight-rules.md) > **Agents** > **Global MCP servers**) | Default | Asks for the password to turn on |
+| Setting ([Settings](flight-rules.md), **Agents**, **Your own MCP servers**) | Default | Asks for the password to turn on |
 |---|---|---|
 | Include them for the agents of this room | **on** | yes (turning it off does not) |
 | Include them for agents in a sandbox too | **off** | yes |
@@ -36,7 +36,7 @@ The room remembers the names it saw at the last start of an agent. When a **new 
 
 ## What the page shows
 
-The row **Global MCP servers** of Settings: the two switches and the servers that were read, each with its **name, type and address (origin only)** and, when a room default of the same name replaces it, a note. The source is shown as "global (claude mcp --scope user)". **Never an argument, a header, an env value or a query.** In an agent's form the fold **Tools and skills** lists them with the room's items.
+The row **Your own MCP servers** of Settings (group Agents): the two switches and the servers that were read, each with its **name, type and address (origin only)** and, when a room default of the same name replaces it, a note. The source is shown as "global (claude mcp --scope user)". **Never an argument, a header, an env value or a query.** In an agent's form the fold **Tools and skills** lists them with the room's items.
 
 ## Limits
 

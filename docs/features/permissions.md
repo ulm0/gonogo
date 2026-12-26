@@ -2,7 +2,7 @@
 
 <PermissionsMock class="doc-mock" />
 
-Set which tools a Claude Code agent may use without asking (`allow`), must ask about (`ask`) or never use (`deny`). They are Claude Code's own `permissions` rules (`Bash`, `Read`, `Edit`, `Bash(git:*)`, `WebFetch(domain:example.com)`, `Read(./.env)`, `mcp__files__read`). Set them in the fold **Tool permissions** of the hire and edit forms, or for the whole room in [Settings](./flight-rules.md) > **Agents** > **Tool permissions**.
+Set which tools a Claude Code agent may use without asking (`allow`), must ask about (`ask`) or never use (`deny`). They are Claude Code's own `permissions` rules (`Bash`, `Read`, `Edit`, `Bash(git:*)`, `WebFetch(domain:example.com)`, `Read(./.env)`, `mcp__files__read`). Set them in the fold **Tool permissions** of the hire and edit forms, or for the whole room in [Settings](./flight-rules.md), **Agents**, **Tool permissions**.
 
 - **The form.** A select per common tool (Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch): Default, Allow, Ask, Deny. Below, one rule per line for the rest, e.g. `allow Bash(git:*)`. A bad line is named under the field; the server checks again.
 - **Room rules** apply to every Claude Code agent with none of its own. An agent with its own rules (any list) uses its own `allow` and `ask` and none of the room's, even if it only wrote a `deny`. **The room's `deny` always applies too**; the form shows inherited denies read only. Both apply at the agent's next start (marked as needing a restart).

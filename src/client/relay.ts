@@ -15,7 +15,7 @@ export interface ServiceInfo {
   steps: string[];
 }
 
-const ADDRESS = 'the address of the webhook (it is listed under the steps)';
+const ADDRESS = 'the address of the webhook (it is listed under Incoming)';
 
 export const SERVICES: readonly ServiceInfo[] = [
   {
@@ -23,7 +23,7 @@ export const SERVICES: readonly ServiceInfo[] = [
     label: 'GitHub',
     target: null,
     steps: [
-      'Make the webhook below. Copy its secret now: it is shown once.',
+      'Make the webhook under Incoming. Copy its secret now: it is shown once.',
       'In the repository (or the organization) open Settings, Webhooks, Add webhook.',
       `Payload URL: ${ADDRESS}. Content type: \`application/json\`. Secret: the secret you copied.`,
       'Choose "Let me select individual events" and tick Pushes, Pull requests, Issues, Issue comments and Workflow runs. Keep Active ticked and press Add webhook.',
@@ -38,7 +38,7 @@ export const SERVICES: readonly ServiceInfo[] = [
       'In Linear open Settings, API, Webhooks, New webhook.',
       'Label: gonogo. URL: `https://example.com` for now. Under Data change events tick Issues and Comments. Create the webhook.',
       'Copy the Signing secret that Linear shows.',
-      'Make the webhook below and paste the signing secret into it.',
+      'Make the webhook under Incoming and paste the signing secret into it.',
       `In Linear edit the webhook and put ${ADDRESS} in URL. Save.`,
       'Linear sends no ping: change an issue, and the webhook lists the delivery.',
     ],
@@ -52,8 +52,8 @@ export const SERVICES: readonly ServiceInfo[] = [
       'OAuth & Permissions, Bot Token Scopes: add `chat:write`, `app_mentions:read`, `im:history` and `channels:history` (and `groups:history` for private channels).',
       'App Home: turn on the Messages Tab and tick "Allow users to send Slash commands and messages from the messages tab".',
       'Install App, Install to Workspace. Copy the Bot User OAuth Token, which starts with `xoxb-`.',
-      'In Slack invite the bot to the channel (`/invite @name`) and copy the channel id (channel details, at the bottom of About). Save the token and the channel id as the target above and press Test.',
-      'Basic Information, App Credentials: copy the Signing Secret. Make the webhook below and paste it into it.',
+      'In Slack invite the bot to the channel (`/invite @name`) and copy the channel id (channel details, at the bottom of About). Save the token and the channel id as the target under Outgoing and press Test.',
+      'Basic Information, App Credentials: copy the Signing Secret. Make the webhook under Incoming and paste it into it.',
       `Event Subscriptions: switch it on and paste ${ADDRESS} as the Request URL. Slack checks it at once and shows Verified.`,
       'Under Subscribe to bot events add `app_mention`, `message.im` and `message.channels` (and `message.groups` for private channels). Save Changes, and reinstall the app if Slack asks.',
       'Mention the bot or write to it, and the agent gets the message. Reply in the thread of a message gonogo posted to answer the agent that wrote it.',
@@ -66,8 +66,8 @@ export const SERVICES: readonly ServiceInfo[] = [
     steps: [
       'In Telegram write to @BotFather: `/newbot`, and pick a name. Copy the bot token, which looks like `123456789:AAF…`.',
       'Write any message to your new bot. Open `https://api.telegram.org/bot<BOT TOKEN>/getUpdates` in a browser and copy the number that follows `"chat":{"id":`. It is the chat id.',
-      'Save the bot token and the chat id as the target above and press Test. Only this chat can talk to your agents: a message from any other chat is dropped.',
-      'Make the webhook below. Copy its secret now: it is shown once.',
+      'Save the bot token and the chat id as the target under Outgoing and press Test. Only this chat can talk to your agents: a message from any other chat is dropped.',
+      'Make the webhook under Incoming. Copy its secret now: it is shown once.',
       `Tell Telegram where to send what you write. In a terminal: \`curl "https://api.telegram.org/bot<BOT TOKEN>/setWebhook" --data-urlencode "url=<ADDRESS>" --data-urlencode "secret_token=<SECRET>"\`. The address of the webhook must be HTTPS on port 443, 80, 88 or 8443. The answer says \`"ok":true\`.`,
       'Write to the bot, and the agent gets the message. Reply to a message the bot sent to answer the agent that wrote it.',
     ],

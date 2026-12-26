@@ -1,7 +1,8 @@
 /*
  * Screenshots of every view, for the UI/UX audit (by hand, after `pnpm build` and `pnpm docs:build`: `SCREENS=1 SCREENS_DOCS=1 pnpm exec playwright test browser/screens.spec.ts`; not run by
  * `pnpm exec playwright test` unless SCREENS=1). It starts the built server with the stand-in agent, takes the empty states, seeds a few
- * agents, messages, tasks and log entries, then takes each view at 1280x800 and 390x844 in a light and a dark livery, and the docs site.
+ * agents, messages, tasks and log entries, then takes each view at 1280x800, 768x1024 and 390x844 in a light and a dark livery, the rooms
+ * list and Settings once more at 1920x1080 (a page as wide as a big window was the fault there), and the docs site.
  * Best effort on purpose: one view that cannot be reached is written down in the index and the rest go on.
  * Out: screens/<scheme>-<size>/NN-name.png, screens/docs-<scheme>-<size>/..., screens/index.html.
  */
@@ -12,7 +13,7 @@ import { createServer } from 'node:net';
 import { LINKS, OUTBOUND, TRAILS } from './linkFixtures.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { duplicates, geometry, OVERLAP_KINDS, overlaps } from './geometry.js';
+import { duplicates, geometry, OVERLAP_KINDS, overlaps, settingsRows } from './geometry.js';
 import { type Browser, type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test';
 
 test.skip(process.env.SCREENS !== '1', 'screenshots are taken by hand (SCREENS=1)');
@@ -121,11 +122,42 @@ async function measure(page: Page, group: string, title: string, scope = 'body')
   for (const problem of await geometry(page, group.endsWith('phone'), scope)) geo.push(`${group}: ${title}: ${problem}`);
 }
 
-/** Opens a group of the settings by its whole name: a list on a phone, a row of keys above it. */
-async function pickGroup(page: Page, title: string): Promise<void> {
-  const list = page.locator('.lay-group-nav select');
-  if ((await list.count()) > 0) await list.selectOption({ label: title }, { timeout: 3000 });
-  else await page.locator('.lay-group-nav').getByRole('link', { name: title, exact: true }).click({ timeout: 3000 });
+/** The group of Settings that is shown: the others stay in the page, hidden. */
+const SHOWN = '.lay-group:not([hidden])';
+
+/** Opens a group of Settings by its id: its link in the list of groups, or its address where the list is not drawn (a phone that is inside another group). */
+async function pickGroup(page: Page, id: string): Promise<void> {
+  const link = page.locator(`.lay-group-nav a[href="#/rules/${id}"]`);
+  if (await link.isVisible().catch(() => false)) await link.click({ timeout: 3000 });
+  else await page.goto(`${base}/r/main/#/rules/${id}`);
+  await page.locator(`#set-g-${id}:not([hidden]) .lay-group-body`).waitFor({ timeout: 5000 });
+}
+
+/** Every row of the group shown folds open, so that each block is drawn. */
+async function openRows(page: Page): Promise<void> {
+  await page.locator(`${SHOWN} details.lay-row`).evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
+  await page.waitForTimeout(300);
+}
+
+/** Settings, every group with every row open: the geometry rules, nothing twice, and the rows of a settings page (no wider than 800 px, the value near its name). */
+async function settingsGroups(page: Page, group: string): Promise<void> {
+  await view(page, group, 'settings', () => open(page, 'Settings'), true);
+  await measure(page, group, 'settings');
+  await measureDuplicates(page, group, 'settings', '.lay-rules');
+  // on a phone the list of groups is a screen of its own: the groups are read there
+  if (!(await page.locator('.lay-group-nav').isVisible().catch(() => false))) await page.goto(`${base}/r/main/#/rules`);
+  const groups = await page.locator('.lay-group-nav a').evaluateAll((links) => links.map((link) => ({ id: (link.getAttribute('href') ?? '').split('/').pop() ?? '', name: link.querySelector('.lay-group-name')?.textContent ?? '' }))).catch(() => []);
+  if (groups.length === 0) geo.push(`${group}: settings: no groups found, so none was measured`);
+  for (const { id, name } of groups) {
+    const label = `settings: ${name}, every row open`;
+    await view(page, group, label, async () => {
+      await pickGroup(page, id);
+      await openRows(page);
+    }, true);
+    await measure(page, group, label, '.lay-rules');
+    await measureDuplicates(page, group, label, '.lay-rules');
+    for (const problem of await settingsRows(page)) geo.push(`${group}: ${label}: ${problem}`);
+  }
 }
 
 /** A thing the terminal toolbar must do, checked in the page: a failure goes in geometry.txt like a geometry problem. */
@@ -206,7 +238,7 @@ const rolloutOf = (update?: Record<string, unknown>): Record<string, unknown> =>
   ...(update === undefined ? {} : { update }),
 });
 
-/** Docking 2 in the room: two docks (a routed WebSocket gives the state frame their list), a handoff waiting for GO, and the rules of a dock in Flight Rules. */
+/** Docking 2 in the room: two docks (a routed WebSocket gives the state frame their list), a handoff waiting for GO, and the rules of a dock in Settings. */
 /** A message from lab's FLIGHT that carries lab's Director's go, as this station keeps it once checked. */
 const VERIFIED_GO = {
   id: 'mvg1', from: 'flight@lab', to: 'flight', subject: 'Merge #12', body: 'Go from my Director: merge #12 when CI is green.', inReplyTo: null, hops: 1,
@@ -247,9 +279,10 @@ async function dockingTwo(page: Page, group: string): Promise<void> {
   await page.goto(`${base}/r/main/`);
   await page.locator('.topbar').waitFor({ timeout: 30_000 });
   await view(page, group, 'docking 2: a handoff waits for GO', () => page.locator('.relief-need', { hasText: 'send a task to lab' }).waitFor({ timeout: 10_000 }), true);
-  await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 3000 });
-  await pickGroup(page, 'Automation and connections');
-  await page.locator('.lay-row', { hasText: 'Linked servers' }).locator('summary').first().click({ timeout: 3000 });
+  // the key of the top bar, or of the bottom bar on a phone
+  await open(page, 'Settings');
+  await pickGroup(page, 'connections');
+  await page.locator('.lay-row[data-row="docking"] > summary').click({ timeout: 3000 });
   await view(page, group, 'docking 2: the docks', () => page.locator('.dk-rules').first().waitFor({ timeout: 5000 }), true);
   await view(page, group, 'docking 2: the rules of a dock', () => page.locator('.dk-rules > summary').first().click({ timeout: 3000 }), true);
   await view(page, group, 'docking 2: what left for a dock', () => page.locator('.dk-outbound > summary').first().click({ timeout: 3000 }), true);
@@ -337,7 +370,7 @@ async function dockedChip(page: Page, group: string): Promise<void> {
   await view(page, group, 'docked chip: two stations', () => page.locator('.dock-chip').waitFor({ timeout: 10_000 }), true);
   tell([dock('dk1', 'lab', 'down'), dock('dk2', 'ops', 'ok')]);
   await view(page, group, 'docked chip: one does not answer', () => page.locator('.dock-chip[data-tone=amber]').waitFor({ timeout: 5000 }), true);
-  await view(page, group, 'docked chip: opens Docking in Flight Rules', () => page.locator('.dock-chip').click({ timeout: 3000 }), true);
+  await view(page, group, 'docked chip: opens Linked servers in Settings', () => page.locator('.dock-chip').click({ timeout: 3000 }), true);
 }
 
 /** COMMS "Needs you": the state frame is given two questions to the Director (a go/no-go and a plain question), a hire request, a console that asks for a go, and a handoff waits for GO, so that the strip has all five kinds. */
@@ -646,65 +679,57 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await view(page, group, t('hangar'), () => patch(page, 'hangar'), true);
   await view(page, group, t('recorder'), () => patch(page, 'recorder'), true);
   if (!full) return;
-  await view(page, group, 'flight rules', () => open(page, 'Settings', 'rules'), true);
-  await measure(page, group, 'flight rules');
-  await measureDuplicates(page, group, 'flight rules', '.lay-rules');
-  // every group opened with every one of its rows open: the controls and the labels of each must be there once
-  const titles = (await page.locator('.lay-group-nav :is(a, option)').allTextContents().catch(() => [])).map((title) => title.trim());
-  if (titles.length === 0) geo.push(`${group}: flight rules: no groups found, so none was measured`);
-  for (const title of titles) {
-    const label = `flight rules: ${title}, every row open`;
-    await view(page, group, label, async () => {
-      await pickGroup(page, title);
-      await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
-      await page.waitForTimeout(300);
-    }, true);
-    await measure(page, group, label, '.lay-rules');
-    await measureDuplicates(page, group, label, '.lay-rules');
-  }
-  // Engine Bay: the room's default permission mode, and the confirmation that bypass asks for
+  await settingsGroups(page, group);
+  // Engine Bay: the room's default permission mode (a row of Agents with its select in it), and the confirmation that bypass asks for
   await view(page, group, 'engine bay: permission mode', async () => {
-    await pickGroup(page, 'Agents');
-    await page.locator('.lay-row', { hasText: 'Engine, model and effort' }).locator('summary').first().click({ timeout: 3000 });
-    await page.locator('.rules-models').scrollIntoViewIfNeeded({ timeout: 3000 });
+    await pickGroup(page, 'agents');
+    await page.locator('.lay-row[data-row="permission-mode"]').scrollIntoViewIfNeeded({ timeout: 3000 });
   }, true);
   await view(page, group, 'engine bay: bypass asks to confirm', async () => {
     // the choice alone saves nothing: bypass is asked to be confirmed first
-    await page.getByLabel('Permission mode').selectOption('bypassPermissions');
+    await page.getByLabel('Permission mode', { exact: true }).selectOption('bypassPermissions');
     await page.getByRole('group', { name: 'Confirm bypass' }).waitFor({ timeout: 3000 });
   }, true);
-  await measure(page, group, 'engine bay: bypass asks to confirm', '.rules-models');
+  await measure(page, group, 'engine bay: bypass asks to confirm', '.lay-row[data-row="permission-mode"]');
   // the Bypass pick was never saved: put the select back to the room's own value, so that the shots after it do not show it
-  await page.getByLabel('Permission mode').selectOption('');
-  // Engine Bay: the room's default sandbox of the Clean Room (a flavor whose runtime Docker does not list is shown as not installed and cannot be picked)
-  await view(page, group, 'engine bay: clean room sandbox', () => page.getByLabel(/^Sandbox type/).scrollIntoViewIfNeeded({ timeout: 3000 }), true);
-  await measure(page, group, 'engine bay: clean room sandbox', '.rules-models');
-  // back to the System and update group with every row open, where the runtime settings views that follow expect to be
-  await pickGroup(page, 'System and update');
-  await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true)));
-  // Runtime settings (the System and update group is the one open now, with every row open): an editor, a refused value, the warning of a sensitive setting, a setting for all rooms only
-  await view(page, group, 'runtime settings: change a setting', () => page.getByRole('button', { name: 'Change Message hops' }).click({ timeout: 3000 }), true);
+  await page.getByLabel('Permission mode', { exact: true }).selectOption('');
+  // Engine Bay: the room's default sandbox of the Clean Room, a row of Sandbox (a flavor whose runtime Docker does not list is shown as not installed and cannot be picked)
+  await view(page, group, 'engine bay: clean room sandbox', async () => {
+    await pickGroup(page, 'sandbox');
+    await page.getByLabel(/^Sandbox type/).scrollIntoViewIfNeeded({ timeout: 3000 });
+  }, true);
+  await measure(page, group, 'engine bay: clean room sandbox', '.lay-row[data-row="sandbox-type"]');
+  // Runtime settings. Message hops is a row of Spending and limits that opens on its field: a refused value
+  await view(page, group, 'runtime settings: change a setting', async () => {
+    await pickGroup(page, 'spending');
+    await openRows(page);
+    await page.getByLabel('Message hops value').scrollIntoViewIfNeeded({ timeout: 3000 });
+  }, true);
   await measure(page, group, 'runtime settings: change a setting', '.lay-rules');
   await measureDuplicates(page, group, 'runtime settings: change a setting', '.lay-rules');
   await view(page, group, 'runtime settings: a refused value', async () => {
     await page.getByLabel('Message hops value').fill('abc');
-    await page.getByRole('button', { name: 'Set', exact: true }).click({ timeout: 3000 });
+    await page.locator('.lay-row[data-row="hops"]').getByRole('button', { name: 'Set Message hops', exact: true }).click({ timeout: 3000 });
     await stepUpIfAsked(page);
-    await page.locator('.rt-editor [role=alert]').waitFor({ timeout: 5000 });
+    await page.locator('.lay-row[data-row="hops"] .rt-editor [role=alert]').waitFor({ timeout: 5000 });
   }, true);
   await measure(page, group, 'runtime settings: a refused value', '.lay-rules');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
+  // the row has no Cancel: the value that was refused is taken out of the field
+  await page.getByLabel('Message hops value').fill('').catch(() => undefined);
+  // the settings that are left are in Advanced (System): the warning of a sensitive setting, a setting for all rooms only
+  await pickGroup(page, 'system').catch(() => undefined);
+  await openRows(page).catch(() => undefined);
   await view(page, group, 'runtime settings: the agent command warns', () => page.getByRole('button', { name: 'Change Agent command' }).click({ timeout: 3000 }), true);
   await measure(page, group, 'runtime settings: the agent command warns', '.lay-rules');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
+  await page.locator(SHOWN).getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   await view(page, group, 'runtime settings: a setting for all rooms only', () => page.getByRole('button', { name: 'Change Log level' }).click({ timeout: 3000 }), true);
   await measure(page, group, 'runtime settings: a setting for all rooms only', '.lay-rules');
   await measureDuplicates(page, group, 'runtime settings: a setting for all rooms only', '.lay-rules');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
+  await page.locator(SHOWN).getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   // the project folder (Room group): the editor, a refused folder, a folder set (the boss runs elsewhere: the page offers to restart it), then Reset
-  await pickGroup(page, 'Room').catch(() => undefined);
+  await pickGroup(page, 'room').catch(() => undefined);
   // a group that was just opened has its rows folded: the row of the project folder is opened
-  await page.locator('details.lay-row').evaluateAll((rows) => rows.forEach((row) => ((row as HTMLDetailsElement).open = true))).catch(() => undefined);
+  await openRows(page).catch(() => undefined);
   await view(page, group, 'project folder: the editor', () => page.getByRole('button', { name: 'Change the project folder' }).click({ timeout: 3000 }), true);
   await measure(page, group, 'project folder: the editor', '.lay-rules');
   await measureDuplicates(page, group, 'project folder: the editor', '.lay-rules');
@@ -750,10 +775,10 @@ async function app(page: Page, group: string, full: boolean): Promise<void> {
   await page.unroute('**/api/livery');
   // the banner of an insecure setup: the stand-in install has nothing open, so the list is stood in (the texts are the server's own kind: plain words, names and counts)
   const findings = [
-    { id: 'public-name-no-mfa', severity: 'high', text: 'gonogo.example.org is a public address and the login has no second factor.', fix: 'Turn on the second factor (TOTP) in Settings, LOGIN.' },
+    { id: 'public-name-no-mfa', severity: 'high', text: 'gonogo.example.org is a public address and the login has no second factor.', fix: 'Turn on the second factor (TOTP) in Settings, Account, Second factor.' },
     { id: 'plain-http', severity: 'medium', text: 'You are on plain http: the password and the token travel in the clear on this network.', fix: 'On a network you trust that is acceptable. For anything wider, use a name with https (see Exposing gonogo safely).' },
     { id: 'agent-unattended-aaaaaaaaaaaa', severity: 'medium', text: 'ana (room main) works without asking (bypassPermissions) outside a sandbox: it can change anything its user can.', fix: 'Put ana in a sandbox, or set its mode to ask first.' },
-    { id: 'update-checks-off', severity: 'info', text: 'The check for a newer gonogo is off.', fix: 'Turn it on in Settings, System and update.' },
+    { id: 'update-checks-off', severity: 'info', text: 'The check for a newer gonogo is off.', fix: 'Remove GONOGO_UPDATE_CHECK=0 (or turn it on in Settings, System, Version and updates).' },
     { id: 'docker-socket', severity: 'info', text: 'The Docker socket is mounted in this container.', fix: 'Remove the mount if you do not use Update here.' },
   ];
   await page.route('**/api/exposure/findings', (route) => route.fulfill({ json: { findings } }));
@@ -829,7 +854,7 @@ test('screens of the app and the docs', async ({ browser }) => {
   await newcomer('after the login: the same address');
   let state = await setupContext.storageState();
   // a long run (three sizes, every shot measured) can outlive a session: a group of shots logs in again first when it has (only then, as
-  // each login is one more session in Flight Rules > Security)
+  // each login is one more session in Settings, Account, Sessions)
   const relogin = async (): Promise<void> => {
     const check = await browser.newContext({ storageState: state });
     const alive = (await check.request.get(`${base}/api/agents`, { maxRedirects: 0 })).status() === 200;
@@ -943,6 +968,27 @@ test('screens of the app and the docs', async ({ browser }) => {
       await app(await context.newPage(), group, false);
       await context.close();
     }
+  }
+
+  // a wide window (1920 x 1080): the rooms list, and Settings with every row of every group open. The page that ran as wide as the window and left
+  // the value of a row far from its name passed at 1280; the rows are measured here (geometry.ts, settingsRows)
+  {
+    const chooser = await browser.newContext({ storageState: state });
+    await api(chooser, 'PUT', '/api/livery', { slug: SCHEMES[0].slug }).catch((error: Error) => void missed.push(`livery ${SCHEMES[0].slug}: ${error.message.split('\n')[0]}`));
+    await chooser.close();
+    await relogin().catch((error: Error) => void missed.push(`relogin: ${error.message.split('\n')[0]}`));
+    const group = 'light-wide';
+    const context = await browser.newContext({ storageState: state, viewport: { width: 1920, height: 1080 } });
+    const page = await context.newPage();
+    await page.goto(`${base}/?list`);
+    await shoot(page, group, 'rooms list', true);
+    await measure(page, group, 'rooms list');
+    await view(page, group, 'rooms list: the new room form', () => page.getByRole('button', { name: 'NEW ROOM' }).click({ timeout: 5000 }), true);
+    await measure(page, group, 'rooms list: the new room form');
+    await page.goto(`${base}/r/main/`);
+    await page.locator('.topbar').waitFor({ timeout: 30_000 });
+    await settingsGroups(page, group);
+    await context.close();
   }
 
   // the docs site, same four looks (it follows the browser's colour scheme)

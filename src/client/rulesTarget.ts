@@ -1,21 +1,23 @@
-/** The name of the Linked servers row of Settings and its group: the row names the key that opens it. */
-export const DOCKING_ROW = { group: 'auto', row: 'Linked servers' } as const;
-/** The same for the login, which the ⋯ menu opens, and for the budget, which Get started and the Jump panel open. */
-export const LOGIN_ROW = { group: 'security', row: 'Login, sessions, API keys, second factor' } as const;
-export const BUDGET_ROW = { group: 'budget', row: 'Budget: tokens and dollars' } as const;
+import { settingById } from './settingsIndex.js';
+import type { GroupId, SettingId } from './settingsIndex.js';
+import { showRules } from './store.js';
 
-/** Simple or Full: the Features row leads there. */
-export const ROOM_VIEW_ROW = { group: 'room', row: 'Room view' } as const;
+/** The rows of Settings that a key elsewhere opens, by their id in the table (settingsIndex.ts): the linked-servers chip, Get started and the Jump panel, the line in Features. */
+export const DOCKING_ROW: SettingId = 'docking';
+export const BUDGET_ROW: SettingId = 'budget';
+export const ROOM_VIEW_ROW: SettingId = 'room-view';
 
-/** A key elsewhere in the room that leads to one row of Flight Rules: the group to open and the row to open in it. Taken once by Settings when `showRules` asks for it. */
-let target: { group: string; row: string } | null = null;
+/** The row a key asked for, with its group. Taken once by Settings when `showRules` asks for it. */
+let target: SettingId | null = null;
 
-export function openRules(group: string, row: string): void {
-  target = { group, row };
+/** Opens Settings on one row: its group (from the table) is shown, and Settings opens the row when it takes the target. */
+export function openRules(row: SettingId): void {
+  target = row;
+  showRules(settingById(row).group);
 }
 
-export function takeRulesTarget(): { group: string; row: string } | null {
+export function takeRulesTarget(): { group: GroupId; row: SettingId } | null {
   const found = target;
   target = null;
-  return found;
+  return found === null ? null : { group: settingById(found).group, row: found };
 }

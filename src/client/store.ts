@@ -30,6 +30,8 @@ import { ACTIVITY_CLIENT_MAX, ENVELOPE_KEEP_MS } from '../shared/protocol.js';
 import { NO_LOG_NEWS } from './log.js';
 import type { LogNews } from './log.js';
 import { publishModelDefaults } from './models.js';
+import { groupOnOpen } from './settingsIndex.js';
+import type { GroupId } from './settingsIndex.js';
 
 export interface ClientState {
   connection: 'connecting' | 'open' | 'reconnecting' | 'unauthorized';
@@ -80,8 +82,8 @@ export interface ClientState {
   pageMode: PageMode;
   /** Room editor: the Director is editing a draft of the layout. */
   editingRoom: boolean;
-  /** Settings: the group that is open, and a count of the asks to open it (a key that leads to one row works while Settings is open too). */
-  rulesGroup: string;
+  /** Settings: the group that is open ('' is none yet: Room on a desktop, the list of groups on a phone), and a count of the asks to open it (a key that leads to one row works while Settings is open too). */
+  rulesGroup: GroupId | '';
   rulesAsked: number;
   /** The mission whose detail the Missions view shows, or null for the list. */
   selectedMission: string | null;
@@ -221,7 +223,7 @@ export function emptyState(): ClientState {
     tabName: { name: null, fallback: null },
     pageMode: 'full',
     editingRoom: false,
-    rulesGroup: 'room',
+    rulesGroup: '',
     rulesAsked: 0,
     selectedMission: null,
     launchTab: 'triggers',
@@ -295,8 +297,11 @@ export const setHistoryFilter = (patch: Partial<HistoryFilter>): void => store.s
 export const showPlan = (): void => store.setState((s) => ({ ...s, form: null, view: 'plan', consoleOpen: false }));
 export const showLog = (): void => store.setState((s) => ({ ...s, form: null, view: 'log', consoleOpen: false }));
 export const showLivery = (): void => store.setState((s) => ({ ...s, form: null, view: 'livery', consoleOpen: false }));
-export const showRules = (group = 'room'): void => store.setState((s) => ({ ...s, form: null, view: 'rules', consoleOpen: false, rulesGroup: group, rulesAsked: s.rulesAsked + 1 }));
-export const setRulesGroup = (group: string): void => store.setState((s) => (s.rulesGroup === group ? s : { ...s, rulesGroup: group }));
+const narrow = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 699px)').matches;
+/** Settings. With no group (the Settings key, the Jump line): the group last used in this session on a desktop, the list of groups on a phone. */
+export const showRules = (group?: GroupId): void => store.setState((s) => ({ ...s, form: null, view: 'rules', consoleOpen: false, rulesGroup: groupOnOpen(group, s.rulesGroup, narrow()), rulesAsked: s.rulesAsked + 1 }));
+/** '' is the list of groups, which only a phone shows. */
+export const setRulesGroup = (group: GroupId | ''): void => store.setState((s) => (s.rulesGroup === group ? s : { ...s, rulesGroup: group }));
 /** Starts or ends editing the room: the draft itself lives in the editor. */
 export const setEditingRoom = (editing: boolean): void => store.setState((s) => (s.editingRoom === editing ? s : { ...s, editingRoom: editing, form: editing ? null : s.form, view: editing ? 'room' : s.view, consoleOpen: false }));
 export const showMissions = (): void => store.setState((s) => ({ ...s, form: null, view: 'missions', consoleOpen: false, missionDraft: null }));

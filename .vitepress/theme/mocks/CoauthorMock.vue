@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Co-author line at the top of docs/features/coauthor.md: a commit of an agent, and the box of the Settings block.
+// Co-author line at the top of docs/features/coauthor.md: a commit of an agent, and the row Commit and pull request credit of Settings (group Agents).
 import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual cm" role="img" aria-label="A commit message 'Fix the parser' followed by the lines Co-Authored-By: Claude and Co-Authored-By: flight (gonogo) with an address ending in gonogo.invalid; the Settings block CO-AUTHOR LINE with its box ticked.">
+  <div class="module lp-visual cm" role="img" aria-label="A commit message 'Fix the parser' followed by the lines Co-Authored-By: Claude and Co-Authored-By: flight (gonogo) with an address ending in gonogo.invalid; Settings, Agents, Commit and pull request credit, with its box ticked.">
     <span class="cm-msg">Fix the parser
 
 Co-Authored-By: Claude &lt;noreply@anthropic.com&gt;

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Default models in docs/features/engine-bay.md, section Model: the DEFAULTS block of Settings, per engine and per position.
+// Default models in docs/features/engine-bay.md, section Model: the row Engine and model of Settings (group Agents), per engine and per position.
 import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual mm" role="img" aria-label="Settings, defaults: default engine Claude Code, Claude Code effort high, model by engine Claude Code haiku and Gemini CLI empty, by position FLIGHT opus and SURGEON haiku. An agent shows its engine, the model it starts with and where that comes from, and its effort as chips.">
+  <div class="module lp-visual mm" role="img" aria-label="Settings, Agents, Engine and model: default engine Claude Code, Claude Code effort high, model by engine Claude Code haiku and Gemini CLI empty, by position FLIGHT opus and SURGEON haiku. An agent shows its engine, the model it starts with and where that comes from, and its effort as chips.">
     <span class="label">Engine and effort</span>
     <div class="mm-grid"><div class="field"><span class="hint">Default engine</span><span class="input" :class="$ui.input">Claude Code</span></div><div class="field"><span class="hint">Claude Code effort</span><span class="input" :class="$ui.input">high</span></div></div>
     <span class="label">Model by engine</span>

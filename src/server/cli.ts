@@ -1165,7 +1165,8 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       syncEnv();
       hubInstance.setMaxHops(Number(fromFiles('maxHops') ?? maxHops));
       const limit = filesWorking();
-      if (limit !== undefined) hubInstance.setGovernor({ limit });
+      // no value in the files (a reset): the environment's limit holds again, as at the start
+      hubInstance.setGovernor({ limit: limit === undefined ? maxWorking : limit });
       const level = fromFiles('logLevel');
       setLogLevel(level === null ? null : (level as LogLevel));
     };

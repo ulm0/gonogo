@@ -63,7 +63,7 @@ It proves gonogo's side only. A change to how a real CLI starts, reports state o
 
 ## The browser smoke
 
-`browser/smoke.spec.ts` drives Chromium (Playwright) through the built server and the stand-in agent: login, headers, styles, a room, a console, the Flight Rules blocks and a mission. It spends nothing.
+`browser/smoke.spec.ts` drives Chromium (Playwright) through the built server and the stand-in agent: login, headers, styles, a room, a console, the rows of Settings and a mission. It spends nothing.
 
 ```
 pnpm build

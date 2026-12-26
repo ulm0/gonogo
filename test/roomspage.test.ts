@@ -264,6 +264,14 @@ describe('the rooms list page script', () => {
     expect(applied(whole((n) => (n === '--body' ? 'rgb(250, 249, 246)' : '#222222')))['color-scheme']).toBe('light');
   });
 
+  it('reads a dark --body written as rgb() as dark, with commas, with spaces and in percent', () => {
+    for (const body of ['rgb(16, 20, 24)', 'rgb(16 20 24)', 'rgb(6%, 8%, 9%)', ' RGB( 16 , 20 , 24 ) ']) {
+      const { root } = run({ rooms: [], livery: JSON.stringify({ slug: 'night', tokens: whole((n) => (n === '--body' ? body : '#e0e0e0')) }) });
+      expect(root.style.props['color-scheme'], body).toBe('dark');
+      expect(root.dataset.scheme, body).toBe('dark');
+    }
+  });
+
   it('applies nothing of a partial livery, one with an extra name or one bad value (the app\'s all-or-nothing rule)', () => {
     const tokens = whole('#223344');
     expect(applied({ '--body': '#101418', '--text': '#eeeeee' })).toEqual({});
@@ -609,5 +617,153 @@ describe('the new-room form and its project folder', () => {
     await settle();
     await submit(byId, { id: 'docs', dir: '/nope' });
     expect(text(byId.note)).toContain('/nope does not exist on this computer');
+  });
+});
+
+/**
+ * The page's own style sheet, read as rules: what one selector is given, outside a media rule or inside the phone's. Nothing is drawn on this host, so the
+ * faults a ruler finds (0.29.0: the head keys touched, the Name field sat lower than ID, ADD ROOM was wider than CANCEL) are pinned here as the rules that
+ * cure them; browser/roomslist.spec.ts measures the drawn page.
+ */
+function rulesOf(html: string, phone = false): (selector: string) => Record<string, string> {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+  const media = /@media \(max-width:699px\)\{((?:[^{}]*\{[^{}]*\})*)\}/;
+  const part = phone ? (media.exec(css)?.[1] ?? '') : css.replace(media, '');
+  const found = new Map<string, Record<string, string>>();
+  for (const [, selectors, body] of part.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const selector of (selectors as string).split(',')) {
+      const rule = found.get(selector.trim()) ?? {};
+      for (const line of (body as string).split(';')) if (line.includes(':')) rule[line.slice(0, line.indexOf(':')).trim()] = line.slice(line.indexOf(':') + 1).trim();
+      found.set(selector.trim(), rule);
+    }
+  }
+  return (selector) => found.get(selector) ?? {};
+}
+
+describe('the layout rules of the rooms list', () => {
+  const html = roomsPage(null, '1.2.3');
+  const rule = rulesOf(html);
+  const phone = rulesOf(html, true);
+
+  it('the count and the head keys are items of the head line, so its gap is between them: no key touches the next', () => {
+    // #sum is filled by the script; as a box of its own its children had no gap at all
+    expect(rule('#sum').display).toBe('contents');
+    expect(rule('.rl-head').display).toBe('flex');
+    const [, across] = (rule('.rl-head').gap ?? '').split(' ');
+    expect(across).toBe('8px');
+    // START ALL and STOP ALL wrap together, and stand as far apart as the count stands from them
+    expect(rule('.rl-all')).toMatchObject({ display: 'flex', gap: across });
+  });
+
+  it('a field of the form starts at the top of its label, whatever its neighbour holds: ID (with a hint) and Name (without) put their inputs on one line', () => {
+    expect(rule('.rl-fields label')).toMatchObject({ display: 'grid', 'align-content': 'start' });
+  });
+
+  it('the two keys of the form and of a question share their row in halves, and no key grows more than its neighbour', () => {
+    expect(rule('.rl-form .rl-keys [data-slot=button]').flex).toBe('1 1 0');
+    expect(rule('.rl-confirm .rl-keys [data-slot=button]').flex).toBe('1 1 0');
+    expect(html).not.toContain('flex-grow:2');
+    // a phone stacks the form's two keys, each the whole width
+    expect(phone('.rl-form .rl-keys [data-slot=button]').flex).toBe('1 1 100%');
+  });
+
+  it('the cards of one row share their lines (name, screen, foot, keys), and the keys of a card stand in two columns under OPEN', () => {
+    expect(rule('.rl-cards')['align-items']).toBe('stretch');
+    expect(rule('.rl-card')).toMatchObject({ display: 'grid', 'grid-template-rows': 'subgrid', 'grid-row': 'span 4' });
+    expect(rule('.rl-acts>.rl-keys')).toMatchObject({ display: 'grid', 'grid-template-columns': '1fr 1fr' });
+    expect(rule('.rl-acts>.rl-keys>:first-child')['grid-column']).toBe('1/-1');
+    // a lone second key (STOP on the card of room main) takes the line too: no hole beside it
+    expect(rule('.rl-acts>.rl-keys>:nth-child(even):last-child')['grid-column']).toBe('1/-1');
+  });
+
+  it('the state word of a card is never the part that gives way to a long name, and the path of main\'s files wraps instead of losing its end', () => {
+    expect(rule('.rl-card .tile-state')).toMatchObject({ flex: 'none', 'white-space': 'nowrap' });
+    expect(rule('.rl-card .tile-foot span')['overflow-wrap']).toBe('anywhere');
+    expect(rule('.rl-card .tile-foot span')['text-overflow']).toBeUndefined();
+  });
+
+  it('the top bar is the column of the page: the same width and the same side padding, on a desktop and on a phone', () => {
+    const side = (padding: string | undefined): string => (padding ?? '').split(' ')[1] ?? '';
+    expect(rule('.topbar')['max-width']).toBe(rule('.rl-main')['max-width']);
+    expect(rule('.topbar')).toMatchObject({ margin: '0 auto', 'box-sizing': 'border-box', 'padding-left': side(rule('.rl-main').padding), 'padding-right': side(rule('.rl-main').padding) });
+    expect(side(phone('.rl-main').padding)).not.toBe('');
+    expect(phone('.topbar')).toMatchObject({ 'padding-left': side(phone('.rl-main').padding), 'padding-right': side(phone('.rl-main').padding) });
+  });
+
+  it('says Rooms once, as the heading of the list', () => {
+    expect(html.match(/>Rooms</g)).toHaveLength(1);
+    expect(html).toContain('<h2 id="title" class="label" tabindex="-1">Rooms</h2>');
+  });
+});
+
+describe('a card in the middle of something', () => {
+  const two = [room(), room({ id: 'team', name: 'Team B', agents: 1, running: 1 })];
+  const card = (byId: Record<string, Node>): Node => (byId.rooms?.children ?? [])[1] as Node;
+
+  it('RENAME keeps the card as it is (light, name, state, screen, address) and puts a labelled field with SAVE and CANCEL where the keys were', async () => {
+    const { byId } = run({ token: 'a'.repeat(64), rooms: two });
+    await settle();
+    card(byId).querySelector('[data-f="rename:team"]')?.fire('click');
+    const now = card(byId);
+    expect(now.querySelector('.tile-head')).not.toBeNull();
+    expect(now.querySelector('.led')).not.toBeNull();
+    expect(text(now.querySelector('.rl-name') ?? undefined)).toBe('Team B');
+    expect(text(now)).toContain('RUNNING');
+    expect(text(now)).toContain('r/team');
+    const field = now.querySelector('[data-f="name:team"]') as Node;
+    expect(field.value).toBe('Team B');
+    expect(doc.activeElement).toBe(field);
+    // the field has words over it, in a label of its own
+    const label = now.querySelector('label') as Node;
+    expect(text(label)).toBe('New name');
+    expect(label.contains(field)).toBe(true);
+    // the keys of the room are away while it is renamed
+    for (const key of ['open:team', 'stop:team', 'remove:team']) expect(now.querySelector(`[data-f="${key}"]`), key).toBeNull();
+    for (const key of ['save:team', 'cancel:team']) expect(now.querySelector(`[data-f="${key}"]`), key).not.toBeNull();
+  });
+
+  it('a tap on the STOP question (not on one of its keys) leaves it open, as with REMOVE', async () => {
+    const { byId, replaced } = run({ token: 'a'.repeat(64), rooms: two });
+    await settle();
+    card(byId).querySelector('[data-f="stop:team"]')?.fire('click');
+    card(byId).fire('click', { target: { closest: () => null } });
+    expect(replaced).toEqual([]);
+    expect(card(byId).querySelector('[data-f="stop-go:team"]')).not.toBeNull();
+  });
+
+  it('the password step has a label over each field and its two keys in one row', async () => {
+    const { byId } = run({ token: 'a'.repeat(64), rooms: two, respond: (call) => (call.url === '/api/rooms/team/stop' ? { status: 403, body: { error: 'confirm with your password', stepUp: true, second: true } } : undefined) });
+    await settle();
+    card(byId).querySelector('[data-f="stop:team"]')?.fire('click');
+    card(byId).querySelector('[data-f="stop-go:team"]')?.fire('click');
+    await settle();
+    const step = byId.move?.querySelector('.rl-step') as Node;
+    expect(text(step)).toContain('confirm with your password');
+    expect(step.querySelectorAll('label').map((l) => text(l))).toEqual(['Password', 'Code']);
+    expect(step.querySelectorAll('label').every((l) => l.querySelector('input') !== null)).toBe(true);
+    const row = step.querySelector('.rl-keys') as Node;
+    expect(row.children.map((k) => k.dataset.f)).toEqual(['step:go', 'step:cancel']);
+  });
+
+  it('while the password is asked, the keys of the move are away: one pair of keys in the box, and they come back with CANCEL', async () => {
+    const { byId } = run({ rooms: [room()], layout: { main: '.', path: '/h', migration: null }, respond: (call) => (call.url === '/api/rooms/main/migrate' ? { status: 403, body: { error: 'confirm with your password', stepUp: true } } : undefined) });
+    await settle();
+    const box = byId.move as Node;
+    box.querySelector('[data-f="migrate:now"]')?.fire('click');
+    await settle();
+    expect(box.querySelector('[data-f="step:password"]')).not.toBeNull();
+    expect(box.querySelector('[data-f="migrate:now"]')).toBeNull();
+    box.querySelector('[data-f="step:cancel"]')?.fire('click');
+    expect(box.querySelector('[data-f="step:password"]')).toBeNull();
+    expect(box.querySelector('[data-f="migrate:now"]')).not.toBeNull();
+  });
+
+  it('no label of a key breaks in two: three keys that do not fit one row take a second one', () => {
+    expect(rulesOf(roomsPage(null, '1.2.3'))('.rl-keys [data-slot=button]')['white-space']).toBe('nowrap');
+  });
+
+  it('a disabled key (OPEN of a stopped room) keeps its label on the line of the keys beside it', () => {
+    // the class list of every key: a raised key that goes flat gets back as padding the 2 px its bottom edge loses
+    expect(roomsPage(null, '1.2.3')).toContain('disabled:not-data-[kind=plain]:not-data-[kind=readout]:pb-0.5');
   });
 });

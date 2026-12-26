@@ -2,7 +2,7 @@
 
 <PhoneApprovalsMock class="doc-mock" />
 
-Approve an agent's permission dialog or a hire request from your phone. Set it in [Settings](./flight-rules.md) > **Security** > **Phone approvals**: Off (default), Telegram buttons, Claude app (Remote Control), or Both. The Telegram buttons need [Chat integrations](./relay.md) on. **Claude Code's `/remote-control` cannot carry gonogo's approvals**: it connects to Anthropic's servers and offers no local socket, hook or file to learn of or answer a request (read from `claude --help` 2.1.325, never run). What you answer in the app goes to the CLI; gonogo learns afterwards from hooks. Design: [`docs/phone-approvals-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/phone-approvals-spec.md).
+Approve an agent's permission dialog or a hire request from your phone. Set it in [Settings](./flight-rules.md), **Notifications**, **Approve from the phone**: Off (default), Telegram buttons, Claude app (Remote Control), or Both. The Telegram buttons need [Chat integrations](./relay.md) on; while it is off the select starts at **Choose** (the present choice is not read) and the Claude app choice can still be saved. **Claude Code's `/remote-control` cannot carry gonogo's approvals**: it connects to Anthropic's servers and offers no local socket, hook or file to learn of or answer a request (read from `claude --help` 2.1.325, never run). What you answer in the app goes to the CLI; gonogo learns afterwards from hooks. Design: [`docs/phone-approvals-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/phone-approvals-spec.md).
 
 ## Path A: Telegram buttons
 

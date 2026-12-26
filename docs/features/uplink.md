@@ -2,7 +2,7 @@
 
 <UplinkMock class="doc-mock" />
 
-**Webhooks** (called Uplink before 0.29; an uplink is one webhook) are in [Settings](./flight-rules.md) > **Automation and connections** > **Webhooks**. Each one is an address that a service or a script posts JSON to; each post reaches an agent as a message from you. [Agents at once](../guide/the-room.md#positions-t-minus-max-q-and-custom-agents), [Auto-stop](./redline.md) and the rules for messages that wait apply. Design and limits: [`docs/uplink-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/uplink-spec.md).
+**Webhooks** (called Uplink before 0.29; an uplink is one webhook) are in [Settings](./flight-rules.md), **Connections**, **Webhooks**. Each one is an address that a service or a script posts JSON to; each post reaches an agent as a message from you. [Agents at once](../guide/the-room.md#positions-t-minus-max-q-and-custom-agents), [Auto-stop](./redline.md) and the rules for messages that wait apply. Design and limits: [`docs/uplink-spec.md`](https://github.com/ulm0/gonogo/blob/main/docs/uplink-spec.md).
 
 - **A webhook** (key **New webhook**): **Name** (at most 60 characters), **Send to** (FLIGHT, or an agent that can read messages), and a secret gonogo makes (64 hex characters). The agent reads the message with the subject `Uplink: <name>`, the page shows `Webhook: <name>`; the body is the JSON pretty-printed, cut at 20000 characters with a note. At most 20 webhooks. Kind, fixed at creation: `generic` or `github`, `linear`, `slack`, `telegram` ([Chat integrations](./relay.md)).
 - **The secret is shown once**, at creation and rotation (stored in `uplinks.json`). Lost: **Rotate secret**; the old one stops at once.

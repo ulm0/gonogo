@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// The phone app at the top of docs/features/mobile.md: a lock-screen push (generic by default) and the PUSH TO THIS DEVICE block of Settings, built from the app's primitives.
+// The phone app at the top of docs/features/mobile.md: a lock-screen push (generic by default) and the row Push to this device of Settings (group Notifications), built from the app's primitives.
 import '../landing/landing.css';
 </script>
 
 <template>
-  <div class="module lp-visual mb" role="img" aria-label="A phone's lock screen shows a gonogo notification for the room Team B: an agent needs you. Below, the Settings block PUSH TO THIS DEVICE: on for this device, a check to show who it is from, and a list with the device My phone, Android Chrome, with Test and Remove.">
+  <div class="module lp-visual mb" role="img" aria-label="A phone's lock screen shows a gonogo notification for the room Team B: an agent needs you. Below, Settings, Notifications, Push to this device: on for this device, a check to show who it is from, and a list with the device My phone, Android Chrome, with Test and Remove.">
     <div class="mb-lock">
       <span class="label">Lock screen</span>
       <div class="flood mb-note" data-tone="lit"><span class="legend">gonogo, Team B</span><span>An agent needs you</span></div>

@@ -45,7 +45,7 @@ An agent that is stopped has a key **Start**. With the terminal open, **Stop** a
 |---|---|
 | see every panel | press **Show the full room** at the foot of the page |
 | come back | press **Simple view**, beside **Layout** (it says **Simple** on a phone) |
-| choose from another page | [Settings](./flight-rules.md) > **Room** > **Room view**: **Simple** or **Full** |
+| choose from another page | [Settings](./flight-rules.md), **Room**, **Room view**: **Simple** or **Full** |
 
 **Layout** has the same choice, under **Room view**.
 

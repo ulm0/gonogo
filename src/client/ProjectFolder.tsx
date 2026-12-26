@@ -1,5 +1,5 @@
 /**
- * Flight Rules → Room → PROJECT FOLDER (docs/features/rooms.md, "Folders"): where the agents of this room work. The default is the folder gonogo was started in; a change
+ * Settings → Room → PROJECT FOLDER (docs/features/rooms.md, "Folders"): where the agents of this room work. The default is the folder gonogo was started in; a change
  * is for the agents that are hired or restarted after it, so when the boss runs in another folder the page offers to restart it. A write asks for the password again
  * (the dialog of api.ts); a refusal says why, in the words of the server.
  */
@@ -8,6 +8,7 @@ import type { FormEvent, ReactElement } from 'react';
 import type { ProjectFolderCheck, ProjectFolderView } from '../shared/protocol.js';
 import * as api from './api.js';
 import { bossNeedsRestart, sourceText } from './projectFolderModel.js';
+import './settings-form.css';
 import { Input } from '@/ui/input.js';
 import { Badge } from '@/ui/badge.js';
 import { Button } from '@/ui/button.js';
@@ -120,13 +121,14 @@ export function ProjectFolderBlock({ onChanged, onDone }: { onChanged?: (view: P
   const wrong = error ?? (check?.ok === false ? (check.reason ?? null) : null);
   return (
     <section className="module rules-block" aria-labelledby={`${id}-title`}>
-      <h2 className="label" id={`${id}-title`}>
+      {/* in Settings the row already has this name; in the Simple room the block stands alone and shows it */}
+      <h2 className={oneKey ? 'label' : 'sr-only'} id={`${id}-title`}>
         Project folder
       </h2>
-      <p className="hint">
+      <p className="hint set-text">
         {oneKey
           ? 'The folder FLIGHT works in. FLIGHT stops what it does now and starts again in the new one; other agents keep theirs.'
-          : 'The folder your agents work in. FLIGHT starts in it, and a new agent does unless you choose another when you hire it. Agents that run keep their folder until they restart.'}
+          : 'FLIGHT starts in this folder, and so does a new agent unless you choose another when you hire it.'}
       </p>
       {problem !== null && (
         <p className="error" role="alert">
@@ -135,9 +137,9 @@ export function ProjectFolderBlock({ onChanged, onDone }: { onChanged?: (view: P
       )}
       {view !== null && (
         <>
-          {!oneKey && (
+          {/* the row above says the folder: only what it does not say is added, that nobody chose it */}
+          {!oneKey && view.source === 'default' && (
             <p className="pf-now">
-              <code className="pf-dir">{view.dir}</code>
               <Badge data-tone="quiet">
                 {sourceText(view.source)}
               </Badge>
@@ -166,7 +168,15 @@ export function ProjectFolderBlock({ onChanged, onDone }: { onChanged?: (view: P
           )}
           {editing ? (
             <form className="pf-editor" onSubmit={submit} aria-label="Change the project folder">
-              <Input id={id} type="text" autoComplete="off" spellCheck={false} aria-label="Folder" placeholder="the whole path, e.g. /home/you/project" value={text} autoFocus={oneKey} aria-invalid={wrong !== null || undefined} aria-describedby={wrong === null ? undefined : `${id}-wrong`} onChange={(e) => (setText(e.target.value), setError(null))} />
+              <div className="field set-field">
+                <label htmlFor={id}>Folder</label>
+                <Input id={id} type="text" autoComplete="off" spellCheck={false} placeholder="the whole path, e.g. /home/you/project" value={text} autoFocus={oneKey} aria-invalid={wrong !== null || undefined} aria-describedby={wrong === null ? `${id}-keeps` : `${id}-wrong ${id}-keeps`} onChange={(e) => (setText(e.target.value), setError(null))} />
+                {!oneKey && (
+                  <p className="hint" id={`${id}-keeps`}>
+                    Agents that run keep their folder until they restart.
+                  </p>
+                )}
+              </div>
               {wrong !== null && (
                 <p className="error" id={`${id}-wrong`} role="alert">
                   {wrong}

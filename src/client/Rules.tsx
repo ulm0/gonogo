@@ -1,16 +1,25 @@
 /**
- * Flight Rules, the settings screen: the settings the Director can already change, in one place. Max Q and the room's Propellant
- * are the wall's own modules; a setting that lives in its own feature (the livery, a console, the schedules and webhooks) is a
- * key that opens it. Commissioning, the checklist of an empty room, is here too: it uses the same keys.
+ * Settings (docs/shell-spec.md): the list of the groups at the side, one column of rows, and "Find a setting". Every group and row is a line of
+ * the one table (settingsIndex.ts); this file gives each row what it is now and its block. A group is drawn the first time it is shown, and then
+ * stays in the page, hidden: what was typed in one of its rows is still there when the person comes back to it. Get started, the checklist of
+ * an empty room, is here too: it uses the same keys.
  */
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import * as api from './api.js';
 import { showBrief } from './Brief.js';
 import { DOCS_URL } from '../shared/protocol.js';
-import { DetailChips } from './DetailChips.js';
-import { currentEntry } from './look.js';
-import { ModelDefaultsBlock } from './ModelDefaults.js';
+import { AccountApiKeys } from './AccountApiKeys.js';
+import { AccountPasskeys } from './AccountPasskeys.js';
+import { AccountPassword } from './AccountPassword.js';
+import { AccountSecondFactor } from './AccountSecondFactor.js';
+import { AccountSessions } from './AccountSessions.js';
+import { useAccountValues } from './AccountShared.js';
+import { autoReviewText, globalMcpText, holdText, modelText, permissionsText, serversText, startupText, variablesText } from './agentRowText.js';
+import { ModelDefaultsBlock, PermissionModeSelect, SandboxTypeSelect } from './ModelDefaults.js';
+import { useModelDefaults } from './models.js';
 import { FeaturesBlock } from './Features.js';
 import { PayloadDefaultsBlock } from './PayloadDefaults.js';
 import { SkillsBlock } from './SkillsBlock.js';
@@ -19,29 +28,25 @@ import { SemanticBlock } from './Semantic.js';
 import { RitualTemplateBlock, RoomRulesBlock } from './RoomRules.js';
 import { RoomKeysBlock } from './RoomKeys.js';
 import { PermissionDefaultsBlock } from './PermissionDefaults.js';
-import { AccountBlock } from './AccountBlock.js';
 import { ReliefRulesBlock } from './ReliefRules.js';
-import { AllStopBlock, CoauthorBlock, STARTUP_TEXT, StartupBlock, SubagentsBlock } from './StartupRules.js';
-import { EgressBlock } from './EgressRules.js';
+import { CoauthorForm, HoldKeys, StartupBlock, SubagentsForm } from './StartupRules.js';
+import { EgressSwitch } from './EgressRules.js';
 import { GlobalMcpBlock } from './GlobalMcp.js';
 import { AutoReviewBlock } from './AutoReview.js';
 import { AutoUpdateBlock } from './AutoUpdateRules.js';
-import { EnginesRow } from './EngineUpdates.js';
+import { EnginesBlock, engineSummary } from './EngineUpdates.js';
 import { VersionCheckBlock } from './CheckNow.js';
 import { PushBlock } from './PushBlock.js';
-import { disableNotifications, enableNotifications, useNotifyStatus } from './notify-browser.js';
-import { STATUS_TEXT } from './notify.js';
+import { usePushStatus } from './push-browser.js';
 import { TabNameBlock } from './TabName.js';
-import { PHONE_MODES } from '../shared/protocol.js';
-import type { PhoneMode, RelayView } from '../shared/protocol.js';
-import { useAgentList, usePhone, useSeats } from './RoomView.js';
+import { onHold } from './room.js';
+import { useAgentList, usePhone } from './RoomView.js';
 import { pageHost, securityNote, unaskedAgents } from './securityNote.js';
 import { briefedBoss, commissioningSteps, loadMarks, nextStep, saveMarks, showCommissioning, VIEW_NAMES } from './shell.js';
 import type { Mark, Step } from './shell.js';
-import { openConsole, openEdit, setRulesGroup, showLivery, showRoom, showRules, useFeature, useStore } from './store.js';
-import { legendOf } from './wall.js';
+import { openConsole, setRulesGroup, showLivery, showRoom, useFeature, useStore } from './store.js';
 import { MaxQ, Propellant } from './WallView.js';
-import { Row, useValue } from './Row.js';
+import { focusRow, Row, said, useValue } from './Row.js';
 import { RoomViewKeys } from './RoomViewKeys.js';
 import { DockingPanel } from './DockingPanel.js';
 import { SchedulesBlock } from './LaunchWindow.js';
@@ -49,16 +54,20 @@ import { RelayPanel } from './RelayPanel.js';
 import { UplinkPanel } from './UplinkPanel.js';
 import { ProjectFolderBlock } from './ProjectFolder.js';
 import { rowText as folderRowText } from './projectFolderModel.js';
-import { BUDGET_ROW, DOCKING_ROW, LOGIN_ROW, openRules, ROOM_VIEW_ROW, takeRulesTarget } from './rulesTarget.js';
+import { BUDGET_ROW, openRules, takeRulesTarget } from './rulesTarget.js';
 import { showHelp } from './help.js';
 import { RuntimeSettingsBlock } from './RuntimeSettings.js';
-import { summary as runtimeSummary } from './runtimeSettingsModel.js';
-import { hireText, loginText, semanticText, skillsText } from './settingsRows.js';
+import { rowText as runtimeText } from './runtimeSettingsModel.js';
+import { AgentsBlock, GetStartedBlock, NotifyBlock, PhoneApprovalsBlock, ReloadBlock, ThemeBlock } from './settingsBlocks.js';
+import { agentsNow, atOnceNow, autoUpdateNow, autoUpdateRow, budgetNow, chatNow, featuresNow, getStartedNow, instructionsNow, knowledgeNow, linkedNow, pushNow, schedulesNow, tabNameNow, templateNow, themeNow, versionNow, webhooksNow } from './settingsBlocksModel.js';
+import { GROUPS, groupById, SCOPE_TEXT, searchSettings, shownGroup } from './settingsIndex.js';
+import type { GroupId, SettingId, SettingsGroup } from './settingsIndex.js';
+import { hireText, semanticText, skillsText } from './settingsRows.js';
 import { BackToRoom } from './BackToRoom.js';
 import './loop.css';
 import './rules.css';
-import { NativeSelect } from '@/ui/native-select.js';
 import { Button } from '@/ui/button.js';
+import { Input } from '@/ui/input.js';
 
 /** The checklist's marks, shared by every place that shows or resets it in this tab. */
 let marks = loadMarks();
@@ -81,353 +90,357 @@ function useMarks(): ReadonlySet<Mark> {
 }
 const addMark = (mark: Mark): void => setMarks(new Set([...marks, mark]));
 
-const PHONE_TEXT: Record<PhoneMode, string> = {
-  off: 'Off',
-  telegram: 'Telegram buttons',
-  'remote-control': 'Claude app (Remote Control)',
-  both: 'Both',
-};
-const PHONE_HINT: Record<PhoneMode, string> = {
-  off: 'Nothing is sent to a phone.',
-  telegram: 'A pending permission or hire request goes to your Telegram chat with GO and NO-GO buttons. Needs a Telegram target in Chat integrations and a Telegram webhook.',
-  'remote-control': 'Lets you start a Claude Code agent with --remote-control, so you approve in the Claude app. Needs a claude.ai login; not for a sandbox or a room with an API key.',
-  both: 'Both of the above; the first answer wins.',
-};
+/*
+ * The rows of each group, in the order of the table. A value is asked for when its group is first shown, again when its row closes and after a
+ * save in it (`useValue` of Row.tsx); a value the page already has (the store) follows by itself.
+ */
 
-/** Phone approvals: where a pending permission or hire request is sent. The Telegram target stays in Relay. */
-function PhoneApprovals(): ReactElement {
-  const id = useId();
-  const relayOn = useFeature('relay');
-  const [view, setView] = useState<RelayView | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    // the read belongs to the chat integrations and answers 404 without them; the choice itself can be saved all the same
-    if (!relayOn) return;
-    let live = true;
-    api.getRelay().then((found) => live && setView(found), (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      live = false;
-    };
-  }, [relayOn]);
-  const mode = view?.phone ?? 'off';
-  const unseen = view === null && !relayOn;
+function RoomRows(): ReactElement {
+  const livery = useStore((s) => s.livery);
+  const tabName = useStore((s) => s.tabName);
+  const off = useStore((s) => s.features);
+  const current = useMarks();
+  const [folder, askFolder] = useValue(() => api.projectFolder().then(folderRowText));
+  const [rules, askRules] = useValue(() => api.rulesView().then((r) => instructionsNow(r.text)));
+  const [template, askTemplate] = useValue(() => api.ritualTemplate().then((r) => templateNow(r.text)), useFeature('missions'));
+  const [startup, askStartup] = useValue(() => api.startupSettings().then(startupText));
   return (
-    <section className="module rules-block" aria-labelledby={`${id}-phone`}>
-      <h2 className="label" id={`${id}-phone`}>
-        Phone approvals
-      </h2>
-      <NativeSelect
-        data-fit
-        aria-label="Phone approvals"
-        value={unseen ? '' : mode}
-        disabled={view === null && relayOn}
-        onChange={(event) => {
-          setError(null);
-          api.setPhoneMode(event.target.value as PhoneMode).then(setView, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-        }}
-      >
-        {unseen && <option value="" disabled>Choose</option>}
-        {PHONE_MODES.map((m) => (
-          <option key={m} value={m}>
-            {PHONE_TEXT[m]}
-          </option>
-        ))}
-      </NativeSelect>
-      <p className="hint">{unseen ? 'Chat integrations is off in the Features block, so the present choice is not shown here. The Telegram buttons need it on; the Claude app does not.' : PHONE_HINT[mode]}</p>
-      {error !== null && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
+    <>
+      <Row id="project-folder" now={folder} onClose={askFolder}><ProjectFolderBlock onChanged={askFolder} /></Row>
+      <Row id="room-view" inline><RoomViewKeys /></Row>
+      <Row id="theme" now={themeNow(livery)} inline><ThemeBlock /></Row>
+      <Row id="tab-name" now={tabNameNow(tabName)}><TabNameBlock /></Row>
+      <Row id="room-rules" now={rules} onClose={askRules}><RoomRulesBlock /></Row>
+      <Row id="ritual-template" now={template} onClose={askTemplate}><RitualTemplateBlock /></Row>
+      <Row id="startup" now={startup} onClose={askStartup}><StartupBlock onSaved={askStartup} /></Row>
+      <Row id="get-started" now={getStartedNow(current)} inline><GetStartedBlock marks={current} onShowAgain={() => setMarks(new Set())} /></Row>
+      <Row id="features" now={featuresNow(off)}><FeaturesBlock /></Row>
+    </>
   );
 }
 
-/** Live reload: hands over to the installed gonogo. With --pty-host the agents keep running; without it they stop and resume. */
-function ReloadBlock(): ReactElement {
-  const id = useId();
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+function AgentsRows(): ReactElement {
+  const list = useAgentList();
+  // the one copy of the defaults that the block and the two selects share: no request of its own
+  const defaults = useModelDefaults();
+  const [perms, askPerms] = useValue(() => api.permissionDefaults().then((p) => permissionsText(p.permissions)));
+  // one answer for two rows: the servers and the skills
+  const [payload, askPayload] = useValue(() => api.payloadDefaults());
+  const [global, askGlobal] = useValue(() => api.globalMcp().then(globalMcpText));
+  const [keys, askKeys] = useValue(() => api.roomKeys().then(variablesText));
+  const [review, askReview] = useValue(() => api.getAutoReview().then(autoReviewText));
+  const [hires, askHires] = useValue(() => api.reliefView().then((v) => hireText(v.rules)), useFeature('relief'));
   return (
-    <section className="module rules-block" aria-labelledby={`${id}-reload`}>
-      <h2 className="label" id={`${id}-reload`}>
-        Reload
-      </h2>
-      <p className="hint">After you updated gonogo, start the new version. Started with --pty-host, the agents keep running and the page reconnects in a moment.</p>
-      <Button
-        type="button"
-        aria-disabled={busy || undefined}
-        onClick={() => {
-          if (busy) return;
-          setBusy(true);
-          setError(null);
-          api.reloadServer().then(setNote, (e: unknown) => {
-            setBusy(false);
-            setError(e instanceof Error ? e.message : String(e));
-          });
-        }}
-      >
-        Reload gonogo
-      </Button>
-      {note !== null && <p className="hint" role="status">{note}</p>}
-      {error !== null && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
+    <>
+      <Row id="agents" now={agentsNow(list.length)}><AgentsBlock /></Row>
+      <Row id="model" now={defaults === null ? null : modelText(defaults)}><ModelDefaultsBlock /></Row>
+      <Row id="permission-mode" inline><PermissionModeSelect /></Row>
+      <Row id="tool-permissions" now={perms} onClose={askPerms}><PermissionDefaultsBlock onSaved={askPerms} /></Row>
+      <Row id="payload" now={said(payload, (p) => serversText(p.mcpServers.length))} onClose={askPayload}><PayloadDefaultsBlock onSaved={askPayload} /></Row>
+      <Row id="global-mcp" now={global} onClose={askGlobal}><GlobalMcpBlock onSaved={askGlobal} /></Row>
+      <Row id="skills" now={said(payload, (p) => skillsText(p.skills.length))} onClose={askPayload}><SkillsBlock onSaved={askPayload} /></Row>
+      <Row id="subagents" inline><SubagentsForm /></Row>
+      <Row id="coauthor" inline><CoauthorForm /></Row>
+      <Row id="room-keys" now={keys} onClose={askKeys}><RoomKeysBlock onSaved={askKeys} /></Row>
+      <Row id="auto-review" now={review} onClose={askReview}><AutoReviewBlock onSaved={askReview} /></Row>
+      <Row id="relief" now={hires} onClose={askHires}><ReliefRulesBlock onSaved={askHires} /></Row>
+      <Row id="hold" now={holdText(list.filter(onHold).length)} inline><HoldKeys /></Row>
+    </>
   );
 }
 
-/** The groups of Flight Rules, in order: the index at the top has a key for each, and each group below has its heading. */
-const GROUPS: ReadonlyArray<readonly [string, string]> = [['room', 'Room'], ['agents', 'Agents'], ['budget', 'Budget and limits'], ['auto', 'Automation and connections'], ['knowledge', 'Knowledge'], ['security', 'Security'], ['system', 'System and update']];
-
-/** The open group and how to change it: a context, so that Group is one component for good (one defined inside FlightRules is a new type at every render, and React would rebuild every block in it each time a value arrives). */
-const GroupContext = createContext<{ open: string; setOpen(id: string): void; base: string }>({ open: '', setOpen: () => undefined, base: '' });
-
-function Group({ id, title, children }: { id: string; title: string; children: ReactNode }): ReactElement | null {
-  const { open, base } = useContext(GroupContext);
-  // option B: the index at the top chooses the group, and only that group is below it
-  if (open !== id) return null;
+function SandboxRows(): ReactElement {
+  const [image, askImage] = useValue(() => api.runtimeSettings().then((rows) => runtimeText(rows, 'sandbox-image')));
   return (
-    <section className="lay-group" id={`${base}-g-${id}`} aria-label={title} data-open>
-      <h2 className="lay-group-title">{title}</h2>
-      <div className="lay-group-body">{children}</div>
+    <>
+      <Row id="sandbox-type" inline><SandboxTypeSelect /></Row>
+      <Row id="sandbox-image" now={image} onClose={askImage}><RuntimeSettingsBlock row="sandbox-image" onSaved={askImage} /></Row>
+      {/* the switch says where the key is: a value beside it would say it twice */}
+      <Row id="sandbox-key" inline><EgressSwitch /></Row>
+    </>
+  );
+}
+
+function SpendingRows(): ReactElement {
+  const propellant = useStore((s) => s.propellant);
+  const limit = useStore((s) => s.governor.limit);
+  const [hops, askHops] = useValue(() => api.runtimeSettings().then((rows) => runtimeText(rows, 'hops')));
+  return (
+    <>
+      <Row id="budget" now={budgetNow(propellant)}><Propellant /></Row>
+      {/* the keys are the limit of this room; the setting under them is the one for every room that has none of its own */}
+      <Row id="maxq" now={atOnceNow(limit)}>
+        <MaxQ />
+        <RuntimeSettingsBlock row="maxq" />
+      </Row>
+      <Row id="hops" now={hops} onClose={askHops}><RuntimeSettingsBlock row="hops" onSaved={askHops} /></Row>
+    </>
+  );
+}
+
+function NotificationsRows(): ReactElement {
+  const push = usePushStatus();
+  return (
+    <>
+      {/* the switch says on or off, and the line under it why: a value beside them would say it a third time */}
+      <Row id="notify" inline><NotifyBlock /></Row>
+      <Row id="push" now={pushNow(push.status, push.view.devices.length)}><PushBlock /></Row>
+      <Row id="phone-approvals" inline><PhoneApprovalsBlock /></Row>
+    </>
+  );
+}
+
+function ConnectionsRows(): ReactElement {
+  const uplinks = useStore((s) => s.uplinks);
+  const docks = useStore((s) => s.docking.docks);
+  const schedules = useStore((s) => s.schedules);
+  // a service is connected by a target of the chat integrations or by a webhook of its kind: the webhooks are the page's own, the targets are asked for
+  const [relay, askRelay] = useValue(() => api.getRelay(), useFeature('relay'));
+  return (
+    <>
+      <Row id="chat" now={said(relay, (view) => chatNow(view, uplinks))} onClose={askRelay}><RelayPanel /></Row>
+      <Row id="webhooks" now={webhooksNow(uplinks)}><UplinkPanel /></Row>
+      <Row id="docking" now={linkedNow(docks)}><DockingPanel serverName={<RuntimeSettingsBlock row="docking" />} /></Row>
+      <Row id="schedules" now={schedulesNow(schedules)}><SchedulesBlock /></Row>
+    </>
+  );
+}
+
+function KnowledgeRows(): ReactElement {
+  const [know, askKnow] = useValue(() => api.knowledge().then(knowledgeNow), useFeature('knowledge-anchors'));
+  const [semantic, askSemantic] = useValue(() => api.getSemantic().then(semanticText), useFeature('semantic-search'));
+  return (
+    <>
+      <Row id="knowledge" now={know} onClose={askKnow}><KnowledgeBlock /></Row>
+      <Row id="semantic" now={semantic} onClose={askSemantic}><SemanticBlock /></Row>
+    </>
+  );
+}
+
+function AccountRows(): ReactElement {
+  // the same answer the five blocks draw: one request, and each line follows a change made in any of them
+  const now = useAccountValues();
+  return (
+    <>
+      <Row id="password" now={now?.password ?? null}><AccountPassword /></Row>
+      <Row id="second-factor" now={now?.['second-factor'] ?? null}><AccountSecondFactor /></Row>
+      <Row id="passkeys" now={now?.passkeys ?? null}><AccountPasskeys /></Row>
+      <Row id="sessions" now={now?.sessions ?? null}><AccountSessions /></Row>
+      <Row id="api-keys" now={now?.['api-keys'] ?? null}><AccountApiKeys /></Row>
+    </>
+  );
+}
+
+function SystemRows(): ReactElement {
+  const version = useStore((s) => s.info?.version ?? '');
+  const rollout = useStore((s) => s.rollout);
+  const engines = useStore((s) => s.engineUpdates);
+  const dockingOn = useFeature('docking');
+  const maxqOn = useFeature('maxq');
+  // false: the route is not there (404), which is what a room other than main answers; any other failure stays 'unknown'
+  const [auto, askAuto] = useValue(() => api.autoUpdate().catch((e: api.ApiFailure) => (e.status === 404 ? false : Promise.reject(e))));
+  const [advanced, askAdvanced] = useValue(() => api.runtimeSettings().then((rows) => runtimeText(rows, 'advanced')));
+  // while it is asked for, the row is already the kind it will be (the engine updates are for the same installs): the keyboard and the mark of a search stay on it
+  const autoWhy = auto === 'unknown' || (auto === null && engines !== null) ? null : autoUpdateRow(auto === null || auto === false ? null : auto).why;
+  return (
+    <>
+      <Row id="version" now={versionNow(version, rollout)}>
+        <VersionCheckBlock>
+          <RuntimeSettingsBlock row="version" />
+        </VersionCheckBlock>
+      </Row>
+      <Row id="auto-update" now={auto === false ? 'not available here' : said(auto, autoUpdateNow)} why={autoWhy} onClose={askAuto}><AutoUpdateBlock /></Row>
+      <Row id="engines" now={engines === null ? 'not available here' : engineSummary(engines)} why={engines === null ? 'Only for the Docker install, in the main room.' : null}>
+        {engines !== null && <EnginesBlock view={engines} />}
+      </Row>
+      <Row id="reload" inline><ReloadBlock /></Row>
+      <Row id="advanced" now={advanced} onClose={askAdvanced}>
+        <RuntimeSettingsBlock row="advanced" onSaved={askAdvanced} />
+        {/* the setting of a row whose feature is off has no other place: the name of this server is also the name in the tab */}
+        {!dockingOn && <RuntimeSettingsBlock row="docking" />}
+        {!maxqOn && <RuntimeSettingsBlock row="maxq" />}
+      </Row>
+    </>
+  );
+}
+
+const ROWS: Readonly<Record<GroupId, () => ReactElement>> = {
+  room: RoomRows,
+  agents: AgentsRows,
+  sandbox: SandboxRows,
+  spending: SpendingRows,
+  notifications: NotificationsRows,
+  connections: ConnectionsRows,
+  knowledge: KnowledgeRows,
+  account: AccountRows,
+  system: SystemRows,
+};
+
+/** One group: its title, what it applies to, and its rows once it was shown. One component for good: one defined inside FlightRules would be a new type at every render, and React would rebuild every block in it each time a value arrives. */
+function Group({ group, open, back, children }: { group: SettingsGroup; open: boolean; back: (() => void) | null; children: ReactNode }): ReactElement {
+  const seen = useRef(false);
+  if (open) seen.current = true;
+  return (
+    <section className="lay-group" id={`set-g-${group.id}`} aria-labelledby={`set-t-${group.id}`} hidden={!open}>
+      {back !== null && (
+        <Button type="button" className="lay-group-back" data-kind="plain" onClick={() => back()}>
+          <HugeiconsIcon icon={ArrowLeft01Icon} className="size-3.5" aria-hidden="true" />
+          All settings
+        </Button>
+      )}
+      <h2 className="lay-group-title" id={`set-t-${group.id}`} tabIndex={-1}>{group.name}</h2>
+      <p className="hint lay-group-scope">{SCOPE_TEXT[group.scope]}</p>
+      {seen.current && <div className="lay-group-body">{children}</div>}
     </section>
   );
 }
 
 export function FlightRules(): ReactElement {
-  const maxqOn = useFeature('maxq');
   const titleId = useId();
-  const list = useAgentList();
-  const { legends } = useSeats();
-  const livery = useStore((s) => s.livery);
   const heading = useRef<HTMLHeadingElement | null>(null);
+  const phone = usePhone();
   // in the store, so that it is in the address: a reload opens the same group
-  const asked = useStore((s) => s.rulesGroup);
-  const openGroup = GROUPS.some(([id]) => id === asked) ? asked : 'room';
-  const setOpenGroup = setRulesGroup;
-  // a key elsewhere (the docked chip, Account in the ⋯ menu) can ask for one row, from here too: its group opens and so does the row
+  const open = shownGroup(useStore((s) => s.rulesGroup), phone);
+  const [find, setFind] = useState('');
+  const finding = find.trim() !== '';
+  const found = searchSettings(find);
+  // a key elsewhere (the linked-servers chip, Get started, Jump to) or a result of the search asks for one row: its group is shown already, the row opens
   const asks = useStore((s) => s.rulesAsked);
   useLayoutEffect(() => {
     const wanted = takeRulesTarget();
     if (wanted === null) return;
-    setRulesGroup(wanted.group);
     requestAnimationFrame(() => {
-      const name = [...document.querySelectorAll('.lay-row-name')].find((el) => el.textContent === wanted.row);
-      const details = name?.closest('details');
-      if (details instanceof HTMLDetailsElement) details.open = true;
-      details?.querySelector('summary')?.focus();
-      details?.scrollIntoView({ block: 'nearest' });
+      const row = document.querySelector<HTMLElement>(`.lay-row[data-row="${wanted.row}"]`);
+      if (row === null) return;
+      if (row instanceof HTMLDetailsElement) row.open = true;
+      focusRow(row);
+      // the block of a row is drawn, and often filled, after the row opened: while the row is marked it is kept in view as it grows, so that its fields are seen too
+      const grows = new ResizeObserver(() => row.scrollIntoView({ block: 'nearest' }));
+      grows.observe(row);
+      // why this row and no other: it is marked for a moment
+      row.dataset.asked = '';
+      setTimeout(() => {
+        delete row.dataset.asked;
+        grows.disconnect();
+      }, 2000);
     });
   }, [asks]);
-  const model = useValue(() => api.modelDefaults().then((m) => `${m.engine ?? 'claude'}${m.effort ? `, effort ${m.effort}` : ''}`));
-  const perms = useValue(() => api.permissionDefaults().then((p) => `${Object.values(p.permissions as Record<string, unknown>).flat().length} rules`));
-  const payload = useValue(() => api.payloadDefaults().then((p) => `${p.mcpServers.length} servers, ${p.skills.length} skills`));
-  const sub = useValue(() => api.subagentSettings().then((x) => (x.mode === 'limit' ? `at most ${x.limit}` : x.mode)));
-  const coauthor = useValue(() => api.coauthorSettings().then((c) => (c.enabled ? 'co-author line on' : 'co-author line off') + (c.prFooter ? ', PR footer on' : '')));
-  const reviewNow = useValue(() => api.getAutoReview().then((r) => (r.settings.enabled ? `on, ${r.settings.repos.length} repos, ${r.jobs.filter((j) => j.status === 'done').length} drafts` : 'off')));
-  const globalNow = useValue(() => api.globalMcp().then((g) => `${g.servers.length} found, ${g.host ? 'on' : 'off'} for agents${g.cleanRoom ? ', on in a sandbox' : ''}`));
-  const egress = useValue(() => api.egressSettings().then((e) => (e.anthropic ? 'kept out of containers' : 'in the container')));
-  const auto = useValue(() => api.autoUpdate().then((a) => (a.enabled ? 'on' : 'off')));
-  const version = useStore((s) => s.info?.version ?? '');
-  const tabName = useStore((s) => s.tabName);
-  const pageMode = useStore((s) => s.pageMode);
-  const governor = useStore((s) => s.governor);
-  const schedules = useStore((s) => s.schedules.length);
-  const uplinks = useStore((s) => s.uplinks.length);
-  const docked = useStore((s) => s.docking.docks.length);
-  const rules = useValue(() => api.rulesView().then((r) => (r.bytes === 0 ? 'none written' : `${r.bytes} bytes`)));
-  const template = useValue(() => api.ritualTemplate().then((r) => (r.bytes === 0 ? 'none written' : `${r.bytes} bytes`)));
-  const startup = useValue(() => api.startupSettings().then((x) => `after a restart: ${STARTUP_TEXT[x.policy]}`));
-  const know = useValue(() => api.knowledge().then((k) => (k.enabled ? `on, ${k.repos.length} repositories` : 'off')), useFeature('knowledge-anchors'));
-  const semantic = useValue(() => api.getSemantic().then(semanticText), useFeature('semantic-search'));
-  const skills = useValue(() => api.payloadDefaults().then((p) => skillsText(p.skills.length)));
-  const login = useValue(() => loginText(api.authStatus(), api.authAccount));
-  const relayOn = useFeature('relay');
-  const phoneNow = useValue(() => api.getRelay().then((v) => PHONE_TEXT[v.phone]), relayOn);
-  const reliefOn = useFeature('relief');
-  const hires = useValue(() => api.reliefView().then((v) => hireText(v.rules)), reliefOn);
-  const folder = useValue(() => api.projectFolder().then(folderRowText));
-  // the line of the row follows a change made in it (the value above was asked once, when the page opened)
-  const [folderNow, setFolderNow] = useState<string | null>(null);
-  const runtime = useValue(() => api.runtimeSettings().then(runtimeSummary));
-  const keys = useValue(() => api.roomKeys().then((k) => `${k.keys.length} keys`));
-  const off = useStore((s) => s.features);
-  const current = useMarks();
-  const phone = usePhone();
-  const go = (id: string): void => {
-    setOpenGroup(id);
-    requestAnimationFrame(() => document.getElementById(`${titleId}-g-${id}`)?.scrollIntoView({ block: 'start' }));
+  // a group or a row that something else opened (Jump to, the menu, a chip, the browser's Back) is not left behind the results of an old search; a layout effect, so that the rows are shown again before the row above is looked for
+  useLayoutEffect(() => setFind(''), [open, asks]);
+  const title = (id: GroupId): void => {
+    requestAnimationFrame(() => {
+      const h2 = document.getElementById(`set-t-${id}`);
+      h2?.scrollIntoView({ block: 'nearest' });
+      // on a phone the group is a screen of its own: the keyboard and a screen reader start at its title
+      if (phone) h2?.focus();
+    });
   };
-  const liveryBlock = (
-    <section className="module rules-block" aria-labelledby={`${titleId}-look`}>
-      <h2 className="label" id={`${titleId}-look`}>
-        Theme
-      </h2>
-      <p className="rules-value">{currentEntry(livery).name}</p>
-      <p className="hint">The look of every device.</p>
-      <Button type="button" onClick={showLivery}>
-        Choose a theme
-      </Button>
-    </section>
-  );
-  const consolesBlock = (
-    <section className="module rules-block" aria-labelledby={`${titleId}-consoles`}>
-      <h2 className="label" id={`${titleId}-consoles`}>
-        Agents
-      </h2>
-      <p className="hint">Each agent's directory, role, engine, permission mode, tools and skills are in its Edit form; its own budget is in its panel.</p>
-      <ul className="rules-consoles">
-        {list.map((a) => (
-          <li key={a.name}>
-            <span className="rules-call">{legendOf(legends, a.name)}</span>
-            <span className="hint rules-name">{a.name}</span>
-            <DetailChips agent={a} />
-            <Button type="button" data-kind="quiet" aria-label={`Edit ${legendOf(legends, a.name)}`} onClick={() => openEdit(a.name)}>
-              Edit
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-  const browserBlock = (
-    <section className="module rules-block" aria-labelledby={`${titleId}-browser`}>
-      <h2 className="label" id={`${titleId}-browser`}>
-        This browser
-      </h2>
-      <Notifications />
-      <PushBlock />
-      <p className="hint">The Get started checklist shows on an empty room until you put it away. Only this browser remembers that.</p>
-      <Button type="button" aria-disabled={current.size === 0 || undefined} onClick={() => current.size > 0 && setMarks(new Set())}>
-        Show Get started again
-      </Button>
-    </section>
-  );
+  const go = (id: GroupId): void => {
+    setFind('');
+    setRulesGroup(id);
+    title(id);
+  };
+  const back = (): void => {
+    setRulesGroup('');
+    requestAnimationFrame(() => heading.current?.focus());
+  };
+  const pick = (id: SettingId): void => {
+    setFind('');
+    openRules(id);
+  };
   // The page replaces the room: the keyboard starts at its title.
   useEffect(() => heading.current?.focus(), []);
+  // Escape: the results go with the text, so the keyboard goes back to the field, or to the title of the group where a phone then draws no field
+  const leave = (): void => {
+    setFind('');
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>('.lay-find-setting') ?? document.getElementById(`set-t-${open}`))?.focus());
+  };
+  // a phone shows the list of groups alone, then one group alone
+  const list = !phone || open === null;
   return (
-    <GroupContext.Provider value={{ open: openGroup, setOpen: setOpenGroup, base: titleId }}>
-    <section className="rules lay-rules" aria-labelledby={titleId}>
-      <header className="loop-head">
+    <section className="rules lay-rules" aria-labelledby={titleId} data-screen={open === null ? 'list' : 'group'}>
+      {/* the head has the two columns of the page: the title over the list of groups, the key and the field over the rows, so every edge is one of three lines */}
+      <header className="loop-head lay-rules-head">
         <h1 id={titleId} ref={heading} tabIndex={-1} className="disp loop-title rules-title">
           {VIEW_NAMES.rules}
         </h1>
-        <BackToRoom />
-      </header>
-      <nav className="lay-group-nav" aria-label="Groups of settings">
-        {phone ? (
-          <NativeSelect aria-label="Group of settings" value={openGroup} onChange={(e) => go(e.target.value)}>
-            {GROUPS.map(([id, title]) => (
-              <option key={id} value={id}>
-                {title}
-              </option>
-            ))}
-          </NativeSelect>
-        ) : (
-          GROUPS.map(([id, title]) => (
-            <Button asChild key={id}><a
-              data-kind={openGroup === id ? 'primary' : 'quiet'}
-              aria-current={openGroup === id ? 'true' : undefined}
-              href={`#/rules/${id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                go(id);
+        <div className="lay-rules-tools">
+          {/* "Room" is a group of the list and its title here: the key says where it goes in full */}
+          <BackToRoom text="Back to the room" />
+          {/* with text in it the field stays, on a phone's group screen too: it is the way out of the results */}
+          {(list || finding) && (
+            <Input
+              type="search"
+              className="lay-find-setting"
+              aria-label="Find a setting"
+              placeholder="Find a setting"
+              autoComplete="off"
+              value={find}
+              onChange={(e) => (e.target.value === '' && !list ? leave() : setFind(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && found[0] !== undefined) pick(found[0].id);
+                if (e.key === 'Escape') leave();
               }}
-            >
-              {title}
-            </a></Button>
-          ))
+            />
+          )}
+        </div>
+      </header>
+      <div className="lay-cols">
+        {list && (
+          <nav className="lay-group-nav" aria-label="Groups of settings" hidden={phone && finding}>
+            {GROUPS.map((g) => (
+              <a
+                key={g.id}
+                aria-current={!finding && open === g.id ? 'true' : undefined}
+                href={`#/rules/${g.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  go(g.id);
+                }}
+              >
+                <span className="lay-group-name">{g.name}</span>
+                <span className="hint lay-group-holds">{g.holds}</span>
+              </a>
+            ))}
+          </nav>
         )}
-      </nav>
-      <Group id="room" title="Room">
-        <Row name={ROOM_VIEW_ROW.row} now={pageMode === 'simple' ? 'Simple' : 'Full'}>
-          <div className="rules-roomview">
-            <RoomViewKeys />
-            <p className="hint">Simple shows the brief, the answer and what needs you. Full shows every panel. Nothing is switched off: agents keep every tool.</p>
+        {finding && (
+          <div className="lay-found" onKeyDown={(e) => e.key === 'Escape' && leave()}>
+            <p className="sr-only" role="status">
+              {found.length === 1 ? '1 setting found' : `${found.length} settings found`}
+            </p>
+            {found.length === 0 ? (
+              <p className="hint">Nothing matches "{find.trim()}". Try another word, or ask in Help.</p>
+            ) : (
+              <ul aria-label="Settings found">
+                {found.map((s) => (
+                  <li key={s.id}>
+                    <a
+                      href={`#/rules/${s.group}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        pick(s.id);
+                      }}
+                    >
+                      <span className="lay-found-name">{s.name}</span>
+                      <span className="hint lay-found-group">{groupById(s.group).name}</span>
+                      <span className="hint lay-found-about">{s.about}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </Row>
-        <Row name="Theme" now={currentEntry(livery).name}>{liveryBlock}</Row>
-        <Row name="Project folder" now={folderNow ?? folder}><ProjectFolderBlock onChanged={(next) => setFolderNow(folderRowText(next))} /></Row>
-        <Row name="Tab name" now={tabName.name ?? tabName.fallback ?? 'not set'}><TabNameBlock /></Row>
-        <Row name="Room rules" now={rules}><RoomRulesBlock /></Row>
-        <Row name="Closing checklist template" now={template}><RitualTemplateBlock /></Row>
-        <Row name="This browser" now="notifications, push, Get started">{browserBlock}</Row>
-      </Group>
-      <Group id="agents" title="Agents">
-        <Row name="Agents" now={`${list.length} hired`}>{consolesBlock}</Row>
-        <Row name="Engine, model and effort" now={model}><ModelDefaultsBlock /></Row>
-        <Row name="Tool permissions" now={perms}><PermissionDefaultsBlock /></Row>
-        <Row name="Tools and skills" now={payload}><PayloadDefaultsBlock /></Row>
-        <Row name="Global MCP servers" now={globalNow}><GlobalMcpBlock /></Row>
-        <Row name="Auto-review" now={reviewNow}><AutoReviewBlock /></Row>
-        <Row name="Skills registry" now={skills}><SkillsBlock /></Row>
-        <Row name="Subagents" now={sub}><SubagentsBlock /></Row>
-        <Row name="Co-author and PR footer" now={coauthor}><CoauthorBlock /></Row>
-        <Row name="Sandbox API key" now={egress}><EgressBlock /></Row>
-      </Group>
-      <Group id="budget" title="Budget and limits">
-        {maxqOn && <Row name="Agents at once" now={governor.limit === null ? 'no limit' : `at most ${governor.limit}`}><MaxQ /></Row>}
-        <Row name={BUDGET_ROW.row} now="limits per window"><Propellant /></Row>
-      </Group>
-      <Group id="auto" title="Automation and connections">
-        {!off.includes('launch-window') && <Row name="Schedules" now={`${schedules} ${schedules === 1 ? 'schedule' : 'schedules'}`}><SchedulesBlock /></Row>}
-        {!off.includes('uplink') && <Row name="Webhooks" now={`${uplinks} ${uplinks === 1 ? 'webhook' : 'webhooks'}`}><UplinkPanel /></Row>}
-        {!off.includes('relay') && <Row name="Chat integrations" now="Slack, Telegram, GitHub, Linear"><RelayPanel /></Row>}
-        {!off.includes('docking') && <Row name={DOCKING_ROW.row} now={`${docked} linked`}><DockingPanel /></Row>}
-        <Row name="Start again after a restart" now={startup}><StartupBlock /></Row>
-      </Group>
-      <Group id="knowledge" title="Knowledge">
-        <Row name="Switch and repositories" now={know}><KnowledgeBlock /></Row>
-        <Row name="Semantic search" now={semantic}><SemanticBlock /></Row>
-      </Group>
-      <Group id="security" title="Security">
-        <Row name={LOGIN_ROW.row} now={login}><AccountBlock /></Row>
-        <Row name="Room keys" now={keys}><RoomKeysBlock /></Row>
-        <Row name="Phone approvals" now={relayOn ? phoneNow : 'Chat integrations is off'}><PhoneApprovals /></Row>
-        <Row name="Hold all agents" now="one key"><AllStopBlock /></Row>
-        <Row name="Hire requests" now={hires}>{reliefOn ? <ReliefRulesBlock /> : <p className="hint">Off. Turn on “Hire requests” in the Features block of this page to let FLIGHT ask for a hire.</p>}</Row>
-      </Group>
-      <Group id="system" title="System and update">
-        <Row name="Version and update check" now={version === '' ? null : `${version}`}><VersionCheckBlock /></Row>
-        <Row name="Update by itself" now={auto}><AutoUpdateBlock /></Row>
-        <EnginesRow />
-        <Row name="Reload after an update" now="on request"><ReloadBlock /></Row>
-        <Row name="Runtime settings" now={runtime}><RuntimeSettingsBlock /></Row>
-        <Row name="Features" now={off.length === 0 ? 'all on' : `${off.length} switched off`}><FeaturesBlock /></Row>
-      </Group>
+        )}
+        <div className="lay-cols-rows" hidden={finding}>
+          {GROUPS.map((g) => (
+            <Group key={g.id} group={g} open={open === g.id} back={phone ? back : null}>
+              {createElement(ROWS[g.id])}
+            </Group>
+          ))}
+        </div>
+      </div>
     </section>
-    </GroupContext.Provider>
-  );
-}
-
-/** Browser notifications: a switch for this browser. The key is the user action that lets the browser ask for permission. */
-function Notifications(): ReactElement {
-  const status = useNotifyStatus();
-  const on = status === 'on' || status === 'needs-permission';
-  const blocked = status === 'unsupported' || status === 'insecure' || status === 'denied';
-  return (
-    <div className="rules-notify">
-      <h3 className="label">Notifications</h3>
-      <p className="hint" role="status">
-        {STATUS_TEXT[status]}
-      </p>
-      <Button
-        type="button"
-        aria-pressed={on}
-        aria-disabled={blocked || undefined}
-        onClick={() => {
-          if (blocked) return;
-          if (on && status === 'on') disableNotifications();
-          else void enableNotifications();
-        }}
-      >
-        {status === 'on' ? 'Turn notifications off' : 'Turn notifications on'}
-      </Button>
-    </div>
   );
 }
 
@@ -519,7 +532,7 @@ export function Commissioning({ simple = false }: { simple?: boolean } = {}): Re
       </Button>
     ),
     propellant: (
-      <Button type="button" data-kind="plain" aria-label="Settings, to set the budget" onClick={() => { openRules(BUDGET_ROW.group, BUDGET_ROW.row); showRules(BUDGET_ROW.group); }}>
+      <Button type="button" data-kind="plain" aria-label="Settings, to set the budget" onClick={() => openRules(BUDGET_ROW)}>
         {VIEW_NAMES.rules}
       </Button>
     ),

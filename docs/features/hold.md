@@ -9,5 +9,5 @@ It works like an [Auto-stop](./redline.md) that you ask for: a working agent get
 - **End it:** **RESUME** (`POST /api/agents/:name/resume`), **STOP**, typing into its terminal, or a restart.
 - **API:** `POST /api/agents/:name/hold`.
 - Not shown in the [Inbox](./downlink.md) (you did it).
-- **Every agent at once:** **ALL STOP** and **ALL RESUME**, in **Settings > Security > Hold all agents** and in [Jump to](./patch-panel.md).
+- **Every agent at once:** **ALL STOP** and **ALL RESUME**, in **Settings**, **Agents**, **Hold all agents** and in [Jump to](./patch-panel.md).
 - **Limits:** offered while the agent is idle or working; an agent asking you something must be answered first. Only engines with hooks can be held (Claude Code and Gemini CLI); custom commands and other engines cannot.

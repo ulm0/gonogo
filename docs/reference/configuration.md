@@ -22,7 +22,7 @@ A flag beats its environment variable, which beats the default. `--port=7777` an
 | `update` (a command, no options) | | Print the update command for this install, exit 0. Runs nothing ([Update notice](../features/rollout.md)). |
 | | `GONOGO_MAX_HOPS` | Hop cap for messages between agents. Default `8`; whole number 1 to 100, else ignored with a warning. |
 | | `GONOGO_REDLINE` | `off` turns off the detectors of [Auto-stop](../features/redline.md) (loop, error storm, ping-pong). Budget limits still stop agents. Default on. |
-| | `GONOGO_MAX_WORKING` | Agents at once, at start: how many agents with hooks (Claude Code, Gemini CLI, opencode, pi) may work at once. Whole number 1 to 24, else ignored with a warning. Default no limit; changeable in Settings, Agents at once. |
+| | `GONOGO_MAX_WORKING` | Agents at once, at start: how many agents with hooks (Claude Code, Gemini CLI, opencode, pi) may work at once. Whole number 1 to 24, else ignored with a warning. Default no limit; changeable in Settings, Spending and limits, Agents at once. |
 | | `GONOGO_AGENT_CMD` | Replaces `claude`: a JSON array of strings, or words split on spaces; gets `claude`'s arguments. When set, `claude` is not looked up on the `PATH`. |
 | | `GONOGO_CLEANROOM_IMAGE` | Image for agents in a [sandbox](../features/clean-room.md). Default `ghcr.io/ulm0/gonogo` (build it locally with `docker build -t ghcr.io/ulm0/gonogo .` if not published yet). An agent's own image (API) wins. |
 | | `GONOGO_CLEANROOM_NETWORK` | Only in a container ([Docker](../guide/docker.md#clean-room-in-the-container)): `container:self` or `container:<name>`. Anything else is refused. `compose.yaml` sets it. |
