@@ -74,3 +74,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* a heading inside a form: the gap of the form is its distance, not the browser margin on top of it */
+.set-form > h4 {
+  margin: 0;
+}

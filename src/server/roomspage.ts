@@ -44,7 +44,7 @@ body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px
 .rl-keys [data-slot=button]{flex:1 1 auto;white-space:nowrap}
 .rl-form .rl-keys [data-slot=button],.rl-confirm .rl-keys [data-slot=button]{flex:1 1 0}
 .rl-acts>.rl-keys{display:grid;grid-template-columns:1fr 1fr}
-.rl-acts>.rl-keys>:first-child,.rl-acts>.rl-keys>:nth-child(2):last-child{grid-column:1/-1}
+.rl-acts>.rl-keys>:first-child,.rl-acts>.rl-keys>:nth-child(even):last-child{grid-column:1/-1}
 .rl-new{display:flex;align-items:flex-start;justify-content:center;min-height:120px}
 .rl-form,.rl-gate{display:grid;gap:12px;padding:14px;max-width:560px}
 .rl-form[hidden],.rl-gate[hidden],.rl-error[hidden]{display:none}

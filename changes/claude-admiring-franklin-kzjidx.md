@@ -5,3 +5,4 @@
 - **Jump to finds every setting.** Type a name, old or new, and the line `Settings: <name>` opens the group and the row.
 - **The rooms list lines up.** The keys in the head keep an even gap, the two fields of the new-room form stand on one line, its two keys have the same width, and the cards of a row are equally high with their keys on one line. A dark theme whose background is written as `rgb()` is read as dark there too.
 - **The login pages follow your look.** Login, setup and the second-factor page use the theme of your last visit. The one script that does it is allowed by its hash; the policy of the page is as strict as before.
+- **Reset lifts the limit for all rooms.** A reset of the all-rooms limit of agents at once now takes effect at once in a room that has no limit of its own; before, the room kept the old number until it was restarted.

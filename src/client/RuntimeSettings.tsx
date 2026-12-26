@@ -60,9 +60,7 @@ function Editor({ row, scope: fixed, onSaved, onClose }: { row: RuntimeSettingRo
               </Button>
             ))}
           </div>
-        ) : (
-          <p className="hint">All rooms: this is one setting for every room.</p>
-        ))}
+        ) : null)}
       <div className="set-field">
         <label className="label" htmlFor={id}>{`${text.label} value`}</label>
         {text.input.kind === 'choice' ? (

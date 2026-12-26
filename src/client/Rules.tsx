@@ -171,8 +171,7 @@ function SpendingRows(): ReactElement {
       {/* the keys are the limit of this room; the setting under them is the one for every room that has none of its own */}
       <Row id="maxq" now={atOnceNow(limit)}>
         <MaxQ />
-        {/* read again when the keys above change the limit of this room */}
-        <RuntimeSettingsBlock row="maxq" key={limit} />
+        <RuntimeSettingsBlock row="maxq" />
       </Row>
       <Row id="hops" now={hops} onClose={askHops}><RuntimeSettingsBlock row="hops" onSaved={askHops} /></Row>
     </>
@@ -238,11 +237,11 @@ function SystemRows(): ReactElement {
   const engines = useStore((s) => s.engineUpdates);
   const dockingOn = useFeature('docking');
   const maxqOn = useFeature('maxq');
-  // 'unknown': the request failed, which is what a room other than main answers
-  const [auto, askAuto] = useValue(() => api.autoUpdate());
+  // false: the route is not there (404), which is what a room other than main answers; any other failure stays 'unknown'
+  const [auto, askAuto] = useValue(() => api.autoUpdate().catch((e: api.ApiFailure) => (e.status === 404 ? false : Promise.reject(e))));
   const [advanced, askAdvanced] = useValue(() => api.runtimeSettings().then((rows) => runtimeText(rows, 'advanced')));
   // while it is asked for, the row is already the kind it will be (the engine updates are for the same installs): the keyboard and the mark of a search stay on it
-  const autoWhy = auto === null && engines !== null ? null : autoUpdateRow(auto === null || auto === 'unknown' ? null : auto).why;
+  const autoWhy = auto === 'unknown' || (auto === null && engines !== null) ? null : autoUpdateRow(auto === null || auto === false ? null : auto).why;
   return (
     <>
       <Row id="version" now={versionNow(version, rollout)}>
@@ -250,7 +249,7 @@ function SystemRows(): ReactElement {
           <RuntimeSettingsBlock row="version" />
         </VersionCheckBlock>
       </Row>
-      <Row id="auto-update" now={auto === 'unknown' ? 'not available here' : said(auto, autoUpdateNow)} why={autoWhy} onClose={askAuto}><AutoUpdateBlock /></Row>
+      <Row id="auto-update" now={auto === false ? 'not available here' : said(auto, autoUpdateNow)} why={autoWhy} onClose={askAuto}><AutoUpdateBlock /></Row>
       <Row id="engines" now={engines === null ? 'not available here' : engineSummary(engines)} why={engines === null ? 'Only for the Docker install, in the main room.' : null}>
         {engines !== null && <EnginesBlock view={engines} />}
       </Row>
@@ -377,7 +376,7 @@ export function FlightRules(): ReactElement {
               placeholder="Find a setting"
               autoComplete="off"
               value={find}
-              onChange={(e) => setFind(e.target.value)}
+              onChange={(e) => (e.target.value === '' && !list ? leave() : setFind(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && found[0] !== undefined) pick(found[0].id);
                 if (e.key === 'Escape') leave();

@@ -72,6 +72,8 @@ describe('Find a setting', () => {
     expect(source).toContain("useLayoutEffect(() => setFind(''), [open, asks]);");
     // a phone that shows a group draws no field, unless there is text in it
     expect(source).toMatch(/\{\(list \|\| finding\) && \(\s*<Input/);
+    // emptied by typing there, the field goes: the keyboard goes where Escape puts it, not to the page
+    expect(source).toContain("onChange={(e) => (e.target.value === '' && !list ? leave() : setFind(e.target.value))}");
   });
 
   it('a row a key elsewhere asked for is found by its id, not by its words', () => {

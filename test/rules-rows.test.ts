@@ -186,9 +186,11 @@ describe('System', () => {
     expect(system({ engines: [] })).toContain('<summary');
   });
 
-  it('a request that failed (a room other than main answers 404) is said as that, not as dots for ever', () => {
-    expect(source).not.toMatch(/api\.autoUpdate\(\)\.catch/);
-    expect(source).toContain("now={auto === 'unknown' ? 'not available here' : said(auto, autoUpdateNow)}");
+  it('a route that is not there (a room other than main answers 404) is said as not available here, not as dots for ever; any other failure stays unknown', () => {
+    expect(source).toContain('api.autoUpdate().catch((e: api.ApiFailure) => (e.status === 404 ? false : Promise.reject(e)))');
+    expect(source).toContain("now={auto === false ? 'not available here' : said(auto, autoUpdateNow)}");
+    // the reason names Docker and the main room only for that answer
+    expect(source).toContain("auto === 'unknown' || (auto === null && engines !== null) ? null :");
   });
 
   it('Advanced holds the setting of a row whose feature is off: the name of this server, and the limit of agents at once for all rooms', () => {
@@ -196,8 +198,9 @@ describe('System', () => {
     expect(source).toContain('{!maxqOn && <RuntimeSettingsBlock row="maxq" />}');
   });
 
-  it('the limit for all rooms under the keys of Agents at once is read again when the keys change the limit of this room', () => {
-    expect(source).toContain('<RuntimeSettingsBlock row="maxq" key={limit} />');
+  it('the limit for all rooms under the keys of Agents at once stays as it is when the keys change the limit of this room: an open editor keeps what was typed', () => {
+    expect(source).toContain('<RuntimeSettingsBlock row="maxq" />\n      </Row>');
+    expect(source).not.toContain('key={limit}');
   });
 });
 

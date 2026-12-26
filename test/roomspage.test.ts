@@ -673,7 +673,7 @@ describe('the layout rules of the rooms list', () => {
     expect(rule('.rl-acts>.rl-keys')).toMatchObject({ display: 'grid', 'grid-template-columns': '1fr 1fr' });
     expect(rule('.rl-acts>.rl-keys>:first-child')['grid-column']).toBe('1/-1');
     // a lone second key (STOP on the card of room main) takes the line too: no hole beside it
-    expect(rule('.rl-acts>.rl-keys>:nth-child(2):last-child')['grid-column']).toBe('1/-1');
+    expect(rule('.rl-acts>.rl-keys>:nth-child(even):last-child')['grid-column']).toBe('1/-1');
   });
 
   it('the state word of a card is never the part that gives way to a long name, and the path of main\'s files wraps instead of losing its end', () => {
