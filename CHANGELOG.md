@@ -4,6 +4,12 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.31.1 (2026-12-27)
+
+The Docker image carries newer agents.
+
+- **Newer agents in the image.** The Docker image ships opencode 2.6.7 and pi 1.12.0, and the page's fonts (Geist, Geist Mono, Doto) move to version 6.
+
 ## 0.31.0 (2026-12-27)
 
 A sandbox can run on Podman, containerd or Docker Sandboxes, and a new room can start with another room's settings.
