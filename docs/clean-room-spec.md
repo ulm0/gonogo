@@ -61,6 +61,15 @@ git branch that the owner merges when it is good.
   `gonogo's home <home> is not mounted into the container <name> from the same path of the host ...` when the closest
   mount over the home is not a `bind` whose source equals its destination (`sameMountError`). **The socket is root on the
   host** for gonogo's container and every agent in it, Clean Room or not; the docs say so where the file is described.
+- **Sandbox engine** (added 2026-12-26). `cleanRoom.engine` (`docker`, `podman`, `nerdctl`, `sbx`; absent: the room's
+  `sandboxEngine` in `models.json`, else `docker`) names the program that runs every step above; the id is the program's
+  name. It is a second axis next to the sandbox type (`flavor`): `CLEAN_ROOM_RUNTIMES` in `src/shared/protocol.ts` is one
+  table of the runtime each engine names for each type. Podman and nerdctl take docker's arguments; rootless Podman adds
+  `--userns keep-id` (`--userns container:<id>` when it joins gonogo's container, see the shortcuts). Each engine reports the runtime a container got with its own inspect field, and any other answer
+  refuses the start. `sbx` (Docker Sandboxes) is always a microVM (`effectiveFlavor`), and the step-up ranking compares
+  that effective type. It is driven as `sbx create` once, then `sbx exec` in the pty with an env file (mode 0600, under
+  `<home>/run`, which no sandbox mounts), after a lasting `sbx policy allow network localhost:<port>`; it is refused with
+  `GONOGO_CLEANROOM_NETWORK`. The page and the routes are in `docs/features/clean-room.md#sandbox-engine`.
 - **Image.** The agent's own `cleanRoom.image`, else `GONOGO_CLEANROOM_IMAGE`, else `ghcr.io/ulm0/gonogo`. The project's `Dockerfile`
   builds that image (`docker build -t ghcr.io/ulm0/gonogo .`); it is not published there yet.
 - **The UI.** A `Clean Room` box in the staffing form (hire and edit, Claude Code only) with a hint that says what it
@@ -162,4 +171,11 @@ type-checked and built), so the 390 px layout, the 44 px target of the box and i
 - shortcut: the removal after an exit is not awaited, so a server that exits right after its agents may leave a container
   until that agent's next start removes it; upgrade by awaiting the removals at shutdown.
 - Git is not usable inside the container (see above), and Propellant does not count a Clean Room agent.
+- shortcut: the `sbx` engine is written from the sbx CLI reference and never run (no KVM where it was built), and Kata
+  was run on no engine. The nerdctl inspect field (`--mode=native`, `.Runtime.Name`) was run against nerdctl built from
+  source with containerd 2.4 (runc, and runsc's field); a release binary and rootless containerd were not. Upgrade to
+  tested on a host that has them.
+- shortcut: rootless Podman under `GONOGO_CLEANROOM_NETWORK=container:<id>` joins gonogo's user namespace (`--userns
+  container:<id>`, not `keep-id`), which works only when gonogo's own container runs with `--userns keep-id`; otherwise
+  Podman refuses with "non-matching mapping". Upgrade with a check of gonogo's own user namespace when someone runs it so.
 - Per-agent image has no field in the form; set `cleanRoom.image` through the API or `agents.json` (the form keeps it).

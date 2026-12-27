@@ -122,11 +122,26 @@ describe('a hire below the room sandbox', () => {
     expect(needsRoomSandbox('POST', '/api/agents', { cleanRoom: {} })).toBe(false);
     expect(needsRoomSandbox('PATCH', '/api/agents/ana', { cleanRoom: { flavor: 'docker' } })).toBe(false);
   });
+
+  it('compares the effective walls: sbx is a microVM whatever its flavor, and an engine alone takes the room\'s flavor', () => {
+    const hire = (cleanRoom: Record<string, unknown>, room: { roomSandbox?: string; roomEngine?: string }) => stepUpReason('POST', '/api/agents', { name: 'x', cleanRoom }, room);
+    expect(needsRoomSandbox('POST', '/api/agents', { cleanRoom: { engine: 'podman' } })).toBe(true);
+    // the room runs sbx (a microVM): docker, podman or nerdctl with the room's docker flavor is below it; sbx is not
+    expect(hire({ engine: 'docker' }, { roomSandbox: 'docker', roomEngine: 'sbx' })).toBe("hiring below the room's sandbox");
+    expect(hire({ engine: 'nerdctl', flavor: 'gvisor' }, { roomSandbox: 'docker', roomEngine: 'sbx' })).toBe("hiring below the room's sandbox");
+    expect(hire({ engine: 'sbx' }, { roomSandbox: 'docker', roomEngine: 'sbx' })).toBeNull();
+    expect(hire({ flavor: 'docker' }, { roomSandbox: 'docker', roomEngine: 'sbx' })).toBeNull(); // still sbx: a microVM
+    // the room is gvisor on docker: sbx is stronger, podman with the room's flavor is equal
+    expect(hire({ engine: 'sbx' }, { roomSandbox: 'gvisor' })).toBeNull();
+    expect(hire({ engine: 'podman' }, { roomSandbox: 'gvisor' })).toBeNull();
+    expect(hire({ engine: 'podman', flavor: 'docker' }, { roomSandbox: 'gvisor' })).toBe("hiring below the room's sandbox");
+  });
 });
 
 describe('the room default sandbox', () => {
   it('changing it asks for the password again, whatever the value (toward docker is a downgrade)', () => {
-    for (const sandbox of ['docker', 'gvisor', 'microvm', null]) expect(stepUpReason('PUT', '/api/models/sandbox', { sandbox })).toBe('changing the sandbox type of the room');
+    for (const sandbox of ['docker', 'gvisor', 'microvm', null]) expect(stepUpReason('PUT', '/api/models/sandbox', { sandbox })).toBe('changing the sandbox type or engine of the room');
+    for (const engine of ['docker', 'podman', 'nerdctl', 'sbx', null]) expect(stepUpReason('PUT', '/api/models/sandbox', { engine })).toBe('changing the sandbox type or engine of the room');
     expect(stepUpReason('GET', '/api/cleanroom/flavors', null)).toBeNull();
   });
 });

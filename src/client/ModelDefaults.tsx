@@ -2,15 +2,15 @@
  * Settings, Agents: Engine and model. What an agent starts with when it has none of its own: the engine of a hire that names none, the effort, one model
  * for each engine that takes one, and (folded) one for each position. An agent with a model of its own keeps it; the others use these at their next start
  * (hires, the 16 positions and hire requests included, because they all start without one). The room's default permission mode and sandbox type are two
- * rows of their own (PermissionModeSelect, SandboxTypeSelect): one select each, for the row itself.
+ * rows of their own (PermissionModeSelect, SandboxTypeSelect), and so is its sandbox engine (SandboxEngineSelect): one select each, for the row itself.
  */
 import { useEffect, useId, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import type { CleanRoomFlavor, CleanRoomFlavors, Effort, ModelDefaults, PermissionMode, Provider } from '../shared/protocol.js';
+import type { CleanRoomEngine, CleanRoomFlavor, CleanRoomFlavors, Effort, ModelDefaults, PermissionMode, Provider } from '../shared/protocol.js';
 import { POSITIONS } from '../shared/positions.js';
-import { CLEAN_ROOM_FLAVORS, EFFORTS, MODEL_PATTERN, modelFormProblem, PROVIDERS, providerInfo } from '../shared/protocol.js';
+import { CLEAN_ROOM_ENGINE_LABELS, CLEAN_ROOM_ENGINES, CLEAN_ROOM_FLAVORS, EFFORTS, MODEL_PATTERN, modelFormProblem, PROVIDERS, providerInfo } from '../shared/protocol.js';
 import * as api from './api.js';
-import { FLAVOR_TEXT, MODEL_PROVIDERS, modelNames, publishModelDefaults, useEngineModels, useModelDefaults } from './models.js';
+import { FLAVOR_TEXT, flavorText, MODEL_PROVIDERS, SBX_HINT, modelNames, publishModelDefaults, useEngineModels, useModelDefaults } from './models.js';
 import type { EngineModelsState } from './models.js';
 import { ModelListStatus } from './EngineModelList.js';
 import { useRun } from './WallView.js';
@@ -172,6 +172,19 @@ export function PermissionModeSelect(): ReactElement {
   );
 }
 
+/** Which engines answer and which types the room's engine has a runtime for, asked again when the room's engine changes. Null until the answer. */
+function useCleanRoomFlavors(engine: CleanRoomEngine | undefined): CleanRoomFlavors | null {
+  const [flavors, setFlavors] = useState<CleanRoomFlavors | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.cleanRoomFlavors().then((found) => live && setFlavors(found), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [engine]);
+  return flavors;
+}
+
 /** What is not sure about a sandbox type yet, said in its line of the select. */
 const FLAVOR_NOTE: Partial<Record<CleanRoomFlavor, string>> = { gvisor: ", not verified on gonogo's network", microvm: ', cannot start yet' };
 
@@ -182,23 +195,18 @@ const FLAVOR_NOTE: Partial<Record<CleanRoomFlavor, string>> = { gvisor: ", not v
 export function SandboxTypeSelect(): ReactElement {
   const defaults = useModelDefaults();
   const saved = defaults?.sandbox;
+  // Docker Sandboxes are always a microVM: the type is shown, not chosen
+  const sbx = defaults?.sandboxEngine === 'sbx';
   const { busy, error, run } = useRun();
-  const [flavors, setFlavors] = useState<CleanRoomFlavors | null>(null);
-  useEffect(() => {
-    let live = true;
-    api.cleanRoomFlavors().then((found) => live && setFlavors(found), () => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+  const flavors = useCleanRoomFlavors(defaults?.sandboxEngine);
   const away = (f: CleanRoomFlavor): boolean => flavors !== null && !flavors.available[f];
   return (
     <div className="rules-inline">
       <NativeSelect
         data-fit
         aria-label="Sandbox type"
-        value={saved ?? ''}
-        disabled={busy || defaults === null}
+        value={sbx ? 'microvm' : (saved ?? '')}
+        disabled={busy || defaults === null || sbx}
         onChange={(event) =>
           run(async () => publishModelDefaults(await api.setDefaultSandbox(event.target.value === '' ? null : (event.target.value as CleanRoomFlavor))))
         }
@@ -206,10 +214,48 @@ export function SandboxTypeSelect(): ReactElement {
         <option value="">{FLAVOR_TEXT.docker}</option>
         {CLEAN_ROOM_FLAVORS.filter((f) => f !== 'docker').map((f) => (
           <option key={f} value={f} disabled={away(f) && saved !== f}>
-            {`${FLAVOR_TEXT[f]}${away(f) ? ' (not installed)' : (FLAVOR_NOTE[f] ?? '')}`}
+            {sbx && f === 'microvm' ? flavorText(f, 'sbx') : `${FLAVOR_TEXT[f]}${away(f) ? ' (not installed)' : (FLAVOR_NOTE[f] ?? '')}`}
           </option>
         ))}
       </NativeSelect>
+      {error !== null && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The row Sandbox engine: the program that runs the room's sandboxes, one select for the row itself. An engine whose program does not answer shows as
+ * not installed and cannot be picked.
+ */
+export function SandboxEngineSelect(): ReactElement {
+  const defaults = useModelDefaults();
+  const saved = defaults?.sandboxEngine;
+  const { busy, error, run } = useRun();
+  const flavors = useCleanRoomFlavors(saved);
+  const away = (e: CleanRoomEngine): boolean => flavors?.engines !== undefined && !flavors.engines[e];
+  return (
+    <div className="rules-inline">
+      <NativeSelect
+        data-fit
+        aria-label="Sandbox engine"
+        value={saved ?? ''}
+        disabled={busy || defaults === null}
+        onChange={(event) =>
+          run(async () => publishModelDefaults(await api.setDefaultSandboxEngine(event.target.value === '' ? null : (event.target.value as CleanRoomEngine))))
+        }
+      >
+        <option value="">{CLEAN_ROOM_ENGINE_LABELS.docker}</option>
+        {CLEAN_ROOM_ENGINES.filter((e) => e !== 'docker').map((e) => (
+          <option key={e} value={e} disabled={away(e) && saved !== e}>
+            {`${CLEAN_ROOM_ENGINE_LABELS[e]}${away(e) ? ' (not installed)' : ''}`}
+          </option>
+        ))}
+      </NativeSelect>
+      {saved === 'sbx' && <p className="hint">{SBX_HINT}</p>}
       {error !== null && (
         <p className="error" role="alert">
           {error}

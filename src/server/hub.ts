@@ -2588,7 +2588,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (!checked.ok) throw new HubError('bad_request', checked.error, 'cleanRoom');
     let problem: string | null;
     try {
-      problem = (await io.checkCleanRoom?.(dir, checked.cleanRoom.flavor)) ?? null;
+      problem = (await io.checkCleanRoom?.(dir, checked.cleanRoom.flavor, checked.cleanRoom.engine)) ?? null;
     } catch (error) {
       log.error('clean room check failed', error);
       problem = errorMessage(error);

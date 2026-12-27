@@ -55,12 +55,12 @@ describe('the groups of Settings', () => {
   });
 
   it('puts each block in one place only (the runtime settings are one block for each row that holds some, see runtime-settings-ui.test.ts)', () => {
-    const blocks = [...source.matchAll(/<([A-Z][A-Za-z]+Block|[A-Z][A-Za-z]+Panel|PermissionModeSelect|SandboxTypeSelect|SubagentsForm|CoauthorForm|HoldKeys|EgressSwitch|RoomViewKeys|Account[A-Z][A-Za-z]+|MaxQ|Propellant)\b/g)].map((m) => m[1]).filter((b) => b !== 'RuntimeSettingsBlock');
+    const blocks = [...source.matchAll(/<([A-Z][A-Za-z]+Block|[A-Z][A-Za-z]+Panel|PermissionModeSelect|SandboxTypeSelect|SandboxEngineSelect|SubagentsForm|CoauthorForm|HoldKeys|EgressSwitch|RoomViewKeys|Account[A-Z][A-Za-z]+|MaxQ|Propellant)\b/g)].map((m) => m[1]).filter((b) => b !== 'RuntimeSettingsBlock');
     expect(new Set(blocks).size).toBe(blocks.length);
   });
 
   it('keeps the blocks the old page had, and the five the account became', () => {
-    for (const block of ['ProjectFolderBlock', 'TabNameBlock', 'ModelDefaultsBlock', 'RoomRulesBlock', 'RitualTemplateBlock', 'KnowledgeBlock', 'SemanticBlock', 'PermissionDefaultsBlock', 'PayloadDefaultsBlock', 'GlobalMcpBlock', 'SkillsBlock', 'RoomKeysBlock', 'AutoReviewBlock', 'ReliefRulesBlock', 'StartupBlock', 'VersionCheckBlock', 'AutoUpdateBlock', 'EnginesBlock', 'SubagentsForm', 'CoauthorForm', 'HoldKeys', 'EgressSwitch', 'PermissionModeSelect', 'SandboxTypeSelect', 'FeaturesBlock', 'PhoneApprovalsBlock', 'NotifyBlock', 'PushBlock', 'ThemeBlock', 'GetStartedBlock', 'AgentsBlock', 'ReloadBlock', 'RoomViewKeys', 'MaxQ', 'Propellant', 'AccountPassword', 'AccountSecondFactor', 'AccountPasskeys', 'AccountSessions', 'AccountApiKeys']) {
+    for (const block of ['ProjectFolderBlock', 'TabNameBlock', 'ModelDefaultsBlock', 'RoomRulesBlock', 'RitualTemplateBlock', 'KnowledgeBlock', 'SemanticBlock', 'PermissionDefaultsBlock', 'PayloadDefaultsBlock', 'GlobalMcpBlock', 'SkillsBlock', 'RoomKeysBlock', 'AutoReviewBlock', 'ReliefRulesBlock', 'StartupBlock', 'VersionCheckBlock', 'AutoUpdateBlock', 'EnginesBlock', 'SubagentsForm', 'CoauthorForm', 'HoldKeys', 'EgressSwitch', 'PermissionModeSelect', 'SandboxTypeSelect', 'SandboxEngineSelect', 'FeaturesBlock', 'PhoneApprovalsBlock', 'NotifyBlock', 'PushBlock', 'ThemeBlock', 'GetStartedBlock', 'AgentsBlock', 'ReloadBlock', 'RoomViewKeys', 'MaxQ', 'Propellant', 'AccountPassword', 'AccountSecondFactor', 'AccountPasskeys', 'AccountSessions', 'AccountApiKeys']) {
       expect(source, block).toContain(`<${block}`);
     }
   });

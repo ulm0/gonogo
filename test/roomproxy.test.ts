@@ -583,6 +583,10 @@ describe('rooms proxy: the login', () => {
     expect((await send(stale, 'POST', '/api/agents', { name: 'x', cleanRoom: { flavor: 'docker' } })).status).toBe(200);
     roomSandbox = 'broken';
     expect((await send(stale, 'POST', '/api/agents', { name: 'x', cleanRoom: { flavor: 'gvisor' } })).status).toBe(403);
+    // an engine alone inherits the flavor of a room that cannot say: read as the weakest, so a non-sbx engine asks
+    expect((await send(stale, 'POST', '/api/agents', { name: 'x', cleanRoom: { engine: 'docker' } })).status).toBe(403);
+    expect((await send(stale, 'POST', '/api/agents', { name: 'x', cleanRoom: { engine: 'podman', flavor: 'microvm' } })).status).toBe(200);
+    expect((await send(stale, 'POST', '/api/agents', { name: 'x', cleanRoom: { engine: 'sbx' } })).status).toBe(200);
     roomSandbox = null;
     // the GO on a hire request: the room says its mode; auto asks, acceptEdits does not, a room that cannot say is read as auto, a gone request is the room's 404
     reliefMode = 'auto';

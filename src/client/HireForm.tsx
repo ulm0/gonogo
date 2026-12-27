@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement, ReactNode } from 'react';
-import { CLEAN_ROOM_FLAVORS, EFFORTS, KEY_SUGGESTIONS, KEYS_MAX, keyWarning, MAX_AGENTS, providerInfo, ROLE_MAX_CHARS, takesCleanRoom, takesEffort, takesPermissions } from '../shared/protocol.js';
+import { CLEAN_ROOM_ENGINE_LABELS, CLEAN_ROOM_ENGINES, CLEAN_ROOM_FLAVORS, EFFORTS, KEY_SUGGESTIONS, KEYS_MAX, keyWarning, MAX_AGENTS, providerInfo, ROLE_MAX_CHARS, takesCleanRoom, takesEffort, takesPermissions } from '../shared/protocol.js';
 import type { AgentView, CleanRoomFlavors, EngineCheck, PermissionMode, PhoneMode, Provider, RoomKeysView } from '../shared/protocol.js';
 import { POSITIONS, positionById } from '../shared/positions.js';
 import type { Position } from '../shared/positions.js';
 import * as api from './api.js';
 import { PermissionsEditor } from './PermissionsEditor.js';
 import { effectiveEffort, effectiveModel as startModel } from '../shared/details.js';
-import { FLAVOR_TEXT, modelNames, modelNote, opencodeKeyWarning, bedrockModelWarning, useEngineModels, useModelDefaults } from './models.js';
+import { FLAVOR_TEXT, flavorText, modelNames, SBX_HINT, modelNote, opencodeKeyWarning, bedrockModelWarning, useEngineModels, useModelDefaults } from './models.js';
 import { ModelListStatus } from './EngineModelList.js';
 import { hasServer, mergeServer } from './registry.js';
 import { RegistryPicker } from './RegistryPicker.js';
@@ -753,21 +753,41 @@ function Staff({ form }: { form: Target }): ReactElement {
       </Button>
     </section>
   );
+  const roomEngine = roomModels?.sandboxEngine ?? 'docker';
+  const sandboxEngine = values.sandboxEngine === '' ? roomEngine : values.sandboxEngine;
+  // the list of types is for the room's engine: under another one gonogo does not know which runtimes it has, and the server checks at the start
+  const roomTypes = flavors !== null && sandboxEngine === (flavors.engine ?? 'docker');
   const sandboxSelect = values.cleanRoom && (
-    <Control id={`${id}-sandbox`} label="Sandbox type" hint={`How the container is walled off. Docker is the default wall; gVisor and a microVM need their runtime installed in Docker (docker info lists it). The room's default is ${FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']}. gVisor with gonogo's container network is not verified yet. The microVM cannot start yet: it needs a network mode gonogo does not have.`}>
-      <NativeSelect id={`${id}-sandbox`} value={values.sandbox} onChange={(event) => change({ sandbox: event.target.value as Values['sandbox'] }, 'cleanRoom')}>
-        <option value="">Room default ({FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']})</option>
-        {CLEAN_ROOM_FLAVORS.map((flavor) => {
-          const missing = flavors !== null && !flavors.available[flavor];
-          return (
-            <option key={flavor} value={flavor} disabled={missing && values.sandbox !== flavor}>
-              {FLAVOR_TEXT[flavor]}
-              {missing ? ' (not installed)' : ''}
-            </option>
-          );
-        })}
-      </NativeSelect>
-    </Control>
+    <>
+      <Control id={`${id}-sandbox-engine`} label="Sandbox engine" hint={sandboxEngine === 'sbx' ? SBX_HINT : 'The program that runs the container. Podman and containerd (nerdctl) take the same settings as Docker.'}>
+        <NativeSelect id={`${id}-sandbox-engine`} value={values.sandboxEngine} onChange={(event) => change({ sandboxEngine: event.target.value as Values['sandboxEngine'] }, 'cleanRoom')}>
+          <option value="">Room default ({CLEAN_ROOM_ENGINE_LABELS[roomEngine]})</option>
+          {CLEAN_ROOM_ENGINES.map((engine) => {
+            const missing = flavors?.engines !== undefined && !flavors.engines[engine];
+            return (
+              <option key={engine} value={engine} disabled={missing && values.sandboxEngine !== engine}>
+                {CLEAN_ROOM_ENGINE_LABELS[engine]}
+                {missing ? ' (not installed)' : ''}
+              </option>
+            );
+          })}
+        </NativeSelect>
+      </Control>
+      <Control id={`${id}-sandbox`} label="Sandbox type" hint={sandboxEngine === 'sbx' ? 'Docker Sandboxes are always a microVM.' : `How the container is walled off. Docker is the default wall; gVisor and a microVM need their runtime installed in the engine (docker info lists Docker's). The room's default is ${FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']}. gVisor with gonogo's container network is not verified yet. The microVM cannot start yet: it needs a network mode gonogo does not have.`}>
+        <NativeSelect id={`${id}-sandbox`} value={sandboxEngine === 'sbx' ? 'microvm' : values.sandbox} disabled={sandboxEngine === 'sbx'} onChange={(event) => change({ sandbox: event.target.value as Values['sandbox'] }, 'cleanRoom')}>
+          <option value="">Room default ({FLAVOR_TEXT[roomModels?.sandbox ?? 'docker']})</option>
+          {CLEAN_ROOM_FLAVORS.map((flavor) => {
+            const missing = roomTypes && !flavors.available[flavor];
+            return (
+              <option key={flavor} value={flavor} disabled={missing && values.sandbox !== flavor}>
+                {flavorText(flavor, flavor === 'microvm' ? sandboxEngine : undefined)}
+                {missing ? ' (not installed)' : ''}
+              </option>
+            );
+          })}
+        </NativeSelect>
+      </Control>
+    </>
   );
   const cleanRoomBox = takesCleanRoom(values.provider) && (
     <div className="staff-clean" data-invalid={cleanError !== undefined ? '' : undefined}>
@@ -797,7 +817,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         </div>
       )}
       <p className="hint" id={`${id}-clean-hint`}>
-        Runs in a Docker container that holds only a copy of the project (a git worktree on the branch gonogo/{hintName}) and this agent's own files. Docker must be running and the folder must be inside a git repository. To
+        Runs in a container that holds only a copy of the project (a git worktree on the branch gonogo/{hintName}) and this agent's own files. Its sandbox engine must be running and the folder must be inside a git repository. To
         take the work back, commit in the worktree and merge the branch. Use it for an agent you do not trust: one outside a sandbox runs as you and can type as you.
       </p>
       {sandboxSelect}

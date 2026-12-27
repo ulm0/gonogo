@@ -14,8 +14,8 @@
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { positionById, POSITION_IDS } from '../shared/positions.js';
-import { MODEL_PATTERN, AGENT_NAME_PATTERN, CLEAN_ROOM_FLAVORS, DIR_MAX_CHARS, MAX_AGENTS, PERMISSION_MODES, PROVIDERS, RELIEF_ASK_MODES, RESERVED_NAMES, ROLE_MAX_CHARS } from '../shared/protocol.js';
-import type { AgentView, CleanRoom, CleanRoomFlavor, DownlinkNotify, DownlinkRef, Hub, HireRequest, Logger, PermissionMode, Provider, ReliefRequest, ReliefView, ReliefFrame } from '../shared/protocol.js';
+import { MODEL_PATTERN, AGENT_NAME_PATTERN, CLEAN_ROOM_FLAVORS, effectiveFlavor, DIR_MAX_CHARS, MAX_AGENTS, PERMISSION_MODES, PROVIDERS, RELIEF_ASK_MODES, RESERVED_NAMES, ROLE_MAX_CHARS } from '../shared/protocol.js';
+import type { AgentView, CleanRoom, CleanRoomEngine, CleanRoomFlavor, DownlinkNotify, DownlinkRef, Hub, HireRequest, Logger, PermissionMode, Provider, ReliefRequest, ReliefView, ReliefFrame } from '../shared/protocol.js';
 import { providerInfo, takesCleanRoom } from '../shared/protocol.js';
 import type { ReliefRules } from '../shared/protocol.js';
 import { RELIEF_PENDING_MAX, RELIEF_RATE_MAX, RELIEF_RATE_WINDOW_MS, RELIEF_TTL_MS } from './constants.js';
@@ -64,6 +64,8 @@ export interface ReliefOptions {
   defaultEngine?(): Provider;
   /** The room's default sandbox flavor of the Clean Room (absent: docker). */
   defaultSandbox?(): CleanRoomFlavor | undefined;
+  /** The room's default sandbox engine of the Clean Room (absent: docker). */
+  defaultSandboxEngine?(): CleanRoomEngine | undefined;
   /** The room's default permission mode, for a request that names none. Never bypassPermissions here: the Director reads the mode in the request, but nobody confirmed bypass. */
   defaultMode?(): PermissionMode | undefined;
   now(): number;
@@ -231,7 +233,7 @@ export function createRelief(options: ReliefOptions): Relief {
     }
     // the one judge of the hire form's step-up: whatever it names is the Director's, whatever the request carries (a request has no keys, payload, command or remote control; the function is asked anyway)
     const body: Record<string, unknown> = { name: r.name, dir: r.dir, mode: r.mode, provider: r.provider, ...(r.cleanRoom === null ? {} : { cleanRoom: r.cleanRoom }), ...(r.worktree ? { worktree: {} } : {}) };
-    const judged = hireStepUpReason(body, { roomSandbox: options.defaultSandbox?.() }, true);
+    const judged = hireStepUpReason(body, { roomSandbox: options.defaultSandbox?.(), roomEngine: options.defaultSandboxEngine?.() }, true);
     if (judged !== null) return `${judged} needs your GO`;
     void requester;
     return null;
@@ -344,15 +346,17 @@ export function createRelief(options: ReliefOptions): Relief {
       const at = now();
       made.push(at);
       const id = `h${seq}`;
-      // the wall the new Clean Room agent will have, shown on the card: the boss's own flavor or the room's default, and whether it is below the room's default
-      const roomFlavor = options.defaultSandbox?.() ?? 'docker';
-      const flavor = cleanRoom === null ? undefined : (cleanRoom.flavor ?? roomFlavor);
+      // the wall the new Clean Room agent will have, shown on the card: the boss's own flavor or the room's default, on its engine (sbx is a microVM), and whether it is below the room's default
+      const roomEngine = options.defaultSandboxEngine?.() ?? 'docker';
+      const roomFlavor = effectiveFlavor(roomEngine, options.defaultSandbox?.() ?? 'docker');
+      const sandboxEngine = cleanRoom === null ? undefined : (cleanRoom.engine ?? roomEngine);
+      const flavor = sandboxEngine === undefined || cleanRoom === null ? undefined : effectiveFlavor(sandboxEngine, cleanRoom.flavor ?? options.defaultSandbox?.() ?? 'docker');
       const flavorBelowRoom = flavor !== undefined && CLEAN_ROOM_FLAVORS.indexOf(flavor) < CLEAN_ROOM_FLAVORS.indexOf(roomFlavor);
-      const request: ReliefRequest = { id, by: requester.name, at, expiresAt: at + RELIEF_TTL_MS, name, position: typeof position === 'string' ? position : null, role: roleText, dir: checked.path, provider, mode, ...(modeFromRoom ? { modeFromRoom } : {}), cleanRoom, ...(flavor === undefined ? {} : { flavor }), ...(flavorBelowRoom ? { flavorBelowRoom } : {}), ...(wantsWorktree ? { worktree: {} } : {}), ...(model === undefined ? {} : { model }), ...(typeof asks === 'string' ? { asks } : {}) };
+      const request: ReliefRequest = { id, by: requester.name, at, expiresAt: at + RELIEF_TTL_MS, name, position: typeof position === 'string' ? position : null, role: roleText, dir: checked.path, provider, mode, ...(modeFromRoom ? { modeFromRoom } : {}), cleanRoom, ...(flavor === undefined ? {} : { flavor }), ...(flavorBelowRoom ? { flavorBelowRoom } : {}), ...(sandboxEngine === undefined || sandboxEngine === 'docker' ? {} : { engine: sandboxEngine }), ...(wantsWorktree ? { worktree: {} } : {}), ...(model === undefined ? {} : { model }), ...(typeof asks === 'string' ? { asks } : {}) };
       pending.set(id, { request, timer: options.setTimer(sweep, RELIEF_TTL_MS + 1) });
       changed();
       if (typeof asks === 'string') notify(`${requester.name}'s hire of ${name} is outside the rules (${asks}): it waits for your GO`);
-      notify(`${requester.name} asks to hire ${name}${request.position === null ? '' : ` as ${request.position.toUpperCase()}`}: ${provider}, ${mode}${modeFromRoom ? " (the room's default)" : ''}, ${checked.path}${wantsWorktree ? ', in its own git worktree' : ''}${flavor === undefined ? '' : `, sandbox type ${flavor}${flavorBelowRoom ? " (below the room's default)" : ''}`}`, { kind: 'relief', id });
+      notify(`${requester.name} asks to hire ${name}${request.position === null ? '' : ` as ${request.position.toUpperCase()}`}: ${provider}, ${mode}${modeFromRoom ? " (the room's default)" : ''}, ${checked.path}${wantsWorktree ? ', in its own git worktree' : ''}${flavor === undefined ? '' : `, sandbox type ${flavor}${sandboxEngine === undefined || sandboxEngine === 'docker' ? '' : ` on ${sandboxEngine}`}${flavorBelowRoom ? " (below the room's default)" : ''}`}`, { kind: 'relief', id });
       return { id, status: 'pending', note: `${typeof asks === 'string' ? `needs the Director's GO: ${asks}; ` : ''}waiting for the Director; you get a message with his answer, and the request expires after ${MINUTES(RELIEF_TTL_MS)} minutes` };
     },
 

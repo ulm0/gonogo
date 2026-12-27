@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { providerInfo } from '../src/shared/protocol.js';
 import type { EngineModels, Provider } from '../src/shared/protocol.js';
 import { EgressSwitch } from '../src/client/EgressRules.js';
-import { ModelDefaultsBlock, PermissionModeSelect, SandboxTypeSelect } from '../src/client/ModelDefaults.js';
+import { ModelDefaultsBlock, PermissionModeSelect, SandboxEngineSelect, SandboxTypeSelect } from '../src/client/ModelDefaults.js';
 import { MODEL_PROVIDERS, publishEngineModels, publishModelDefaults, resetEngineModels, resetModelDefaults } from '../src/client/models.js';
 import { RuntimeSettingsBlock } from '../src/client/RuntimeSettings.js';
 import { CoauthorForm, HoldKeys, StartupBlock, SubagentsForm } from '../src/client/StartupRules.js';
@@ -68,6 +68,20 @@ describe('a form that sits in the row itself', () => {
     expect(sandbox).toContain('gVisor (runsc), not verified on gonogo&#x27;s network');
     expect(sandbox).toContain('microVM (Kata), cannot start yet');
     for (const html of [mode, sandbox]) expect(html).not.toMatch(/<h[1-6]|<p[ >]/);
+  });
+
+  it('Sandbox engine is one select; Docker Sandboxes say under it that they are not tested, and make the type a microVM that cannot be changed', () => {
+    publishModelDefaults({ models: {}, sandboxEngine: 'podman' });
+    const podman = draw(createElement(SandboxEngineSelect));
+    expect(podman).toMatch(/<select[^>]*aria-label="Sandbox engine"/);
+    expect(podman).toMatch(/<option value="podman" selected="">Podman<\/option>/);
+    expect(podman).toContain('containerd (nerdctl)');
+    expect(podman).not.toMatch(/<p[ >]/);
+    publishModelDefaults({ models: {}, sandbox: 'gvisor', sandboxEngine: 'sbx' });
+    expect(draw(createElement(SandboxEngineSelect))).toContain('Docker Sandboxes: a microVM per agent; not tested yet.');
+    const type = draw(createElement(SandboxTypeSelect));
+    expect(type).toMatch(/<select[^>]*disabled=""/);
+    expect(type).toMatch(/<option value="microvm" selected="">microVM \(sbx\)<\/option>/);
   });
 
   it('Hold all agents is its two keys with a gap between them; Subagents, the credit switches and the API key switch draw no heading and no paragraph', () => {

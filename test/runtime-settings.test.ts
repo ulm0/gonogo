@@ -211,6 +211,32 @@ describe('the route of a room', () => {
     expect((await call('GET', '/api/models')).json).not.toHaveProperty('sandbox');
   });
 
+  it('the room default engine: { engine } on the same route; one that is not an engine, or does not answer, is refused before anything is saved; sbx takes no flavor but microvm', async () => {
+    const flavors = await call('GET', '/api/cleanroom/flavors');
+    expect(flavors.json).toMatchObject({ engine: 'docker', engines: { sbx: false } }); // no Docker Sandboxes here
+    expect(await call('PUT', '/api/models/sandbox', { engine: 'warp' }, 'session')).toMatchObject({ status: 400, json: { field: 'engine' } });
+    expect(await call('PUT', '/api/models/sandbox', { engine: 'sbx' }, 'session')).toMatchObject({ status: 400, json: { field: 'engine' } });
+    expect(await call('PUT', '/api/models/sandbox', { engine: 'sbx', sandbox: 'gvisor' }, 'session')).toMatchObject({ status: 400, json: { field: 'sandbox' } });
+    expect(await call('PUT', '/api/models/sandbox', { engine: 'docker', sandbox: 'warp' }, 'session')).toMatchObject({ status: 400, json: { field: 'sandbox' } });
+    expect((await call('PUT', '/api/models/sandbox', { engine: 'docker' }, 'session')).status).toBe(200);
+    expect((await call('PUT', '/api/models/sandbox', { engine: null }, 'session')).status).toBe(200);
+    expect((await call('GET', '/api/models')).json).not.toHaveProperty('sandboxEngine');
+  });
+
+  it('an engine alone keeps the room\'s type: an engine that lists no runtime for it is refused (400, field engine) and nothing is saved', async () => {
+    await run.stop();
+    const bin = join(dir, 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'podman'), `#!/bin/sh\ncase "$1" in version) exit 0;; info) echo '{"host":{"ociRuntime":{"name":"crun"},"security":{"rootless":false}}}';; esac\nexit 0\n`, { mode: 0o755 });
+    writeFileSync(join(home, 'models.json'), JSON.stringify({ version: 1, models: {}, sandbox: 'gvisor' }));
+    run = await startGonogo({ port: 0, host: '127.0.0.1', home, cwd: dir, seed: false, allowedHosts: [], agentCmd: [process.execPath, '-e', ''], roomChild: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, GONOGO_GLOBAL_SETTINGS: globalPath, GONOGO_ROOM: 'a' }, log: nullLogger });
+    expect((await call('GET', '/api/models')).json).toMatchObject({ sandbox: 'gvisor' });
+    expect(await call('PUT', '/api/models/sandbox', { engine: 'podman' }, 'session')).toMatchObject({ status: 400, json: { field: 'engine', error: expect.stringMatching(/the room's sandbox type: the gvisor sandbox needs the Podman runtime runsc.*change the type first/) } });
+    expect((await call('GET', '/api/models')).json).not.toHaveProperty('sandboxEngine');
+    // with the type set to docker in the same request, the engine is taken
+    expect((await call('PUT', '/api/models/sandbox', { engine: 'podman', sandbox: 'docker' }, 'session')).json).toMatchObject({ sandboxEngine: 'podman' });
+  });
+
   it('lists the eight keys with their source, takes a value from a session, and says where it came from after', async () => {
     const list = await call('GET', '/api/settings');
     expect(list.status).toBe(200);

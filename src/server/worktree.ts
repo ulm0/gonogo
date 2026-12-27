@@ -30,9 +30,9 @@ export const worktreeBranch = cleanRoomBranch;
 export const worktreePath = (home: string, name: string): string => join(home, WORKTREE_DIR, name);
 
 /** Runs a program without a shell and answers its output. A failure is an Error whose text is the first line the program printed on stderr. */
-export function run(file: string, args: string[], env: Env): Promise<string> {
+export function run(file: string, args: string[], env: Env, timeout = CLEAN_ROOM_COMMAND_MS): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { env: env as NodeJS.ProcessEnv, timeout: CLEAN_ROOM_COMMAND_MS, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(file, args, { env: env as NodeJS.ProcessEnv, timeout, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
       if (error === null) return resolve(stdout);
       const code = (error as NodeJS.ErrnoException).code;
       const line = stderr.split('\n').find((l) => l.trim() !== '')?.trim() ?? error.message.split('\n')[0] ?? '';

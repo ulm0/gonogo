@@ -6,7 +6,7 @@ A **sandbox** (called Clean Room before 0.29) is a box in the hire and edit form
 
 ## Needs
 
-- Docker running (`docker version` succeeds).
+- Docker running (`docker version` succeeds), or the program of another [sandbox engine](#sandbox-engine).
 - An image with Claude Code: `docker build -t ghcr.io/ulm0/gonogo .` from a clone builds the default; `GONOGO_CLEANROOM_IMAGE` names another.
 - A working directory inside a git repository.
 
@@ -28,6 +28,36 @@ Changing the room default asks for the password again, and so does editing an ag
 
 - **gVisor** uses the same `--network container:<gonogo>` path. Whether that works with runsc is **not verified**.
 - **microVM** (Kata) cannot join another container's network, so a start is refused with a message naming the missing bridge mode (`GONOGO_CLEANROOM_NETWORK=bridge:<network>`). That mode is not built; the type can be picked only when its runtime exists. See `docs/cleanroom-microvm-decision.md`.
+
+## Sandbox engine {#sandbox-engine}
+
+The program that runs the sandbox (`engine` in the API), apart from how strong its wall is (the type). Four engines, each the program of the same name on `PATH`:
+
+| Engine | Program | Needs | What differs |
+|---|---|---|---|
+| Docker (default) | `docker` | Docker running | nothing: everything on this page |
+| Podman | `podman` | `podman version` succeeds | the same arguments as `docker run`; rootless Podman (`podman info`) adds `--userns keep-id`, so your user owns what the agent writes in the worktree. With gonogo in a container (`GONOGO_CLEANROOM_NETWORK`), rootless Podman joins gonogo's user namespace instead (`--userns container:<id>`), so gonogo's own container must run with `--userns keep-id`, or Podman refuses with "non-matching mapping". Runtimes: the one `podman info` names, plus `GONOGO_CLEANROOM_RUNTIMES`; microVM is `kata`, the inspect field is `.OCIRuntime` |
+| containerd (nerdctl) | `nerdctl` | `nerdctl version` succeeds; `tini` on `PATH` for `--init` | the same arguments as `docker run`. nerdctl lists no runtimes: only runc and the ones declared in `GONOGO_CLEANROOM_RUNTIMES` count (gVisor `io.containerd.runsc.v1`, microVM `io.containerd.kata.v2`); the runtime a container got is read with `nerdctl inspect --mode=native` |
+| Docker Sandboxes (sbx) | `sbx` | `sbx version` succeeds (Docker login, KVM, Apple or Windows hypervisor); not with gonogo in a container | a microVM per agent, whatever the type says; see below. **Not verified** |
+
+The room's default is set in [Settings](flight-rules.md), **Sandbox**, **Sandbox engine** (`PUT /api/models/sandbox` with `{ "engine": "podman" }`, stored in `models.json` as `sandboxEngine`; absent means `docker`); each agent can override it with **Sandbox engine** in its hire or edit form (`cleanRoom.engine`; absent means the room's). `GET /api/cleanroom/flavors` says which engines answer (`engines`, `<program> version` within 5 s) and lists the types for the room's engine: an engine that does not answer shows as "not installed", and the server refuses it as the room's default (400) and at hire or edit. A room engine that lists no runtime for the room's current type is refused too (400, field `engine`): change the type first. Changing the room's engine asks for the password again, as the type does. The type's ranking ("hiring below the room's sandbox") compares the wall an agent really gets, so an sbx agent counts as a microVM. The hire request card names the engine when it is not Docker.
+
+The engine runs every step of a start: `version`, the runtime list, `create`, `inspect`, `start`, `rm -f`, and the inspect of gonogo's own container under `GONOGO_CLEANROOM_NETWORK`. With gonogo in a container, the image ships only the docker CLI: Podman and nerdctl show as not installed there unless their CLI is added. To use Podman through its docker-compatible socket instead, point `DOCKER_HOST` at it and keep the engine Docker.
+
+### Docker Sandboxes (sbx)
+
+[Docker Sandboxes](https://www.docker.com/products/docker-sandboxes/) run each agent in a microVM with its own kernel. gonogo drives the `sbx` CLI:
+
+1. `sbx policy allow network localhost:<gonogo's port>`, once per port while gonogo runs (logged). Inside the sandbox `host.docker.internal` reaches the host through sbx's proxy as `localhost`, which is closed until allowed. **This is a lasting rule of your sbx policy** and lets every sbx sandbox reach gonogo's port; the agent token and the `Host` rule still guard every route. If the rule fails, gonogo warns and starts anyway.
+2. `sbx rm -f <name>`, then `sbx create --name <name> -t <image> -e HOME=... -e CLAUDE_CONFIG_DIR=... shell <worktree> <worktree>/.git:ro <agent folder> [<engines folder>:ro]`.
+3. The agent's terminal runs `sbx exec -i -t -u <uid>:<gid> -w <folder> --env-file <file> <name> <program> ...`. The variables that Docker gets by name are in that file: mode 0600, in `~/.gonogo/run/`, which no sandbox mounts, never on a command line. A value with a line break is refused. The file and the sandbox are removed when the start fails or ends, also after a live reload (`tokens.json` keeps the sandbox's name) and when the agent is stopped while the sandbox is still being created.
+4. `sbx rm -f <name>` when the agent ends, as `docker rm -f`.
+
+gonogo starts local sandboxes only, never `--cloud`: Docker's docs say local ones are free, cloud ones are paid by the hour.
+
+sbx is refused when `GONOGO_CLEANROOM_NETWORK` is set (gonogo in a container cannot start a microVM on the host). The Linux loopback refusal of the other engines does not apply: sbx reaches the host's loopback through its proxy. Its type is always microVM: an agent with `engine: "sbx"` and a type other than `microvm` is refused (400).
+
+**Not verified:** written from the sbx CLI reference only and never run (no KVM where it was built). Not known from the docs: how sbx maps your uid on the mounts, whether `.git` can be mounted read-only inside a read-write folder, how a custom template's entrypoint behaves, and whether the policy rule reaches gonogo. Try it with an agent you can lose first.
 
 ## What it does
 

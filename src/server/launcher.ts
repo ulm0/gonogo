@@ -4,14 +4,14 @@
  * mode only.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { LONG_TEXT_NAME } from '../shared/longtext.js';
 import { chmod, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import type { Payload, Provider, SubagentSettings } from '../shared/protocol.js';
-import { CLEAN_ROOM_RUNTIMES, cleanRoomBranch, HOOK_EVENTS, MCP_SERVER_NAME, PERMISSION_MODES, PR_FOOTER, PROVIDER_INFO, takesEffort } from '../shared/protocol.js';
+import type { CleanRoomEngine, Payload, Provider, SubagentSettings } from '../shared/protocol.js';
+import { CLEAN_ROOM_ENGINES, cleanRoomBranch, HOOK_EVENTS, MCP_SERVER_NAME, PERMISSION_MODES, PR_FOOTER, PROVIDER_INFO, takesEffort } from '../shared/protocol.js';
 import type {
   AgentIdentity,
   AgentRecord,
@@ -39,7 +39,6 @@ import {
   COLORTERM_VALUE,
   DENIED_TOOLS,
   DIR_MODE,
-  DOCKER_BIN,
   FILE_MODE,
   HOOK_PATH_PREFIX,
   HOOK_TIMEOUT_S,
@@ -66,7 +65,7 @@ import { remoteControlName } from './remotecontrol.js';
 import { effectiveRules } from './permissions.js';
 import { mergePayload } from './payload.js';
 import { globalView, mergeGlobal, readGlobalMcp } from './globalmcp.js';
-import { buildDockerArgs, engineCopy, cleanRoomFlavor, cleanRoomImage, createVerified, containerUrl, prepareCleanRoom, removeContainer } from './cleanroom.js';
+import { cleanRoomStart, engineCopy, cleanRoomFlavor, cleanRoomImage, containerUrl, prepareCleanRoom, removeContainer, sbxEnvFile } from './cleanroom.js';
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
@@ -499,8 +498,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
   /** Keyed by the SHA-256 of the token: the token itself is never kept here, so the table can be saved for a live reload. */
   const byToken = new Map<string, AgentIdentity>();
   const hashOf = (token: string): string => createHash('sha256').update(token, 'utf8').digest('hex');
-  /** `container`: the Clean Room container of that start, removed when the start ends. */
-  const byAgent = new Map<string, { hash: string; generation: number; container?: string }>();
+  /** `container`: the Clean Room container of that start and the engine that runs it, removed when the start ends. */
+  const byAgent = new Map<string, { hash: string; generation: number; container?: string; engine?: CleanRoomEngine }>();
   /** A removal still running per agent: the next start of that agent waits for it, so it never removes the new container. */
   const removals = new Map<string, Promise<void>>();
   let trustChain: Promise<unknown> = Promise.resolve();
@@ -516,7 +515,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const saveTokens = (): void => {
     if (tokensFile === null) return;
     try {
-      const entries = [...byAgent.entries()].map(([name, v]) => ({ name, generation: v.generation, hash: v.hash }));
+      // the container and its engine too: a new server removes them when the agent ends (a Docker Sandbox lives until `sbx rm`)
+      const entries = [...byAgent.entries()].map(([name, v]) => ({ name, generation: v.generation, hash: v.hash, container: v.container, engine: v.engine }));
       const temp = `${tokensFile}.${process.pid}.tmp`;
       writeFileSync(temp, JSON.stringify({ version: 1, tokens: entries }), { mode: FILE_MODE });
       renameSync(temp, tokensFile);
@@ -527,11 +527,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const loadTokens = (): void => {
     if (tokensFile === null) return;
     try {
-      const saved = JSON.parse(readFileSync(tokensFile, 'utf8')) as { tokens?: Array<{ name?: unknown; generation?: unknown; hash?: unknown }> };
+      const saved = JSON.parse(readFileSync(tokensFile, 'utf8')) as { tokens?: Array<{ name?: unknown; generation?: unknown; hash?: unknown; container?: unknown; engine?: unknown }> };
       for (const t of Array.isArray(saved.tokens) ? saved.tokens : []) {
         if (typeof t.name !== 'string' || !NAME_RE.test(t.name) || typeof t.generation !== 'number' || typeof t.hash !== 'string' || !/^[0-9a-f]{64}$/.test(t.hash)) continue;
         byToken.set(t.hash, { agent: t.name, generation: t.generation });
-        byAgent.set(t.name, { hash: t.hash, generation: t.generation });
+        // a container name goes on a command line later: only gonogo's own form is read back
+        const container = typeof t.container === 'string' && /^gonogo-[A-Za-z0-9_.-]+$/.test(t.container) ? t.container : undefined;
+        const engine = typeof t.engine === 'string' && (CLEAN_ROOM_ENGINES as readonly string[]).includes(t.engine) ? (t.engine as CleanRoomEngine) : undefined;
+        byAgent.set(t.name, { hash: t.hash, generation: t.generation, ...(container === undefined ? {} : { container, engine }) });
       }
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') log.warn(`could not read the saved tokens: ${errorText(error)}`);
@@ -559,13 +562,29 @@ export function createLauncher(options: LauncherOptions): Launcher {
     saveTokens();
     // the proxy's token goes with the agent's: a stopped agent's base URL is worth nothing
     options.egress?.revoke(name);
-    if (current.container !== undefined) removals.set(name, removeContainer(current.container, options.env ?? process.env));
+    if (current.container !== undefined) removals.set(name, removeContainer(current.container, options.env ?? process.env, current.engine));
+    // the env file of a Docker Sandbox holds the agent's keys: it goes with the start, whatever this entry still knows of its engine (none for others)
+    rmSync(sbxEnvFile(homeDir, name), { force: true });
     try {
       unlinkSync(join(agentDir(name), AGENT_TOKEN_FILE));
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') log.warn(`could not delete the token file of ${name}: ${errorText(error)}`);
     }
     log.debug(`revoked the token of ${name} (generation ${generation})`);
+  };
+
+  /** After the container is made: the live start keeps it for revoke; a start stopped while it was preparing found none there, so it goes now. */
+  const keepContainer = (name: string, generation: number, place: { container: string; engine?: CleanRoomEngine }): void => {
+    const live = byAgent.get(name);
+    if (live?.generation === generation) {
+      Object.assign(live, { container: place.container, engine: place.engine });
+      saveTokens();
+      return;
+    }
+    // shortcut: only when no newer start was issued (it has the same container name and env file, and removes a leftover itself), a stop and a new start inside one create would leave the old sandbox until the new one fails on the name
+    if (live !== undefined) return;
+    removals.set(name, removeContainer(place.container, options.env ?? process.env, place.engine));
+    rmSync(sbxEnvFile(homeDir, name), { force: true });
   };
 
   // Several agents start together and each one reads, merges and renames the same file
@@ -664,7 +683,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const prepareOther = async (agent: AgentRecord, provider: OtherProvider, base: string, hubUrl: string, memoryPath: string, token: string, generation: number): Promise<PreparedStart> => {
     // Clean Room (pi and opencode, as Claude Code): the same container, worktree and network; the engine's files are in the agent's folder, mounted at the same path
     if (agent.cleanRoom !== undefined) await removals.get(agent.name);
-    const clean = agent.cleanRoom === undefined ? null : await prepareCleanRoom(agent, homeDir, base, options.env ?? process.env, options.defaultSandbox?.());
+    const clean = agent.cleanRoom === undefined ? null : await prepareCleanRoom(agent, homeDir, base, options.env ?? process.env, options.defaultSandbox?.(), options.defaultSandboxEngine?.());
     // the room's rules and the pointer to the project's file, for an engine that takes a role (door.ts); `role` alone is what agy gets
     const worktree = clean === null ? await plainWorktree(agent, options.env ?? process.env) : null;
     const where = clean?.cwd ?? worktree?.cwd ?? agent.dir;
@@ -752,13 +771,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
     const image = cleanRoomImage(agent.cleanRoom ?? {}, serverEnv);
     const engines = engineCopy(serverEnv.GONOGO_ENGINES_DIR, image, PROVIDER_INFO[provider].bin);
     if (engines) childEnv[ENGINE_COPY_ENV] = engines.copy;
-    const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command: [PROVIDER_INFO[provider].bin, ...start.args], engines });
-    const runtime = CLEAN_ROOM_RUNTIMES[flavor];
-    const args = runtime === null ? runArgs : await createVerified(runArgs, runtime, clean.container, childEnv);
-    const started = byAgent.get(agent.name);
-    if (started?.generation === generation) started.container = clean.container;
+    const { file, args } = await cleanRoomStart({ image, flavor, uid, gid, place: clean, agentDir: base, names, command: [PROVIDER_INFO[provider].bin, ...start.args], engines }, childEnv, { envFile: sbxEnvFile(homeDir, agent.name), hubUrl, log });
+    keepContainer(agent.name, generation, clean);
     log.debug(`prepared ${agent.name} to run ${provider} in a Clean Room`);
-    return { spec: { engine: provider, file: DOCKER_BIN, args, env: childEnv, cwd: clean.worktree }, flag: 'session-id', token };
+    return { spec: { engine: provider, file, args, env: childEnv, cwd: clean.worktree }, flag: 'session-id', token };
   };
 
   const prepareStart = async (
@@ -799,7 +815,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       if (provider !== 'claude') return await prepareOther(agent, provider, base, hubUrl, memoryPath, token, opts.generation);
       // Clean Room: a container has the worktree and the agent's own folder only, so it gets a home of its own under the agent's folder.
       if (agent.cleanRoom !== undefined) await removals.get(name);
-      const clean = agent.cleanRoom === undefined ? null : await prepareCleanRoom(agent, homeDir, base, env, options.defaultSandbox?.());
+      const clean = agent.cleanRoom === undefined ? null : await prepareCleanRoom(agent, homeDir, base, env, options.defaultSandbox?.(), options.defaultSandboxEngine?.());
       // A fresh container home has no folder trust and no login, so its dialogs are skipped as in seed mode.
       const plain = await plainWorktree(agent, env);
       const seed = options.seed || clean !== null;
@@ -889,7 +905,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         const uid = process.getuid?.();
         const gid = process.getgid?.();
         if (uid === undefined || gid === undefined) throw new Error('A sandbox needs a user id: it runs on macOS and Linux only');
-        // by name: docker reads the values from its own environment, so no secret is on the command line
+        // by name: docker reads the values from its own environment (sbx: from an env file outside its folders), so no secret is on the command line
         // The agent's own keys go the same way: the container gets their names, and nothing else of the host's environment.
         // with egress on, the real Anthropic key (by any of its names) is not passed at all: the container gets the placeholder and the base URL
         const kept = (variable: string): boolean => !egressOn || (variable !== 'ANTHROPIC_API_KEY' && variable !== 'CLAUDE_CODE_OAUTH_TOKEN');
@@ -899,13 +915,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
         const image = cleanRoomImage(agent.cleanRoom ?? {}, env);
         const engines = engineCopy(env.GONOGO_ENGINES_DIR, image, file as string);
         if (engines) childEnv[ENGINE_COPY_ENV] = engines.copy;
-        const runArgs = buildDockerArgs({ image, flavor, uid, gid, place: clean, agentDir: base, names, command, engines });
-        // a runtime of its own is verified before the agent's process starts; docker (runc) runs as it always did
-        const runtime = CLEAN_ROOM_RUNTIMES[flavor];
-        const args = runtime === null ? runArgs : await createVerified(runArgs, runtime, clean.container, childEnv);
-        spec = { file: DOCKER_BIN, args, env: childEnv, cwd: clean.worktree };
-        const started = byAgent.get(name);
-        if (started?.generation === opts.generation) started.container = clean.container;
+        const started = await cleanRoomStart({ image, flavor, uid, gid, place: clean, agentDir: base, names, command, engines }, childEnv, { envFile: sbxEnvFile(homeDir, name), hubUrl, log });
+        spec = { file: started.file, args: started.args, env: childEnv, cwd: clean.worktree };
+        keepContainer(name, opts.generation, clean);
       }
       const prepared: PreparedStart = { spec, flag, token };
       recheck?.();
@@ -965,6 +977,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
         byToken.delete(v.hash);
         byAgent.delete(name);
         options.egress?.revoke(name);
+        // an agent that did not outlive the reload: its container (a Docker Sandbox stays until removed) and its env file go too
+        if (v.container !== undefined) removals.set(name, removeContainer(v.container, options.env ?? process.env, v.engine));
+        rmSync(sbxEnvFile(homeDir, name), { force: true });
       }
       saveTokens();
     },
