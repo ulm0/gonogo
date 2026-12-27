@@ -97,6 +97,9 @@ describe('gonogo rooms (the command line)', () => {
     expect(parseArgs(['rooms', 'add', 'team', '--name', 'The team'])).toEqual({ kind: 'rooms', action: 'add', id: 'team', name: 'The team' });
     expect(parseArgs(['rooms', 'add', 'team', '--dir', '/srv/team'])).toEqual({ kind: 'rooms', action: 'add', id: 'team', dir: '/srv/team' });
     expect(parseArgs(['rooms', 'list', '--dir', '/x'])).toMatchObject({ kind: 'error' });
+    expect(parseArgs(['rooms', 'add', 'team', '--from', 'main', '--with-keys'])).toEqual({ kind: 'rooms', action: 'add', id: 'team', from: 'main', withKeys: true });
+    expect(parseArgs(['rooms', 'add', 'team', '--with-keys'])).toMatchObject({ kind: 'error', message: 'rooms add: --with-keys goes with --from <room id>' });
+    expect(parseArgs(['rooms', 'list', '--from', 'main'])).toMatchObject({ kind: 'error' });
     expect(parseArgs(['rooms', 'list', '--home', '/h'])).toEqual({ kind: 'rooms', action: 'list', home: '/h' });
     expect(parseArgs(['rooms', 'remove', 'team'])).toEqual({ kind: 'rooms', action: 'remove', id: 'team' });
     expect(parseArgs(['rooms', 'add'])).toMatchObject({ kind: 'error', message: 'rooms add needs a room id' });
@@ -717,6 +720,24 @@ describe('the supervisor', () => {
       expect(await (await send(s, 'GET', '/api/rooms')).json()).toMatchObject({ rooms: [{ id: 'main' }, { id: 'team-a', name: 'Team A' }] });
     }, 40_000);
 
+    it('adds a room with the settings of another: copied before it starts, the keys only when asked; an unknown source is 400 and adds nothing', async () => {
+      writeFileSync(join(home, 'rules.md'), 'main rules');
+      writeFileSync(join(home, 'room-keys.json'), '{"version":1,"keys":{}}', { mode: 0o600 });
+      const s = await supervise();
+      await until(() => running(s, 'main'));
+      const bad = await send(s, 'POST', '/api/rooms', { id: 'copy', from: 'nope' });
+      expect(bad.status).toBe(400);
+      expect(((await bad.json()) as { error: string }).error).toMatch(/no room "nope"/);
+      expect((await send(s, 'POST', '/api/rooms', { id: 'copy', withKeys: true })).status).toBe(400);
+      expect(loadRooms(home).map((r) => r.id)).toEqual(['main']);
+      expect((await send(s, 'POST', '/api/rooms', { id: 'copy', from: 'main' })).status).toBe(201);
+      expect(readFileSync(join(home, 'rooms', 'copy', 'rules.md'), 'utf8')).toBe('main rules');
+      expect(existsSync(join(home, 'rooms', 'copy', 'room-keys.json'))).toBe(false);
+      expect((await send(s, 'POST', '/api/rooms', { id: 'keyed', from: 'main', withKeys: true })).status).toBe(201);
+      expect(existsSync(join(home, 'rooms', 'keyed', 'room-keys.json'))).toBe(true);
+      await until(() => running(s, 'copy'), 15_000, 'the copied room');
+    }, 40_000);
+
     it('refuses a bad id, main, a bad body and a body that is not JSON, with the reason', async () => {
       const s = await supervise();
       await until(() => running(s, 'main'));
@@ -895,6 +916,13 @@ describe('the supervisor', () => {
       }
       return out;
     };
+
+    it('rooms add --from copies the settings of that room once and says what it copied', async () => {
+      writeFileSync(join(home, 'rules.md'), 'main rules');
+      const out = await run('rooms', 'add', 'copy', '--from', 'main', '--home', home);
+      expect(out).toContain('copied from room main: rules.md');
+      expect(readFileSync(join(home, 'rooms', 'copy', 'rules.md'), 'utf8')).toBe('main rules');
+    });
 
     it('rooms add and remove say when no supervisor will act on the change, and stay quiet when one runs; list never says it', async () => {
       const without = await run('rooms', 'add', 'ninah', '--home', home);

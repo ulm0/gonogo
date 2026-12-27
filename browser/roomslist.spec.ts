@@ -4,7 +4,7 @@
  * with a stopped room and a long name. Runs the built server with the stand-in agent, like smoke.spec.ts.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -158,6 +158,15 @@ for (const [width, height] of [
       expect.soft(name.top, 'on a phone Name is under ID').toBeGreaterThan(id.bottom);
       expect.soft(Math.abs(name.left - id.left) + Math.abs(name.width - id.width)).toBeLessThan(0.6);
     }
+    // Copy settings from: a line of its own under the fields, from the left of ID to the right of the last field; the keys tick only once a room is picked
+    const [from] = (await boxes(page, '#add select[name=from]')) as [Box];
+    expect.soft(Math.abs(from.left - id.left), `Copy settings from starts at ${from.left}, ID at ${id.left}`).toBeLessThan(0.6);
+    expect.soft(Math.abs(from.right - name.right), `Copy settings from ends at ${from.right}, Name at ${name.right}`).toBeLessThan(0.6);
+    await expect(page.locator('#keysrow')).toBeHidden();
+    await page.locator('#add select[name=from]').selectOption('a');
+    await expect(page.locator('#keysrow')).toBeVisible();
+    const [tick] = (await boxes(page, '#add input[name=withKeys]')) as [Box];
+    expect.soft(Math.abs(tick.left - id.left), `the keys tick starts at ${tick.left}, ID at ${id.left}`).toBeLessThan(0.6);
     const [addRoom, cancel] = (await boxes(page, '#add .rl-keys > *')) as [Box, Box];
     expect.soft(Math.abs(addRoom.width - cancel.width), `ADD ROOM is ${addRoom.width} wide, CANCEL ${cancel.width}`).toBeLessThan(0.6);
     if (width >= 700) expect.soft(Math.abs(addRoom.top - cancel.top), 'ADD ROOM and CANCEL are not on one line').toBeLessThan(0.6);
@@ -167,3 +176,21 @@ for (const [width, height] of [
     await page.context().close();
   });
 }
+
+test('a room made from the form with Copy settings from gets that room\'s settings and, ticked, its keys', async ({ browser }) => {
+  writeFileSync(join(home, 'rooms', 'a', 'rules.md'), 'the rules of room a\n');
+  writeFileSync(join(home, 'rooms', 'a', 'room-keys.json'), '{"version":1,"keys":{}}', { mode: 0o600 });
+  const page = await signedIn(browser, 1280, 800);
+  await page.goto(`${base}/?list`);
+  await expect(page.locator('#rooms > li')).toHaveCount(4);
+  await page.locator('#new').click();
+  await page.locator('#add input[name=id]').fill('copied');
+  await page.locator('#add select[name=from]').selectOption('a');
+  await page.locator('#add input[name=withKeys]').check();
+  await page.locator('#add button[type=submit]').click();
+  await expect(page.locator('#rooms > li')).toHaveCount(5);
+  expect(readFileSync(join(home, 'rooms', 'copied', 'rules.md'), 'utf8')).toBe('the rules of room a\n');
+  expect(existsSync(join(home, 'rooms', 'copied', 'room-keys.json'))).toBe(true);
+  expect(existsSync(join(home, 'rooms', 'copied', 'agents.json'))).toBe(false);
+  await page.context().close();
+});

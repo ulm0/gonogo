@@ -92,9 +92,9 @@ function run(options: { token?: string; rooms: unknown[]; layout?: unknown; live
   const html = roomsPage(null, '1.2.3');
   const scripts = html.split('<script>').slice(1).map((part) => part.split('</script>')[0] ?? '');
   const byId: Record<string, Node> = {};
-  for (const id of ['rooms', 'move', 'note', 'add', 'gate', 'sum', 'live', 'title', 'loading', 'new', 'cancel', 'dirnote']) byId[id] = make(id === 'add' ? 'form' : 'div');
+  for (const id of ['rooms', 'move', 'note', 'add', 'gate', 'sum', 'live', 'title', 'loading', 'new', 'cancel', 'dirnote', 'keysrow']) byId[id] = make(id === 'add' ? 'form' : 'div');
   byId.gate?.append(make('h2'), make('p'));
-  byId.add?.elements && Object.assign(byId.add.elements, { id: make('input'), name: make('input'), dir: make('input') });
+  byId.add?.elements && Object.assign(byId.add.elements, { id: make('input'), name: make('input'), dir: make('input'), from: make('select'), withKeys: Object.assign(make('input'), { checked: false }) });
   const root = Object.assign(make('html'), { style: { props: {} as Record<string, string>, setProperty(n: string, v: string) { this.props[n] = v; } } });
   doc = { activeElement: null, title: '', documentElement: root, referrer: options.referrer ?? 'http://127.0.0.1:7777/r/main/' } as typeof doc;
   const saved: Record<string, string> = {};
@@ -612,6 +612,53 @@ describe('the new-room form and its project folder', () => {
     expect(byId.dirnote?.hidden).toBe(true);
   });
 
+  it('has a Copy settings from list, nothing picked by default, and the keys tick hidden in the markup', () => {
+    const html = roomsPage(null, '1.2.3');
+    expect(html).toContain('Copy settings from');
+    expect(html).toContain('name="from"');
+    expect(html).toContain('<option value="">Nothing (start fresh)</option>');
+    expect(html).toContain('<div id="keysrow" class="rl-field rl-wide" hidden>');
+    expect(html).toContain('Also copy the API keys');
+  });
+
+  it('lists the rooms when the form opens; the keys tick shows only with a room picked, and the body carries from and withKeys only when chosen', async () => {
+    const { byId, calls } = run({ token: 'a'.repeat(64), rooms: [room(), room({ id: 'team', name: 'Team B' })], respond: () => ({ status: 201, body: {} }) });
+    await settle();
+    const form = byId.add as Node;
+    form.hidden = true;
+    byId.new?.fire('click');
+    const from = form.elements.from as Node;
+    expect(from.children.map((o) => [o.value, o.textContent])).toEqual([['', 'Nothing (start fresh)'], ['main', 'Main \u00b7 r/main'], ['team', 'Team B \u00b7 r/team']]);
+    expect(byId.keysrow?.hidden).toBe(true);
+    from.value = 'team';
+    from.fire('change');
+    expect(byId.keysrow?.hidden).toBe(false);
+    (form.elements.withKeys as Node & { checked: boolean }).checked = true;
+    // back to nothing: the tick hides and is off
+    from.value = '';
+    from.fire('change');
+    expect(byId.keysrow?.hidden).toBe(true);
+    expect((form.elements.withKeys as Node & { checked: boolean }).checked).toBe(false);
+    form.elements.id!.value = 'fresh';
+    form.fire('submit', { preventDefault() {} });
+    await settle();
+    byId.new?.fire('click');
+    from.value = 'team';
+    from.fire('change');
+    form.elements.id!.value = 'copy';
+    form.fire('submit', { preventDefault() {} });
+    await settle();
+    byId.new?.fire('click');
+    from.value = 'team';
+    from.fire('change');
+    (form.elements.withKeys as Node & { checked: boolean }).checked = true;
+    form.elements.id!.value = 'keyed';
+    form.fire('submit', { preventDefault() {} });
+    await settle();
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ id: 'fresh' }, { id: 'copy', from: 'team' }, { id: 'keyed', from: 'team', withKeys: true }]);
+    expect(byId.keysrow?.hidden).toBe(true);
+  });
+
   it('a refused folder is said in words and the form stays', async () => {
     const { byId } = run({ token: 'a'.repeat(64), rooms: [room()], respond: () => ({ status: 400, body: { error: '/nope does not exist on this computer' } }) });
     await settle();
@@ -657,6 +704,12 @@ describe('the layout rules of the rooms list', () => {
 
   it('a field of the form starts at the top of its label, whatever its neighbour holds: ID (with a hint) and Name (without) put their inputs on one line', () => {
     expect(rule('.rl-fields label')).toMatchObject({ display: 'grid', 'align-content': 'start' });
+  });
+
+  it('Copy settings from and its keys tick take a line of their own, and a hidden one takes none', () => {
+    expect(rule('.rl-fields .rl-wide')['flex-basis']).toBe('100%');
+    expect(rule('.rl-fields>[hidden]').display).toBe('none');
+    expect(rule('.rl-fields .rl-check')).toMatchObject({ display: 'flex', 'align-items': 'center' });
   });
 
   it('the two keys of the form and of a question share their row in halves, and no key grows more than its neighbour', () => {

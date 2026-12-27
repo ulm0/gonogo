@@ -27,6 +27,7 @@ Run several separate gonogos (own agents, messages, settings) behind one port.
 ```
 gonogo                                    # the supervisor: the front port and every room
 gonogo rooms add team --name "Team B"     # id: a-z, 0-9, dashes, at most 24 characters
+gonogo rooms add team-b --from team       # a new room with the settings of team (--with-keys: its keys too)
 gonogo rooms list
 gonogo rooms remove team                  # off the list; its folder stays
 gonogo rooms migrate-main --dry-run       # an older install: what would move into rooms/main (--undo moves it back; stop gonogo first)
@@ -80,6 +81,18 @@ Everything gonogo keeps lives in its home (`~/.gonogo`, or the folder you gave w
 Before you save: `GET /api/project-folder/check?dir=<path>` (a room) and `GET /api/rooms/check-folder?dir=<path>` (the new-room form) answer `{ ok, dir, reason, warning }` for what a save would find, and write nothing; only your own login (a session, or the browser token of an install with no account) may ask, since they say what exists on this computer. A change is told to every open page at once (the hire form's default follows it).
 
 State: `<room home>/project-folder.json` (0600).
+
+## Copy settings from another room
+
+A new room can start with the settings of a room you already have: pick it under **Copy settings from** in the new-room form, or run `gonogo rooms add <id> --from <room id>`. It is a **one-time copy**, made before the new room first starts. Nothing links the two rooms afterwards: a change in one does not reach the other.
+
+- **Copied:** the rules of the room, the default models, tool permissions, Features, the hire rules of FLIGHT, Subagents, Startup, the runtime settings of the room (hops, Max Q, agent command, scrubbed names; not its station name), egress, the co-author line, Global MCP servers (the switches), the closing checklist template, the look (livery and custom liveries), Simple or Full, the model prices, and the room's own token limits and budgets.
+- **Copied only with "Also copy the API keys"** (`--with-keys`, `withKeys: true`): the room keys, and the MCP servers and skills every agent gets (their env and header values are keys). Off by default.
+- **Not copied:** the agents and their folders, messages, tasks, missions, the Plot Board, the Mission Log, the Black Box and other history; the per-agent and per-mission limits; Launch Window schedules (they would fire for agents that do not exist); Uplink webhooks, Relay (one bot is one webhook), Downlink and docking (the room's identity for another station); auto-review (two rooms would review and post on the same pull requests twice); the GitHub login, the search index, the room's name and its project folder (chosen in the form).
+- **How:** each file is copied as it is on disk (the same bytes and mode), read once, except `propellant.json`, of which only the room's own limits and budgets are written, and `runtime-settings.json`, of which the station name is left out (it is the room's identity for docking). A symbolic link, a file that is not a regular one (a FIFO) or a file over 32 MiB is skipped: `gonogo rooms add` prints its name, and a copy from the page names it in the supervisor's log. The copy is made beside the new room's folder and moved into place at the end, so a failure leaves no half-made room. A new room whose folder already holds files (an earlier room of that id) is refused: pick another id, or move that folder away.
+- **Who may:** like a project folder, only your own login, and it asks for the password again. An unknown room to copy from is refused (400) and nothing is added.
+
+The full list, with a reason for each file, is `ROOM_COPY` in `src/server/roomcopy.ts`.
 
 ## The list page
 
