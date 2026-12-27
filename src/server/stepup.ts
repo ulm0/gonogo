@@ -19,7 +19,8 @@ const given = (value: unknown): boolean => value !== undefined && value !== null
 
 /** The body decides these two (hire; edit of an agent), so the proxy reads it first. */
 /** The hire is where the room's default sandbox matters: the proxy asks the room for it before it decides. */
-export const needsRoomSandbox = (method: string, path: string, body: Record<string, unknown> | null): boolean => method === 'POST' && path === '/api/agents' && typeof body?.cleanRoom === 'object' && body.cleanRoom !== null && typeof (body.cleanRoom as Record<string, unknown>).flavor === 'string';
+export const needsRoomSandbox = (method: string, path: string, body: Record<string, unknown> | null): boolean =>
+  method === 'POST' && path === '/api/agents' && typeof body?.cleanRoom === 'object' && body.cleanRoom !== null && (typeof (body.cleanRoom as Record<string, unknown>).flavor === 'string' || typeof (body.cleanRoom as Record<string, unknown>).engine === 'string');
 
 /** The GO on a hire request of the boss: the mode of the request decides, and only the room knows it (the proxy asks it for the request by id). */
 const RELIEF_GO = /^\/api\/relief\/(h[1-9]\d{0,9})\/go$/;
@@ -67,9 +68,10 @@ export function weakensEgress(method: string, path: string, body: Record<string,
 /** The walls of the Clean Room, weakest first: a hire below the room's own sandbox is a weaker one than the Director set. */
 const FLAVOR_RANK = ['docker', 'gvisor', 'microvm'];
 
-/** What the proxy knows of the room for the rule: its default sandbox flavor (`docker` when none). */
+/** What the proxy knows of the room for the rule: its default sandbox flavor and engine (`docker` when none). */
 export interface StepUpContext {
   roomSandbox?: string;
+  roomEngine?: string;
   /** The mode of the pending hire request a GO answers (the room says; unknown is read as `auto`). */
   reliefMode?: string;
 }
@@ -84,8 +86,11 @@ export function hireStepUpReason(body: Record<string, unknown> | null, context: 
   if (body.command !== undefined && body.command !== null) return 'hiring an agent with a command of your own';
   if (!unattendedOk && typeof body.mode === 'string' && UNATTENDED_MODES.has(body.mode)) return 'hiring an agent that works without asking';
   // a Clean Room with a wall below the room's own default: a session that has not stepped up cannot undercut what the Director stepped up to set
-  const flavor = typeof body.cleanRoom === 'object' && body.cleanRoom !== null ? (body.cleanRoom as Record<string, unknown>).flavor : undefined;
-  if (typeof flavor === 'string' && FLAVOR_RANK.indexOf(flavor) < FLAVOR_RANK.indexOf(context.roomSandbox ?? 'docker')) return "hiring below the room's sandbox";
+  // the walls compared are the effective ones: Docker Sandboxes (sbx) are a microVM whatever flavor is set
+  const asked = typeof body.cleanRoom === 'object' && body.cleanRoom !== null ? (body.cleanRoom as Record<string, unknown>) : {};
+  const wall = (engine: string, flavor: string): number => FLAVOR_RANK.indexOf(engine === 'sbx' ? 'microvm' : flavor);
+  const room = { engine: context.roomEngine ?? 'docker', flavor: context.roomSandbox ?? 'docker' };
+  if ((typeof asked.flavor === 'string' || typeof asked.engine === 'string') && wall(typeof asked.engine === 'string' ? asked.engine : room.engine, typeof asked.flavor === 'string' ? asked.flavor : room.flavor) < wall(room.engine, room.flavor)) return "hiring below the room's sandbox";
   // outside a Clean Room, with a remote control or with keys of its own: more than a plain hire
   if (body.cleanRoom === false) return 'hiring an agent outside a sandbox';
   // a Clean Room that keeps its API key inside its container, against the room's setting
@@ -115,7 +120,7 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   // marking a note or a claim shareable is publishing it to a docked station
   if (method === 'PUT' && path === '/api/dock-shares') return 'sharing with a linked server';
   // the room's default sandbox: a weaker wall for the Clean Room agents of the room (toward docker), or a stronger one the Director may not have asked for; the password again either way
-  if (method === 'PUT' && path === '/api/models/sandbox') return 'changing the sandbox type of the room';
+  if (method === 'PUT' && path === '/api/models/sandbox') return 'changing the sandbox type or engine of the room';
   // Hangar writes and Recorder commits, per agent
   if (/^\/api\/agents\/[^/]+\/file$/.test(path)) return 'writing a file in an agent\'s folder';
   if (/^\/api\/agents\/[^/]+\/git\/commit$/.test(path)) return 'making a commit';

@@ -869,6 +869,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       },
       defaultEffort: () => modelDefaults.effort(),
       defaultSandbox: () => modelDefaults.sandbox(),
+      defaultSandboxEngine: () => modelDefaults.sandboxEngine(),
       defaultPermissions: () => permissionDefaults.get(),
       payloadDefaults: () => payloadDefaults.get(),
       subagents: () => subagentStore.view(),
@@ -1061,7 +1062,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         if (!info.isDirectory()) return { ok: false, error: `not a directory: ${p}` };
         return { ok: true, path: resolve(p) };
       },
-      checkCleanRoom: (dir, flavor) => checkCleanRoom(dir, env, flavor),
+      checkCleanRoom: (dir, flavor, engine) => checkCleanRoom(dir, env, flavor, engine ?? modelDefaults.sandboxEngine()),
       checkWorktree: (dir) => checkWorktree(dir, env),
       loadRoster: async () => home.loadRoster(),
       startup: () => startupStore.view(),
@@ -1450,6 +1451,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       defaultEngine: () => modelDefaults.engine(),
       defaultMode: () => modelDefaults.mode(),
       defaultSandbox: () => modelDefaults.sandbox(),
+      defaultSandboxEngine: () => modelDefaults.sandboxEngine(),
       checkDirectory: io.checkDirectory,
       checkWorktree: (dir) => checkWorktree(dir, env),
       now: io.now,
@@ -1784,7 +1786,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       },
       engines: () => checkEngines(env),
       engineModels: createEngineModelLists({ env, room: () => roomKeys.values(false) }).get,
-      cleanRoomFlavors: () => cleanRoomFlavors(env, modelDefaults.sandbox()),
+      cleanRoomFlavors: (engine) => cleanRoomFlavors(env, modelDefaults.sandbox(), engine ?? modelDefaults.sandboxEngine()),
       hangar: createHangar(roots),
       worktrees: {
         has: (name) => hubInstance.views().some((v) => v.name === name && v.worktree !== null),

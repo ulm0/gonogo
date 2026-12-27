@@ -51,7 +51,7 @@ export interface ProxyAuth {
   alive(sessionId: string): boolean;
   touchSession(sessionId: string): void;
   stepUpBody(method: string, path: string): boolean;
-  stepUpNeeded(grant: Grant, method: string, path: string, body: Record<string, unknown> | null, context?: { roomSandbox?: string; reliefMode?: string }): string | null;
+  stepUpNeeded(grant: Grant, method: string, path: string, body: Record<string, unknown> | null, context?: { roomSandbox?: string; roomEngine?: string; reliefMode?: string }): string | null;
   stepUpWantsRoom(method: string, path: string, body: Record<string, unknown> | null): boolean;
   stepUpDenied(req: IncomingMessage, res: ServerResponse, reason: string, tui?: boolean): void;
 }
@@ -389,12 +389,16 @@ export function createRoomProxy(options: RoomProxyOptions): RoomProxy {
           // not JSON: the room answers 400; the strictest reading of a body nobody could read is that it needs the check
         }
         const reliefId = reliefGoId(asked.method, asked.path);
-        const decide = (found: string | undefined): void => {
-          // for a hire request's GO the room's answer is the request's mode; for a hire it is the room's sandbox
-          const reason = options.auth.stepUpNeeded(asked.grant, asked.method, asked.path, parsed, found === undefined ? {} : reliefId !== null ? { reliefMode: found } : { roomSandbox: found });
+        // for a hire request's GO the room's answer is the request's mode; for a hire it is the room's sandbox flavor and engine
+        const reasonFor = (found: string | undefined, roomEngine?: string): string | null =>
+          options.auth.stepUpNeeded(asked.grant, asked.method, asked.path, parsed, found === undefined ? {} : reliefId !== null ? { reliefMode: found } : { roomSandbox: found, ...(roomEngine === undefined ? {} : { roomEngine }) });
+        const settle = (reason: string | null): void => {
           if (reason !== null) options.auth.stepUpDenied(req, res, reason, asked.grant.kind === 'tui');
           else forward(got.body);
         };
+        const decide = (found: string | undefined, roomEngine?: string): void => settle(reasonFor(found, roomEngine));
+        // a room that cannot say: the strongest wall with the weakest to inherit, on both axes (a hire that names only an engine inherits the flavor, and the other way round)
+        const unknownRoom = (): void => (reliefId !== null ? decide('auto') : settle(reasonFor('microvm', 'docker') ?? reasonFor('docker', 'sbx')));
         // a hire that names a Clean Room flavor is judged against the room's own default, which only the room knows: asked on its socket (a room that does not answer is read as the strongest wall, so the hire asks for the password)
         if (!options.auth.stepUpWantsRoom(asked.method, asked.path, parsed)) return decide(undefined);
         const ask = http.request({ socketPath: target.room.socket, method: 'GET', path: reliefId !== null ? '/api/relief' : '/api/models', headers: { host: '127.0.0.1', accept: 'application/json' }, timeout: 1500 }, (answer) => {
@@ -402,19 +406,19 @@ export function createRoomProxy(options: RoomProxyOptions): RoomProxy {
           answer.on('data', (c: Buffer) => chunks.push(c));
           answer.on('end', () => {
             try {
-              const answer = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { sandbox?: unknown; requests?: Array<{ id?: unknown; mode?: unknown }> };
+              const answer = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { sandbox?: unknown; sandboxEngine?: unknown; requests?: Array<{ id?: unknown; mode?: unknown }> };
               if (reliefId !== null) {
                 // a request that is gone (answered, expired) has no mode: the room answers 404 to the GO itself
                 const mode = answer.requests?.find((r) => r.id === reliefId)?.mode;
                 decide(typeof mode === 'string' ? mode : undefined);
-              } else decide(typeof answer.sandbox === 'string' ? answer.sandbox : 'docker');
+              } else decide(typeof answer.sandbox === 'string' ? answer.sandbox : 'docker', typeof answer.sandboxEngine === 'string' ? answer.sandboxEngine : 'docker');
             } catch {
-              decide(reliefId !== null ? 'auto' : 'microvm');
+              unknownRoom();
             }
           });
         });
         ask.on('timeout', () => ask.destroy());
-        ask.on('error', () => decide(reliefId !== null ? 'auto' : 'microvm'));
+        ask.on('error', unknownRoom);
         ask.end();
       });
       return true;

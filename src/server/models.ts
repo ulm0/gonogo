@@ -8,8 +8,8 @@ import { randomBytes } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { POSITION_IDS } from '../shared/positions.js';
-import { CLEAN_ROOM_FLAVORS, EFFORTS, MODEL_PATTERN, modelFormProblem, PERMISSION_MODES, PROVIDERS, providerInfo } from '../shared/protocol.js';
-import type { CleanRoomFlavor, Effort, Logger, ModelDefaults, PermissionMode, Provider } from '../shared/protocol.js';
+import { CLEAN_ROOM_ENGINES, CLEAN_ROOM_FLAVORS, EFFORTS, MODEL_PATTERN, modelFormProblem, PERMISSION_MODES, PROVIDERS, providerInfo } from '../shared/protocol.js';
+import type { CleanRoomEngine, CleanRoomFlavor, Effort, Logger, ModelDefaults, PermissionMode, Provider } from '../shared/protocol.js';
 import { FILE_MODE, MODELS_FILE, nullLogger } from './constants.js';
 import { HubError } from './hub.js';
 
@@ -37,6 +37,10 @@ export interface ModelDefaultsStore {
   sandbox(): CleanRoomFlavor | undefined;
   /** Sets the default flavor, or clears it with null. A bad one throws a HubError (bad_request, field `sandbox`). Whether Docker has its runtime is the caller's check. */
   setSandbox(flavor: unknown): Promise<ModelDefaults>;
+  /** The room's default sandbox engine, or undefined (docker). */
+  sandboxEngine(): CleanRoomEngine | undefined;
+  /** Sets the default engine of the Clean Room, or clears it with null. A bad one throws a HubError (bad_request, field `engine`). Whether its program answers is the caller's check. */
+  setSandboxEngine(engine: unknown): Promise<ModelDefaults>;
   /** Sets the default engine (any but `custom`), or clears it with null. A bad one throws a HubError (bad_request, field `engine`). */
   setEngine(engine: unknown): Promise<ModelDefaults>;
   /** Sets the default effort, or clears it with null. A bad level throws a HubError (bad_request, field `effort`). */
@@ -61,14 +65,15 @@ export function createModelDefaults(options: { dir: string; log?: Logger }): Mod
   /** When bypassPermissions was confirmed as the room default; written with it, read back to accept it. */
   let bypassConfirmedAt: number | undefined;
   let sandbox: CleanRoomFlavor | undefined;
+  let sandboxEngine: CleanRoomEngine | undefined;
   let chain: Promise<unknown> = Promise.resolve();
 
-  const view = (): ModelDefaults => ({ models: { ...models }, positions: { ...positions }, ...(Object.keys(enginePositions).length > 0 ? { enginePositions: Object.fromEntries(Object.entries(enginePositions).map(([p, map]) => [p, { ...map }])) } : {}), ...(engine ? { engine } : {}), ...(effort ? { effort } : {}), ...(mode ? { mode } : {}), ...(sandbox ? { sandbox } : {}) });
+  const view = (): ModelDefaults => ({ models: { ...models }, positions: { ...positions }, ...(Object.keys(enginePositions).length > 0 ? { enginePositions: Object.fromEntries(Object.entries(enginePositions).map(([p, map]) => [p, { ...map }])) } : {}), ...(engine ? { engine } : {}), ...(effort ? { effort } : {}), ...(mode ? { mode } : {}), ...(sandbox ? { sandbox } : {}), ...(sandboxEngine ? { sandboxEngine } : {}) });
 
   /** Writes what `change` returns, or nothing when it equals what is saved; a failed write leaves the old values. */
   const save = async (change: () => void): Promise<void> => {
     const before = JSON.stringify(view());
-    const was = { models, positions, enginePositions, engine, effort, mode, bypassConfirmedAt, sandbox };
+    const was = { models, positions, enginePositions, engine, effort, mode, bypassConfirmedAt, sandbox, sandboxEngine };
     change();
     if (JSON.stringify(view()) === before) return;
     const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
@@ -76,7 +81,7 @@ export function createModelDefaults(options: { dir: string; log?: Logger }): Mod
       await writeFile(temp, JSON.stringify({ version: 1, ...view(), ...(mode === 'bypassPermissions' && bypassConfirmedAt !== undefined ? { bypassConfirmedAt } : {}) }, null, 2), { flag: 'wx', mode: FILE_MODE });
       await rename(temp, path);
     } catch (error) {
-      ({ models, positions, enginePositions, engine, effort, mode, bypassConfirmedAt, sandbox } = was);
+      ({ models, positions, enginePositions, engine, effort, mode, bypassConfirmedAt, sandbox, sandboxEngine } = was);
       await rm(temp, { force: true }).catch(() => undefined);
       throw new Error(`could not save the default models: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -97,6 +102,7 @@ export function createModelDefaults(options: { dir: string; log?: Logger }): Mod
         if (typeof saved.mode === 'string' && saved.mode !== 'default' && (PERMISSION_MODES as readonly string[]).includes(saved.mode) && (saved.mode !== 'bypassPermissions' || typeof saved.bypassConfirmedAt === 'number')) mode = saved.mode as PermissionMode;
         if (mode === 'bypassPermissions') bypassConfirmedAt = saved.bypassConfirmedAt as number;
         if (typeof saved.sandbox === 'string' && saved.sandbox !== 'docker' && (CLEAN_ROOM_FLAVORS as readonly string[]).includes(saved.sandbox)) sandbox = saved.sandbox as CleanRoomFlavor;
+        if (typeof saved.sandboxEngine === 'string' && saved.sandboxEngine !== 'docker' && (CLEAN_ROOM_ENGINES as readonly string[]).includes(saved.sandboxEngine)) sandboxEngine = saved.sandboxEngine as CleanRoomEngine;
         if (isRecord(saved.positions)) positions = Object.fromEntries(Object.entries(saved.positions).filter(([id, model]) => POSITION_IDS.includes(id) && typeof model === 'string' && MODEL_RE.test(model))) as Record<string, string>;
         if (isRecord(saved.enginePositions)) {
           for (const [provider, map] of Object.entries(saved.enginePositions)) {
@@ -116,6 +122,13 @@ export function createModelDefaults(options: { dir: string; log?: Logger }): Mod
     effort: () => effort,
     mode: () => mode,
     sandbox: () => sandbox,
+    sandboxEngine: () => sandboxEngine,
+    async setSandboxEngine(value) {
+      if (value !== null && value !== undefined && (typeof value !== 'string' || !(CLEAN_ROOM_ENGINES as readonly string[]).includes(value))) throw new HubError('bad_request', `engine must be one of: ${CLEAN_ROOM_ENGINES.join(', ')}, or null`, 'engine');
+      const run = chain.then(() => save(() => void (sandboxEngine = value === null || value === undefined || value === 'docker' ? undefined : (value as CleanRoomEngine))));
+      chain = run.catch(() => undefined);
+      return run.then(view);
+    },
     async setSandbox(value) {
       if (value !== null && value !== undefined && (typeof value !== 'string' || !(CLEAN_ROOM_FLAVORS as readonly string[]).includes(value))) throw new HubError('bad_request', `sandbox must be one of: ${CLEAN_ROOM_FLAVORS.join(', ')}, or null`, 'sandbox');
       const run = chain.then(() => save(() => void (sandbox = value === null || value === undefined || value === 'docker' ? undefined : (value as CleanRoomFlavor))));

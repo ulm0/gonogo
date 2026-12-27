@@ -72,7 +72,7 @@ function item(id: string, from: string, to: string, extra: Partial<ActivityItem>
   };
 }
 
-const EMPTY: Values = { provider: 'claude', position: '', name: '', role: '', dir: '/work', mode: 'default', confirm: false, command: '', servers: '', skills: '', offServers: [], offSkills: [], cleanRoom: false, sandbox: '', egress: '', worktree: false, remoteControl: false, autostart: true, coauthor: true, protectedAgent: false, rules: '', model: '', effort: '', keys: [], keysRemoved: [] };
+const EMPTY: Values = { provider: 'claude', position: '', name: '', role: '', dir: '/work', mode: 'default', confirm: false, command: '', servers: '', skills: '', offServers: [], offSkills: [], cleanRoom: false, sandbox: '', sandboxEngine: '', egress: '', worktree: false, remoteControl: false, autostart: true, coauthor: true, protectedAgent: false, rules: '', model: '', effort: '', keys: [], keysRemoved: [] };
 
 describe('staffing a seat, no position or a custom command', () => {
   it('picking a position after a custom command makes the agent a Claude one and replaces the placeholder role', () => {
@@ -334,6 +334,21 @@ describe('the Clean Room box', () => {
     expect(cleanRoomOf({ ...on, sandbox: '' }, saved)).toEqual({ image: 'mine' });
     expect(cleanRoomOf({ ...on, sandbox: 'docker' }, saved)).toEqual({ image: 'mine', flavor: 'docker' });
     expect(initialValues({ mode: 'edit', name: 'ana' }, { ...saved, name: 'ana' } as AgentView, { ana: saved }, '/work').sandbox).toBe('gvisor');
+  });
+
+  it('carries the sandbox engine: empty is the room\'s, sbx drops the flavor (always a microVM), and an edit reads it back', () => {
+    expect(cleanRoomOf({ ...on, sandboxEngine: 'podman', sandbox: 'gvisor' }, null)).toEqual({ flavor: 'gvisor', engine: 'podman' });
+    expect(cleanRoomOf({ ...on, sandboxEngine: 'sbx', sandbox: 'gvisor' }, null)).toEqual({ engine: 'sbx' });
+    const saved = { cleanRoom: { image: 'mine', engine: 'nerdctl' as const } } as AgentView;
+    expect(cleanRoomOf({ ...on, sandboxEngine: '' }, saved)).toEqual({ image: 'mine' });
+    expect(initialValues({ mode: 'edit', name: 'ana' }, { ...saved, name: 'ana' } as AgentView, { ana: saved }, '/work').sandboxEngine).toBe('nerdctl');
+  });
+
+  it('an sbx agent stored with flavor microvm (API or TUI): an edit of its role sends no cleanRoom change, so no password is asked', () => {
+    const stored = { name: 'ana', role: 'old', dir: '/work', mode: 'default', provider: 'claude', cleanRoom: { flavor: 'microvm', engine: 'sbx' } } as AgentView; // the order parseCleanRoom stores
+    const values = initialValues({ mode: 'edit', name: 'ana' }, stored, { ana: stored }, '/work');
+    expect(cleanRoomOf(values, stored)).toEqual({ flavor: 'microvm', engine: 'sbx' });
+    expect(editRequest({ ...values, role: 'new' }, stored, true)).toEqual({ role: 'new' });
   });
 
   it('the API key box: follow the room (nothing sent), keep it out, or leave it in; the stored image stays', () => {

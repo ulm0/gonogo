@@ -428,23 +428,41 @@ export interface PayloadDefaults {
   mcpServers: PayloadDefaultServer[];
   skills: PayloadDefaultSkill[];
 }
-/** The sandbox flavors of the Clean Room, and the Docker runtime each one asks for (null: Docker's own, runc, no --runtime flag). The one table: the server, the checks and the page read it. */
+/** The sandbox flavors of the Clean Room: how strong the wall is. CLEAN_ROOM_RUNTIMES is the one table of the runtime each engine names for one; the server, the checks and the page read it. */
 export const CLEAN_ROOM_FLAVORS = ['docker', 'gvisor', 'microvm'] as const;
 export type CleanRoomFlavor = (typeof CLEAN_ROOM_FLAVORS)[number];
-export const CLEAN_ROOM_RUNTIMES: Readonly<Record<CleanRoomFlavor, string | null>> = { docker: null, gvisor: 'runsc', microvm: 'io.containerd.kata.v2' };
-/** Which flavors this Docker has a runtime for (`docker info`, Runtimes): the page shows the others as not installed, and the server refuses them. */
+/** The program that runs a Clean Room (its sandbox engine), apart from how strong the wall is (the flavor). The id is also the program's name on PATH. */
+export const CLEAN_ROOM_ENGINES = ['docker', 'podman', 'nerdctl', 'sbx'] as const;
+export type CleanRoomEngine = (typeof CLEAN_ROOM_ENGINES)[number];
+export const CLEAN_ROOM_ENGINE_LABELS: Readonly<Record<CleanRoomEngine, string>> = { docker: 'Docker', podman: 'Podman', nerdctl: 'containerd (nerdctl)', sbx: 'Docker Sandboxes (sbx)' };
+/** The runtime each engine names for a flavor (null: its own, runc, no --runtime flag). Docker Sandboxes take no runtime: every one is a microVM (effectiveFlavor). */
+export const CLEAN_ROOM_RUNTIMES: Readonly<Record<CleanRoomEngine, Readonly<Record<CleanRoomFlavor, string | null>>>> = {
+  docker: { docker: null, gvisor: 'runsc', microvm: 'io.containerd.kata.v2' },
+  podman: { docker: null, gvisor: 'runsc', microvm: 'kata' },
+  nerdctl: { docker: null, gvisor: 'io.containerd.runsc.v1', microvm: 'io.containerd.kata.v2' },
+  sbx: { docker: null, gvisor: null, microvm: null },
+};
+/** The wall an agent really gets: Docker Sandboxes are always a microVM, whatever flavor is set. The step-up ranking reads this one. */
+export const effectiveFlavor = (engine: CleanRoomEngine, flavor: CleanRoomFlavor): CleanRoomFlavor => (engine === 'sbx' ? 'microvm' : flavor);
+/** Which engines answer and which flavors the room's engine has a runtime for: the page shows the others as not installed, and the server refuses them. */
 export interface CleanRoomFlavors {
-  /** `docker` is always there; a flavor whose runtime Docker does not list is false. */
+  /** `docker` is always there; a flavor whose runtime the room's engine does not list is false. */
   available: Record<CleanRoomFlavor, boolean>;
   /** The room's default flavor. */
   default: CleanRoomFlavor;
   /** Why the list could not be read (Docker down): every flavor but `docker` is then unavailable. */
   note?: string;
+  /** Whether `<program> version` answers, per engine (sbx is false with gonogo in a container). Absent from an older server. */
+  engines?: Record<CleanRoomEngine, boolean>;
+  /** The room's default engine. Absent from an older server: docker. */
+  engine?: CleanRoomEngine;
 }
 /** Clean Room: the agent runs in a container on its own git worktree. `image` replaces GONOGO_CLEANROOM_IMAGE for this agent; `flavor` replaces the room's default sandbox flavor (absent: the room's). */
 export interface CleanRoom {
   image?: string;
   flavor?: CleanRoomFlavor;
+  /** The program that runs it; absent: the room's (docker when none). */
+  engine?: CleanRoomEngine;
   /** The Anthropic API key stays out of this container (docs/features/egress.md): true, false, or absent to follow the room's setting. */
   egress?: boolean;
 }
@@ -1153,6 +1171,8 @@ export interface ModelDefaults {
   mode?: PermissionMode;
   /** The room's default sandbox flavor of the Clean Room, for an agent with none of its own. Absent means docker. */
   sandbox?: CleanRoomFlavor;
+  /** The room's default sandbox engine, for an agent with none of its own. Absent means docker. */
+  sandboxEngine?: CleanRoomEngine;
 }
 
 /** Telegram inbound (docs/features/relay.md): by long polling, by a webhook (uplink or one set on the bot), or off. `note` never holds a token. */
@@ -2051,6 +2071,8 @@ export interface ReliefRequest {
   /** The sandbox flavor the new Clean Room agent will run in (the boss's own, else the room's default), and whether that is a weaker wall than the room's default: the card says both. */
   flavor?: CleanRoomFlavor;
   flavorBelowRoom?: boolean;
+  /** The engine the new Clean Room agent will run in, when it is not docker. */
+  engine?: CleanRoomEngine;
   /** The boss asked for the new agent to start in its own git worktree (the form's "Own git worktree"): checked when it was asked, and again when the hire runs. Absent or null: its own folder. */
   worktree?: Worktree | null;
   /** The model the boss named (Engine Bay), or absent: the engine's own default. */
@@ -2950,6 +2972,8 @@ export interface LauncherOptions {
   defaultEffort?: () => Effort | undefined;
   /** The room's default sandbox flavor of the Clean Room. */
   defaultSandbox?: () => CleanRoomFlavor | undefined;
+  /** The room's default sandbox engine of the Clean Room. */
+  defaultSandboxEngine?: () => CleanRoomEngine | undefined;
   /** Tool permissions: the room's rules for a Claude Code agent that has none of its own. Default none. */
   defaultPermissions?: () => PermissionRules | undefined;
   /** Payload defaults: the room's MCP servers and skills for an agent outside a Clean Room, merged under the agent's own at each start (the agent wins). Default none. */
@@ -3080,8 +3104,8 @@ export interface HubIo {
   newSessionId(): string;
   /** path must be absolute; ok:true carries the normalised path. */
   checkDirectory(path: string): Promise<DirCheck>;
-  /** Clean Room: null when Docker answers and `dir` is inside a git repository, else the reason (one line). Optional for fakes. */
-  checkCleanRoom?(dir: string, flavor?: CleanRoomFlavor): Promise<string | null>;
+  /** Clean Room: null when the engine (absent: the room's) answers and `dir` is inside a git repository, else the reason (one line). Optional for fakes. */
+  checkCleanRoom?(dir: string, flavor?: CleanRoomFlavor, engine?: CleanRoomEngine): Promise<string | null>;
   /** Worktree: null when `dir` is inside a git repository, else the reason (one line). Optional for fakes. */
   checkWorktree?(dir: string): Promise<string | null>;
   /** Autostart: the room's startup settings, read at each server start. Absent: the boss only, with no carry-on. */

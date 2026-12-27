@@ -31,6 +31,7 @@ agents auto-review Auto-review
 agents relief Hire requests
 agents hold Hold all agents
 sandbox sandbox-type Sandbox type
+sandbox sandbox-engine Sandbox engine
 sandbox sandbox-image Sandbox image
 sandbox sandbox-key API key in the sandbox
 spending budget Budget
@@ -142,7 +143,7 @@ describe('the rows of Settings', () => {
 
   it('knows which rows ask for the password again, and which never do', () => {
     const asks = SETTINGS.filter((s) => s.asksPassword).map((s) => s.id);
-    for (const id of ['project-folder', 'room-rules', 'ritual-template', 'features', 'permission-mode', 'tool-permissions', 'payload', 'global-mcp', 'skills', 'room-keys', 'auto-review', 'relief', 'sandbox-type', 'sandbox-image', 'sandbox-key', 'hops', 'phone-approvals', 'chat', 'webhooks', 'docking', 'knowledge', 'semantic', 'password', 'second-factor', 'passkeys', 'sessions', 'api-keys', 'version', 'auto-update', 'engines', 'advanced', 'maxq']) expect(asks, id).toContain(id);
+    for (const id of ['project-folder', 'room-rules', 'ritual-template', 'features', 'permission-mode', 'tool-permissions', 'payload', 'global-mcp', 'skills', 'room-keys', 'auto-review', 'relief', 'sandbox-type', 'sandbox-engine', 'sandbox-image', 'sandbox-key', 'hops', 'phone-approvals', 'chat', 'webhooks', 'docking', 'knowledge', 'semantic', 'password', 'second-factor', 'passkeys', 'sessions', 'api-keys', 'version', 'auto-update', 'engines', 'advanced', 'maxq']) expect(asks, id).toContain(id);
     for (const id of ['room-view', 'theme', 'tab-name', 'startup', 'get-started', 'subagents', 'coauthor', 'hold', 'budget', 'notify', 'push', 'schedules', 'reload']) expect(asks, id).not.toContain(id);
   });
 
@@ -183,6 +184,8 @@ describe('Find a setting', () => {
     ['push', 'push'],
     ['webhook', 'webhooks'],
     ['sandbox', 'sandbox-type'],
+    ['podman', 'sandbox-engine'],
+    ['containerd', 'sandbox-engine'],
     ['project folder', 'project-folder'],
     ['tab name', 'tab-name'],
     ['co-author', 'coauthor'],

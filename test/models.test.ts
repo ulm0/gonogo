@@ -117,6 +117,28 @@ describe('the default sandbox flavor', () => {
   });
 });
 
+describe('the default sandbox engine', () => {
+  it('starts as docker (none), is kept across a reload beside the flavor, goes back with null or docker, and a bad one is refused or dropped', async () => {
+    const store = createModelDefaults({ dir: tmp });
+    await store.load();
+    expect(store.sandboxEngine()).toBeUndefined();
+    expect(await store.setSandboxEngine('podman')).toEqual({ models: {}, positions: {}, sandboxEngine: 'podman' });
+    await store.setSandbox('gvisor');
+    const again = createModelDefaults({ dir: tmp });
+    await again.load();
+    expect(again.sandboxEngine()).toBe('podman');
+    expect(again.view()).toMatchObject({ sandbox: 'gvisor', sandboxEngine: 'podman' });
+    expect(await again.setSandboxEngine('docker')).not.toHaveProperty('sandboxEngine');
+    expect(await again.setSandboxEngine('sbx')).toMatchObject({ sandboxEngine: 'sbx' });
+    expect(await again.setSandboxEngine(null)).not.toHaveProperty('sandboxEngine');
+    for (const bad of ['runc', 'containerd', 3, '']) await expect(again.setSandboxEngine(bad), String(bad)).rejects.toMatchObject({ code: 'bad_request', field: 'engine' });
+    await writeFile(join(tmp, 'models.json'), JSON.stringify({ version: 1, models: {}, sandboxEngine: 'warp' }));
+    const file = createModelDefaults({ dir: tmp });
+    await file.load();
+    expect(file.sandboxEngine()).toBeUndefined();
+  });
+});
+
 describe('the default permission mode', () => {
   it('starts as none (ask), is kept across a reload, and goes back with null or default', async () => {
     const store = createModelDefaults({ dir: tmp });

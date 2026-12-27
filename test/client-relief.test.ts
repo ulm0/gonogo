@@ -55,6 +55,8 @@ describe('what the Director reads', () => {
     expect(reliefRows(request({ cleanRoom: {} }), 1_000).find((r) => r.label === 'Sandbox')?.value).toBe('yes: its own container and branch');
     expect(reliefRows(request({ cleanRoom: {}, flavor: 'gvisor' }), 1_000).find((r) => r.label === 'Sandbox')?.value).toBe('yes: its own container and branch, type gVisor (runsc)');
     expect(reliefRows(request({ cleanRoom: {}, flavor: 'docker', flavorBelowRoom: true }), 1_000).find((r) => r.label === 'Sandbox')?.value).toBe("yes: its own container and branch, type Docker (runc) (below the room's default)");
+    expect(reliefRows(request({ cleanRoom: {}, flavor: 'gvisor', engine: 'podman' }), 1_000).find((r) => r.label === 'Sandbox')?.value).toBe('yes: its own container and branch, type gVisor (runsc), engine Podman');
+    expect(reliefRows(request({ cleanRoom: {}, flavor: 'microvm', engine: 'sbx' }), 1_000).find((r) => r.label === 'Sandbox')?.value).toBe('yes: its own container and branch, type microVM (sbx), engine Docker Sandboxes (sbx)');
   });
 
   it('shows the worktree row only when the boss asked for one', () => {

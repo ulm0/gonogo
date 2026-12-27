@@ -70,10 +70,11 @@ This room.
 | Row | What it is | Asks for the password | More |
 |---|---|---|---|
 | Sandbox type | The kind of container an agent in a sandbox runs in. | yes | the room's default; an agent can have its own ([Sandbox](./clean-room.md)) |
+| Sandbox engine | The program that runs the sandboxes: Docker, Podman, containerd or sbx. | yes | the room's default; an agent can have its own ([Sandbox engine](./clean-room.md#sandbox-engine)) |
 | Sandbox image | The Docker image an agent in a sandbox starts from. | yes | for this room or for all rooms ([Configuration](../reference/configuration.md)) |
 | API key in the sandbox | Keep the Anthropic API key out of the containers of agents. | yes | a switch ([Sandbox API key](./egress.md)) |
 
-These three were fields and rows of other groups before: **Sandbox type** in Engine, model and effort, **Sandbox image** in Runtime settings, **API key in the sandbox** (Sandbox API key) in Agents.
+Three of these were fields and rows of other groups before: **Sandbox type** in Engine, model and effort, **Sandbox image** in Runtime settings, **API key in the sandbox** (Sandbox API key) in Agents.
 
 ## Spending and limits
 

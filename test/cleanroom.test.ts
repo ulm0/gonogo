@@ -3,16 +3,21 @@
  * real git repository in a temp folder and the fake docker of test/fake-docker.mjs. No Docker, no image, no model.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentRecord } from '../src/shared/protocol.js';
-import { CLEAN_ROOM_RUNTIMES } from '../src/shared/protocol.js';
+import { CLEAN_ROOM_RUNTIMES, effectiveFlavor } from '../src/shared/protocol.js';
 import {
   cleanRoomHostProblem,
   buildDockerArgs,
+  buildSbxArgs,
+  cleanRoomEngine,
+  cleanRoomStart,
+  envFileText,
+  sbxEnvFile,
   cleanRoomFlavor,
   cleanRoomFlavors,
   createVerified,
@@ -110,8 +115,13 @@ describe('the sandbox flavor', () => {
     for (const flavor of ['runc', 'kata', '', 'GVISOR', 3, null]) expect(parseCleanRoom({ flavor }, 'claude'), String(flavor)).toMatchObject({ ok: false, error: 'the flavor must be one of: docker, gvisor, microvm' });
   });
 
-  it('the runtime table: docker has none (runc), gvisor is runsc, microvm is Kata', () => {
-    expect(CLEAN_ROOM_RUNTIMES).toEqual({ docker: null, gvisor: 'runsc', microvm: 'io.containerd.kata.v2' });
+  it('the runtime table, per engine: docker has none (runc), gvisor is runsc, microvm is Kata, each by the engine\'s own name; sbx takes none', () => {
+    expect(CLEAN_ROOM_RUNTIMES).toEqual({
+      docker: { docker: null, gvisor: 'runsc', microvm: 'io.containerd.kata.v2' },
+      podman: { docker: null, gvisor: 'runsc', microvm: 'kata' },
+      nerdctl: { docker: null, gvisor: 'io.containerd.runsc.v1', microvm: 'io.containerd.kata.v2' },
+      sbx: { docker: null, gvisor: null, microvm: null },
+    });
   });
 
   it('resolution: the agent\'s own flavor, else the room\'s default, else docker', () => {
@@ -123,9 +133,12 @@ describe('the sandbox flavor', () => {
 
   it('availability reads the Runtimes of docker info: a flavor without its runtime is not available; a stopped Docker makes every flavor but docker unavailable, with the reason', async () => {
     expect(await dockerRuntimes(env)).toEqual({ names: ['runc', 'io.containerd.runc.v2'] });
-    expect(await cleanRoomFlavors(env, undefined)).toEqual({ available: { docker: true, gvisor: false, microvm: false }, default: 'docker' });
+    const flavors = await cleanRoomFlavors(env, undefined);
+    expect(flavors).toMatchObject({ available: { docker: true, gvisor: false, microvm: false }, default: 'docker', engine: 'docker' });
+    expect(flavors).not.toHaveProperty('note');
+    expect(flavors.engines?.docker).toBe(true);
     const withRunsc = { ...env, FAKE_DOCKER_RUNTIMES: 'runc,runsc,io.containerd.kata.v2' };
-    expect(await cleanRoomFlavors(withRunsc, 'gvisor')).toEqual({ available: { docker: true, gvisor: true, microvm: true }, default: 'gvisor' });
+    expect(await cleanRoomFlavors(withRunsc, 'gvisor')).toMatchObject({ available: { docker: true, gvisor: true, microvm: true }, default: 'gvisor' });
     const down = await cleanRoomFlavors({ ...env, FAKE_DOCKER_FAIL: '1' }, undefined);
     expect(down.available).toEqual({ docker: true, gvisor: false, microvm: false });
     expect(down.note).toMatch(/docker info" failed: Cannot connect/);
@@ -416,7 +429,7 @@ describe('prepareCleanRoom', () => {
     const base = join(home, 'agents', 'ana');
     const place = await prepareCleanRoom(record({ dir: join(repo, 'sub') }), home, base, env);
     const worktree = join(home, 'cleanroom', 'ana');
-    expect(place).toEqual({ worktree, cwd: join(worktree, 'sub'), home: join(base, 'cleanroom-home'), container: containerName(worktree), network: null });
+    expect(place).toEqual({ worktree, cwd: join(worktree, 'sub'), home: join(base, 'cleanroom-home'), container: containerName(worktree), network: null, engine: 'docker' });
     expect(place.container).toMatch(/^gonogo-ana-[0-9a-f]{12}$/);
     expect((await stat(place.cwd)).isDirectory()).toBe(true);
     expect(((await stat(place.home)).mode & 0o777).toString(8)).toBe('700');
@@ -801,5 +814,166 @@ describe('Clean Room under the rooms supervisor', () => {
     expect(cleanRoomHostProblem(room, 'win32', false, null)).toBeNull();
     // a gonogo that is not a room of the supervisor (a library user, the tests) is not touched
     expect(cleanRoomHostProblem({}, 'linux', false, null)).toBeNull();
+  });
+});
+
+describe('sandbox engines', () => {
+  const place = { worktree: '/h/cleanroom/ana', cwd: '/h/cleanroom/ana/sub', home: '/h/agents/ana/cleanroom-home', container: 'gonogo-ana-0123456789ab', network: null };
+  const input = { image: 'gonogo', uid: 501, gid: 20, place, agentDir: '/h/agents/ana', names: ['GONOGO_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'], command: ['claude', '--resume', 'x'] as [string, ...string[]] };
+  /** A program `name` on the test PATH: a shell script that appends its arguments to <tmp>/<name>.log and runs `body` (a `case "$1"`). */
+  const fake = async (name: string, body: string): Promise<string> => {
+    const log = join(tmp, `${name}.log`);
+    await writeFile(join(bin, name), `#!/bin/sh\necho "$*" >> "${log}"\n${body}\n`);
+    await chmod(join(bin, name), 0o755);
+    return log;
+  };
+
+  it('parse: an engine is one of docker, podman, nerdctl, sbx; sbx takes no flavor but microvm', () => {
+    for (const engine of ['docker', 'podman', 'nerdctl', 'sbx']) expect(parseCleanRoom({ engine }, 'claude'), engine).toEqual({ ok: true, cleanRoom: { engine } });
+    expect(parseCleanRoom({ engine: 'podman', flavor: 'gvisor', image: 'gonogo' }, 'pi')).toEqual({ ok: true, cleanRoom: { image: 'gonogo', flavor: 'gvisor', engine: 'podman' } });
+    for (const engine of ['containerd', 'Docker', '', 3, null]) expect(parseCleanRoom({ engine }, 'claude'), String(engine)).toEqual({ ok: false, error: 'the engine must be one of: docker, podman, nerdctl, sbx' });
+    for (const flavor of ['docker', 'gvisor']) expect(parseCleanRoom({ engine: 'sbx', flavor }, 'claude')).toEqual({ ok: false, error: 'Docker Sandboxes (sbx) are always a microVM: leave the flavor out, or set it to microvm' });
+    expect(parseCleanRoom({ engine: 'sbx', flavor: 'microvm' }, 'claude')).toEqual({ ok: true, cleanRoom: { engine: 'sbx', flavor: 'microvm' } });
+  });
+
+  it('resolution: the agent\'s own engine, else the room\'s, else docker; sbx is a microVM whatever the flavor', () => {
+    expect(cleanRoomEngine({}, undefined)).toBe('docker');
+    expect(cleanRoomEngine({}, 'podman')).toBe('podman');
+    expect(cleanRoomEngine({ engine: 'docker' }, 'sbx')).toBe('docker');
+    for (const flavor of ['docker', 'gvisor', 'microvm'] as const) expect(effectiveFlavor('sbx', flavor)).toBe('microvm');
+    expect(effectiveFlavor('podman', 'gvisor')).toBe('gvisor');
+  });
+
+  it('run args: podman and nerdctl take docker\'s flags with their own runtime names; rootless podman adds --userns keep-id after the user', () => {
+    const args = (engine: 'docker' | 'podman' | 'nerdctl', flavor: 'docker' | 'gvisor' | 'microvm', keepId = false): string[] => buildDockerArgs({ ...input, flavor, place: { ...place, engine, ...(keepId ? { keepId } : {}) } });
+    expect(args('podman', 'docker')).toEqual(buildDockerArgs(input));
+    expect(args('nerdctl', 'docker')).toEqual(buildDockerArgs(input));
+    expect(args('podman', 'gvisor').slice(5, 7)).toEqual(['--runtime', 'runsc']);
+    expect(args('podman', 'microvm').slice(5, 7)).toEqual(['--runtime', 'kata']);
+    expect(args('nerdctl', 'gvisor').slice(5, 7)).toEqual(['--runtime', 'io.containerd.runsc.v1']);
+    expect(args('nerdctl', 'microvm').slice(5, 7)).toEqual(['--runtime', 'io.containerd.kata.v2']);
+    const rootless = args('podman', 'docker', true);
+    expect(rootless.slice(rootless.indexOf('--user'), rootless.indexOf('--user') + 4)).toEqual(['--user', '501:20', '--userns', 'keep-id']);
+    expect(args('podman', 'docker')).not.toContain('--userns');
+    // joining gonogo's network: keep-id cannot (real podman 4.9: runc fails to mount sysfs), so it joins gonogo's user namespace; host networking keeps keep-id
+    const joined = buildDockerArgs({ ...input, place: { ...place, engine: 'podman', keepId: true, network: 'container:abc123' } });
+    expect(joined.slice(joined.indexOf('--userns'), joined.indexOf('--userns') + 2)).toEqual(['--userns', 'container:abc123']);
+    expect(joined.slice(joined.indexOf('--network'), joined.indexOf('--network') + 2)).toEqual(['--network', 'container:abc123']);
+    const hostNet = buildDockerArgs({ ...input, place: { ...place, engine: 'podman', keepId: true, network: 'host' } });
+    expect(hostNet.slice(hostNet.indexOf('--userns'), hostNet.indexOf('--userns') + 2)).toEqual(['--userns', 'keep-id']);
+  });
+
+  it('podman: its one runtime and rootless from podman info; a rootless podman start gets keepId, and its leftover container is removed by podman', async () => {
+    const log = await fake('podman', `case "$1" in version) exit 0;; info) echo '{"host":{"ociRuntime":{"name":"crun"},"security":{"rootless":true}}}';; rm) exit 0;; *) exit 1;; esac`);
+    expect(await dockerRuntimes({ ...env, GONOGO_CLEANROOM_RUNTIMES: 'runsc' }, 'podman')).toEqual({ names: ['crun', 'runsc'], rootless: true });
+    expect(flavorProblem('gvisor', ['crun'], null, 'podman')).toBe('the gvisor sandbox needs the Podman runtime runsc, and "podman info" does not list it: not installed');
+    expect(await checkCleanRoom(repo, env, 'gvisor', 'podman')).toMatch(/needs the Podman runtime runsc/);
+    expect(await checkCleanRoom(repo, env, 'docker', 'podman')).toBeNull();
+    const placed = await prepareCleanRoom(record({ cleanRoom: { engine: 'podman' } }), home, join(home, 'agents', 'ana'), env);
+    expect(placed).toMatchObject({ engine: 'podman', keepId: true });
+    expect(await readFile(log, 'utf8')).toContain(`rm -f ${placed.container}`);
+    // the room's engine counts when the agent names none
+    expect(await prepareCleanRoom(record(), home, join(home, 'agents', 'ana'), env, undefined, 'podman')).toMatchObject({ engine: 'podman' });
+  });
+
+  it('nerdctl lists no runtimes: only its default and the declared ones count; a missing engine is named in the refusal', async () => {
+    expect(await dockerRuntimes({ ...env, GONOGO_CLEANROOM_RUNTIMES: 'io.containerd.runsc.v1' }, 'nerdctl')).toEqual({ names: ['io.containerd.runc.v2', 'io.containerd.runsc.v1'] });
+    expect(flavorProblem('gvisor', ['io.containerd.runc.v2'], null, 'nerdctl')).toMatch(/needs the containerd \(nerdctl\) runtime io.containerd.runsc.v1, and GONOGO_CLEANROOM_RUNTIMES does not list it/);
+    expect(await checkCleanRoom(repo, { ...env, PATH: bin }, undefined, 'nerdctl')).toBe('A sandbox needs containerd (nerdctl), and "nerdctl version" failed: nerdctl was not found on PATH');
+  });
+
+  it('sbx: create once with the folders at their own paths and .git read-only, then exec with an env file outside every mount; no value on a command line', () => {
+    const envFile = '/h/run/sbx-ana.env';
+    expect(buildSbxArgs({ ...input, envFile })).toEqual({
+      create: ['create', '--name', 'gonogo-ana-0123456789ab', '-t', 'gonogo', '-e', 'HOME=/h/agents/ana/cleanroom-home', '-e', 'CLAUDE_CONFIG_DIR=/h/agents/ana/cleanroom-home', 'shell', '/h/cleanroom/ana', '/h/cleanroom/ana/.git:ro', '/h/agents/ana'],
+      exec: ['exec', '-i', '-t', '-u', '501:20', '-w', '/h/cleanroom/ana/sub', '--env-file', envFile, 'gonogo-ana-0123456789ab', 'claude', '--resume', 'x'],
+    });
+    expect(buildSbxArgs({ ...input, envFile, engines: { mount: '/e', program: '/e/c/bin/claude' } }).create.at(-1)).toBe('/e:ro');
+    for (const inside of ['/h/agents/ana/sbx.env', '/h/cleanroom/ana/x.env']) expect(() => buildSbxArgs({ ...input, envFile: inside })).toThrow(/inside a folder the sandbox mounts/);
+    expect(sbxEnvFile('/h', 'ana')).toBe(envFile);
+    expect(envFileText(place, ['GONOGO_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'UNSET'], { GONOGO_TOKEN: 't0k', CLAUDE_CODE_OAUTH_TOKEN: 'sk-x' })).toBe('HOME=/h/agents/ana/cleanroom-home\nCLAUDE_CONFIG_DIR=/h/agents/ana/cleanroom-home\nGONOGO_TOKEN=t0k\nCLAUDE_CODE_OAUTH_TOKEN=sk-x\n');
+    expect(() => envFileText(place, ['K'], { K: 'a\nB=evil' })).toThrow('the variable K holds a line break, which the env file of a Docker Sandbox cannot carry');
+  });
+
+  it('sbx start: the policy rule once per port, create, the env file 0600 with the values, and exec in the pty; a failed create removes the env file and the sandbox', async () => {
+    const log = await fake('sbx', 'case "$1" in create) [ -z "$FAKE_SBX_FAIL" ] || { echo "no KVM" >&2; exit 1; };; esac; exit 0');
+    const sbxPlace = { worktree: repo, cwd: repo, home: join(home, 'h'), container: 'gonogo-ana-0123456789ab', network: null, engine: 'sbx' as const };
+    const envFile = sbxEnvFile(home, 'ana');
+    const lines: string[] = [];
+    const logger = { info: (m: string) => lines.push(m), warn: (m: string) => lines.push(`warn ${m}`) };
+    const childEnv = { ...env, GONOGO_TOKEN: 'secret-token' };
+    const started = await cleanRoomStart({ ...input, place: sbxPlace, agentDir: join(home, 'agents', 'ana'), names: ['GONOGO_TOKEN'], flavor: 'docker' }, childEnv, { envFile, hubUrl: 'http://127.0.0.1:7781', log: logger });
+    expect(started).toEqual({ file: 'sbx', args: buildSbxArgs({ ...input, place: sbxPlace, agentDir: join(home, 'agents', 'ana'), names: ['GONOGO_TOKEN'], envFile }).exec });
+    expect(((await stat(envFile)).mode & 0o777).toString(8)).toBe('600');
+    expect(await readFile(envFile, 'utf8')).toContain('GONOGO_TOKEN=secret-token\n');
+    const calls = (await readFile(log, 'utf8')).trim().split('\n');
+    expect(calls[0]).toBe('policy allow network localhost:7781');
+    expect(calls[1]).toMatch(/^create --name gonogo-ana-0123456789ab -t gonogo /);
+    expect(calls.join('\n')).not.toContain('secret-token');
+    expect(lines).toEqual([expect.stringMatching(/may now reach gonogo on localhost:7781/)]);
+    await cleanRoomStart({ ...input, place: sbxPlace, agentDir: join(home, 'agents', 'ana'), names: [], flavor: 'docker' }, childEnv, { envFile, hubUrl: 'http://127.0.0.1:7781', log: logger });
+    expect((await readFile(log, 'utf8')).match(/policy allow/g)).toHaveLength(1); // asked once per port
+    await expect(cleanRoomStart({ ...input, place: sbxPlace, agentDir: join(home, 'agents', 'ana'), names: [], flavor: 'docker' }, { ...childEnv, FAKE_SBX_FAIL: '1' }, { envFile, hubUrl: 'http://127.0.0.1:7781', log: logger })).rejects.toThrow('Docker Sandboxes could not create the sandbox: no KVM');
+    expect(await exists(envFile)).toBe(false);
+    expect((await readFile(log, 'utf8')).trim().split('\n').at(-1)).toBe('rm -f gonogo-ana-0123456789ab');
+  });
+
+  it('launcher: an sbx agent runs `sbx exec` in the pty, and its env file and sandbox go when the start ends', async () => {
+    const log = await fake('sbx', 'exit 0');
+    const launcher = createLauncher({ homeDir: home, hubUrl: () => 'http://127.0.0.1:7783', seed: false, env });
+    const { spec } = await launcher.prepareStart(record({ cleanRoom: { engine: 'sbx' } }), { generation: 1, flag: null });
+    expect(spec.file).toBe('sbx');
+    expect(spec.args.slice(0, 2)).toEqual(['exec', '-i']);
+    const envFile = sbxEnvFile(home, 'ana');
+    expect(spec.args[spec.args.indexOf('--env-file') + 1]).toBe(envFile);
+    expect(await readFile(envFile, 'utf8')).toMatch(/^GONOGO_TOKEN=[0-9a-f]+$/m);
+    expect(spec.args.join(' ')).not.toMatch(/GONOGO_TOKEN/);
+    launcher.revoke('ana', 1);
+    expect(await exists(envFile)).toBe(false);
+    await expect.poll(async () => (await readFile(log, 'utf8')).trim().split('\n').at(-1)).toMatch(/^rm -f gonogo-ana-/);
+  });
+
+  it('sbx after a live reload: the saved tokens keep the sandbox, so the new server removes it and its env file when the agent ends, or when the agent did not outlive the reload', async () => {
+    const log = await fake('sbx', 'exit 0');
+    const tokensFile = join(home, 'tokens.json');
+    const envFile = sbxEnvFile(home, 'ana');
+    const make = () => createLauncher({ homeDir: home, hubUrl: () => 'http://127.0.0.1:7783', seed: false, env, tokensFile });
+    await make().prepareStart(record({ cleanRoom: { engine: 'sbx' } }), { generation: 1, flag: null });
+    expect(JSON.parse(await readFile(tokensFile, 'utf8')).tokens[0]).toMatchObject({ name: 'ana', generation: 1, container: expect.stringMatching(/^gonogo-ana-/), engine: 'sbx' });
+    make().revoke('ana', 1);
+    expect(await exists(envFile)).toBe(false);
+    await expect.poll(async () => (await readFile(log, 'utf8')).trim().split('\n').at(-1)).toMatch(/^rm -f gonogo-ana-/);
+    await make().prepareStart(record({ cleanRoom: { engine: 'sbx' } }), { generation: 2, flag: null });
+    await writeFile(log, '');
+    make().keepTokens([]);
+    expect(await exists(envFile)).toBe(false);
+    await expect.poll(async () => (await readFile(log, 'utf8')).trim()).toMatch(/^rm -f gonogo-ana-/);
+  });
+
+  it('sbx stopped while it is still being created: the sandbox and its env file go as soon as the create ends', async () => {
+    const created = join(tmp, 'created');
+    const log = await fake('sbx', `case "$1" in create) touch "${created}"; sleep 0.5;; esac; exit 0`);
+    const launcher = createLauncher({ homeDir: home, hubUrl: () => 'http://127.0.0.1:7783', seed: false, env });
+    const preparing = launcher.prepareStart(record({ cleanRoom: { engine: 'sbx' } }), { generation: 1, flag: null });
+    await expect.poll(() => exists(created)).toBe(true);
+    launcher.revoke('ana', 1);
+    await preparing;
+    expect(await exists(sbxEnvFile(home, 'ana'))).toBe(false);
+    await expect.poll(async () => (await readFile(log, 'utf8')).trim().split('\n').at(-1)).toMatch(/^rm -f gonogo-ana-/);
+  });
+
+  it('sbx is refused with gonogo in a container (GONOGO_CLEANROOM_NETWORK), at hire, at start and on the page; the bridge refusal of the supervisor is not its own', async () => {
+    await fake('sbx', 'exit 0');
+    const inDocker = { ...env, GONOGO_CLEANROOM_NETWORK: 'container:gonogo' };
+    const reason = /Docker Sandboxes \(sbx\) cannot run with gonogo in a container \(GONOGO_CLEANROOM_NETWORK is set\)/;
+    expect(await checkCleanRoom(repo, inDocker, undefined, 'sbx')).toMatch(reason);
+    await expect(prepareCleanRoom(record({ cleanRoom: { engine: 'sbx' } }), home, join(home, 'agents', 'ana'), inDocker)).rejects.toThrow(reason);
+    expect((await cleanRoomFlavors(inDocker, undefined, 'sbx')).engines?.sbx).toBe(false);
+    const page = await cleanRoomFlavors(env, 'gvisor', 'sbx');
+    expect(page).toMatchObject({ available: { docker: false, gvisor: false, microvm: true }, engine: 'sbx', engines: { sbx: true, docker: true } });
+    // a room of the supervisor on Linux: refused for docker, not for sbx (its proxy reaches the host's loopback)
+    const supervised = { ...env, GONOGO_SUPERVISOR_PID: '42' };
+    if (process.platform === 'linux' && !existsSync('/.dockerenv') && !existsSync('/run/.containerenv')) await expect(prepareCleanRoom(record(), home, join(home, 'agents', 'ana'), supervised)).rejects.toThrow(/A sandbox needs gonogo in Docker/);
+    expect(await prepareCleanRoom(record({ cleanRoom: { engine: 'sbx', flavor: 'microvm' } }), home, join(home, 'agents', 'ana'), supervised)).toMatchObject({ engine: 'sbx', network: null });
   });
 });

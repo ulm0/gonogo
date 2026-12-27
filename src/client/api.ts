@@ -73,6 +73,7 @@ import type {
   Effort,
   ModelDefaults,
   PermissionMode,
+  CleanRoomEngine,
   CleanRoomFlavor,
   CleanRoomFlavors,
   Claim,
@@ -650,6 +651,11 @@ export async function cleanRoomFlavors(): Promise<CleanRoomFlavors> {
 /** The room's default Clean Room sandbox flavor; null goes back to docker. A flavor whose runtime Docker does not list is refused. */
 export async function setDefaultSandbox(sandbox: CleanRoomFlavor | null): Promise<ModelDefaults> {
   return toModelDefaults(await call('PUT', '/models/sandbox', { sandbox }));
+}
+
+/** The room's default Clean Room sandbox engine; null goes back to docker. An engine whose program does not answer is refused. */
+export async function setDefaultSandboxEngine(engine: CleanRoomEngine | null): Promise<ModelDefaults> {
+  return toModelDefaults(await call('PUT', '/models/sandbox', { engine }));
 }
 
 /** The room's default permission mode for hires that name none; null goes back to ask. bypassPermissions is refused without `confirmBypass`. */

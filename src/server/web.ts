@@ -9,8 +9,9 @@ import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { RawData } from 'ws';
-import { CLEAN_ROOM_FLAVORS, CLEAN_ROOM_RUNTIMES, PERMISSION_MODES, PROVIDER_INFO, PROVIDERS, TRIGGER_KINDS, WS_BINARY_OUTPUT, WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX } from '../shared/protocol.js';
+import { CLEAN_ROOM_ENGINE_LABELS, CLEAN_ROOM_ENGINES, CLEAN_ROOM_FLAVORS, CLEAN_ROOM_RUNTIMES, PERMISSION_MODES, PROVIDER_INFO, PROVIDERS, TRIGGER_KINDS, WS_BINARY_OUTPUT, WS_SUBPROTOCOL, WS_TOKEN_PROTOCOL_PREFIX } from '../shared/protocol.js';
 import type {
+  CleanRoomEngine,
   CleanRoomFlavor,
   CleanRoomFlavors,
   AuditRecord,
@@ -220,9 +221,9 @@ export interface WebOptions {
   projectFolder?: { store: ProjectFolder; audit: AuditRecord; boss(): { name: string; dir: string } | null; /** The folder in force changed: tell the open pages (the hire form's default). */ changed?(): void };
   settings?: { store: Settings; apply(): void; audit: AuditRecord; announce(): void };
   payloadDefaults?: Pick<PayloadDefaultsStore, 'view' | 'setServer' | 'removeServer' | 'addSkill' | 'removeSkill'>;
-  models?: Pick<ModelDefaultsStore, 'view' | 'set' | 'setPosition' | 'setEngine' | 'setEffort' | 'setMode' | 'setSandbox' | 'sandbox'>;
-  /** Clean Room: which sandbox flavors this Docker has a runtime for. */
-  cleanRoomFlavors?: () => Promise<CleanRoomFlavors>;
+  models?: Pick<ModelDefaultsStore, 'view' | 'set' | 'setPosition' | 'setEngine' | 'setEffort' | 'setMode' | 'setSandbox' | 'sandbox' | 'setSandboxEngine' | 'sandboxEngine'>;
+  /** Clean Room: which engines answer, and which flavors the room's engine (or the one named) has a runtime for. */
+  cleanRoomFlavors?: (engine?: CleanRoomEngine) => Promise<CleanRoomFlavors>;
   /** The room's tool rules; absent in tests that do not need it (the routes answer 404). */
   permissions?: Pick<PermissionDefaultsStore, 'view' | 'set'>;
   /** Docking; absent in tests that do not need it (the snapshot then has no docks, the routes and /dock answer 404). It tells the browsers itself. */
@@ -1762,7 +1763,7 @@ export function createWebServer(options: WebOptions): WebServer {
           },
         };
       }
-      // PUT /api/models/sandbox: the room's default Clean Room flavor; a flavor whose runtime Docker does not list is refused
+      // PUT /api/models/sandbox: the room's default Clean Room flavor ({ sandbox }) and engine ({ engine }), either or both; a flavor whose runtime the engine does not list, and an engine whose program does not answer, are refused
       if (s.length === 3 && s[2] === 'sandbox') {
         return {
           allow: ['PUT'],
@@ -1770,12 +1771,30 @@ export function createWebServer(options: WebOptions): WebServer {
             const body = await jsonObject(req, res);
             if (!body) return;
             const flavor = body.sandbox;
+            const engine = body.engine;
+            const hasEngine = 'engine' in body;
+            const hasFlavor = 'sandbox' in body || !hasEngine;
+            const isEngine = typeof engine === 'string' && (CLEAN_ROOM_ENGINES as readonly string[]).includes(engine);
+            const isFlavor = typeof flavor === 'string' && (CLEAN_ROOM_FLAVORS as readonly string[]).includes(flavor);
+            // a bad value answers with its own field before anything is saved
+            if (hasEngine && !isEngine && engine !== null) return sendJson(res, 200, await changed(models.setSandboxEngine(engine)));
+            if (hasFlavor && !isFlavor && flavor !== null && flavor !== undefined) return sendJson(res, 200, await changed(models.setSandbox(flavor)));
+            const target: CleanRoomEngine = isEngine ? (engine as CleanRoomEngine) : hasEngine ? 'docker' : (models.sandboxEngine() ?? 'docker');
+            if (target === 'sbx' && isFlavor && flavor !== 'microvm') return sendApiError(res, 400, 'Docker Sandboxes (sbx) are always a microVM: the sandbox type of the room can only be microvm with them', 'bad_request', 'sandbox');
+            // an engine alone keeps the room's type: that type needs a runtime on the new engine too
+            const checked = isFlavor ? (flavor as CleanRoomFlavor) : hasFlavor ? undefined : models.sandbox();
+            const checkFlavor = checked !== undefined && checked !== 'docker' && target !== 'sbx';
             const probe = options.cleanRoomFlavors;
-            if (typeof flavor === 'string' && flavor !== 'docker' && probe) {
-              const have = await probe();
-              if ((CLEAN_ROOM_FLAVORS as readonly string[]).includes(flavor) && !have.available[flavor as CleanRoomFlavor]) return sendApiError(res, 400, `the ${flavor} sandbox needs the Docker runtime ${String(CLEAN_ROOM_RUNTIMES[flavor as CleanRoomFlavor])}, and Docker does not list it: not installed`, 'bad_request', 'sandbox');
+            if (probe && ((isEngine && engine !== 'docker') || checkFlavor)) {
+              const have = await probe(target);
+              if (isEngine && engine !== 'docker' && have.engines?.[target] !== true) return sendApiError(res, 400, `${CLEAN_ROOM_ENGINE_LABELS[target]} does not answer ("${target} version" failed${target === 'sbx' ? ', or gonogo runs in a container' : ''}): not installed`, 'bad_request', 'engine');
+              if (checkFlavor && !have.available[checked]) {
+                const needs = `the ${checked} sandbox needs the ${CLEAN_ROOM_ENGINE_LABELS[target]} runtime ${String(CLEAN_ROOM_RUNTIMES[target][checked])}, and ${CLEAN_ROOM_ENGINE_LABELS[target]} does not list it`;
+                return isFlavor ? sendApiError(res, 400, `${needs}: not installed`, 'bad_request', 'sandbox') : sendApiError(res, 400, `the room's sandbox type: ${needs}; change the type first`, 'bad_request', 'engine');
+              }
             }
-            sendJson(res, 200, await changed(models.setSandbox(flavor)));
+            if (hasEngine) await models.setSandboxEngine(engine);
+            sendJson(res, 200, await changed(hasFlavor ? models.setSandbox(flavor) : Promise.resolve(models.view())));
           },
         };
       }

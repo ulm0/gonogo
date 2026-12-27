@@ -18,7 +18,7 @@ import { AccountSecondFactor } from './AccountSecondFactor.js';
 import { AccountSessions } from './AccountSessions.js';
 import { useAccountValues } from './AccountShared.js';
 import { autoReviewText, globalMcpText, holdText, modelText, permissionsText, serversText, startupText, variablesText } from './agentRowText.js';
-import { ModelDefaultsBlock, PermissionModeSelect, SandboxTypeSelect } from './ModelDefaults.js';
+import { ModelDefaultsBlock, PermissionModeSelect, SandboxEngineSelect, SandboxTypeSelect } from './ModelDefaults.js';
 import { useModelDefaults } from './models.js';
 import { FeaturesBlock } from './Features.js';
 import { PayloadDefaultsBlock } from './PayloadDefaults.js';
@@ -154,6 +154,7 @@ function SandboxRows(): ReactElement {
   return (
     <>
       <Row id="sandbox-type" inline><SandboxTypeSelect /></Row>
+      <Row id="sandbox-engine" inline><SandboxEngineSelect /></Row>
       <Row id="sandbox-image" now={image} onClose={askImage}><RuntimeSettingsBlock row="sandbox-image" onSaved={askImage} /></Row>
       {/* the switch says where the key is: a value beside it would say it twice */}
       <Row id="sandbox-key" inline><EgressSwitch /></Row>

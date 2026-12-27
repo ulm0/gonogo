@@ -712,6 +712,7 @@ const VALUES: Values = {
   offSkills: [],
   cleanRoom: false,
   sandbox: '',
+  sandboxEngine: '',
   egress: '',
   worktree: false,
   remoteControl: false,

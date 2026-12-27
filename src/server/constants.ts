@@ -384,7 +384,6 @@ export const CLEAN_ROOM_RUNTIMES_ENV = 'GONOGO_CLEANROOM_RUNTIMES';
 export const CLEAN_ROOM_NETWORK_PATTERN = '^container:[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$';
 /** GONOGO_CLEANROOM_NETWORK value meaning gonogo's own container, found by its host name. */
 export const CLEAN_ROOM_NETWORK_SELF = 'container:self';
-export const DOCKER_BIN = 'docker';
 export const GIT_BIN = 'git';
 /** An image name or id: a leading dash would be read as a docker option. */
 export const CLEAN_ROOM_IMAGE_PATTERN = '^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,199}$';
@@ -397,6 +396,8 @@ export const CLEAN_ROOM_CREDENTIALS = ['CLAUDE_CODE_OAUTH_TOKEN', 'GONOGO_API_KE
 export const CLEAN_ROOM_ENV = ['GONOGO_TOKEN', 'TERM', 'COLORTERM', 'IS_DEMO', 'CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS'] as const;
 /** `docker version`, `git worktree add` and the like must answer within this. */
 export const CLEAN_ROOM_COMMAND_MS = 30_000;
+/** `<engine> version` for the page's list of sandbox engines: one that does not answer by then shows as not installed. */
+export const CLEAN_ROOM_PROBE_MS = 5_000;
 /** Added to the role of a Clean Room agent: git cannot reach the repository from the container. {branch} is its branch. */
 export const CLEAN_ROOM_NOTE =
   'You run in a sandbox: a container that holds only a copy of the project (a git worktree on the branch "{branch}") and your own files. git cannot reach the repository from there, so do not try to commit: edit the files, and the owner commits and merges the branch from outside.';

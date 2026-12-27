@@ -3,8 +3,8 @@
  * tests can reach it.
  */
 import { positionById } from '../shared/positions.js';
-import { FLAVOR_TEXT } from './models.js';
-import { providerInfo } from '../shared/protocol.js';
+import { flavorText } from './models.js';
+import { CLEAN_ROOM_ENGINE_LABELS, providerInfo } from '../shared/protocol.js';
 import type { PermissionMode, ReliefRequest } from '../shared/protocol.js';
 
 /** The names of the modes as the hire form shows them, with what each does. A request never holds the last two. */
@@ -49,7 +49,7 @@ export function reliefRows(request: ReliefRequest, now: number): ReliefRow[] {
     { label: 'Mode', value: providerInfo(request.provider).modes ? `${MODE_TEXT[request.mode]}${request.modeFromRoom === true ? " (the room's default)" : ''}` : 'none: this engine has no permission modes in gonogo, its own rules apply' },
     { label: 'Folder', value: request.dir },
   ];
-  if (request.cleanRoom !== null) rows.push({ label: 'Sandbox', value: `${request.cleanRoom.image === undefined ? 'yes: its own container and branch' : `yes: its own container and branch, image ${request.cleanRoom.image}`}${request.flavor === undefined ? '' : `, type ${FLAVOR_TEXT[request.flavor]}${request.flavorBelowRoom === true ? " (below the room's default)" : ''}`}` });
+  if (request.cleanRoom !== null) rows.push({ label: 'Sandbox', value: `${request.cleanRoom.image === undefined ? 'yes: its own container and branch' : `yes: its own container and branch, image ${request.cleanRoom.image}`}${request.flavor === undefined ? '' : `, type ${flavorText(request.flavor, request.engine)}${request.flavorBelowRoom === true ? " (below the room's default)" : ''}`}${request.engine === undefined ? '' : `, engine ${CLEAN_ROOM_ENGINE_LABELS[request.engine]}`}` });
   if (request.worktree !== undefined && request.worktree !== null) rows.push({ label: 'Worktree', value: 'yes: its own git worktree and branch of the repository of the folder' });
   rows.push({ label: 'Waits', value: expiresText(request, now) });
   return rows;

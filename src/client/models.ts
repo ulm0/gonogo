@@ -3,7 +3,7 @@
  * A console's own model wins; the room's applies when it has none, at the next start.
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import type { CleanRoomFlavor, EngineModels, ModelDefaults, Provider } from '../shared/protocol.js';
+import type { CleanRoomEngine, CleanRoomFlavor, EngineModels, ModelDefaults, Provider } from '../shared/protocol.js';
 import { PROVIDERS, providerInfo } from '../shared/protocol.js';
 import { effectiveModel as startModel } from '../shared/details.js';
 import * as api from './api.js';
@@ -67,6 +67,10 @@ export function useModelDefaults(): ModelDefaults | null {
 
 /** The Clean Room flavors as a person reads them, with the runtime each needs. */
 export const FLAVOR_TEXT: Readonly<Record<CleanRoomFlavor, string>> = { docker: 'Docker (runc)', gvisor: 'gVisor (runsc)', microvm: 'microVM (Kata)' };
+/** A flavor as a person reads it under an engine: Docker Sandboxes are their own microVM, not Kata. */
+export const flavorText = (flavor: CleanRoomFlavor, engine?: CleanRoomEngine): string => (engine === 'sbx' ? 'microVM (sbx)' : FLAVOR_TEXT[flavor]);
+/** The line under an engine select when Docker Sandboxes are picked. */
+export const SBX_HINT = 'Docker Sandboxes: a microVM per agent; not tested yet.';
 
 /* Model lists (docs/engine-bay-spec.md): what each engine offers, asked of the server once per engine for the whole page and shared,
    like the defaults above. The hire form, the Edit form and the DEFAULTS block read the same copy; REFRESH asks the program again. */

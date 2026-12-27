@@ -1,5 +1,5 @@
 import { takesCleanRoom, takesPermissions, AGENT_NAME_PATTERN, DIR_MAX_CHARS, EFFORTS, KEY_NAME_PATTERN, KEY_VALUE_PATTERN, KEYS_MAX, MODEL_PATTERN, modelFormProblem, PROVIDERS, providerInfo, RESERVED_NAMES, ROLE_MAX_CHARS, takesEffort } from '../shared/protocol.js';
-import type { AgentView, CleanRoom, PayloadDefaults, GlobalMcpView, PayloadOff, Effort, EditRequest, EngineCheck, HireRequest, CleanRoomFlavor, McpServer, ModelDefaults, Payload, PermissionMode, Provider, RemoteControl, Worktree } from '../shared/protocol.js';
+import type { AgentView, CleanRoom, PayloadDefaults, GlobalMcpView, PayloadOff, Effort, EditRequest, EngineCheck, HireRequest, CleanRoomEngine, CleanRoomFlavor, McpServer, ModelDefaults, Payload, PermissionMode, Provider, RemoteControl, Worktree } from '../shared/protocol.js';
 import { parseRulesText, rulesOf, rulesToText } from './permissions.js';
 import { positionById } from '../shared/positions.js';
 
@@ -38,6 +38,8 @@ export interface Values {
   cleanRoom: boolean;
   /** Clean Room sandbox flavor of this agent; '' is the room's default. */
   sandbox: '' | CleanRoomFlavor;
+  /** Clean Room sandbox engine of this agent; '' is the room's default. */
+  sandboxEngine: '' | CleanRoomEngine;
   /** Clean Room: where the Anthropic API key is (docs/features/egress.md): '' follows the room, 'on' keeps it out of the container (a proxy of gonogo's holds it), 'off' leaves it in the container. */
   egress: '' | 'on' | 'off';
   /** Worktree: the agent starts in its own git worktree on the host. Any engine; not with a Clean Room, which has one. */
@@ -201,6 +203,7 @@ export function initialValues(
     offSkills: current?.payloadOff?.skills ?? [],
     cleanRoom: Boolean(current?.cleanRoom),
     sandbox: current?.cleanRoom?.flavor ?? '',
+    sandboxEngine: current?.cleanRoom?.engine ?? '',
     egress: current?.cleanRoom?.egress === undefined ? '' : current.cleanRoom.egress ? 'on' : 'off',
     worktree: Boolean(current?.worktree),
     remoteControl: Boolean(current?.remoteControl),
@@ -367,9 +370,11 @@ export function payloadRows(defaults: PayloadDefaults | null, values: Values, gl
 /** The Clean Room the form describes: only for Claude Code, and a setting made through the API (an image) stays when the box stays ticked; the flavor is the form's (empty: the room's default). */
 export function cleanRoomOf(values: Values, original: AgentView | null): CleanRoom | null {
   if (!takesCleanRoom(values.provider) || !values.cleanRoom) return null;
-  const { flavor: _flavor, egress: _egress, ...kept } = original?.cleanRoom ?? {};
-  // what the page does not edit (an image set through the API) stays; the sandbox and the key's place are the form's own
-  return { ...kept, ...(values.sandbox === '' ? {} : { flavor: values.sandbox }), ...(values.egress === '' ? {} : { egress: values.egress === 'on' }) };
+  const { flavor: _flavor, engine: _engine, egress: _egress, ...kept } = original?.cleanRoom ?? {};
+  // what the page does not edit (an image set through the API) stays; the sandbox, its engine and the key's place are the form's own. Docker Sandboxes are
+  // always a microVM: no other flavor goes with them (the server refuses it); a microvm the agent already has stays, so an edit that leaves the sandbox alone sends no change.
+  const flavor = values.sandboxEngine === 'sbx' ? (values.sandbox === 'microvm' ? { flavor: values.sandbox } : {}) : values.sandbox === '' ? {} : { flavor: values.sandbox };
+  return { ...kept, ...flavor, ...(values.sandboxEngine === '' ? {} : { engine: values.sandboxEngine }), ...(values.egress === '' ? {} : { egress: values.egress === 'on' }) };
 }
 
 /** The Remote Control the form describes: Claude Code only, and a Clean Room has no claude.ai login. */

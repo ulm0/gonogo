@@ -18,7 +18,7 @@ export const SCOPE_TEXT: Readonly<Record<Scope, string>> = {
 const GROUP_ROWS = [
   { id: 'room', name: 'Room', scope: 'room', holds: 'Project folder, view, theme, instructions, features.' },
   { id: 'agents', name: 'Agents', scope: 'room', holds: 'Engine and model, permissions, tools, skills, hold.' },
-  { id: 'sandbox', name: 'Sandbox', scope: 'room', holds: 'The type, the image and the API key of a sandbox.' },
+  { id: 'sandbox', name: 'Sandbox', scope: 'room', holds: 'The type, the engine, the image and the API key of a sandbox.' },
   { id: 'spending', name: 'Spending and limits', scope: 'room', holds: 'Budget, agents at once, message hops.' },
   { id: 'notifications', name: 'Notifications', scope: 'browser', holds: 'This browser, push, approvals from the phone.' },
   { id: 'connections', name: 'Connections', scope: 'room', holds: 'Chat, webhooks, linked servers, schedules.' },
@@ -95,6 +95,7 @@ const ROWS = [
   row('agents', 'hold', 'Hold all agents', 'Hold every agent now, or let the held ones go on.', 'redline all stop all resume pause freeze interrupt emergency'),
 
   row('sandbox', 'sandbox-type', 'Sandbox type', 'The kind of container an agent in a sandbox runs in.', 'clean room docker gvisor microvm isolation', ASKS),
+  row('sandbox', 'sandbox-engine', 'Sandbox engine', 'The program that runs the sandboxes: Docker, Podman, containerd or sbx.', 'podman containerd nerdctl docker sandboxes sbx microvm engine runtime', ASKS),
   row('sandbox', 'sandbox-image', 'Sandbox image', 'The Docker image an agent in a sandbox starts from.', 'clean room container gonogo_cleanroom_image', ASKS),
   row('sandbox', 'sandbox-key', 'API key in the sandbox', 'Keep the Anthropic API key out of the containers of agents.', 'clean room egress proxy placeholder secret', ASKS),
 
