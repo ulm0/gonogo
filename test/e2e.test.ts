@@ -1194,6 +1194,8 @@ describe('end to end with the stand-in agent', () => {
       expect(await view(h, 'flight')).toMatchObject({ state: 'working', needsKind: null, needsReason: null });
       await c.waitStates('flight', 'working', ['working', 'idle'], 25_000, answered);
       expect(c.statesFrom('flight', 'working', answered)).toEqual(['working', 'idle']);
+      // the stand-in logs a hook after the server answers it, and the server goes idle while answering Stop
+      await waitFor(() => hooks(h, 'flight', 'Stop').length === 1, 5000, 'the Stop hook in the stand-in log');
       expect(hooks(h, 'flight').map((hook) => hook.event)).toEqual(['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop']);
     }, 60_000);
 
@@ -1243,6 +1245,7 @@ describe('end to end with the stand-in agent', () => {
       expect((next as AgentFrame).agent.state).toBe('working');
       await waitState(h, 'flight', 'idle', 15_000);
       expect(logOf<FakeEvent & { action: string }>(h, 'flight', 'dialog').map((event) => event.action)).toEqual(['shown', 'allowed']);
+      await waitFor(() => hooks(h, 'flight', 'Stop').length === 1, 5000, 'the Stop hook in the stand-in log');
       expect(hooks(h, 'flight').map((hook) => hook.event)).toEqual(['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop']);
 
       // nothing is asking now
