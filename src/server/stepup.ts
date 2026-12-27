@@ -149,8 +149,8 @@ export function stepUpReason(method: string, path: string, body: Record<string, 
   if (/^\/api\/engines?(\/|$)/.test(path)) return 'the keys of an engine';
   // auto-update runs code of the publisher unattended: turning it on or moving its window asks; turning it off and SKIP THIS VERSION never do (they only make it do less)
   if (method === 'PUT' && path === '/api/autoupdate') return body === null || body.enabled === true || body.windows !== undefined ? 'turning on auto-update, or changing when it runs' : null;
-  // a room made with a project folder starts its agents there
-  if (method === 'POST' && path === '/api/rooms') return body !== null && body.dir !== undefined && body.dir !== null ? 'adding a room with a project folder' : null;
+  // a room made with a project folder starts its agents there; one made with the settings of another room gets its rules, permissions and hire rules (and, asked, its keys) at once
+  if (method === 'POST' && path === '/api/rooms') return body !== null && body.dir !== undefined && body.dir !== null ? 'adding a room with a project folder' : body !== null && given(body.from) ? 'adding a room with the settings of another room' : null;
   // what a docked station may do: FLIGHT sending without asking is the new way out for text
   if (method === 'PATCH' && /^\/api\/docking\/[0-9a-f]{32}\/rules$/.test(path)) return 'changing what a linked server may do';
   if (method === 'POST' && /^\/api\/handoff-requests\/ha\d+\/answer$/.test(path) && body !== null && body.always === true) return 'letting FLIGHT send tasks to a linked server without asking';

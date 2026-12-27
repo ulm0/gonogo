@@ -1376,7 +1376,7 @@ describe('the device login of a terminal through the supervisor', () => {
     expect((await put({ authorization: `Bearer ${key}` }, { mode: 'acceptEdits' })).status).toBe(200);
   });
 
-  it('adding a room with a project folder is the Director\'s own doing: a session (after the password check), not a key or a terminal; a room without a folder is open to a key as before', async () => {
+  it('adding a room with a project folder or another room\'s settings is the Director\'s own doing: a session (after the password check), not a key or a terminal; a room without a folder is open to a key as before', async () => {
     const cookies = await bootDevice();
     const key = String((await socketCall(sup.socketPath, 'POST', '/api/auth/keys', { name: 'k', scope: 'full' })).body.key);
     const approved = await startFlow();
@@ -1389,6 +1389,9 @@ describe('the device login of a terminal through the supervisor', () => {
       const session = { ...cookieHeader(cookies), ...origin() };
       expect((await add({ authorization: `Bearer ${key}` }, { id: 'a', dir: folder })).status).toBe(403);
       expect((await add({ authorization: `Bearer ${tui}` }, { id: 'a', dir: folder })).status).toBe(403);
+      // a copy of another room's settings (its rules, permissions, and asked its keys) is the same
+      expect((await add({ authorization: `Bearer ${key}` }, { id: 'a', from: 'main', withKeys: true })).status).toBe(403);
+      expect((await add({ authorization: `Bearer ${tui}` }, { id: 'a', from: 'main' })).status).toBe(403);
       expect(existsSync(join(home, 'rooms', 'a'))).toBe(false);
       expect((await add({ authorization: `Bearer ${key}` }, { id: 'plain' })).status).toBe(201);
       // the dry run of a folder says what exists on this computer: the Director's own login only
@@ -1398,6 +1401,7 @@ describe('the device login of a terminal through the supervisor', () => {
       expect((await check(session)).status).toBe(200);
       expect((await add(session, { id: 'b', dir: folder })).status).toBe(201);
       expect(JSON.parse(readFileSync(join(home, 'rooms', 'b', 'project-folder.json'), 'utf8')).dir).toBe(folder);
+      expect((await add(session, { id: 'c', from: 'main' })).status).toBe(201);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

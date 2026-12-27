@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUTTON_CLASS, CHIP_CLASS, GROW_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS, TOPBAR_CLASS, TOPBAR_VERSION_CLASS, VERSION_MARK_CLASS } from '../shared/controls.js';
+import { BUTTON_CLASS, CHECKBOX_CLASS, CHIP_CLASS, GROW_CLASS, INPUT_CLASS, MARK_CLASS, MARK_NAME_CLASS, SELECT_CLASS, TOPBAR_CLASS, TOPBAR_VERSION_CLASS, VERSION_MARK_CLASS } from '../shared/controls.js';
 import { LIVERY_NAMES } from '../shared/livery.js';
 import { TOKEN_FRAGMENT_KEY, TOKEN_STORAGE_KEY } from '../shared/protocol.js';
 
@@ -51,6 +51,9 @@ body{margin:0;background:var(--body,#e4e2dc);color:var(--text,#1b1b1a);font:15px
 .rl-fields{display:flex;flex-wrap:wrap;gap:10px}
 .rl-fields label,.rl-field{display:grid;gap:4px;align-content:start;min-width:0}
 .rl-fields label{flex:1 1 12em}
+.rl-fields .rl-wide{flex-basis:100%}
+.rl-fields>[hidden]{display:none}
+.rl-fields .rl-check{display:flex;align-items:center;gap:8px}
 .rl-confirm{display:grid;gap:8px;padding:10px 12px}
 .rl-move{display:grid;gap:12px;margin:0}.rl-move:empty{display:none}
 .rl-move>.rl-confirm{max-width:560px;box-sizing:border-box}
@@ -310,8 +313,11 @@ function draw(){
   $('loading').hidden=true;
   if(had&&!focus(had))title.focus();
 }
-function showForm(){form.hidden=false;$('new').setAttribute('aria-expanded','true');form.elements.id.focus()}
-function hideForm(){form.hidden=true;form.reset();$('new').setAttribute('aria-expanded','false');$('new').focus()}
+// the rooms to copy settings from: the list as it is when the form opens
+function showForm(){form.hidden=false;$('new').setAttribute('aria-expanded','true');const from=form.elements.from,none=el('option','','Nothing (start fresh)');none.value='';from.replaceChildren(none,...(rooms||[]).map(r=>{const o=el('option','',(r.name||r.id)+(r.name&&r.name!==r.id?' \u00b7 r/'+r.id:''));o.value=r.id;return o}));from.value='';keysRow();form.elements.id.focus()}
+function hideForm(){form.hidden=true;form.reset();keysRow();$('new').setAttribute('aria-expanded','false');$('new').focus()}
+// the keys tick is offered only when a room is picked, and is off again when none is
+function keysRow(){const on=!!form.elements.from.value;$('keysrow').hidden=!on;if(!on)form.elements.withKeys.checked=false}
 function tick(){for(const t of list.querySelectorAll('[data-at]'))t.textContent='last activity '+ago(Number(t.dataset.at))}
 async function load(){
   try{
@@ -329,6 +335,7 @@ async function load(){
 $('new').addEventListener('click',()=>form.hidden?showForm():hideForm());
 $('cancel').addEventListener('click',hideForm);
 form.addEventListener('keydown',e=>{if(e.key==='Escape')hideForm()});
+form.elements.from.addEventListener('change',keysRow);
 // what the server says of the folder being typed, before the room is made: why it would be refused, or its warning (never a block)
 let dirTimer=0;
 form.elements.dir.addEventListener('input',()=>{
@@ -345,16 +352,16 @@ form.elements.dir.addEventListener('input',()=>{
   },400);
 });
 async function addRoom(body){
-  try{await call('POST','/api/rooms',body);form.reset();form.hidden=true;$('new').setAttribute('aria-expanded','false');clear();seen='';await load();focus('open:'+body.id)}
+  try{await call('POST','/api/rooms',body);form.reset();keysRow();form.hidden=true;$('new').setAttribute('aria-expanded','false');clear();seen='';await load();focus('open:'+body.id)}
   catch(err){
-    // a folder is set from the Director's own login, which asks for the password again: the same box as the other asks, and the room is made after it
+    // a folder or a copy is set from the Director's own login, which asks for the password again: the same box as the other asks, and the room is made after it
     if(err.stepUp){ask={again:()=>addRoom(body),second:err.second,msg:err.message};seen='';draw();focus('step:password')}else fail(err)
   }
 }
 form.addEventListener('submit',async e=>{
   e.preventDefault();
-  const id=form.elements.id.value.trim(),name=form.elements.name.value.trim(),dir=form.elements.dir.value.trim();
-  const body={id};if(name)body.name=name;if(dir)body.dir=dir;
+  const id=form.elements.id.value.trim(),name=form.elements.name.value.trim(),dir=form.elements.dir.value.trim(),from=form.elements.from.value;
+  const body={id};if(name)body.name=name;if(dir)body.dir=dir;if(from){body.from=from;if(form.elements.withKeys.checked)body.withKeys=true}
   await addRoom(body);
 });
 load();setInterval(load,5000);setInterval(tick,30000);
@@ -389,7 +396,7 @@ export const roomsPage = (stylesheet: string | null, version: string | null = nu
   `<div class="rl-head"><h2 id="title" class="label" tabindex="-1">Rooms</h2><span id="sum"></span><span id="live" class="sr-only" role="status"></span></div>` +
   `<section id="gate" class="module rl-gate" hidden><h2 class="label"></h2><p class="hint"></p></section>` +
   `<p id="loading" class="hint">Asking the rooms…</p>` +
-  `<form id="add" class="module rl-form" hidden><span class="label">New room</span><div class="rl-fields"><label><span class="label">ID</span><input class="${INPUT_CLASS}" data-slot="input" name="id" required maxlength="24" pattern="[a-z][a-z0-9-]{0,23}" aria-describedby="idhint" autocomplete="off" spellcheck="false"><span id="idhint" class="hint">Lowercase letters, digits and dashes, like team-a. It is the folder and the address.</span></label><label><span class="label">Name (optional)</span><input class="${INPUT_CLASS}" data-slot="input" name="name" maxlength="40" autocomplete="off"></label><label><span class="label">Project folder (optional)</span><input class="${INPUT_CLASS}" data-slot="input" name="dir" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="dirhint"><span id="dirhint" class="hint">Where its agents work, the whole path. Empty: the folder gonogo was started in. A folder asks for your password.</span><p id="dirnote" role="status" hidden></p></label></div><div class="rl-keys"><button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">ADD ROOM</button><button id="cancel" class="${BUTTON_CLASS}" data-slot="button" type="button">CANCEL</button></div></form>` +
+  `<form id="add" class="module rl-form" hidden><span class="label">New room</span><div class="rl-fields"><label><span class="label">ID</span><input class="${INPUT_CLASS}" data-slot="input" name="id" required maxlength="24" pattern="[a-z][a-z0-9-]{0,23}" aria-describedby="idhint" autocomplete="off" spellcheck="false"><span id="idhint" class="hint">Lowercase letters, digits and dashes, like team-a. It is the folder and the address.</span></label><label><span class="label">Name (optional)</span><input class="${INPUT_CLASS}" data-slot="input" name="name" maxlength="40" autocomplete="off"></label><label><span class="label">Project folder (optional)</span><input class="${INPUT_CLASS}" data-slot="input" name="dir" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="dirhint"><span id="dirhint" class="hint">Where its agents work, the whole path. Empty: the folder gonogo was started in. A folder asks for your password.</span><p id="dirnote" role="status" hidden></p></label><label class="rl-wide"><span class="label">Copy settings from</span><select class="${SELECT_CLASS}" data-slot="native-select" name="from" aria-describedby="fromhint"><option value="">Nothing (start fresh)</option></select><span id="fromhint" class="hint">A one-time copy of that room's rules, models, permissions and other settings. Its agents, messages and history are not copied. A copy asks for your password.</span></label><div id="keysrow" class="rl-field rl-wide" hidden><label class="rl-check"><input type="checkbox" class="${CHECKBOX_CLASS}" data-slot="checkbox" name="withKeys" aria-describedby="keyshint"><span>Also copy the API keys</span></label><span id="keyshint" class="hint">The room's keys, and the MCP servers and skills every agent gets (their settings hold keys).</span></div></div><div class="rl-keys"><button class="${BUTTON_CLASS}" data-slot="button" data-kind="primary" type="submit">ADD ROOM</button><button id="cancel" class="${BUTTON_CLASS}" data-slot="button" type="button">CANCEL</button></div></form>` +
   `<p id="note" class="error rl-error" role="alert" hidden></p>` +
   `<div id="move" class="rl-move"></div>` +
   `<ul id="rooms" class="rl-cards" aria-labelledby="title"></ul>` +

@@ -23,7 +23,7 @@ import { createAuthHttp } from './authhttp.js';
 import { createDevices } from './devicelogin.js';
 import { createPasskeys } from './passkeys.js';
 import { GLOBAL_SETTINGS_FILE, globalSetting } from './settings.js';
-import { checkFolder, checkWithWarning, FolderError, folderWarning, readFolder, writeFolder } from './projectfolder.js';
+import { checkFolder, checkWithWarning, FolderError, folderWarning, readFolder } from './projectfolder.js';
 import { KNOWLEDGE_DIR, nullLogger, REPLACED_EXIT, SHUTDOWN_MAX_MS } from './constants.js';
 import { sendApiError, sendJson, sendText } from './hooks.js';
 import { cachedLatest, isNewer, updateCheckOff } from './rollout.js';
@@ -35,7 +35,8 @@ import type { MigrationNote, StartupOutcome } from './mainmigrate.js';
 import { createPush, PUSH_LINE, parsePushLine } from './push.js';
 import type { Push } from './push.js';
 import { isPushPath, pushApi } from './pushhttp.js';
-import { addRoom, updateRoom, loadRooms, recordMainHome, roomText, MAIN_ROOM, removeRoom, removeSupervisorFile, RoomsError, roomHome, validRoomId, writeSupervisorFile } from './rooms.js';
+import { addRoomWith } from './roomcopy.js';
+import { updateRoom, loadRooms, recordMainHome, roomText, MAIN_ROOM, removeRoom, removeSupervisorFile, RoomsError, roomHome, validRoomId, writeSupervisorFile } from './rooms.js';
 import type { RoomEntry } from './rooms.js';
 import { exposureProblem, parsePublicUrl, publicNotReady, StartRefused } from './exposure.js';
 import { isIpLiteralHost, splitAllowed, trustedProxyProblem } from './hosts.js';
@@ -1025,12 +1026,16 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       }
       const body = await readBody(req);
       if (method === 'POST') {
-        // a folder that is not one adds no room; and a room that starts its agents in a folder is the Director's own doing: a session (asked for the password again), not a key or a terminal
+        // a folder that is not one adds no room; and a room that starts its agents in a folder, or with the settings (and keys) of another room, is the Director's own doing: a session (asked for the password again), not a key or a terminal
         let folder: string | null = null;
-        if (body.dir !== undefined && body.dir !== null) {
-          if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, "a project folder is set from your own login: agents start in it", 'forbidden');
+        const withDir = body.dir !== undefined && body.dir !== null;
+        const copying = body.from !== undefined && body.from !== null && body.from !== '';
+        if (withDir || copying) {
+          if (grant.kind !== 'session' && grant.kind !== 'token') return sendApiError(res, 403, withDir ? 'a project folder is set from your own login: agents start in it' : 'the settings of another room are copied from your own login', 'forbidden');
           const reason = authHttp.stepUpNeeded(grant, 'POST', '/api/rooms', body);
           if (reason !== null) return authHttp.stepUpDenied(req, res, reason, false);
+        }
+        if (withDir) {
           try {
             folder = checkFolder(body.dir);
           } catch (error) {
@@ -1038,18 +1043,9 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
             throw error;
           }
         }
-        // with a folder the room is first made not to start with gonogo, and set to start only once its folder is in place: the 2 s poll of the supervisor can never launch it without
-        const entry = addRoom(options.home, body.id, typeof body.name === 'string' ? body.name : undefined, folder === null);
-        if (folder !== null) {
-          try {
-            writeFolder(homeOfRoom(entry.id), folder);
-            updateRoom(options.home, entry.id, { autostart: true });
-          } catch (error) {
-            removeRoom(options.home, entry.id);
-            throw error;
-          }
-          log.info(`room ${entry.id}: project folder ${folder}`);
-        }
+        const { room: entry, copy } = addRoomWith(options.home, body.id, typeof body.name === 'string' ? body.name : undefined, { folder, from: body.from, withKeys: body.withKeys });
+        if (folder !== null) log.info(`room ${entry.id}: project folder ${folder}`);
+        if (copy !== null) log.info(`room ${entry.id}: copied the settings of room ${String(body.from)}: ${copy.copied.join(', ') || 'none'}${copy.skipped.length > 0 ? `; skipped (links or not regular files): ${copy.skipped.join(', ')}` : ''}`);
         reconcile();
         return sendJson(res, 201, (await roomView(entry.id)) ?? entry);
       }

@@ -34,7 +34,7 @@ import {
 } from './constants.js';
 import type { LogLevel } from './constants.js';
 import { createSettings, globalSetting } from './settings.js';
-import { checkFolder, createProjectFolder, writeFolder } from './projectfolder.js';
+import { checkFolder, createProjectFolder } from './projectfolder.js';
 import type { SettingKey } from './settings.js';
 import { createRitualTemplate } from './ritual.js';
 import { audited, RITUAL_TEMPLATE_AUDIT, AUTOUPDATE_AUDIT, ENGINE_UPDATES_AUDIT, FEATURES_AUDIT, COAUTHOR_AUDIT, EGRESS_AUDIT, AUTO_REVIEW_AUDIT, GLOBAL_MCP_AUDIT, RULES_AUDIT, SUBAGENTS_AUDIT, STARTUP_AUDIT, PERMISSIONS_AUDIT, PAYLOAD_DEFAULTS_AUDIT, ROOM_KEYS_AUDIT, BOARD_AUDIT, DOCKING_AUDIT, HUB_AUDIT, LIVERIES_AUDIT, MISSIONS_AUDIT, pollText, PRICES_AUDIT, PROPELLANT_AUDIT, RELAY_AUDIT, RELIEF_AUDIT, REVIEW_AUDIT, ROOM_AUDIT, SCHEDULES_AUDIT, PAGE_MODE_AUDIT, TABNAME_AUDIT, TASKS_AUDIT, tripText, UPLINKS_AUDIT } from './audited.js';
@@ -132,7 +132,8 @@ import { createAutoUpdater, createAutoUpdateStore } from './autoupdate.js';
 import type { AutoUpdater } from './autoupdate.js';
 import { createUpdater } from './updater.js';
 import { migrate, planMigration } from './mainmigrate.js';
-import { addRoom, updateRoom, loadRooms, mainLayout, MAIN_ROOM, recordedMainHome, NO_SUPERVISOR_HINT, removeRoom, roomHome, supervisorRunning } from './rooms.js';
+import { addRoomWith } from './roomcopy.js';
+import { loadRooms, mainLayout, MAIN_ROOM, recordedMainHome, NO_SUPERVISOR_HINT, removeRoom, roomHome, supervisorRunning } from './rooms.js';
 import { hostClass, isLocalClass, takenAsRead } from './auth.js';
 import { authCommand } from './authcli.js';
 import { exposeCommand } from './exposecli.js';
@@ -227,7 +228,7 @@ export const USAGE = `Usage: gonogo [options]
        gonogo reload
        gonogo service install [--no-start] [--home <dir>] [--host <addr>] [--port <n>] [--no-pty-host] [--allow-host <names>] [--trusted-proxy <ips>] [--public-url <url>] [--client-ip-header <h>] | uninstall | start | stop | restart | status
        gonogo tui [--room <id>] [--url <address>] [--token <token>] [--home <dir>]
-       gonogo rooms add <id> [--name <text>] [--dir <project folder>] | list | remove <id> [--home <dir>]
+       gonogo rooms add <id> [--name <text>] [--dir <project folder>] [--from <room id> [--with-keys]] | list | remove <id> [--home <dir>]
       gonogo rooms migrate-main [--dry-run | --undo] [--home <dir>]
        gonogo token rotate [--home <dir>]
        gonogo knowledge list | export | import <file> | alias | move | keep  (your claims about a repository: docs/features/knowledge.md)
@@ -238,7 +239,7 @@ Run mission control for Claude Code agents from a browser tab: one front port, o
 
 Commands:
   doctor                list the agent CLIs on the PATH with their versions, and the install command of each missing one
-  rooms                 add, list or remove rooms (the page's room list does the same); "gonogo rooms" alone is "gonogo", kept for one release
+  rooms                 add, list or remove rooms (the page's room list does the same); add --from <room id> copies that room's settings once (--with-keys: its keys too); "gonogo rooms" alone is "gonogo", kept for one release
   token rotate          make a new Director token (the old one stops working; not once a login account exists)
   auth                  the login account: reset it, make API keys, confirm after a tamper alarm (gonogo auth --help)
   expose                print (or write) the config that publishes gonogo through a tunnel or proxy, and check the public address (docs: Expose); it runs nothing
@@ -288,7 +289,7 @@ export type ParsedArgs =
   | { kind: 'auth'; args: string[]; home?: string }
   | { kind: 'expose'; args: string[]; home?: string }
   | { kind: 'knowledge'; args: string[]; home?: string }
-  | { kind: 'rooms'; action: 'add' | 'list' | 'remove'; id?: string; name?: string; dir?: string; home?: string }
+  | { kind: 'rooms'; action: 'add' | 'list' | 'remove'; id?: string; name?: string; dir?: string; from?: string; withKeys?: true; home?: string }
   | { kind: 'migrate-main'; mode: 'move' | 'dry-run' | 'undo'; home?: string }
   | { kind: 'selfupdate'; target: string; expect: string; home: string; image: string }
   | { kind: 'run'; options: StartOptions }
@@ -421,14 +422,17 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     // `gonogo rooms` alone (or with flags) is what `gonogo` is now; kept for one release
     if (action !== 'add' && action !== 'list' && action !== 'remove') return parseArgs(argv.slice(1));
     const rest = argv.slice(2);
-    const out: { kind: 'rooms'; action: 'add' | 'list' | 'remove'; id?: string; name?: string; dir?: string; home?: string } = { kind: 'rooms', action };
+    const out: { kind: 'rooms'; action: 'add' | 'list' | 'remove'; id?: string; name?: string; dir?: string; from?: string; withKeys?: true; home?: string } = { kind: 'rooms', action };
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i] ?? '';
-      if ((arg === '--home' || arg === '--name' || (arg === '--dir' && action === 'add')) && rest[i + 1] !== undefined && rest[i + 1] !== '') {
+      if ((arg === '--home' || arg === '--name' || ((arg === '--dir' || arg === '--from') && action === 'add')) && rest[i + 1] !== undefined && rest[i + 1] !== '') {
         if (arg === '--home') out.home = rest[i + 1];
         else if (arg === '--dir') out.dir = rest[i + 1];
+        else if (arg === '--from') out.from = rest[i + 1];
         else out.name = rest[i + 1];
         i += 1;
+      } else if (arg === '--with-keys' && action === 'add') {
+        out.withKeys = true;
       } else if (!arg.startsWith('-') && out.id === undefined && action !== 'list') {
         out.id = arg;
       } else {
@@ -436,6 +440,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       }
     }
     if (action !== 'list' && out.id === undefined) return { kind: 'error', message: `rooms ${action} needs a room id` };
+    if (out.withKeys === true && out.from === undefined) return { kind: 'error', message: 'rooms add: --with-keys goes with --from <room id>' };
     return out;
   }
   if (argv[0] === 'self-update') {
@@ -2068,17 +2073,9 @@ async function runRoomsCommand(parsed: Extract<ParsedArgs, { kind: 'rooms' }>, e
         return;
       }
     }
-    // with a folder: the room is listed as not starting, gets its folder, and only then starts with gonogo, so that the poll of a running supervisor cannot launch it without
-    const room = addRoom(root, parsed.id, parsed.name, folder === null);
-    if (folder !== null) {
-      try {
-        writeFolder(roomHome(root, room.id), folder);
-        updateRoom(root, room.id, { autostart: true });
-      } catch (error) {
-        removeRoom(root, room.id);
-        throw error;
-      }
-    }
+    // with a folder or a copy: the room is listed as not starting, gets its files, and only then starts with gonogo, so that the poll of a running supervisor cannot launch it without
+    const { room, copy } = addRoomWith(root, parsed.id, parsed.name, { folder, from: parsed.from, withKeys: parsed.withKeys });
+    if (copy !== null) process.stdout.write(`copied from room ${String(parsed.from)}: ${copy.copied.join(', ') || 'nothing (it has no settings files yet)'}${copy.skipped.length > 0 ? `\nskipped (links or not regular files): ${copy.skipped.join(', ')}` : ''}\n`);
     process.stdout.write(`added room ${room.id} (${room.name}). A running gonogo starts it within 2 seconds; its files will be in ${roomHome(root, room.id)}\n`);
   } else if (parsed.action === 'remove') {
     removeRoom(root, parsed.id);
