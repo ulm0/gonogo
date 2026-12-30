@@ -27,6 +27,7 @@ import {
   hireRequest,
   differsFromDefault,
   initialValues,
+  leaveBypass,
   needsBypassConfirm,
   payloadRows,
   positionTag,
@@ -358,8 +359,7 @@ function Staff({ form }: { form: Target }): ReactElement {
     setServerProblems((p) => ({ ...p, position: undefined, name: undefined, role: undefined, command: undefined }));
   };
   const backFromBypass = (): void => {
-    const was = original?.mode ?? 'default';
-    change({ mode: was === 'bypassPermissions' ? 'default' : was, confirm: false }, 'mode');
+    change(leaveBypass(values, original), 'mode');
     bypassTile.current?.focus();
   };
 
@@ -718,7 +718,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         })}
       </div>
       <p className="hint">
-        {chosenMode && `${chosenMode.hint}. `}
+        {chosenMode && <span className="staff-mode-chosen">{chosenMode.hint}. </span>}
         {modesBy}
         {chosenMode?.flags && <> gonogo passes {chosenMode.flags.length > 0 ? <code>{chosenMode.flags.join(' ')}</code> : 'no flag'}.</>}
       </p>

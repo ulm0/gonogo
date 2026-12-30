@@ -2347,8 +2347,8 @@ Spec `docs/engine-bay-spec.md`, "Permission modes". Protocol: `ProviderInfo.mode
 
 - 3.3 REST and 3.6 MCP: `auto` for pi, opencode, Gemini CLI or Codex succeeds and the answer shows `acceptEdits`. No new 400.
 - State files: an agent of `agents.json` in a mode its engine lacks loads in the one `modeFor` gives, and is written so at the next save. An older gonogo reads it.
-- 4 hub: hire, edit and engine switch lower the mode the same way; the startup notice of a switch says `mode (now acceptEdits)`.
+- 4 hub: hire, edit and engine switch lower the mode the same way; the startup notice of a switch whose request names no mode, or names `auto`, says `mode (now acceptEdits)`. The edit form names the lowered mode itself, so a switch made there has no such notice.
 - 7 launcher: Codex `acceptEdits` passes `--sandbox workspace-write --ask-for-approval on-request -c approvals_reviewer="user"` in place of `--full-auto`. The other flags are the same.
-- 8 client: the hire form draws the tiles of the engine and, under them, the hint of the chosen mode, who enforces it and the flags.
+- 8 client: the hire form draws the tiles of the engine and, under them, who enforces the mode and the flags (on a phone, where the tiles hide their hints, the hint of the chosen mode too).
 
 Checked in Chromium with the stand-in agent at 1280, 390 and 360 px. Not run: Codex, Gemini CLI or Antigravity signed in, a real pi or opencode session, Firefox, WebKit, a real phone.

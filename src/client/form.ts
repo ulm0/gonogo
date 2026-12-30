@@ -133,6 +133,12 @@ export function chooseEngineAgain(values: Values, provider: Provider, opened: Va
   return { ...values, provider, model, effort, mode, confirm, cleanRoom, worktree, remoteControl, rules };
 }
 
+/** Back in the bypass panel: the mode the agent was saved in, as the engine now chosen runs it; Ask when that was bypass. */
+export function leaveBypass(values: Values, original: AgentView | null): Values {
+  const was = original?.mode ?? 'default';
+  return { ...values, mode: modeFor(values.provider, was === 'bypassPermissions' ? 'default' : was), confirm: false };
+}
+
 /** A new hire as it opens: the room's default engine, then its default permission mode (an engine without modes keeps ask; bypass is preselected but still confirmed in the form). A form the person already touched is left alone. */
 export function withRoomDefaults(values: Values, defaults: Pick<ModelDefaults, 'engine' | 'mode'>): Values {
   if (values.provider !== 'claude' || values.name !== '' || values.role !== '') return values;

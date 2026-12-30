@@ -427,6 +427,11 @@
   white-space: normal;
 }
 
+/* the tile shows its own hint; on a phone it is hidden there, so the line under the tiles says it */
+.staff-mode-chosen {
+  display: none;
+}
+
 .staff .tile.staff-mode[data-danger] {
   border-color: var(--nogo);
   color: var(--nogo-text);
@@ -619,6 +624,10 @@
     white-space: nowrap;
   }
 
+  .staff-mode-chosen {
+    display: inline;
+  }
+
   .staff-wide-row {
     gap: 6px;
   }
@@ -661,11 +670,12 @@
 
   .staff-mode-tiles {
     display: flex;
+    flex-wrap: wrap;
     gap: 5px;
   }
 
   .staff .tile.staff-mode {
-    flex: 1 1 0;
+    flex: 1 1 min-content;
     align-items: center;
     justify-content: center;
     min-height: 46px;
@@ -674,10 +684,6 @@
 
   .staff-mode .tile-legend {
     letter-spacing: 0.04em;
-  }
-
-  .staff .tile.staff-mode:nth-child(2) {
-    flex-grow: 1.5;
   }
 
   .staff-confirm {
