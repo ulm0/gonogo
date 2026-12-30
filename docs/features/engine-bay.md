@@ -7,10 +7,10 @@ An **engine** (this page was called Engine Bay before 0.29) is the command line 
 | Engine | Program | State from | Messages and votes | Role | Permission modes | Tested |
 |---|---|---|---|---|---|---|
 | Claude Code | `claude` | hooks, title, screen | yes | system prompt | yes | <Badge type="tip" text="tested" /> real runs; the whole room runs on Claude Code (2.1.325) |
-| Gemini CLI (legacy) | `gemini` | hooks | yes | first prompt | `default`, `auto_edit`, `yolo` | <Badge type="info" text="not run" /> `gemini --help` and source (0.59.0); not run with a model |
-| Antigravity CLI | `agy` | output | no | first prompt | `accept-edits`, `auto`, `--dangerously-skip-permissions` | <Badge type="info" text="not run" /> `agy --help` (1.5.11); not run signed in |
-| Codex | `codex` | output | yes | first prompt | default, `--full-auto`, `--dangerously-bypass-approvals-and-sandbox` | <Badge type="info" text="not run" /> vendor docs only |
-| opencode | `opencode` | hooks (gonogo's plugin) | yes | instructions file | yes (gonogo's tool gate) | <Badge type="info" text="partly" /> opencode 2.4.1, real room, 2026-11-24 (gonogo 0.19.0): see below |
+| Gemini CLI (legacy) | `gemini` | hooks | yes | first prompt | Ask, Accept edits (`auto_edit`), Bypass (`yolo`) | <Badge type="info" text="not run" /> `gemini --help` and source (0.59.0); not run with a model |
+| Antigravity CLI | `agy` | output | no | first prompt | agy default (no flag), Accept edits, Auto, Bypass | <Badge type="info" text="not run" /> `agy --help` (1.5.11); not run signed in |
+| Codex | `codex` | output | yes | first prompt | Codex default (no flag), Workspace, Bypass | <Badge type="info" text="not run" /> vendor docs only |
+| opencode | `opencode` | hooks (gonogo's plugin) | yes | instructions file | Ask, Accept edits, Bypass (gonogo's tool gate) | <Badge type="info" text="partly" /> opencode 2.4.1, real room, 2026-11-24 (gonogo 0.19.0): see below |
 | Kimi CLI | `kimi` | output | yes | no | no | <Badge type="info" text="not run" /> vendor docs only |
 | Copilot CLI | `copilot` | output | yes | no | no | <Badge type="info" text="not run" /> vendor docs only |
 | pi | `pi` | hooks (gonogo's extension) | yes | system prompt | yes (gonogo's tool gate) | <Badge type="info" text="partly" /> pi 1.6.0, real room, 2026-11-24 (gonogo 0.19.0): see below |
@@ -29,6 +29,22 @@ An **engine** (this page was called Engine Bay before 0.29) is the command line 
 - **Messages:** only engines with the gonogo tools. Without hooks the pointer is typed when the agent is quiet and counts as delivered at once. Others get no polls; a message to one comes back undelivered with `<name> runs <engine> without the gonogo tools and cannot receive messages`.
 - **Config files** live under `agents/<name>/`, never in your project or the CLI's home; your own CLI settings still apply. Gemini: `gemini-settings.json` via `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Codex: `-c mcp_servers.gonogo.*`. opencode: `OPENCODE_CONFIG=agents/<name>/opencode.json`. Kimi: `--mcp-config-file agents/<name>/kimi-mcp.json`. Copilot: `--additional-mcp-config @agents/<name>/copilot-mcp.json`. pi: `--extension agents/<name>/gonogo-pi.ts`, which reads `gonogo-pi.json` and registers the gonogo server, those of [Tools and skills](./payload.md) and the [global MCP servers](./global-mcp.md) for that session only.
 - **Sessions:** Claude Code, pi and opencode resume their session at a restart; the other engines start a new one every time, and the role prompt costs a model turn.
+
+## Permission modes of each engine
+
+The hire form shows only the modes the chosen engine has, and under them who enforces the mode and the flags gonogo passes. **Only Claude Code and Antigravity have Auto.** Auto asked for on another engine with modes (as the room default, in a hire request, over the API, or saved by an older gonogo) runs as **Accept edits**.
+
+| Engine | `default` | `acceptEdits` | `auto` | `bypassPermissions` | Who enforces it |
+|---|---|---|---|---|---|
+| Claude Code | Ask | Accept edits, also `mkdir`, `mv`, `cp` and the like in its folder | Auto: Claude judges each call | Bypass | Claude Code, `--permission-mode` |
+| pi | Ask: reads any file without asking, `.env` files too; asks before commands, edits, the web and other tools | Accept edits: edits in its working folder run, every command asks | no | Bypass: all runs unless a deny or ask rule matches | gonogo, through its extension: pi has no permission modes |
+| opencode | as pi, but it also asks about other folders | as pi, but it also asks about other folders | no | as pi, but it still asks about folders outside its own, language server calls and a call it keeps repeating | gonogo, through its plugin |
+| Gemini CLI | Ask, `--approval-mode default` | Accept edits, `auto_edit` | no | Bypass, `yolo` | Gemini CLI |
+| Codex | **Codex default**: your own codex settings, no flag | **Workspace**: edits and commands run in its sandbox, and it asks you to leave it (`--sandbox workspace-write --ask-for-approval on-request -c approvals_reviewer="user"`) | no | Bypass, `--dangerously-bypass-approvals-and-sandbox` | Codex |
+| Antigravity | **agy default**: the mode saved in agy, else its Auto where that is available; no flag | Accept edits, `--mode accept-edits` | Auto, `--mode auto` | Bypass, `--dangerously-skip-permissions` | agy; a `toolPermission` in its own settings can change it |
+| the others | gonogo sets no permission mode: the engine's own settings apply | | | | the engine |
+
+What the modes of Gemini CLI, Codex and Antigravity do comes from their help and documents: <Badge type="info" text="not run" /> signed in.
 
 ## pi and opencode: everything Claude Code has
 
@@ -54,9 +70,9 @@ pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) w
 | Engine switch handoff | read and written | read and written <Badge type="tip" text="tested" /> Claude Code to pi | read (`opencode export`) and written <Badge type="tip" text="tested" /> opencode to pi and back |
 | Remote Control | yes <Badge type="info" text="not run" /> not run | no: a Claude app feature | no: a Claude app feature |
 
-- **The tool gate** (`src/server/toolgate.ts`) is Claude Code's rule: deny, then ask, then allow, then the mode (`default` asks for commands, edits, the web and other MCP tools; `acceptEdits` and `auto` accept edits inside the working folder; bypass runs everything a deny does not stop). Rules use Claude Code's syntax (`Bash(git:*)`, `Read(./.env)`, `WebFetch(domain:x)`, `mcp__server__tool`). Every command of a line is judged, paths are resolved first, and in doubt it asks; it does not see through `sudo`, scripts, redirections or links ([how it reads a call, and its limits](./permissions.md#how-gonogo-s-gate-reads-a-call-pi-and-opencode)). gonogo's own tools are allowed, except those of a feature that is off.
+- **The tool gate** (`src/server/toolgate.ts`) is Claude Code's rule: deny, then ask, then allow, then the mode (`default` asks for commands, edits, the web and other MCP tools; `acceptEdits` accepts edits inside the working folder; bypass runs everything a deny or ask rule does not stop). It has no Auto: nothing in it judges whether a call is safe. Rules use Claude Code's syntax (`Bash(git:*)`, `Read(./.env)`, `WebFetch(domain:x)`, `mcp__server__tool`). Every command of a line is judged, paths are resolved first, and in doubt it asks; it does not see through `sudo`, scripts, redirections or links ([how it reads a call, and its limits](./permissions.md#how-gonogo-s-gate-reads-a-call-pi-and-opencode)). gonogo's own tools are allowed, except those of a feature that is off.
 - **opencode** asks about every tool (`"permission": { "*": "ask" }`) so that the gate answers each call whatever your own opencode config allows; a project's `opencode.json` can still change that. A `session.permissions: "autoaccept"` in your own `cli.json` is off for agents, or opencode would answer the gate's questions itself.
-- **pi** in seed mode starts with `--approve` (it trusts the project's own pi files, as Claude Code's folder trust is recorded).
+- **pi** in seed mode starts with `--approve` (it trusts the project's own pi files, as Claude Code's folder trust is recorded). That decides which files of the project pi loads. It is not a permission mode and approves no tool call.
 
 ## Chips and defaults
 
@@ -69,7 +85,7 @@ Each agent shows chips for **engine**, **model it starts with** and **effort**: 
 | Default | Use | API (null clears) |
 |---|---|---|
 | Default engine | preselects the hire form; engine of a hire naming none (form or [hire request](./relief.md)); never a custom command; an engine in the request wins | `PUT /api/models/engine` `{ engine }` |
-| Permission mode | preselects the mode of a new hire in the form; mode of a hire request naming none (never bypass: that falls back to ask); bypass as the default needs the confirmation box; an engine without modes ignores it; Edit never changes an agent's mode | `PUT /api/models/mode` `{ mode, confirmBypass }` |
+| Permission mode | preselects the mode of a new hire in the form; mode of a hire request naming none (never bypass: that falls back to ask); bypass as the default needs the confirmation box; an engine without Auto uses Accept edits, and one without modes ignores it; Edit never changes an agent's mode | `PUT /api/models/mode` `{ mode, confirmBypass }` |
 | Claude Code effort | `--effort` of a Claude agent with none | `PUT /api/models/effort` `{ effort }` |
 | Model by engine | model of an agent with none | `PUT /api/models/<engine>` `{ "model": "sonnet" }` |
 | Model by position (16 positions) | Claude Code agents only | `PUT /api/models/positions/<id>` `{ "model": "sonnet" }` |

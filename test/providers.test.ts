@@ -9,9 +9,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AgentRecord, Launcher, Provider } from '../src/shared/protocol.js';
+import { modeFor, PERMISSION_MODES, PROVIDER_INFO, PROVIDERS } from '../src/shared/protocol.js';
+import type { AgentRecord, Launcher, PermissionMode, Provider } from '../src/shared/protocol.js';
 import { buildRoleText, createLauncher } from '../src/server/launcher.js';
-import { AGY_HOOK_SHIM, AGY_MODES, buildAgyHooks, buildGeminiSettings, GEMINI_HOOKS, GEMINI_SETTINGS_FILE, HOOK_SHIM, installedProviders, shellQuote } from '../src/server/providers.js';
+import { AGY_HOOK_SHIM, buildAgyHooks, buildGeminiSettings, GEMINI_HOOKS, GEMINI_SETTINGS_FILE, HOOK_SHIM, installedProviders, shellQuote } from '../src/server/providers.js';
 
 const SID = '0b2f5c1e-6d3a-4f7e-9a1b-2c3d4e5f6a7b';
 const HUB = 'http://127.0.0.1:7777';
@@ -360,9 +361,40 @@ describe('the Antigravity (agy) hook shim and hooks.json', () => {
     expect(plain.type).toBe('command');
     expect(plain.command).toContain('/hook/ana/UserPromptSubmit');
   });
+});
 
-  it('maps the permission modes onto agy flags', () => {
-    expect(AGY_MODES).toStrictEqual({ default: [], acceptEdits: ['--mode', 'accept-edits'], auto: ['--mode', 'auto'], bypassPermissions: ['--dangerously-skip-permissions'] });
+describe('the permission modes of each engine', () => {
+  const looseness = (mode: PermissionMode): number => PERMISSION_MODES.indexOf(mode);
+  const rows = PROVIDERS.flatMap((provider) => PERMISSION_MODES.map((mode) => [provider, mode] as const));
+
+  it.each(rows)('%s in %s runs in a mode it has, never a looser one', (provider, mode) => {
+    const { modes } = PROVIDER_INFO[provider];
+    const runs = modeFor(provider, mode);
+    expect(looseness(runs)).toBeLessThanOrEqual(looseness(mode));
+    if (modes === null) expect(runs).toBe('default');
+    else expect(modes[runs]).toBeDefined();
+    if (modes?.[mode] !== undefined) expect(runs).toBe(mode);
+  });
+
+  it('only Claude Code and Antigravity have auto; elsewhere it is accept edits', () => {
+    expect(PROVIDERS.filter((p) => PROVIDER_INFO[p].modes?.auto !== undefined)).toEqual(['claude', 'antigravity']);
+    expect((['pi', 'opencode', 'gemini', 'codex'] as const).map((p) => modeFor(p, 'auto'))).toEqual(['acceptEdits', 'acceptEdits', 'acceptEdits', 'acceptEdits']);
+    expect(modeFor(undefined, 'auto')).toBe('auto');
+  });
+
+  it.each(rows.filter(([provider, mode]) => provider !== 'custom' && PROVIDER_INFO[provider].modes?.[mode]?.flags !== undefined))('%s in %s is started with the flags the form shows', async (provider, mode) => {
+    const flags = PROVIDER_INFO[provider].modes?.[mode]?.flags ?? [];
+    const args = (await launcher().prepareStart(agent(provider, { mode }), START)).spec.args;
+    expect(args.join('\n')).toContain(flags.join('\n'));
+    // codex 0.180.0 does not start with it
+    expect(args).not.toContain('--full-auto');
+    // with no flag shown, none that sets a mode is passed
+    if (flags.length === 0) expect(args.filter((a) => /^--(mode|sandbox|ask-for-approval|dangerously)/.test(a) || a.startsWith('approvals_reviewer'))).toEqual([]);
+  });
+
+  it('codex accept edits asks the person, not a reviewer model', async () => {
+    const args = (await launcher().prepareStart(agent('codex', { mode: 'acceptEdits' }), START)).spec.args;
+    expect(args.slice(4, -1)).toStrictEqual(['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request', '-c', 'approvals_reviewer="user"']);
   });
 });
 

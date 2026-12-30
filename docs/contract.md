@@ -1497,7 +1497,7 @@ A native `<dialog>` opened with `showModal()` (focus trap and Escape for free), 
 | Name | text, lower-case hint | matches `AGENT_NAME_PATTERN`, not `user` or `boss`, not in use (own name allowed in edit). In edit mode it is disabled with the hint "Stop the agent to rename it" unless the agent is stopped |
 | Role | textarea | trimmed, 1 to `ROLE_MAX_CHARS` characters, counter shown |
 | Working directory | text | trimmed, not empty, at most `DIR_MAX_CHARS`, starts with `/` ("a path on the machine where gonogo runs"); hire pre-fills `info.cwd`; the server checks that it exists |
-| Permission mode | radio group | `default` (asks before risky actions), `acceptEdits` (edits files without asking), `auto` (Claude decides which tool calls are safe to run without asking and asks about the rest), `bypassPermissions` (runs every tool without asking) |
+| Permission mode | radio group | `default` (asks before risky actions), `acceptEdits` (edits files without asking), `auto` (Claude decides which tool calls are safe to run without asking and asks about the rest), `bypassPermissions` (runs every tool without asking). Only the modes the engine has, with its own labels and hints (`PROVIDER_INFO.modes`) |
 
 Choosing `bypassPermissions` shows a warning (`role="alert"`): "This agent will run every tool without asking: shell commands, file changes, network access. Use it only in a directory you can afford to lose." and a required checkbox "I understand".
 **When `info.seed` is true** the form also shows one line under the working directory: "Folders added here are trusted automatically: repository hooks and settings run with your credential. Add only repositories you trust." (seed mode records Claude's folder trust for them, 7.6).
@@ -2340,3 +2340,15 @@ Checked in Chromium with the stand-in agent. Not run: a real engine CLI, Firefox
 Spec `docs/shell-spec.md`, section "Flight Rules". No route, frame, state file, option or protocol type changed. 8 client: Settings is drawn from one table, `src/client/settingsIndex.ts` (nine groups, one row a setting, the search, one Jump line a row); the addresses `#/rules/budget`, `#/rules/auto` and `#/rules/security` open `spending`, `connections` and `account`. Where the sections above name a group or a row of Flight Rules, `docs/features/flight-rules.md` has the name of today, and the sentences of the server that name a place in Settings say `Settings, <group>, <row>`. Login, setup and second-factor pages: besides `/login/form.js`, one inline script that puts on the look, allowed in `script-src` by its sha256 hash (`docs/login-spec.md`, CSP).
 
 Checked in Chromium on Linux with the stand-in agent. Not run: Firefox, Safari, a real phone, a screen reader. The forms of Account (password change, second factor, passkeys) were drawn, not submitted against a real authenticator.
+
+### Permission modes per engine (2026-12-30)
+
+Spec `docs/engine-bay-spec.md`, "Permission modes". Protocol: `ProviderInfo.modes` is a table (`ModeInfo`: `label`, `hint`, `flags?` for each mode the engine has) or null, no longer a boolean; new `ProviderInfo.modesBy` and `modeFor(provider, mode)`. The four values of `PERMISSION_MODES`, the routes and the state files did not change.
+
+- 3.3 REST and 3.6 MCP: `auto` for pi, opencode, Gemini CLI or Codex succeeds and the answer shows `acceptEdits`. No new 400.
+- State files: an agent of `agents.json` in a mode its engine lacks loads in the one `modeFor` gives, and is written so at the next save. An older gonogo reads it.
+- 4 hub: hire, edit and engine switch lower the mode the same way; the startup notice of a switch says `mode (now acceptEdits)`.
+- 7 launcher: Codex `acceptEdits` passes `--sandbox workspace-write --ask-for-approval on-request -c approvals_reviewer="user"` in place of `--full-auto`. The other flags are the same.
+- 8 client: the hire form draws the tiles of the engine and, under them, the hint of the chosen mode, who enforces it and the flags.
+
+Checked in Chromium with the stand-in agent at 1280, 390 and 360 px. Not run: Codex, Gemini CLI or Antigravity signed in, a real pi or opencode session, Firefox, WebKit, a real phone.

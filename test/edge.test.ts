@@ -1146,6 +1146,14 @@ describe('home', () => {
     expect(loaded.agents[0]).not.toHaveProperty('extra');
   });
 
+  it('loads an agent saved in a mode its engine does not have in the mode it runs in, and never refuses the roster for it', () => {
+    const dir = tmpDir();
+    const home = openTestHome(dir);
+    const providers = [undefined, 'antigravity', 'pi', 'opencode', 'gemini', 'codex', 'kimi'];
+    writeFileSync(join(dir, 'agents.json'), JSON.stringify({ version: 1, agents: providers.map((provider, i) => agentRecord(`m${i}`, { mode: 'auto', desk: i, ...(provider === undefined ? {} : { provider }) })) }));
+    expect(home.loadRoster().agents.map((a) => a.mode)).toEqual(['auto', 'auto', 'acceptEdits', 'acceptEdits', 'acceptEdits', 'acceptEdits', 'default']);
+  });
+
   it('appends the whole record first and only four fields afterwards, and folds them back', async () => {
     const dir = tmpDir();
     const home = openTestHome(dir);

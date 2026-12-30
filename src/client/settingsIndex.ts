@@ -82,7 +82,7 @@ const ROWS = [
   // the Edit form of an agent asks for the password for some fields; the row itself changes nothing
   row('agents', 'agents', 'Hired agents', 'Every agent of this room, with a key to its Edit form.', 'edit agent list call sign position auto-stop', { open: true }),
   row('agents', 'model', 'Engine and model', 'The engine, model and effort of an agent that has none of its own.', 'default defaults effort claude opencode by position'),
-  row('agents', 'permission-mode', 'Permission mode', 'What agents do without asking. An Edit form can set an agent’s own.', 'bypass auto accept edits ask bypasspermissions unattended', ASKS),
+  row('agents', 'permission-mode', 'Permission mode', 'What new agents do without asking. An engine without Auto uses Accept edits.', 'bypass auto accept edits ask bypasspermissions unattended', ASKS),
   row('agents', 'tool-permissions', 'Tool permissions', 'Allow, ask or deny, tool by tool, for the agents of this room.', 'rules bash read write edit glob grep webfetch websearch', ASKS),
   row('agents', 'payload', 'Tools and skills', 'The MCP servers that every agent of this room gets.', 'payload mcp servers json registry defaults', ASKS),
   row('agents', 'global-mcp', 'Your own MCP servers', 'Let agents use the MCP servers of your own Claude setup.', 'global mcp user scope claude config', ASKS),

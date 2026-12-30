@@ -62,6 +62,37 @@ describe('More settings of the staffing forms', () => {
   });
 });
 
+describe('the permission modes of the engine', () => {
+  const tiles = (html: string): string[] => [...(/<div class="staff-mode-tiles">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '').matchAll(/class="tile-legend">([^<]*)</g)].map((m) => m[1] as string);
+  const edit = (over: Partial<AgentView>): string => {
+    store.setState((s) => ({ ...s, agents: { ana: { ...agent, ...over } } }) as never);
+    openEdit('ana');
+    return render();
+  };
+
+  it('Claude Code has four; pi has three, no auto, and says gonogo is the one that asks', () => {
+    openHire();
+    const claude = render();
+    expect(tiles(claude)).toEqual(['ASK', 'ACCEPT EDITS', 'AUTO', 'BYPASS']);
+    expect(claude).toContain('<code>--permission-mode default</code>');
+    const pi = edit({ provider: 'pi', mode: 'acceptEdits' });
+    expect(tiles(pi)).toEqual(['ASK', 'ACCEPT EDITS', 'BYPASS']);
+    expect(pi).not.toContain('Claude decides');
+    expect(pi).toContain('gonogo asks and refuses, through its extension');
+    expect(pi).not.toContain('gonogo passes');
+  });
+
+  it('codex names its own modes and the flags; an engine without modes has no tiles and says so', () => {
+    const codex = edit({ provider: 'codex' });
+    expect(tiles(codex)).toEqual(['CODEX DEFAULT', 'WORKSPACE', 'BYPASS']);
+    expect(codex).toContain('gonogo passes no flag.');
+    const kimi = edit({ provider: 'kimi' });
+    expect(tiles(kimi)).toEqual([]);
+    expect(kimi).toContain('gonogo sets no permission mode for this engine: its own settings apply.');
+    expect(edit({ provider: 'custom', command: 'htop' })).not.toContain('gonogo sets no permission mode');
+  });
+});
+
 describe('the positions of a new hire', () => {
   it('NO POSITION comes first and is pressed; FLIGHT, which cannot be hired, is not offered', () => {
     openHire();

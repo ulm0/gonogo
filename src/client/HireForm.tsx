@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactElement, ReactNode } from 'react';
-import { CLEAN_ROOM_ENGINE_LABELS, CLEAN_ROOM_ENGINES, CLEAN_ROOM_FLAVORS, EFFORTS, KEY_SUGGESTIONS, KEYS_MAX, keyWarning, MAX_AGENTS, providerInfo, ROLE_MAX_CHARS, takesCleanRoom, takesEffort, takesPermissions } from '../shared/protocol.js';
+import { CLEAN_ROOM_ENGINE_LABELS, CLEAN_ROOM_ENGINES, CLEAN_ROOM_FLAVORS, EFFORTS, KEY_SUGGESTIONS, KEYS_MAX, keyWarning, MAX_AGENTS, PERMISSION_MODES, providerInfo, ROLE_MAX_CHARS, takesCleanRoom, takesEffort, takesPermissions } from '../shared/protocol.js';
 import type { AgentView, CleanRoomFlavors, EngineCheck, PermissionMode, PhoneMode, Provider, RoomKeysView } from '../shared/protocol.js';
 import { POSITIONS, positionById } from '../shared/positions.js';
 import type { Position } from '../shared/positions.js';
@@ -47,12 +47,6 @@ import { Checkbox, Switch } from '@/ui/checkbox.js';
 import { Button } from '@/ui/button.js';
 import { Badge } from '@/ui/badge.js';
 
-const MODES: ReadonlyArray<{ value: PermissionMode; label: string; hint: string }> = [
-  { value: 'default', label: 'ASK', hint: 'Asks you for a go before a tool runs' },
-  { value: 'acceptEdits', label: 'ACCEPT EDITS', hint: 'Edits files without asking' },
-  { value: 'auto', label: 'AUTO', hint: 'Claude decides which tool calls are safe to run without asking and asks about the rest' },
-  { value: 'bypassPermissions', label: 'BYPASS', hint: 'Runs every tool without asking' },
-];
 const SEED_NOTE =
   'Folders added here are trusted automatically: repository hooks and settings run with your credential. Add only repositories you trust.';
 const ALL_TOUCHED: Partial<Record<Field, boolean>> = { name: true, role: true, dir: true, mode: true, confirmBypass: true, command: true, 'payload.mcpServers': true, 'payload.skills': true, model: true, keys: true };
@@ -692,23 +686,27 @@ function Staff({ form }: { form: Target }): ReactElement {
       />
     </Control>
   );
-  const modes = providerInfo(values.provider).modes && (
+  const { modes: engineModes, modesBy } = providerInfo(values.provider);
+  const chosenMode = engineModes?.[values.mode];
+  const modes = !custom && (
     <fieldset className="staff-modes">
       <legend className="label">Permissions</legend>
       <div className="staff-mode-tiles">
-        {MODES.map((mode) => {
-          const pressed = values.mode === mode.value;
-          const danger = mode.value === 'bypassPermissions';
+        {PERMISSION_MODES.map((value) => {
+          const mode = engineModes?.[value];
+          if (mode === undefined) return null;
+          const pressed = values.mode === value;
+          const danger = value === 'bypassPermissions';
           return (
             <button
-              key={mode.value}
+              key={value}
               ref={danger ? bypassTile : undefined}
               type="button"
               className="tile staff-mode"
               data-kind={pressed && !danger ? 'working' : undefined}
               data-danger={danger ? '' : undefined}
               aria-pressed={pressed}
-              onClick={() => change({ mode: mode.value, confirm: false }, 'mode')}
+              onClick={() => change({ mode: value, confirm: false }, 'mode')}
             >
               <span className="staff-tile-head">
                 <span className="led" data-on={pressed ? 'true' : undefined} aria-hidden="true" />
@@ -719,6 +717,11 @@ function Staff({ form }: { form: Target }): ReactElement {
           );
         })}
       </div>
+      <p className="hint">
+        {chosenMode && `${chosenMode.hint}. `}
+        {modesBy}
+        {chosenMode?.flags && <> gonogo passes {chosenMode.flags.length > 0 ? <code>{chosenMode.flags.join(' ')}</code> : 'no flag'}.</>}
+      </p>
     </fieldset>
   );
   const confirmPanel = confirming && (
@@ -728,7 +731,7 @@ function Staff({ form }: { form: Target }): ReactElement {
         BYPASS PERMISSIONS?
       </h2>
       <p id={`${id}-bypass-text`}>
-        {call === 'AN AGENT' ? 'This agent' : call} will run every tool without asking: shell commands, file edits, the network. It runs as you, with your {providerInfo(values.provider).label} login.
+        What bypass is for {call === 'AN AGENT' ? 'this agent' : call}: {chosenMode?.hint}. That covers shell commands, file edits and the network. It runs as you, with your {providerInfo(values.provider).label} login.
       </p>
       <div className="staff-check">
         <Checkbox

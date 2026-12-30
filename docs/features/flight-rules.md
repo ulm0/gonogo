@@ -49,7 +49,7 @@ This room.
 |---|---|---|---|
 | Hired agents | Every agent of this room, with a key to its Edit form. | no | the row says **Open**; the Edit form has the directory, role, engine, permission mode, tools and skills of one agent |
 | Engine and model | The engine, model and effort of an agent that has none of its own. | no | per engine and per position ([Engine](./engine-bay.md#model)) |
-| Permission mode | What agents do without asking. An Edit form can set an agent’s own. | yes | the mode of an agent that has none of its own ([Engine](./engine-bay.md#model)) |
+| Permission mode | What new agents do without asking. An engine without Auto uses Accept edits. | yes | the mode a new hire starts with ([Engine](./engine-bay.md#model)) |
 | Tool permissions | Allow, ask or deny, tool by tool, for the agents of this room. | yes | [Tool permissions](./permissions.md) |
 | Tools and skills | The MCP servers that every agent of this room gets. | yes | an agent's own win and it can switch one off ([Tools and skills](./payload.md)) |
 | Your own MCP servers | Let agents use the MCP servers of your own Claude setup. | yes | called Global MCP servers before ([Your own MCP servers](./global-mcp.md)) |

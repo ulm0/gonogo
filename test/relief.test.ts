@@ -213,6 +213,10 @@ describe('a request', () => {
     expect(events.at(-1)?.[1]).toContain("auto (the room's default)");
     await ask({ name: 'guido-4', mode: 'acceptEdits' });
     expect(relief.view().requests[1]).not.toHaveProperty('modeFromRoom');
+    // pi has no auto: the request shows the mode it will run in, still as the room's default
+    await ask({ name: 'guido-5', engine: 'pi' });
+    expect(relief.view().requests[2]).toMatchObject({ provider: 'pi', mode: 'acceptEdits', modeFromRoom: true });
+    expect(events.at(-1)?.[1]).toContain("acceptEdits (the room's default)");
     relief = make({ defaultMode: () => 'bypassPermissions' });
     await ask();
     expect(relief.view().requests[0]).toMatchObject({ mode: 'default' });

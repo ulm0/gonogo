@@ -107,7 +107,8 @@ describe('staffing a seat, no position or a custom command', () => {
     expect(withRoomDefaults(EMPTY, { mode: 'acceptEdits' })).toMatchObject({ mode: 'acceptEdits', confirm: false });
     expect(withRoomDefaults(EMPTY, { mode: 'bypassPermissions' })).toMatchObject({ mode: 'bypassPermissions', confirm: false });
     expect(withRoomDefaults(EMPTY, { engine: 'copilot', mode: 'auto' })).toMatchObject({ provider: 'copilot', mode: 'default' });
-    expect(withRoomDefaults(EMPTY, { engine: 'opencode', mode: 'auto' })).toMatchObject({ provider: 'opencode', mode: 'auto' });
+    expect(withRoomDefaults(EMPTY, { engine: 'opencode', mode: 'auto' })).toMatchObject({ provider: 'opencode', mode: 'acceptEdits' });
+    expect(withRoomDefaults(EMPTY, { engine: 'antigravity', mode: 'auto' })).toMatchObject({ provider: 'antigravity', mode: 'auto' });
     expect(withRoomDefaults(EMPTY, {})).toEqual(EMPTY);
     const touched = { ...EMPTY, name: 'ana' };
     expect(withRoomDefaults(touched, { mode: 'auto' })).toBe(touched);

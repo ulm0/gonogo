@@ -34,7 +34,9 @@ disable), `models`, `plugin(s)`, `update`, `remote-control`.
 - **No hooks and no gonogo tools yet** (`hooks: false`, `mcp: false`): agy would have to read them from the owner's project or
   `~/.gemini`, which gonogo never writes. State comes from output activity, no mail, like pi. The `--settings` flag exists, but
   nothing says its keys include hooks or MCP servers, and the hooks page says they do not come from that file.
-- `AGY_HOOK_SHIM`, `buildAgyHooks` and `AGY_MODES` in `src/server/providers.ts` are written and tested against a local HTTP
+- Its permission modes and their flags are in `PROVIDER_INFO` (`src/shared/protocol.ts`). With no flag, agy uses the mode saved in
+  its settings; its documents say that with none saved it starts in Auto where that is available. So the form calls it AGY DEFAULT, not ASK.
+- `AGY_HOOK_SHIM` and `buildAgyHooks` in `src/server/providers.ts` are written and tested against a local HTTP
   server, ready for the day a per-agent location for `hooks.json` and `mcp_config.json` is found.
 
 ## Not verified

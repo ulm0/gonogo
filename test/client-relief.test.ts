@@ -41,7 +41,7 @@ describe('what the Director reads', () => {
       { label: 'Name', value: 'guido-1' },
       { label: 'Position', value: 'GUIDO · Guidance officer' },
       { label: 'Engine', value: 'Claude Code' },
-      { label: 'Mode', value: 'ACCEPT EDITS: edits files without asking' },
+      { label: 'Mode', value: expect.stringMatching(/^ACCEPT EDITS: Edits files in its working folder/) },
       { label: 'Folder', value: '/work/app' },
       { label: 'Waits', value: '30 minutes left' },
     ]);
@@ -49,7 +49,7 @@ describe('what the Director reads', () => {
 
   it('says so when there is no position, another engine, a default mode or a sandbox', () => {
     const rows = reliefRows(request({ position: null, provider: 'gemini', mode: 'default', cleanRoom: { image: 'img:1' } }), 1_000);
-    expect(rows.map((r) => r.value)).toEqual(['guido-1', 'none: a role of its own', 'Gemini CLI', 'ASK: asks you for a go before a tool runs', '/work/app', 'yes: its own container and branch, image img:1', '30 minutes left']);
+    expect(rows.map((r) => r.value)).toEqual(['guido-1', 'none: a role of its own', 'Gemini CLI', 'ASK: Gemini asks before edits and commands', '/work/app', 'yes: its own container and branch, image img:1', '30 minutes left']);
     // an engine without permission modes is not shown as asking before each tool
     expect(reliefRows(request({ provider: 'copilot', mode: 'default' }), 1_000).find((r) => r.label === 'Mode')?.value).toMatch(/^none: this engine has no permission modes/);
     expect(reliefRows(request({ cleanRoom: {} }), 1_000).find((r) => r.label === 'Sandbox')?.value).toBe('yes: its own container and branch');
