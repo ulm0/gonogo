@@ -5,6 +5,7 @@
  * - the gonogo MCP server and the agent's Payload servers (`pi.registerMcpServer`, for this session only),
  * - the hook events the hub reads (`UserPromptSubmit`, `PreToolUse`, `PostToolUse(Failure)`, `Stop`, `StopFailure`), posted to the same
  *   `/hook/<name>/<event>` URLs as Claude Code's http hooks, with the agent's token,
+ * - a call that ends without reaching the gate (an unknown tool, bad arguments, a block by another extension), as a failed call,
  * - mail at the end of a turn: a Stop the hub answers with a block becomes pi's own continuation (`agent_before_settle`), the same as
  *   Claude Code's Stop block,
  * - the permission mode and the tool rules (toolgate.ts): a call the gate denies is blocked with the reason, one it asks about opens pi's own
@@ -202,8 +203,21 @@ export default function gonogo(pi: any): void {
     }
     await post("UserPromptSubmit", { prompt: typeof event.prompt === "string" ? event.prompt : "", ...(typeof session === "string" ? { session_id: session } : {}) });
   });
+  // a call that never reaches the gate (no such tool, bad arguments, another extension blocked it) still ends: the hub gets it as a failed call
+  const unseen = new Map<string, unknown>();
+  pi.on("tool_execution_start", async (event: any) => {
+    unseen.set(event.toolCallId, event.args);
+  });
+  pi.on("tool_execution_end", async (event: any) => {
+    const input = unseen.get(event.toolCallId);
+    if (!unseen.delete(event.toolCallId) || event.isError !== true) return;
+    const name = tool(event.toolName);
+    await post("PreToolUse", { tool_name: name, tool_input: input });
+    await post("PostToolUseFailure", { tool_name: name, tool_input: input });
+  });
   pi.on("tool_call", async (event: any, ctx: any) => {
     const name = tool(event.toolName);
+    unseen.delete(event.toolCallId);
     const answer = decide(name, event.input);
     await post("PreToolUse", { tool_name: name, tool_input: event.input });
     if (answer.permission === "deny") {

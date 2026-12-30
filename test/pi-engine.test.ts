@@ -170,6 +170,31 @@ describe('the extension against a hook server', () => {
       for (const path of ['@.env', '@../secret']) expect(await gated.fire('tool_call', { toolName: 'read', input: { path } }), path).toMatchObject({ block: true });
       expect(await gated.fire('tool_call', { toolName: 'read', input: { path: '@a' } })).toBeUndefined();
       posts.splice(before);
+      // a call that never ran: pi starts and ends it, and tool_call never comes here (another extension blocked it, no such tool, bad arguments)
+      const start = (toolCallId: string, toolName: string, args: unknown) => gated.fire('tool_execution_start', { toolCallId, toolName, args });
+      const end = (toolCallId: string, toolName: string, isError: boolean) => gated.fire('tool_execution_end', { toolCallId, toolName, isError });
+      await start('c1', 'bash', { command: 'git reset --hard' });
+      await start('c2', 'nope', {});
+      await end('c1', 'bash', true);
+      await end('c2', 'nope', true);
+      expect(posts.splice(before).map((post) => [post.url, post.body])).toStrictEqual([
+        ['/hook/ana/PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git reset --hard' } }],
+        ['/hook/ana/PostToolUseFailure', { tool_name: 'Bash', tool_input: { command: 'git reset --hard' } }],
+        ['/hook/ana/PreToolUse', { tool_name: 'nope', tool_input: {} }],
+        ['/hook/ana/PostToolUseFailure', { tool_name: 'nope', tool_input: {} }],
+      ]);
+      // one the gate saw is reported once: it ran and failed, the gate denied it, the Director refused it
+      await start('c3', 'read', { path: 'a' });
+      await gated.fire('tool_call', { toolCallId: 'c3', toolName: 'read', input: { path: 'a' } });
+      await gated.fire('tool_result', { toolCallId: 'c3', toolName: 'read', input: { path: 'a' }, isError: true });
+      await end('c3', 'read', true);
+      await start('c4', 'read', { path: '/work/.env' });
+      await gated.fire('tool_call', { toolCallId: 'c4', toolName: 'read', input: { path: '/work/.env' } });
+      await end('c4', 'read', true);
+      await start('c5', 'bash', { command: 'rm x' });
+      await gated.fire('tool_call', { toolCallId: 'c5', toolName: 'bash', input: { command: 'rm x' } });
+      await end('c5', 'bash', true);
+      expect(posts.splice(before).map((post) => post.url.slice('/hook/ana/'.length))).toStrictEqual(['PreToolUse', 'PostToolUseFailure', 'PreToolUse', 'PostToolUseFailure', 'PreToolUse', 'PermissionRequest', 'Notification']);
 
       expect(posts.every((post) => post.auth === 'Bearer tok-123')).toBe(true);
       expect(posts.map((post) => [post.url, post.body])).toStrictEqual([

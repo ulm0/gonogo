@@ -1,0 +1,1 @@
+- **A pi call that never ran shows in Tool calls.** When pi has no such tool, gets wrong arguments, or another extension blocks the call, the agent's Tool calls list has it as failed, and it counts for Auto-stop. Before, gonogo did not see it. Restart running pi agents to get it.
