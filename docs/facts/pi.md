@@ -2,6 +2,9 @@
 
 Verdict: usable as a screen-only engine. 0 model prompts ran; whether it is signed in was not checked.
 
+This was read before gonogo had an extension for pi. Since then pi agents get the gonogo tools, mail, votes and hooks through it
+(`src/server/piextension.ts`, `docs/features/engine-bay.md`), and what is said below about them is out of date.
+
 ## Commands run
 - `which -a pi` -> a shell alias that sets an AWS profile, then `/opt/homebrew/bin/pi`. gonogo starts the binary by
   name from its own `PATH`, so the alias (and its profile) does not apply to agents.

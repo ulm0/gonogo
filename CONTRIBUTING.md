@@ -36,6 +36,8 @@ Do not edit `CHANGELOG.md` in your pull request. Add one file in `changes/`, nam
 
 The release pull request folds the fragments into `CHANGELOG.md` with `pnpm changelog:release` and deletes them. Details: [changes/README.md](https://github.com/ulm0/gonogo/blob/main/changes/README.md). In the release pull request also run `node scripts/refresh-prices.mjs` (the bundled price snapshot, `docs/features/cost.md`) and commit the file if it changed.
 
+Then run `pnpm pi:update` (`scripts/pi-packages.mjs`, the pi extensions gonogo ships, `docs/features/pi-extras.md`). It moves each one to its newest release, or to the head of its branch when it has no releases, and prints the old and new version and which shipped files changed. Read that diff with the `git diff` command it prints: this code runs inside every pi agent. Then run `pnpm exec vitest run test/pi-packages.test.ts`, which loads them in the real pi, and commit `package.json` and `pnpm-lock.yaml`. It needs the npm registry and GitHub. When pnpm refuses a release that is less than a day old, wait, or see [Dependencies](#dependencies).
+
 ## Say what you did not run
 
 Tests use a stand-in agent, a fake clock and mocked services. If your change depends on something you did not run for real (a real engine CLI, real Docker, a real registry, a phone, another OS), say so in the pull request. If it changes what users can rely on, add a line to [docs/reference/not-verified.md](https://gonogo.ulm0.com/reference/not-verified).
@@ -84,9 +86,9 @@ It runs the built server with the real `claude` (haiku): it hires an agent, pass
 
 ## Dependencies
 
-Add no dependency without a reason. pnpm runs no dependency build script unless `pnpm.onlyBuiltDependencies` in `package.json` names the package.
+Add no dependency without a reason. pnpm runs no dependency build script, and the install fails when a package has one that `allowBuilds` in `pnpm-workspace.yaml` does not name (`true` runs it, `false` does not).
 
-Renovate (`renovate.json`) opens updates on Monday mornings, once a release is at least a day old. Security fixes do not wait. Updates to `@lydell/node-pty`, `@modelcontextprotocol/sdk` and `ws` get the `needs-real-smoke` label: run the real smoke before you merge them. The passkey library (`@simplewebauthn/*`) waits two weeks and is never merged without a person reading its release notes. If pnpm refuses a version that is younger than its `minimumReleaseAge`, add an exact version (`"vitest@5.1.1"`, never a whole package) to `minimumReleaseAgeExclude` in a root `pnpm-workspace.yaml`. Remove it once the release is old enough.
+Renovate (`renovate.json`) opens updates on Monday mornings, once a release is at least a day old. Security fixes do not wait. Updates to `@lydell/node-pty`, `@modelcontextprotocol/sdk` and `ws` get the `needs-real-smoke` label: run the real smoke before you merge them. So does `cc-safety-net`, which waits a week because it releases often; the release step above takes the newest anyway. The passkey library (`@simplewebauthn/*`) waits two weeks and is never merged without a person reading its release notes. If pnpm refuses a version that is younger than its `minimumReleaseAge`, add an exact version (`"vitest@5.1.1"`, never a whole package) to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Remove it once the release is old enough.
 
 ## Saved state
 

@@ -37,7 +37,7 @@ The hire form shows only the modes the chosen engine has, and under them who enf
 | Engine | `default` | `acceptEdits` | `auto` | `bypassPermissions` | Who enforces it |
 |---|---|---|---|---|---|
 | Claude Code | Ask | Accept edits, also `mkdir`, `mv`, `cp` and the like in its folder | Auto: Claude judges each call | Bypass | Claude Code, `--permission-mode` |
-| pi | Ask: reads any file without asking, `.env` files too; asks before commands, edits, the web and other tools | Accept edits: edits in its working folder run, every command asks | no | Bypass: all runs unless a deny or ask rule matches | gonogo, through its extension: pi has no permission modes |
+| pi | Ask: reads any file without asking, `.env` files too; asks before commands, edits, the web and other tools | Accept edits: edits in its working folder run, every command asks | no | Bypass: all runs unless a deny or ask rule matches or the [safety net](./pi-extras.md) blocks it | gonogo, through its extension: pi has no permission modes |
 | opencode | as pi, but it also asks about other folders | as pi, but it also asks about other folders | no | as pi, but it still asks about folders outside its own, language server calls and a call it keeps repeating | gonogo, through its plugin |
 | Gemini CLI | Ask, `--approval-mode default` | Accept edits, `auto_edit` | no | Bypass, `yolo` | Gemini CLI |
 | Codex | **Codex default**: your own codex settings, no flag | **Workspace**: edits and commands run in its sandbox, and it asks you to leave it (`--sandbox workspace-write --ask-for-approval on-request -c approvals_reviewer="user"`) | no | Bypass, `--dangerously-bypass-approvals-and-sandbox` | Codex |
@@ -53,7 +53,7 @@ pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) w
 | Feature | Claude Code | pi | opencode |
 |---|---|---|---|
 | Messages, votes, Telegram, the gonogo tools | MCP | MCP (registered by the extension) <Badge type="tip" text="tested" /> tools, messages, vote; <Badge type="info" text="not run" /> Telegram | MCP (in its config) <Badge type="tip" text="tested" /> tools, messages, vote; <Badge type="info" text="not run" /> Telegram |
-| State, "Agents at once", Auto-stop, Hold, Tool calls | hooks | the extension posts the same hooks <Badge type="info" text="tests only" /> | the plugin posts the same hooks <Badge type="info" text="tests only" /> |
+| State, "Agents at once", Auto-stop, Hold, Tool calls | hooks | the extension posts the same hooks, and a call that never ran (no such tool, wrong arguments, blocked by another extension) as a failed one <Badge type="info" text="tests only" /> | the plugin posts the same hooks <Badge type="info" text="tests only" /> |
 | Messages at the end of a turn | Stop block | a Stop block continues the run <Badge type="info" text="not run" /> pointer not seen | a Stop block is sent as the next prompt <Badge type="info" text="not run" /> pointer not seen |
 | Permission modes and tool rules | its settings | gonogo's tool gate in the extension; pi's own confirmation for "ask" <Badge type="info" text="tests only" /> | gonogo's tool gate answers opencode's own questions ("ask" stays for you) <Badge type="info" text="tests only" /> |
 | GO / NO-GO from the page and the phone | Enter / Escape | Enter / Escape <Badge type="info" text="tests only" /> (<Badge type="info" text="not run" /> in a real room) | Enter (allow once) / Escape (reject) <Badge type="info" text="tests only" /> (<Badge type="info" text="not run" /> in a real room) |
@@ -72,6 +72,7 @@ pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) w
 
 - **The tool gate** (`src/server/toolgate.ts`) is Claude Code's rule: deny, then ask, then allow, then the mode (`default` asks for commands, edits, the web and other MCP tools; `acceptEdits` accepts edits inside the working folder; bypass runs everything a deny or ask rule does not stop). It has no Auto: nothing in it judges whether a call is safe. Rules use Claude Code's syntax (`Bash(git:*)`, `Read(./.env)`, `WebFetch(domain:x)`, `mcp__server__tool`). Every command of a line is judged, paths are resolved first, and in doubt it asks; it does not see through `sudo`, scripts, redirections or links ([how it reads a call, and its limits](./permissions.md#how-gonogo-s-gate-reads-a-call-pi-and-opencode)). gonogo's own tools are allowed, except those of a feature that is off.
 - **opencode** asks about every tool (`"permission": { "*": "ask" }`) so that the gate answers each call whatever your own opencode config allows; a project's `opencode.json` can still change that. A `session.permissions: "autoaccept"` in your own `cli.json` is off for agents, or opencode would answer the gate's questions itself.
+- **pi** also gets [cc-safety-net](./pi-extras.md), which blocks commands that destroy work, in every mode.
 - **pi** in seed mode starts with `--approve` (it trusts the project's own pi files, as Claude Code's folder trust is recorded). That decides which files of the project pi loads. It is not a permission mode and approves no tool call.
 
 ## Chips and defaults

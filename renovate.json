@@ -63,6 +63,18 @@
       "prBodyNotes": ["Before merging: `pnpm build && node scripts/smoke-real.mjs --spend` (real claude, haiku; spends a little quota)."]
     },
     {
+      "description": "The pi extensions gonogo ships run inside every pi agent, and release often: a week old, and never merged without a person reading the diff. A release takes the newest itself (pnpm pi:update)",
+      "matchPackageNames": ["cc-safety-net"],
+      "automerge": false,
+      "minimumReleaseAge": "7 days",
+      "labels": ["needs-real-smoke"]
+    },
+    {
+      "description": "The pi of the tests (devDependency) and of the image (PI_VERSION): one pull request moves both, so the shipped extensions are tested on the pi we ship",
+      "groupName": "pi",
+      "matchPackageNames": ["@earendil-works/pi-coding-agent"]
+    },
+    {
       "description": "package.json `packageManager` and the Dockerfile's PNPM_VERSION name the same pnpm: one pull request moves both",
       "groupName": "pnpm",
       "matchPackageNames": ["pnpm"]

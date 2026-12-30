@@ -17,7 +17,7 @@ The mode (default, acceptEdits, auto, bypass) is set apart, and [not every engin
 
 ## Other engines
 
-Claude Code takes the rules in its settings; pi and opencode through gonogo's tool gate, in the extension and the plugin gonogo starts them with ([Engine](./engine-bay.md), "pi and opencode"): the same rules in the same order. They have three of the modes: Ask, Accept edits and Bypass. Neither has Auto, because nothing there judges whether a call is safe; an agent given Auto runs in Accept edits. For Gemini CLI, Antigravity, Codex, Qwen Code, Grok, Kimi, Crush, Copilot, Cursor and a custom command the form says "Not supported" and the server refuses `permissions` (400, field `permissions`). Some have an allow flag of their own; none was checked against a real run, so none is mapped.
+Claude Code takes the rules in its settings; pi and opencode through gonogo's tool gate, in the extension and the plugin gonogo starts them with ([Engine](./engine-bay.md), "pi and opencode"): the same rules in the same order. They have three of the modes: Ask, Accept edits and Bypass. A pi agent also has the [safety net](./pi-extras.md): what it blocks stays blocked, whatever a rule, the mode or your GO says. Neither has Auto, because nothing there judges whether a call is safe; an agent given Auto runs in Accept edits. For Gemini CLI, Antigravity, Codex, Qwen Code, Grok, Kimi, Crush, Copilot, Cursor and a custom command the form says "Not supported" and the server refuses `permissions` (400, field `permissions`). Some have an allow flag of their own; none was checked against a real run, so none is mapped.
 
 ### How gonogo's gate reads a call (pi and opencode)
 

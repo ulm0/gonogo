@@ -879,6 +879,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       payloadDefaults: () => payloadDefaults.get(),
       subagents: () => subagentStore.view(),
       coauthor: () => coauthorStore.view(),
+      piPackages: { on: (id) => features.isOn(id), problem: (text) => downlink.post('startup', text) },
       log: log.child('launcher'),
     });
 

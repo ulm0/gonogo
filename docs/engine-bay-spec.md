@@ -60,6 +60,15 @@ those four, and lets the owner pick the CLI in the hire form.
   and `agent_before_settle` (Stop, or StopFailure for an aborted or failed run) to the hook URLs with `GONOGO_TOKEN`. A Stop block
   becomes a `custom_message` entry with `continue: true`, pi's own continuation. Sessions: `--session-dir agents/<name>/pi-sessions
   --session-id <sessionId>` (made or resumed). Skills: `--skill <folder>`. Checked in real runs of pi 1.6.0.
+  A call that ends without a `tool_call` (no such tool, bad arguments, a block by an extension that runs first) is posted from
+  `tool_execution_end` as PreToolUse and PostToolUseFailure; one the gate saw is not posted again.
+- **pi extensions of others, shipped with gonogo.** `scripts/pi-packages.mjs` holds the table: the files of each package that pi loads, by
+  name. They are devDependencies; `build:server` copies the files into `dist/pi-packages/` with a `manifest.json`. A start (`src/server/pipackages.ts`)
+  deletes and rewrites `agents/<name>/pi-packages/` and passes the files with `--extension` before gonogo's own, so nobody is asked about a call
+  that is blocked anyway. Local files, because an `npm:` source that cannot be downloaded lets pi start without the extension. A pi that
+  cannot load an extension exits, so each pi version is asked first (`pi --list-models --no-extensions --extension <file>`, its error output:
+  the exit code is 0 either way) and the extension is left out, with a line in the Inbox. Today one package: cc-safety-net, switched by
+  the feature `pi-safety-net`. User page: `docs/features/pi-extras.md`.
 - **MCP config only through a documented per-run way.** Gemini: the settings file. Codex: `-c mcp_servers.gonogo.*`
   overrides (rather than a per-agent `CODEX_HOME`, which would hide the owner's login). opencode: `OPENCODE_CONFIG`.
   Kimi: `--mcp-config-file`. Copilot: `--additional-mcp-config @file`. Kimi and Copilot files hold the token itself

@@ -1,0 +1,3 @@
+# pnpm fails an install on a build script that is not named here. protobufjs comes with pi (a devDependency, for test/pi-packages.test.ts) and needs none.
+allowBuilds:
+  protobufjs: false

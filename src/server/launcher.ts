@@ -69,7 +69,8 @@ import { cleanRoomStart, engineCopy, cleanRoomFlavor, cleanRoomImage, containerU
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
-import { buildProviderStart, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
+import { PI_SAFETY_NET, preparePiPackages } from './pipackages.js';
+import { buildProviderStart, findOnPath, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
 import { HANDOFF_FILE, handoffNote, handoffText, opencodeExporter, opencodeLister, readTranscript } from './handoff.js';
@@ -704,6 +705,15 @@ export function createLauncher(options: LauncherOptions): Launcher {
     // the servers of `claude mcp add --scope user` reach every engine that takes servers, as they reach Claude Code: global, room, agent; the later name wins
     const globals = PROVIDER_INFO[provider].payload !== null && options.globalMcp?.enabled(clean !== null) === true ? await readGlobalMcp(join(hasText(env0.CLAUDE_CONFIG_DIR) ? env0.CLAUDE_CONFIG_DIR : homedir(), CLAUDE_JSON), log.child('global mcp')) : {};
     const servers = PROVIDER_INFO[provider].payload === null ? undefined : mergeGlobal(globals, agent.payloadOff?.mcpServers, payload?.mcpServers);
+    const piPackages = provider !== 'pi' || options.piPackages === undefined ? undefined : await preparePiPackages({
+      agentDir: base,
+      on: options.piPackages.on(PI_SAFETY_NET),
+      pi: clean === null ? (updatedEngine(env0.GONOGO_ENGINES_DIR, PROVIDER_INFO.pi.bin)?.program ?? findOnPath(PROVIDER_INFO.pi.bin, env0.PATH)) : null,
+      env: env0,
+      problem: options.piPackages.problem,
+      log: log.child('pi packages'),
+      source: options.piPackages.source,
+    });
     const ctx = {
       name: agent.name,
       mode: agent.mode,
@@ -723,6 +733,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       // opencode keeps its sessions in the agent's own database: an id recorded before that folder existed (the owner's shared one) is not there to resume
       ...(agent.engineSession?.for === agent.sessionId && (provider !== 'opencode' || existsSync(join(base, OPENCODE_DATA_DIR, 'opencode', 'opencode.db'))) ? { engineSession: agent.engineSession.id } : {}),
       policy: gatePolicy(agent, memoryPath, where, clean?.home),
+      ...(piPackages === undefined ? {} : { piPackages }),
       subagentLimit: options.subagents?.().mode === 'limit' ? (options.subagents?.().limit ?? null) : null,
       ...(takesEffort(provider) && (agent.effort ?? options.defaultEffort?.()) ? { effort: agent.effort ?? options.defaultEffort?.() } : {}),
       hubUrl: agentUrl,

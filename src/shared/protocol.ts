@@ -2021,6 +2021,8 @@ export interface EngineCheck {
   version: string | null;
   /** Claude Code only: whether its `--help` lists `--effort` (false: an effort setting stops the start), or null when it could not be asked. */
   effort?: boolean | null;
+  /** pi only: the extensions gonogo gives it (`cc-safety-net 2.12.7`); empty when they are missing from this install. */
+  adds?: string[];
   /** The vendor's documented install command, or null when none was checked. Shown, never run. */
   install: string | null;
   docs: string;
@@ -3047,6 +3049,8 @@ export interface LauncherOptions {
   };
   /** Subagents: the room's setting, read at each start. Default: allowed. */
   subagents?: () => SubagentSettings;
+  /** The pi extensions gonogo ships (pipackages.ts): whether a feature is on, and where to say that one was left out. Absent: none is given to pi. */
+  piPackages?: { on(feature: string): boolean; problem(text: string): void; /** Default: the ones of this install. */ source?: string };
   log?: Logger;
 }
 

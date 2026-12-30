@@ -12,6 +12,8 @@ import type { BundledEngine, EngineCheck, HookEvent, McpServer, PermissionMode, 
 import { ENGINE_VERSION_CHARS, ENGINE_VERSION_MS, HOOK_PATH_PREFIX, HOOK_TIMEOUT_S, MCP_PATH } from './constants.js';
 import { buildOpencodeConfig, buildOpencodeSettings, opencodeFreeModels, OPENCODE_CONFIG_FILE, OPENCODE_DATA_DIR, OPENCODE_PLUGIN_DIR, OPENCODE_PLUGIN_FILE, OPENCODE_PLUGIN_PACKAGE, OPENCODE_PLUGIN_PACKAGE_FILE, OPENCODE_PLUGIN_SOURCE, OPENCODE_ROLE_FILE, OPENCODE_SETTINGS_ENV, OPENCODE_SETTINGS_FILE } from './opencodeplugin.js';
 import type { GatePolicy } from './toolgate.js';
+import { piPackageVersions } from './pipackages.js';
+import type { PiPackages } from './pipackages.js';
 import { buildPiConfig, PI_CONFIG_ENV, PI_CONFIG_FILE, PI_EXTENSION_FILE, PI_EXTENSION_SOURCE, PI_SESSIONS_DIR } from './piextension.js';
 
 export type OtherProvider = Exclude<Provider, 'claude' | 'custom'>;
@@ -47,6 +49,8 @@ export interface StartContext {
   anthropicBaseUrl?: string;
   /** The room's subagent limit (subagents mode 'limit'), for an engine whose extension enforces it (opencode). */
   subagentLimit?: number | null;
+  /** The pi extensions gonogo ships (pipackages.ts), in the agent's folder. */
+  piPackages?: PiPackages;
 }
 export interface ProviderStart {
   args: string[];
@@ -247,8 +251,9 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
       const { config, skipped } = buildPiConfig({ hubUrl: ctx.hubUrl, name: ctx.name, servers: ctx.servers, policy: ctx.policy ?? { mode: ctx.mode, rules: {}, allowed: [], cwd: '/', home: '/' } });
       const session = ctx.sessionId ? ['--session-dir', file(PI_SESSIONS_DIR), '--session-id', ctx.sessionId] : [];
       return {
-        args: ['--extension', file(PI_EXTENSION_FILE), ...session, ...(ctx.seed ? ['--approve'] : []), '--append-system-prompt', ctx.roleText, ...(ctx.skills ?? []).flatMap((path) => ['--skill', path]), ...model, ...(ctx.effort ? ['--thinking', ctx.effort] : [])],
-        env: { [PI_CONFIG_ENV]: file(PI_CONFIG_FILE) },
+        // the safety net comes first: you are not asked about a call it blocks anyway
+        args: [...(ctx.piPackages?.extensions ?? []).flatMap((path) => ['--extension', path]), '--extension', file(PI_EXTENSION_FILE), ...session, ...(ctx.seed ? ['--approve'] : []), '--append-system-prompt', ctx.roleText, ...(ctx.skills ?? []).flatMap((path) => ['--skill', path]), ...model, ...(ctx.effort ? ['--thinking', ctx.effort] : [])],
+        env: { ...ctx.piPackages?.env, [PI_CONFIG_ENV]: file(PI_CONFIG_FILE) },
         files: { [PI_EXTENSION_FILE]: PI_EXTENSION_SOURCE, [PI_CONFIG_FILE]: JSON.stringify(config, null, 2) },
         ...(skipped.length > 0 ? { skipped } : {}),
       };
@@ -368,7 +373,7 @@ export function checkEngines(env: Record<string, string | undefined>): Promise<E
     PROVIDERS.filter((provider) => provider !== 'custom').map(async (provider): Promise<EngineCheck> => {
       const { label, bin, install, docs } = PROVIDER_INFO[provider];
       const path = updatedEngine(env.GONOGO_ENGINES_DIR, bin)?.program ?? findOnPath(bin, env.PATH);
-      return { provider, label, bin, path, version: path === null ? null : await versionOf(path, env).catch(() => null), install, docs, ...(provider === 'claude' && path !== null ? { effort: await knowsEffort(path, env) } : {}) };
+      return { provider, label, bin, path, version: path === null ? null : await versionOf(path, env).catch(() => null), install, docs, ...(provider === 'claude' && path !== null ? { effort: await knowsEffort(path, env) } : {}), ...(provider === 'pi' && path !== null ? { adds: piPackageVersions() } : {}) };
     }),
   );
 }
@@ -386,6 +391,7 @@ export function formatDoctor(checks: readonly EngineCheck[], agentCmd: string | 
     if (check.path !== null) {
       lines.push(`ok  ${check.label} (${check.bin})  ${check.version ?? 'no version printed'}  ${check.path}`);
       if (check.effort === false) lines.push('    this claude does not list --effort: an agent with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
+      if (check.adds !== undefined) lines.push(check.adds.length > 0 ? `    gonogo adds: ${check.adds.join(', ')}` : '    the safety net gonogo adds is missing from this install: reinstall gonogo');
       continue;
     }
     lines.push(`--  ${check.label} (${check.bin})  not found`);

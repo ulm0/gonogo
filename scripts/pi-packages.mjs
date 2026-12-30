@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+/**
+ * The pi extensions gonogo ships (docs/features/pi-extras.md). They are devDependencies, and the files pi loads are copied into the package, so an
+ * agent downloads nothing.
+ *
+ * - `node scripts/pi-packages.mjs` (part of `pnpm build:server`): copies the files into dist/pi-packages, with manifest.json (name to version).
+ *   A missing file fails the build.
+ * - `node scripts/pi-packages.mjs update` (each release, CONTRIBUTING.md): moves each package to its newest release, or to the head of its branch,
+ *   and prints what changed in the files gonogo ships.
+ */
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** `files`: what is shipped, by name, so that a new file or folder of a package never ships by itself. `branch: true`: a package without
+ * releases, whose package.json line names a branch (`github:owner/repo#main`): the lock file holds the commit, and an update moves it to the head. */
+export const PI_PACKAGES = {
+  'cc-safety-net': { files: ['dist/pi/index.js', 'dist/chunks', 'LICENSE'], repo: 'https://github.com/kenryu42/cc-safety-net' },
+};
+
+/** Copies the shipped files of every package into `out`, which is emptied first. Throws when one is missing. */
+export function copyPiPackages(out) {
+  rmSync(out, { recursive: true, force: true });
+  const manifest = {};
+  for (const [name, { files }] of Object.entries(PI_PACKAGES)) {
+    const from = join(ROOT, 'node_modules', name);
+    for (const file of files) {
+      if (!existsSync(join(from, file))) throw new Error(`${name} has no ${file}: its layout changed, or \`pnpm install\` was not run`);
+      mkdirSync(dirname(join(out, name, file)), { recursive: true });
+      cpSync(join(from, file), join(out, name, file), { recursive: true });
+    }
+    manifest[name] = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')).version;
+  }
+  writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
+}
+
+const run = (cmd, args, options = {}) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...options });
+
+/** What the lock file resolved a package to: for one that follows a branch, the only place that names the commit. */
+const locked = (name) => new RegExp(`^      '?${name}'?:\\n        specifier: .*\\n        version: ([^(\\n]*)`, 'm').exec(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'))?.[1] ?? 'none';
+
+function update() {
+  const work = mkdtempSync(join(tmpdir(), 'gonogo-pi-packages-'));
+  const before = Object.fromEntries(Object.keys(PI_PACKAGES).map((name) => [name, locked(name)]));
+  copyPiPackages(join(work, 'before'));
+  for (const [name, { branch }] of Object.entries(PI_PACKAGES)) {
+    // `pnpm add` leaves a branch at the commit the lock file has; only `pnpm update` asks for its head
+    let args = ['update', name];
+    if (branch !== true) {
+      const newest = run('pnpm', ['view', name, 'version']);
+      if (newest.status !== 0 || !/^\d+\.\d+\.\d+$/.test(newest.stdout.trim())) throw new Error(`the registry did not name a newest ${name}`);
+      args = ['add', '--save-dev', '--save-exact', `${name}@${newest.stdout.trim()}`];
+    }
+    if (run('pnpm', args, { stdio: 'inherit' }).status !== 0) throw new Error(`pnpm ${args.join(' ')} failed`);
+  }
+  copyPiPackages(join(work, 'after'));
+  console.log('\nThe pi extensions gonogo ships:');
+  for (const [name, { repo }] of Object.entries(PI_PACKAGES)) {
+    const now = locked(name);
+    console.log(now === before[name] ? `  ${name}: ${now}, no change` : `  ${name}: ${before[name]} -> ${now}  (${repo})`);
+  }
+  const stat = run('git', ['diff', '--no-index', '--stat', 'before', 'after'], { cwd: work }).stdout;
+  if (stat === '') rmSync(work, { recursive: true });
+  else console.log(`\n${stat}\nRead it before you commit: git -C ${work} diff --no-index before after`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+  if (process.argv[2] === 'update') update();
+  else for (const [name, version] of Object.entries(copyPiPackages(join(ROOT, 'dist', 'pi-packages')))) console.log(`pi-packages: ${name} ${version}`);
+}

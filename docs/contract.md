@@ -2352,3 +2352,14 @@ Spec `docs/engine-bay-spec.md`, "Permission modes". Protocol: `ProviderInfo.mode
 - 8 client: the hire form draws the tiles of the engine and, under them, who enforces the mode and the flags (on a phone, where the tiles hide their hints, the hint of the chosen mode too).
 
 Checked in Chromium with the stand-in agent at 1280, 390 and 360 px. Not run: Codex, Gemini CLI or Antigravity signed in, a real pi or opencode session, Firefox, WebKit, a real phone.
+
+### The safety net of pi agents (2026-12-30)
+
+Spec `docs/engine-bay-spec.md`, "pi extensions of others, shipped with gonogo". Protocol: `EngineCheck.adds?` (pi only) and `LauncherOptions.piPackages?`. New feature `pi-safety-net`, on by default. No route, frame or saved format changed.
+
+- 3.3 REST: `GET /api/engines` has `adds` on the entry of pi.
+- 4 hub: an extension of pi posts PreToolUse and PostToolUseFailure for a call that never reached the gate.
+- 7 launcher: `agents/<name>/pi-packages/` (deleted and written at each start), one more `--extension` before gonogo's own and five `CC_SAFETY_NET_*` variables, in a Clean Room too.
+- 10.8: the tarball holds `dist/pi-packages/`; the root has a `pnpm-workspace.yaml` (`allowBuilds`), which the Dockerfile copies.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model. Not run: a real model, a real Clean Room, the page.

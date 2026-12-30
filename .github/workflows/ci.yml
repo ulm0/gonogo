@@ -77,7 +77,7 @@ jobs:
             echo "smoke=false" >> "$GITHUB_OUTPUT"
             echo "brew=false" >> "$GITHUB_OUTPUT"
           fi
-          has '^(package\.json|pnpm-lock\.yaml|bin/|scripts/check-pack\.mjs|\.github/workflows/ci\.yml)' npm
+          has '^(package\.json|pnpm-lock\.yaml|bin/|scripts/(check-pack|pi-packages)\.mjs|\.github/workflows/ci\.yml)' npm
           has '^(src/server/(service|reload|cli)\.ts|package\.json|\.github/workflows/ci\.yml)$' service
           has '^(compose(\.[^/]*)?\.yaml|Dockerfile|packaging/docker/|\.github/workflows/ci\.yml)' compose
 
