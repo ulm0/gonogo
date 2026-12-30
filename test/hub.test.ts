@@ -7898,6 +7898,22 @@ describe("the Director's words as a user turn (docs/features/relay.md)", () => {
 describe('Engine switch: an agent moves to another engine (docs/engine-switch-spec.md)', () => {
   const record = (h: Harness, name: string): AgentRecord | undefined => h.saves.at(-1)?.agents.find((a) => a.name === name);
 
+  it('auto on an engine without it is acceptEdits: at a hire, an edit and a switch, and the notice says so', async () => {
+    const h = await started();
+    expect(await h.hub.hire({ name: 'p', role: 'r', dir: '/work/p', mode: 'auto', provider: 'pi', autostart: false })).toMatchObject({ mode: 'acceptEdits' });
+    await h.hub.edit('p', { mode: 'default' });
+    expect(await h.hub.edit('p', { mode: 'auto' })).toMatchObject({ mode: 'acceptEdits' });
+    await h.hub.hire({ name: 'c', role: 'r', dir: '/work/c', mode: 'auto', autostart: false });
+    await h.hub.stop('c');
+    expect(await h.hub.edit('c', { provider: 'pi' })).toMatchObject({ provider: 'pi', mode: 'acceptEdits' });
+    expect(h.notices.at(-1)?.[1]).toBe('c now runs pi; settings it does not take were dropped: mode (now acceptEdits).');
+    // a mode the request names is the one that counts: nothing was dropped, so there is no notice
+    const notices = h.notices.length;
+    expect(await h.hub.edit('c', { provider: 'antigravity', mode: 'auto' })).toMatchObject({ mode: 'auto' });
+    expect(await h.hub.edit('c', { provider: 'opencode', mode: 'default' })).toMatchObject({ mode: 'default' });
+    expect(h.notices).toHaveLength(notices);
+  });
+
   it('a stopped agent just saves: the new engine, a new session, and what it does not take dropped', async () => {
     const h = await started();
     await h.hub.hire({ name: 'ana', role: 'r', dir: '/work/ana', mode: 'acceptEdits', model: 'opus', effort: 'high', permissions: { allow: ['Bash(git:*)'] }, remoteControl: {} });

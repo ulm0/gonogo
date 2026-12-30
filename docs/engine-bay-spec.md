@@ -14,8 +14,8 @@ those four, and lets the owner pick the CLI in the hire form.
 ## Design
 
 - **One table, one adapter file.** `PROVIDER_INFO` in `src/shared/protocol.ts` says per provider: label, program
-  name, `hooks` (state from hooks), `mcp` (gets the gonogo tools), `modes` (the three permission modes map onto its
-  own) and `check` (`run`, `local` or `docs`). `src/server/providers.ts` builds the argv, the extra environment and
+  name, `hooks` (state from hooks), `mcp` (gets the gonogo tools), `modes` (the permission modes it has, each with its label,
+  hint and flags, or null), `modesBy` (who enforces them) and `check` (`run`, `local` or `docs`). `src/server/providers.ts` builds the argv, the extra environment and
   the files of each CLI other than Claude Code and the custom command. Claude Code's code in `launcher.ts` is unchanged;
   a flat file, not a folder, because the pack check allows only `dist/server/*.js`.
 - **The hub asks the table, not the provider name.** `hooked` (hooks drive the state, a Max Q slot, the Redline
@@ -69,9 +69,13 @@ those four, and lets the owner pick the CLI in the hire form.
   was checked. No position and Custom command stand first; the positions follow as templates. The server fills `ServerInfo.installed` from its `PATH` once, at start (GONOGO_AGENT_CMD counts for
   claude): a CLI installed later shows as not installed until gonogo restarts. A missing program can still be picked:
   the start then fails with the usual error.
-- **Permission modes.** Gemini: default, `auto_edit`, `yolo`. Codex: none, `--full-auto`,
-  `--dangerously-bypass-approvals-and-sandbox`. Bypass needs the ticked box for both. The others run in `default` and
-  the form hides the modes.
+- **Permission modes.** Each engine has its own row in `PROVIDER_INFO.modes`: the form draws its tiles from it and
+  `providers.ts` passes its `flags`, so the page cannot show something other than what runs. A mode that is not in the row
+  is not offered. `modeFor(provider, mode)` lowers a saved or requested one: `auto` to `acceptEdits` where the engine has no
+  `auto`, anything to `default` where it has no modes. It never loosens and never refuses. pi and opencode have no modes of
+  their own: `toolgate.ts` decides. Codex gets no `--full-auto` (0.180.0 refuses it) but `--sandbox workspace-write
+  --ask-for-approval on-request -c approvals_reviewer="user"`. Bypass needs the ticked box everywhere. The table for users is in
+  `docs/features/engine-bay.md`.
 - **Default permission mode** (`ModelDefaults.mode`, in `models.json`; absent means `default`; `PUT /api/models/mode`
   `{ mode, confirmBypass }`, null clears). It preselects a new hire's mode in the form (an engine without modes
   keeps `default`; Edit never changes an existing agent's mode), and is the mode of a Relief or `hire_agent` request

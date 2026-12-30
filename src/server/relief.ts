@@ -14,7 +14,7 @@
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { positionById, POSITION_IDS } from '../shared/positions.js';
-import { MODEL_PATTERN, AGENT_NAME_PATTERN, CLEAN_ROOM_FLAVORS, effectiveFlavor, DIR_MAX_CHARS, MAX_AGENTS, PERMISSION_MODES, PROVIDERS, RELIEF_ASK_MODES, RESERVED_NAMES, ROLE_MAX_CHARS } from '../shared/protocol.js';
+import { modeFor, MODEL_PATTERN, AGENT_NAME_PATTERN, CLEAN_ROOM_FLAVORS, effectiveFlavor, DIR_MAX_CHARS, MAX_AGENTS, PERMISSION_MODES, PROVIDERS, RELIEF_ASK_MODES, RESERVED_NAMES, ROLE_MAX_CHARS } from '../shared/protocol.js';
 import type { AgentView, CleanRoom, CleanRoomEngine, CleanRoomFlavor, DownlinkNotify, DownlinkRef, Hub, HireRequest, Logger, PermissionMode, Provider, ReliefRequest, ReliefView, ReliefFrame } from '../shared/protocol.js';
 import { providerInfo, takesCleanRoom } from '../shared/protocol.js';
 import type { ReliefRules } from '../shared/protocol.js';
@@ -264,9 +264,9 @@ export function createRelief(options: ReliefOptions): Relief {
       if (typeof asked !== 'string' || !(PERMISSION_MODES as readonly string[]).includes(asked)) throw bad(`mode must be one of ${RELIEF_ASK_MODES.join(', ')}`, 'mode');
       if (input.mode !== undefined && !(RELIEF_ASK_MODES as readonly string[]).includes(asked)) throw bad(`a request can ask for ${RELIEF_ASK_MODES.join(', ')}, not ${asked}`, 'mode');
       // an engine without permission modes is started in default whatever is asked, and the Director is shown what will happen
-      const mode: PermissionMode = providerInfo(provider).modes ? (asked as PermissionMode) : 'default';
+      const mode: PermissionMode = modeFor(provider, asked as PermissionMode);
       // the Director is told when the mode is the room's default and not something the boss asked for
-      const modeFromRoom = input.mode === undefined && mode !== 'default' && room === mode;
+      const modeFromRoom = input.mode === undefined && mode !== 'default' && room !== undefined && modeFor(provider, room) === mode;
 
       // Engine Bay: a model name for an engine that takes one; the hub checks it again (checkModel) when the agent is hired
       let model: string | undefined;

@@ -16,7 +16,7 @@ A **hire request** (called Relief before 0.29) is how FLIGHT gets help. FLIGHT c
 | `mode` | `default` (default), `acceptEdits` or `auto` (a request for `auto` always waits for your GO unless a rule below allows it); `bypassPermissions` refused |
 | `worktree` | `true`: the new agent starts in its own git worktree and branch of the repository of `dir`, like the *Own git worktree* box of the hire form ([worktrees](./worktrees.md)). `false` or left out: its own folder. Only a real boolean. The folder must be in a git repository (checked when the request is made, so that you are not asked for a hire that cannot be made, and again at GO), and a FLIGHT in a sandbox cannot ask for it: its agents have a worktree already. The block shows a *Worktree* row |
 
-Any other field (`confirmBypass`, `command`, `payload`, `cleanRoom`) is refused. `worktree` does not widen what the agent may do: it only chooses where it works. An engine without gonogo permission modes (opencode, Kimi, pi, others) is hired in `default` and runs on its own rules; the block says it has none.
+Any other field (`confirmBypass`, `command`, `payload`, `cleanRoom`) is refused. `worktree` does not widen what the agent may do: it only chooses where it works. An engine without Auto (pi, opencode, Gemini CLI, Codex) asked for in `auto` is requested in `acceptEdits`, and the block shows that. An engine without permission modes (Kimi, Copilot, others) is hired in `default` and runs on its own rules; the block says it has none ([the modes of each engine](./engine-bay.md#permission-modes-of-each-engine)).
 
 ## What you see
 

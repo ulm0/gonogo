@@ -66,14 +66,8 @@ export const GEMINI_HOOKS: Readonly<Record<string, HookEvent>> = {
   AfterAgent: 'Stop',
 };
 export const GEMINI_SETTINGS_FILE = 'gemini-settings.json';
-// shortcut: 'auto' is Claude Code's own classifier; the other CLIs have none, so it maps to their nearest mode (edits run, the rest asks). Give them their own mode if they ever ship one.
-const GEMINI_MODES: Record<PermissionMode, string> = { default: 'default', acceptEdits: 'auto_edit', auto: 'auto_edit', bypassPermissions: 'yolo' };
-const CODEX_MODES: Record<PermissionMode, string[]> = {
-  default: [],
-  acceptEdits: ['--full-auto'],
-  auto: ['--full-auto'],
-  bypassPermissions: ['--dangerously-bypass-approvals-and-sandbox'],
-};
+/** What gonogo passes for a permission mode: PROVIDER_INFO has it, so the form shows what is run. */
+const modeFlags = (provider: Provider, mode: PermissionMode): readonly string[] => PROVIDER_INFO[provider].modes?.[mode]?.flags ?? [];
 
 /**
  * Gemini CLI runs only command hooks, so each one runs this with `node -e`: it reads the hook input from stdin, forwards
@@ -145,12 +139,6 @@ export const AGY_HOOKS: Readonly<Record<string, HookEvent>> = {
   Stop: 'Stop',
 };
 export const AGY_HOOKS_FILE = 'agy-hooks.json';
-export const AGY_MODES: Record<PermissionMode, string[]> = {
-  default: [],
-  acceptEdits: ['--mode', 'accept-edits'],
-  auto: ['--mode', 'auto'],
-  bypassPermissions: ['--dangerously-skip-permissions'],
-};
 
 /**
  * agy runs command hooks too: JSON on stdin in camelCase, JSON on stdout. This is HOOK_SHIM for it: it maps lastUserInput to
@@ -202,14 +190,14 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
     case 'gemini':
       // GEMINI_CLI_SYSTEM_SETTINGS_PATH is read before the owner's ~/.gemini settings and wins over them; their login stays.
       return {
-        args: ['--approval-mode', GEMINI_MODES[ctx.mode], ...(ctx.seed ? ['--skip-trust'] : []), ...model, '--prompt-interactive', ctx.roleText],
+        args: [...modeFlags(provider, ctx.mode), ...(ctx.seed ? ['--skip-trust'] : []), ...model, '--prompt-interactive', ctx.roleText],
         env: { GEMINI_CLI_SYSTEM_SETTINGS_PATH: file(GEMINI_SETTINGS_FILE) },
         files: { [GEMINI_SETTINGS_FILE]: JSON.stringify(buildGeminiSettings(ctx), null, 2) },
       };
     case 'antigravity':
       // No hooks and no gonogo tools yet (see PROVIDER_INFO): a terminal with a lamp that knows the mode, the model and its role.
       // The role alone, without the preamble about tools it does not have. -i runs it as the first prompt and stays interactive.
-      return { args: [...AGY_MODES[ctx.mode], ...model, '-i', ctx.role], env: {}, files: {} };
+      return { args: [...modeFlags(provider, ctx.mode), ...model, '-i', ctx.role], env: {}, files: {} };
     case 'codex':
       // -c overrides config.toml for this run only, so CODEX_HOME (and the owner's login in it) stays as it is.
       return {
@@ -218,7 +206,7 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
           `mcp_servers.${MCP_SERVER_NAME}.url=${JSON.stringify(`${ctx.hubUrl}${MCP_PATH}`)}`,
           '-c',
           `mcp_servers.${MCP_SERVER_NAME}.bearer_token_env_var="GONOGO_TOKEN"`,
-          ...CODEX_MODES[ctx.mode],
+          ...modeFlags(provider, ctx.mode),
           ...model,
           ctx.roleText,
         ],

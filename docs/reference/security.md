@@ -44,7 +44,7 @@ Condense only reads and copies one agent's `memory.md` and never writes it. The 
 
 ## Hire requests {#relief}
 
-`hire_agent` makes a request, never a hire: the agent is hired only after your GO, a call that takes your login (an agent's token, FLIGHT's too, gets 401). A request cannot hold `auto` or `bypassPermissions`, a custom command, tools or a sandbox of its own; 3 may wait, 5 in 10 minutes, each 30 minutes. **The role text it carries is what the new agent obeys, and a FLIGHT that read untrusted text may write something you would not**: read the block before GO. A role with a character you could not see (zero width, a direction override, the Unicode tag block, a control code) is refused. A FLIGHT in a sandbox hires only agents in a sandbox, inside its own folder.
+`hire_agent` makes a request, never a hire: the agent is hired only after your GO, a call that takes your login (an agent's token, FLIGHT's too, gets 401). A request for `auto` or `bypassPermissions` waits for your GO unless a [rule](../features/relief.md) of yours allows it (pi, opencode, Gemini CLI and Codex have no Auto and are requested in `acceptEdits`). A request cannot hold a custom command, tools or a sandbox of its own; 3 may wait, 5 in 10 minutes, each 30 minutes. **The role text it carries is what the new agent obeys, and a FLIGHT that read untrusted text may write something you would not**: read the block before GO. A role with a character you could not see (zero width, a direction override, the Unicode tag block, a control code) is refused. A FLIGHT in a sandbox hires only agents in a sandbox, inside its own folder.
 
 ## Threads {#party-line}
 

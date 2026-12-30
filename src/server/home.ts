@@ -19,7 +19,7 @@ import {
 import { appendFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { POSITION_IDS } from '../shared/positions.js';
-import { ACTIVITY_STATUSES, EFFORTS, KEYS_MAX, MODEL_PATTERN, ENGINE_SESSION_PATTERN, PERMISSION_MODES, PROVIDERS, providerInfo, RESERVED_NAMES, takesEffort } from '../shared/protocol.js';
+import { ACTIVITY_STATUSES, EFFORTS, KEYS_MAX, MODEL_PATTERN, ENGINE_SESSION_PATTERN, modeFor, PERMISSION_MODES, PROVIDERS, providerInfo, RESERVED_NAMES, takesEffort } from '../shared/protocol.js';
 import type {
   ActivityStatus,
   AgentRecord,
@@ -363,6 +363,8 @@ function parseAgent(a: unknown): AgentRecord | string {
     return `${name}: provider must be one of ${PROVIDERS.join(', ')}`;
   }
   if (provider !== undefined && provider !== 'claude') record.provider = provider as Provider;
+  // a mode the engine does not have (pi in 'auto', saved by an older gonogo) loads as the one it runs in: refusing it would stop the whole room
+  record.mode = modeFor(record.provider, mode);
   if (command !== undefined) {
     if (provider !== 'custom') return `${name}: only a custom agent has a command`;
     if (typeof command !== 'string' || command.length === 0 || command.length > COMMAND_MAX_CHARS) {

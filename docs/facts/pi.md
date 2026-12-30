@@ -20,3 +20,7 @@ Verdict: usable as a screen-only engine. 0 model prompts ran; whether it is sign
 
 ## Not verified
 Its screen in gonogo's terminal, bracketed paste, sign-in, and whether the appended role is applied.
+
+## Permission modes (2026-12-30)
+pi has none: no Auto, no tool permissions of its own. gonogo's extension asks and refuses instead (`src/server/toolgate.ts`), in
+Ask, Accept edits or Bypass. `--approve` is project trust (which files of the project pi loads); it approves no tool call.

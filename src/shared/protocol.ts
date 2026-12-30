@@ -65,8 +65,10 @@ export interface ProviderInfo {
   hooks: boolean;
   /** Gets the gonogo MCP tools: it can receive mail and vote. Without them it gets no mail. */
   mcp: boolean;
-  /** The three permission modes map onto the CLI's own; otherwise the mode stays 'default'. */
-  modes: boolean;
+  /** The permission modes this engine has; one that is missing is never offered (modeFor). null: gonogo sets none, the mode stays 'default'. */
+  modes: Readonly<Partial<Record<PermissionMode, ModeInfo>>> | null;
+  /** Who asks and refuses: one line for the form. */
+  modesBy: string;
   /**
    * Payload (docs/payload-spec.md): 'all' takes MCP servers and skills, 'servers' MCP servers only, null nothing.
    * shortcut: Codex, opencode and Copilot take none (Codex would put env values on its command line, the other two use
@@ -81,22 +83,73 @@ export interface ProviderInfo {
   /** The vendor's page that says how to install it; '' for the custom command. */
   docs: string;
 }
-export const PROVIDER_INFO: Readonly<Record<Provider, ProviderInfo>> = {
-  claude: { label: 'Claude Code', bin: 'claude', hooks: true, mcp: true, modes: true, payload: 'all', check: 'run', model: ['sonnet', 'opus', 'haiku', 'fable'], install: 'npm install -g @anthropic-ai/claude-code@latest', docs: 'https://code.claude.com/docs/en/setup' },
-  gemini: { label: 'Gemini CLI', bin: 'gemini', hooks: true, mcp: true, modes: true, payload: 'servers', check: 'local', model: ['auto', 'pro', 'flash', 'flash-lite'], install: 'npm install -g @google/gemini-cli', docs: 'https://github.com/google-gemini/gemini-cli' },
-  // hooks and mcp are false until a start can load them from the agent's own folder (docs/facts/antigravity.md): agy reads hooks.json and mcp_config.json only from .agents/, ~/.gemini/config/ and plugins.
-  antigravity: { label: 'Antigravity CLI', bin: 'agy', hooks: false, mcp: false, modes: true, payload: null, check: 'local', model: [], install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', docs: 'https://antigravity.google/docs/getting-started' },
-  codex: { label: 'Codex', bin: 'codex', hooks: false, mcp: true, modes: true, payload: null, check: 'docs', model: [], install: 'npm install -g @openai/codex', docs: 'https://github.com/openai/codex' },
-  opencode: { label: 'opencode', bin: 'opencode', hooks: true, mcp: true, modes: true, payload: 'all', check: 'run', model: [], install: 'curl -fsSL https://opencode.ai/v2/install | bash', docs: 'https://opencode.ai/docs/' },
-  qwen: { label: 'Qwen Code', bin: 'qwen', hooks: false, mcp: false, modes: false, payload: null, check: 'docs', model: null, install: 'curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash', docs: 'https://github.com/QwenLM/qwen-code' },
-  grok: { label: 'Grok CLI', bin: 'grok', hooks: false, mcp: false, modes: false, payload: null, check: 'docs', model: null, install: 'curl -fsSL https://raw.githubusercontent.com/superagent-ai/grok-cli/main/install.sh | bash', docs: 'https://github.com/superagent-ai/grok-cli' },
-  kimi: { label: 'Kimi CLI', bin: 'kimi', hooks: false, mcp: true, modes: false, payload: 'servers', check: 'docs', model: [], install: null, docs: 'https://moonshotai.github.io/kimi-cli/' },
-  crush: { label: 'Crush', bin: 'crush', hooks: false, mcp: false, modes: false, payload: null, check: 'docs', model: null, install: 'brew install charmbracelet/tap/crush', docs: 'https://github.com/charmbracelet/crush' },
-  pi: { label: 'pi', bin: 'pi', hooks: true, mcp: true, modes: true, payload: 'all', check: 'run', model: ['sonnet', 'haiku'], install: 'curl -fsSL https://pi.dev/install.sh | sh', docs: 'https://pi.dev/' },
-  copilot: { label: 'Copilot CLI', bin: 'copilot', hooks: false, mcp: true, modes: false, payload: null, check: 'docs', model: null, install: 'curl -fsSL https://gh.io/copilot-install | bash', docs: 'https://github.com/github/copilot-cli' },
-  cursor: { label: 'Cursor Agent', bin: 'cursor-agent', hooks: false, mcp: false, modes: false, payload: null, check: 'docs', model: [], install: 'curl https://cursor.com/install -fsS | bash', docs: 'https://cursor.com/docs/cli/overview' },
-  custom: { label: 'Custom command', bin: '', hooks: false, mcp: false, modes: false, payload: null, check: 'run', model: null, install: null, docs: '' },
+/** One permission mode as an engine has it: `flags` is what gonogo passes to its CLI, and what the form shows. */
+export interface ModeInfo {
+  label: string;
+  hint: string;
+  flags?: readonly string[];
+}
+const OWN_RULES = 'gonogo sets no permission mode for this engine: its own settings apply.';
+const BYPASS = 'Runs every tool without asking';
+const GATE_RULES = 'Your tool permissions come before the mode.';
+const MODES: Readonly<Record<'claude' | 'gemini' | 'antigravity' | 'codex' | 'opencode' | 'pi', ProviderInfo['modes']>> = {
+  claude: {
+    default: { label: 'ASK', hint: 'Asks before edits and most commands; reading in its folder does not ask', flags: ['--permission-mode', 'default'] },
+    acceptEdits: { label: 'ACCEPT EDITS', hint: 'Edits files in its working folder without asking, and runs mkdir, mv, cp and the like there; asks before other commands', flags: ['--permission-mode', 'acceptEdits'] },
+    auto: { label: 'AUTO', hint: 'Claude decides which tool calls are safe to run without asking and asks about the rest', flags: ['--permission-mode', 'auto'] },
+    bypassPermissions: { label: 'BYPASS', hint: BYPASS, flags: ['--permission-mode', 'bypassPermissions'] },
+  },
+  gemini: {
+    default: { label: 'ASK', hint: 'Gemini asks before edits and commands', flags: ['--approval-mode', 'default'] },
+    acceptEdits: { label: 'ACCEPT EDITS', hint: 'Edits files without asking; Gemini asks about the rest', flags: ['--approval-mode', 'auto_edit'] },
+    bypassPermissions: { label: 'BYPASS', hint: BYPASS, flags: ['--approval-mode', 'yolo'] },
+  },
+  antigravity: {
+    default: { label: 'AGY DEFAULT', hint: 'The mode saved in agy; with none saved, agy uses its Auto where it is available', flags: [] },
+    acceptEdits: { label: 'ACCEPT EDITS', hint: 'Edits files in the workspace without asking; agy asks before commands', flags: ['--mode', 'accept-edits'] },
+    auto: { label: 'AUTO', hint: 'agy judges each command and runs the safe ones; where Auto is not available it asks', flags: ['--mode', 'auto'] },
+    bypassPermissions: { label: 'BYPASS', hint: BYPASS, flags: ['--dangerously-skip-permissions'] },
+  },
+  codex: {
+    default: { label: 'CODEX DEFAULT', hint: 'The sandbox and approvals of your own codex settings', flags: [] },
+    acceptEdits: { label: 'WORKSPACE', hint: 'Edits files and runs commands inside its sandbox without asking; asks you to leave it', flags: ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request', '-c', 'approvals_reviewer="user"'] },
+    bypassPermissions: { label: 'BYPASS', hint: 'No sandbox and no questions', flags: ['--dangerously-bypass-approvals-and-sandbox'] },
+  },
+  // pi and opencode: what toolgate.ts decides (and opencodeplugin.ts, for folders outside its own). No 'auto': nothing there judges a call.
+  opencode: {
+    default: { label: 'ASK', hint: 'Reads files in its folder without asking, .env files too; asks before commands, edits, the web, other tools and other folders' },
+    acceptEdits: { label: 'ACCEPT EDITS', hint: 'As Ask, but edits files in its working folder without asking; every command still asks' },
+    bypassPermissions: { label: 'BYPASS', hint: 'Runs tools without asking unless a deny or ask rule matches; still asks about folders outside its own, language server calls and a call it keeps repeating' },
+  },
+  pi: {
+    default: { label: 'ASK', hint: 'Reads any file without asking, .env files too; asks before commands, edits, the web and other tools' },
+    acceptEdits: { label: 'ACCEPT EDITS', hint: 'As Ask, but edits files in its working folder without asking; every command still asks' },
+    bypassPermissions: { label: 'BYPASS', hint: 'Runs every tool without asking unless a deny or ask rule matches' },
+  },
 };
+export const PROVIDER_INFO: Readonly<Record<Provider, ProviderInfo>> = {
+  claude: { label: 'Claude Code', bin: 'claude', hooks: true, mcp: true, modes: MODES.claude, modesBy: 'Claude Code enforces this.', payload: 'all', check: 'run', model: ['sonnet', 'opus', 'haiku', 'fable'], install: 'npm install -g @anthropic-ai/claude-code@latest', docs: 'https://code.claude.com/docs/en/setup' },
+  gemini: { label: 'Gemini CLI', bin: 'gemini', hooks: true, mcp: true, modes: MODES.gemini, modesBy: 'Gemini CLI enforces this. It has no auto mode.', payload: 'servers', check: 'local', model: ['auto', 'pro', 'flash', 'flash-lite'], install: 'npm install -g @google/gemini-cli', docs: 'https://github.com/google-gemini/gemini-cli' },
+  // hooks and mcp are false until a start can load them from the agent's own folder (docs/facts/antigravity.md): agy reads hooks.json and mcp_config.json only from .agents/, ~/.gemini/config/ and plugins.
+  antigravity: { label: 'Antigravity CLI', bin: 'agy', hooks: false, mcp: false, modes: MODES.antigravity, modesBy: 'agy enforces this. A toolPermission saved in its own settings can change it.', payload: null, check: 'local', model: [], install: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', docs: 'https://antigravity.google/docs/getting-started' },
+  codex: { label: 'Codex', bin: 'codex', hooks: false, mcp: true, modes: MODES.codex, modesBy: 'Codex enforces this.', payload: null, check: 'docs', model: [], install: 'npm install -g @openai/codex', docs: 'https://github.com/openai/codex' },
+  opencode: { label: 'opencode', bin: 'opencode', hooks: true, mcp: true, modes: MODES.opencode, modesBy: `opencode has no permission modes: gonogo decides what to ask or refuse, through its plugin. ${GATE_RULES}`, payload: 'all', check: 'run', model: [], install: 'curl -fsSL https://opencode.ai/v2/install | bash', docs: 'https://opencode.ai/docs/' },
+  qwen: { label: 'Qwen Code', bin: 'qwen', hooks: false, mcp: false, modes: null, modesBy: OWN_RULES, payload: null, check: 'docs', model: null, install: 'curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash', docs: 'https://github.com/QwenLM/qwen-code' },
+  grok: { label: 'Grok CLI', bin: 'grok', hooks: false, mcp: false, modes: null, modesBy: OWN_RULES, payload: null, check: 'docs', model: null, install: 'curl -fsSL https://raw.githubusercontent.com/superagent-ai/grok-cli/main/install.sh | bash', docs: 'https://github.com/superagent-ai/grok-cli' },
+  kimi: { label: 'Kimi CLI', bin: 'kimi', hooks: false, mcp: true, modes: null, modesBy: OWN_RULES, payload: 'servers', check: 'docs', model: [], install: null, docs: 'https://moonshotai.github.io/kimi-cli/' },
+  crush: { label: 'Crush', bin: 'crush', hooks: false, mcp: false, modes: null, modesBy: OWN_RULES, payload: null, check: 'docs', model: null, install: 'brew install charmbracelet/tap/crush', docs: 'https://github.com/charmbracelet/crush' },
+  pi: { label: 'pi', bin: 'pi', hooks: true, mcp: true, modes: MODES.pi, modesBy: `pi has no permission modes: gonogo asks and refuses, through its extension. ${GATE_RULES} pi's project trust is something else: it decides which files of the project pi loads.`, payload: 'all', check: 'run', model: ['sonnet', 'haiku'], install: 'curl -fsSL https://pi.dev/install.sh | sh', docs: 'https://pi.dev/' },
+  copilot: { label: 'Copilot CLI', bin: 'copilot', hooks: false, mcp: true, modes: null, modesBy: OWN_RULES, payload: null, check: 'docs', model: null, install: 'curl -fsSL https://gh.io/copilot-install | bash', docs: 'https://github.com/github/copilot-cli' },
+  cursor: { label: 'Cursor Agent', bin: 'cursor-agent', hooks: false, mcp: false, modes: null, modesBy: OWN_RULES, payload: null, check: 'docs', model: [], install: 'curl https://cursor.com/install -fsS | bash', docs: 'https://cursor.com/docs/cli/overview' },
+  custom: { label: 'Custom command', bin: '', hooks: false, mcp: false, modes: null, modesBy: OWN_RULES, payload: null, check: 'run', model: null, install: null, docs: '' },
+};
+
+/** The mode an agent on this engine runs in: 'auto' where nothing judges the calls is accept edits (what it always did there), and an engine without modes is 'default'. Never a looser one. */
+export function modeFor(provider: Provider | undefined, mode: PermissionMode): PermissionMode {
+  const { modes } = providerInfo(provider);
+  if (modes?.[mode] !== undefined) return mode;
+  return mode === 'auto' && modes?.acceptEdits !== undefined ? 'acceptEdits' : 'default';
+}
 
 /**
  * Effort: how hard an agent thinks. Claude Code `--effort <level>` (`claude --help` 2.1.325), pi `--thinking <level>` (1.6.0, the same

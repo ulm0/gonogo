@@ -102,7 +102,7 @@ export function findingsOf(input: FindingsInput): Finding[] {
     add('agent-unattended', 'medium', `${agent.name} (room ${agent.room}) works without asking (${agent.mode}) outside a sandbox: it can change anything its user can.`, `Put ${agent.name} in a sandbox, or set its mode to ask first.`, `${agent.room}/${agent.name}`);
   }
   for (const room of input.roomModes.filter((r) => UNATTENDED_MODES.has(r.mode))) {
-    add('room-mode-unattended', 'medium', `The default for new agents in room ${room.room} is ${room.mode}: every hire from the form starts working without asking.`, 'Set the default permission mode back to ask in Settings, Agents, Permission mode, or give each hire its own mode.', room.room);
+    add('room-mode-unattended', 'medium', `The default for new agents in room ${room.room} is ${room.mode}: every hire from the form starts working without asking, on an engine that has that mode.`, 'Set the default permission mode back to ask in Settings, Agents, Permission mode, or give each hire its own mode.', room.room);
   }
   for (const folder of input.folders) {
     add('folder-holds-home', 'medium', `The project folder of room ${folder.room} is or holds gonogo's own folder: its agents can read and change gonogo's settings and keys without asking.`, 'Choose your project folder in Settings, Room, Project folder.', folder.room);

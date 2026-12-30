@@ -86,6 +86,7 @@ import { ENGINE_SESSION_PATTERN,
   HOOK_EVENTS,
   MODEL_PATTERN,
   modelFormProblem,
+  modeFor,
   PERMISSION_MODES,
   POLL_VOTES,
   PROVIDERS,
@@ -2445,7 +2446,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
 
   /**
    * Engine switch: `next` runs on `engine`. What the request did not set and the new engine does not take is dropped, and the model
-   * is a name of the old engine's, so it goes unless the request names one. A CLI without modes runs `default`. Returns what was dropped.
+   * is a name of the old engine's, so it goes unless the request names one. A mode the new engine lacks is lowered (modeFor). Returns what was dropped.
    */
   function switchEngine(next: AgentRecord, engine: Provider, req: Record<string, unknown>): string[] {
     const dropped: string[] = [];
@@ -2457,10 +2458,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     else next.provider = engine;
     // the old engine's own session cannot be resumed by the new one
     delete next.engineSession;
-    if (!providerInfo(engine).modes && next.mode !== 'default') {
-      next.mode = 'default';
-      dropped.push('mode');
-    }
+    const wanted = (req.mode ?? next.mode) as PermissionMode;
+    next.mode = modeFor(engine, wanted);
+    if (next.mode !== wanted) dropped.push(next.mode === 'default' ? 'mode' : `mode (now ${next.mode})`);
     if (req.model === undefined && next.model !== undefined) drop('model');
     if (req.effort === undefined && next.effort !== undefined && !takesEffort(engine)) drop('effort');
     if (req.payload === undefined && next.payload !== undefined && payloadRefusal(engine, next.payload) !== null) drop('payload');
@@ -2661,7 +2661,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const effort = checkEffort(provider, req.effort);
     const kept = req.keys === undefined ? undefined : checkKeysOf(req.keys, undefined, true);
     // A CLI without permission modes (a custom command among them): the mode and confirmBypass of the request are ignored.
-    const mode = providerInfo(provider).modes ? checkMode(req.mode) : 'default';
+    const mode = providerInfo(provider).modes ? modeFor(provider, checkMode(req.mode)) : 'default';
     // The name is claimed while the checks and the save await, so two hires cannot take the same name or the same desk.
     claimedNames.add(name);
     hiring.set(name, null);
@@ -2785,8 +2785,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         }
       }
       if (req.role !== undefined) next.role = checkRole(req.role);
-      // A CLI without permission modes keeps mode 'default' whatever the request says.
-      if (req.mode !== undefined && providerInfo(engine).modes) next.mode = checkMode(req.mode);
+      // A CLI without permission modes keeps mode 'default' whatever the request says; a mode the engine lacks is lowered (modeFor).
+      if (req.mode !== undefined && providerInfo(engine).modes) next.mode = modeFor(engine, checkMode(req.mode));
       if (req.position !== undefined) setOptional(next, 'position', req.position === null ? undefined : checkPosition(req.position));
       if (req.command !== undefined) {
         if (!isCustom(rt)) throw new HubError('bad_request', 'only a custom agent has a command', 'command');

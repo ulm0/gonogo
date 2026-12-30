@@ -12,7 +12,7 @@ an agent, flight included, to another engine and keeps its name, role, folder, w
 - **The request is checked against the new engine.** A model or an effort in the same request is for the new engine
   (400 with the field if it takes none). A setting the request did not name and the new engine does not take is dropped:
   the model (a name of the old engine's), effort, Payload items it does not take, Clean Room, Remote Control and tool
-  rules. A CLI without permission modes runs `default`. The Downlink names what was dropped (`startup` event).
+  rules. `auto` on an engine without it becomes `acceptEdits` (`mode (now acceptEdits)`); a CLI without permission modes runs `default`. The Downlink names what was dropped (`startup` event).
   `bypassPermissions` carried to an engine with modes needs `confirmBypass: true` again.
 - **A new session.** The record gets a new session id: a Claude Code conversation cannot go on in another CLI. A switch
   back to Claude Code starts a fresh conversation too.

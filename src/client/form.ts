@@ -1,4 +1,4 @@
-import { takesCleanRoom, takesPermissions, AGENT_NAME_PATTERN, DIR_MAX_CHARS, EFFORTS, KEY_NAME_PATTERN, KEY_VALUE_PATTERN, KEYS_MAX, MODEL_PATTERN, modelFormProblem, PROVIDERS, providerInfo, RESERVED_NAMES, ROLE_MAX_CHARS, takesEffort } from '../shared/protocol.js';
+import { takesCleanRoom, takesPermissions, AGENT_NAME_PATTERN, DIR_MAX_CHARS, EFFORTS, KEY_NAME_PATTERN, KEY_VALUE_PATTERN, KEYS_MAX, MODEL_PATTERN, modelFormProblem, PROVIDERS, modeFor, providerInfo, RESERVED_NAMES, ROLE_MAX_CHARS, takesEffort } from '../shared/protocol.js';
 import type { AgentView, CleanRoom, PayloadDefaults, GlobalMcpView, PayloadOff, Effort, EditRequest, EngineCheck, HireRequest, CleanRoomEngine, CleanRoomFlavor, McpServer, ModelDefaults, Payload, PermissionMode, Provider, RemoteControl, Worktree } from '../shared/protocol.js';
 import { parseRulesText, rulesOf, rulesToText } from './permissions.js';
 import { positionById } from '../shared/positions.js';
@@ -121,9 +121,9 @@ export function chooseCustom(values: Values, agents: Readonly<Record<string, Age
   return { ...values, provider: 'custom', position: '', role: CUSTOM_ROLE, cleanRoom: false, worktree: values.worktree, remoteControl: false, autostart: values.autostart, coauthor: values.coauthor, protectedAgent: values.protectedAgent, rules: '', model: '', effort: '', name: untouched(values, agents).name ? '' : values.name };
 }
 
-/** Engine Bay: another agent CLI keeps the position and role; one without permission modes runs in 'default'. Another engine names its models otherwise, so the model starts empty. */
+/** Engine Bay: another agent CLI keeps the position and role; a mode it does not have becomes the one it runs in (modeFor). Another engine names its models otherwise, so the model starts empty. */
 export function chooseEngine(values: Values, provider: Provider): Values {
-  return { ...values, provider, model: '', effort: '', mode: providerInfo(provider).modes ? values.mode : 'default', confirm: false, cleanRoom: takesCleanRoom(provider) && values.cleanRoom, worktree: values.worktree && !(takesCleanRoom(provider) && values.cleanRoom), remoteControl: provider === 'claude' && values.remoteControl, rules: takesPermissions(provider) ? values.rules : '' };
+  return { ...values, provider, model: '', effort: '', mode: modeFor(provider, values.mode), confirm: false, cleanRoom: takesCleanRoom(provider) && values.cleanRoom, worktree: values.worktree && !(takesCleanRoom(provider) && values.cleanRoom), remoteControl: provider === 'claude' && values.remoteControl, rules: takesPermissions(provider) ? values.rules : '' };
 }
 
 /** The edit form: picking the engine the console runs on again brings back what the form opened with for it, not a blank model. */
@@ -133,11 +133,17 @@ export function chooseEngineAgain(values: Values, provider: Provider, opened: Va
   return { ...values, provider, model, effort, mode, confirm, cleanRoom, worktree, remoteControl, rules };
 }
 
+/** Back in the bypass panel: the mode the agent was saved in, as the engine now chosen runs it; Ask when that was bypass. */
+export function leaveBypass(values: Values, original: AgentView | null): Values {
+  const was = original?.mode ?? 'default';
+  return { ...values, mode: modeFor(values.provider, was === 'bypassPermissions' ? 'default' : was), confirm: false };
+}
+
 /** A new hire as it opens: the room's default engine, then its default permission mode (an engine without modes keeps ask; bypass is preselected but still confirmed in the form). A form the person already touched is left alone. */
 export function withRoomDefaults(values: Values, defaults: Pick<ModelDefaults, 'engine' | 'mode'>): Values {
   if (values.provider !== 'claude' || values.name !== '' || values.role !== '') return values;
   const chosen = defaults.engine === undefined ? values : chooseEngine(values, defaults.engine);
-  return defaults.mode !== undefined && providerInfo(chosen.provider).modes ? { ...chosen, mode: defaults.mode, confirm: false } : chosen;
+  return defaults.mode !== undefined && providerInfo(chosen.provider).modes ? { ...chosen, mode: modeFor(chosen.provider, defaults.mode), confirm: false } : chosen;
 }
 
 /** What the form says under the engine select about the program: found (and where, which version) or not, with the vendor's install command. The command is shown, never run. */
@@ -244,7 +250,7 @@ export function callOf(values: Values): string {
 
 /** Bypass needs the owner's tick when it is being chosen, not when an agent that already bypasses is edited. */
 export const needsBypassConfirm = (values: Values, original: AgentView | null): boolean =>
-  providerInfo(values.provider).modes && values.mode === 'bypassPermissions' && (original?.mode !== 'bypassPermissions' || original.provider !== values.provider);
+  providerInfo(values.provider).modes !== null && values.mode === 'bypassPermissions' && (original?.mode !== 'bypassPermissions' || original.provider !== values.provider);
 
 const FIX_WORDS: ReadonlyArray<readonly [Field, string]> = [
   ['name', 'NAME'],

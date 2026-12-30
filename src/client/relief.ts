@@ -5,15 +5,7 @@
 import { positionById } from '../shared/positions.js';
 import { flavorText } from './models.js';
 import { CLEAN_ROOM_ENGINE_LABELS, providerInfo } from '../shared/protocol.js';
-import type { PermissionMode, ReliefRequest } from '../shared/protocol.js';
-
-/** The names of the modes as the hire form shows them, with what each does. A request never holds the last two. */
-const MODE_TEXT: Readonly<Record<PermissionMode, string>> = {
-  default: 'ASK: asks you for a go before a tool runs',
-  acceptEdits: 'ACCEPT EDITS: edits files without asking',
-  auto: 'AUTO',
-  bypassPermissions: 'BYPASS',
-};
+import type { ReliefRequest } from '../shared/protocol.js';
 
 export interface ReliefRow {
   label: string;
@@ -41,12 +33,13 @@ export function expiresText(request: Pick<ReliefRequest, 'expiresAt'>, now: numb
 /** Every parameter of the request except the role text, in the order the Director reads them. */
 export function reliefRows(request: ReliefRequest, now: number): ReliefRow[] {
   const position = positionById(request.position);
+  const mode = providerInfo(request.provider).modes?.[request.mode];
   const rows: ReliefRow[] = [
     { label: 'Name', value: request.name },
     { label: 'Position', value: position === null ? 'none: a role of its own' : `${position.callSign} · ${position.title}` },
     { label: 'Engine', value: providerInfo(request.provider).label },
     // an engine without permission modes runs on its own rules whatever the hub passes: 'ASK' would promise what it does not do
-    { label: 'Mode', value: providerInfo(request.provider).modes ? `${MODE_TEXT[request.mode]}${request.modeFromRoom === true ? " (the room's default)" : ''}` : 'none: this engine has no permission modes in gonogo, its own rules apply' },
+    { label: 'Mode', value: mode ? `${mode.label}: ${mode.hint}${request.modeFromRoom === true ? " (the room's default)" : ''}` : 'none: this engine has no permission modes in gonogo, its own rules apply' },
     { label: 'Folder', value: request.dir },
   ];
   if (request.cleanRoom !== null) rows.push({ label: 'Sandbox', value: `${request.cleanRoom.image === undefined ? 'yes: its own container and branch' : `yes: its own container and branch, image ${request.cleanRoom.image}`}${request.flavor === undefined ? '' : `, type ${flavorText(request.flavor, request.engine)}${request.flavorBelowRoom === true ? " (below the room's default)" : ''}`}${request.engine === undefined ? '' : `, engine ${CLEAN_ROOM_ENGINE_LABELS[request.engine]}`}` });

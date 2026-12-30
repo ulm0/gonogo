@@ -15,6 +15,7 @@ import {
   engineOptions,
   hireRequest,
   initialValues,
+  leaveBypass,
   needsBypassConfirm,
   cleanRoomOf,
   payloadOf,
@@ -107,10 +108,20 @@ describe('staffing a seat, no position or a custom command', () => {
     expect(withRoomDefaults(EMPTY, { mode: 'acceptEdits' })).toMatchObject({ mode: 'acceptEdits', confirm: false });
     expect(withRoomDefaults(EMPTY, { mode: 'bypassPermissions' })).toMatchObject({ mode: 'bypassPermissions', confirm: false });
     expect(withRoomDefaults(EMPTY, { engine: 'copilot', mode: 'auto' })).toMatchObject({ provider: 'copilot', mode: 'default' });
-    expect(withRoomDefaults(EMPTY, { engine: 'opencode', mode: 'auto' })).toMatchObject({ provider: 'opencode', mode: 'auto' });
+    expect(withRoomDefaults(EMPTY, { engine: 'opencode', mode: 'auto' })).toMatchObject({ provider: 'opencode', mode: 'acceptEdits' });
+    expect(withRoomDefaults(EMPTY, { engine: 'antigravity', mode: 'auto' })).toMatchObject({ provider: 'antigravity', mode: 'auto' });
     expect(withRoomDefaults(EMPTY, {})).toEqual(EMPTY);
     const touched = { ...EMPTY, name: 'ana' };
     expect(withRoomDefaults(touched, { mode: 'auto' })).toBe(touched);
+  });
+
+  it('Back in the bypass panel leaves a mode the chosen engine has: an agent saved in auto is acceptEdits on pi', () => {
+    const cc = agent('cc', 1, { mode: 'auto' });
+    const onPi = { ...chooseEngine(initialValues({ mode: 'edit', name: 'cc' }, cc, { cc }, '/work'), 'pi'), mode: 'bypassPermissions' as const, confirm: true };
+    expect(leaveBypass(onPi, cc)).toMatchObject({ provider: 'pi', mode: 'acceptEdits', confirm: false });
+    expect(leaveBypass({ ...onPi, provider: 'claude' }, cc).mode).toBe('auto');
+    expect(leaveBypass(onPi, { ...cc, mode: 'bypassPermissions' }).mode).toBe('default');
+    expect(leaveBypass(onPi, null).mode).toBe('default');
   });
 
   it('opens an edit with the values of the agent', () => {
