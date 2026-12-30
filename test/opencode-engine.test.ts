@@ -93,6 +93,19 @@ describe('the gate of the plugin (opencode 2): what RSO asked of #286', () => {
     }
   });
 
+  it('a shell call with several commands is judged command by command, and by its whole line when opencode gives it', async () => {
+    const shell = async (policy: GatePolicy, resources: unknown[], metadata: Record<string, unknown> = {}): Promise<unknown> => (await evaluate(policy, own(), { action: 'shell', resources, metadata, effect: 'ask' })).effect;
+    const git: GatePolicy = { ...POLICY, mode: 'default', rules: { allow: ['Bash(git:*)'] } };
+    expect(await shell(git, ['git status', 'rm -rf /x'])).toBe('ask');
+    expect(await shell(git, ['git status', 'git log'])).toBe('allow');
+    expect(await shell(git, ['git status', 7])).toBe('ask');
+    expect(await shell(git, ['git status'], { command: 'git status; rm -rf /x' })).toBe('ask');
+    const noRm: GatePolicy = { ...POLICY, mode: 'bypassPermissions', rules: { deny: ['Bash(rm:*)'] } };
+    expect(await shell(noRm, ['git status', 'rm -rf /x'])).toBe('deny');
+    expect(await shell(noRm, ['git status', 'rm -rf /x'], { command: 'git status' })).toBe('deny');
+    expect(await shell(noRm, ['git status', 'ls'])).toBe('allow');
+  });
+
   it('an edit that names its files is judged file by file, and one with no path is asked under acceptEdits and auto; todoread is the quiet TodoRead and codesearch a WebSearch', async () => {
     const policy: GatePolicy = { ...POLICY, mode: 'acceptEdits', cwd: '/work', rules: {} };
     expect(await evaluate(policy, own(), { action: 'edit', resources: ['/work/a.ts', '/work/b.ts'], metadata: {}, effect: 'ask' })).toMatchObject({ effect: 'allow' });
@@ -287,7 +300,15 @@ describe('release highlights', () => {
   // opencode opens "What's new in <version>" over its input on the first start after any update, and a pointer typed then is lost
   it('are off for an agent, over whatever the owner has in cli.json', () => {
     const { env } = buildProviderStart('opencode', { name: 'ana', mode: 'default', role: 'r', roleText: 'r', hubUrl: 'http://h', agentDir: '/a', tokenFile: '/a/t', token: 't' } as never);
-    expect(JSON.parse(env.OPENCODE_CLI_CONFIG_CONTENT as string)).toEqual({ highlights: false });
+    expect(JSON.parse(env.OPENCODE_CLI_CONFIG_CONTENT as string)).toMatchObject({ highlights: false });
+  });
+});
+
+describe('opencode answering for you', () => {
+  // "autoaccept" in the owner's cli.json makes opencode's own screen say yes to every question of the gate
+  it('is off for an agent, over whatever the owner has in cli.json', () => {
+    const { env } = buildProviderStart('opencode', { name: 'ana', mode: 'default', role: 'r', roleText: 'r', hubUrl: 'http://h', agentDir: '/a', tokenFile: '/a/t', token: 't' } as never);
+    expect(JSON.parse(env.OPENCODE_CLI_CONFIG_CONTENT as string)).toMatchObject({ session: { permissions: 'prompt' } });
   });
 });
 
