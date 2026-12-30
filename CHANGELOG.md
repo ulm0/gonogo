@@ -4,6 +4,15 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.32.0 (2026-12-30)
+
+Security fix for pi and opencode agents: update, then restart them. Each engine now shows only the permission modes it has.
+
+- **Security: the tool gate of pi and opencode no longer lets calls slip past your rules.** One allowed command let any other in the same line through (`git status && rm -rf x` under `allow Bash(git:*)`), a `deny` missed a command later in the line, opencode's shell calls were judged by their first command only, and Accept edits and Auto accepted edits outside the working folder written as `../x`, `~/x`, `file:///x` or, on pi 1.6, `@../x`. A `deny` for what is in a folder (`Read(~/.ssh/**)`) now also stops a search of that folder. Every command and the resolved path are judged now, and opencode's own auto-accept is off for agents. Restart running pi and opencode agents to get it.
+- **Some lines ask that did not before.** With `allow Bash(git:*)`, `git log | head` asks on pi and opencode unless `head` is allowed too, and `git:*` no longer covers `gitk`. What the gate still does not see is in [Tool permissions](https://gonogo.ulm0.com/features/permissions).
+- **Each engine shows only the permission modes it has.** pi, opencode, Gemini CLI and Codex have no Auto, so the hire form no longer offers it there; an agent, a room default or a request with Auto on one of them runs as Accept edits, and an agent saved in Auto is saved as Accept edits. Under the modes the form says who enforces them and which flags gonogo passes. For pi and opencode that is gonogo itself.
+- **Codex starts again in Accept edits.** Current Codex refuses `--full-auto`. The mode is now called Workspace: edits and commands run in Codex's sandbox, and Codex asks you, not a reviewer model, to leave it. Codex and Antigravity with no mode chosen are labelled Codex default and agy default, because their own settings decide.
+
 ## 0.31.1 (2026-12-27)
 
 The Docker image carries newer agents.
