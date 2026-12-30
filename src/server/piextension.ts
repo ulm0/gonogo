@@ -5,6 +5,7 @@
  * - the gonogo MCP server and the agent's Payload servers (`pi.registerMcpServer`, for this session only),
  * - the hook events the hub reads (`UserPromptSubmit`, `PreToolUse`, `PostToolUse(Failure)`, `Stop`, `StopFailure`), posted to the same
  *   `/hook/<name>/<event>` URLs as Claude Code's http hooks, with the agent's token,
+ * - a call that ends without reaching the gate (an unknown tool, bad arguments, a block by another extension), as a failed call,
  * - mail at the end of a turn: a Stop the hub answers with a block becomes pi's own continuation (`agent_before_settle`), the same as
  *   Claude Code's Stop block,
  * - the permission mode and the tool rules (toolgate.ts): a call the gate denies is blocked with the reason, one it asks about opens pi's own
@@ -41,6 +42,8 @@ export interface PiConfig {
   timeoutMs: number;
   servers: Record<string, PiServer>;
   policy: GatePolicy;
+  /** The agent's model is one of the Claude subscription: its login is Claude Code's, not pi's. */
+  claudeCode?: boolean;
 }
 
 /**
@@ -67,10 +70,10 @@ export function piServers(servers: Record<string, McpServer> | undefined): { ser
   return { servers: out, skipped };
 }
 
-export function buildPiConfig(input: { hubUrl: string; name: string; servers?: Record<string, McpServer>; policy: GatePolicy }): { config: PiConfig; skipped: string[] } {
+export function buildPiConfig(input: { hubUrl: string; name: string; servers?: Record<string, McpServer>; policy: GatePolicy; /** The agent's model is one of the Claude subscription (pipackages.ts). */ claudeCode?: boolean }): { config: PiConfig; skipped: string[] } {
   const { servers, skipped } = piServers(input.servers);
   return {
-    config: { hookUrl: `${input.hubUrl}${HOOK_PATH_PREFIX}${input.name}/`, mcpUrl: `${input.hubUrl}${MCP_PATH}`, timeoutMs: HOOK_TIMEOUT_S * 1000, servers, policy: input.policy },
+    config: { hookUrl: `${input.hubUrl}${HOOK_PATH_PREFIX}${input.name}/`, mcpUrl: `${input.hubUrl}${MCP_PATH}`, timeoutMs: HOOK_TIMEOUT_S * 1000, servers, policy: input.policy, ...(input.claudeCode === true ? { claudeCode: true } : {}) },
     skipped,
   };
 }
@@ -84,10 +87,10 @@ import { readFileSync } from "node:fs";
 
 ${GATE_SOURCE}
 
-const TOOLS: Record<string, string> = { bash: "Bash", read: "Read", edit: "Edit", write: "Write", grep: "Grep", find: "Glob", ls: "LS", list_mcp_resources: "ListMcpResourcesTool", list_mcp_resource_templates: "ListMcpResourcesTool", read_mcp_resource: "ReadMcpResourceTool" };
+const TOOLS: Record<string, string> = { bash: "Bash", read: "Read", edit: "Edit", write: "Write", grep: "Grep", find: "Glob", ls: "LS", todo: "TodoWrite", list_mcp_resources: "ListMcpResourcesTool", list_mcp_resource_templates: "ListMcpResourcesTool", read_mcp_resource: "ReadMcpResourceTool" };
 
 export default function gonogo(pi: any): void {
-  let config: { hookUrl: string; mcpUrl: string; timeoutMs: number; servers: Record<string, unknown>; policy: any };
+  let config: { hookUrl: string; mcpUrl: string; timeoutMs: number; servers: Record<string, unknown>; policy: any; claudeCode?: boolean };
   try {
     config = JSON.parse(readFileSync(process.env.${PI_CONFIG_ENV} ?? "", "utf8"));
   } catch (error) {
@@ -185,11 +188,13 @@ export default function gonogo(pi: any): void {
     let usable = 1;
     try {
       const found = await ctx?.modelRegistry?.getAvailable?.();
-      if (Array.isArray(found)) usable = found.length;
+      // a model of the Claude subscription: another provider's login is of no use to it
+      if (Array.isArray(found)) usable = (config.claudeCode === true ? found.filter((m: any) => m?.provider === "claude-code") : found).length;
     } catch {
       usable = 1;
     }
-    if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Edit form" });
+    if (usable === 0 && config.claudeCode === true) await post("Notification", { notification_type: "agent_needs_input", message: "Claude Code has no login this agent can use: run claude auth login in a terminal of this machine, or set CLAUDE_CODE_OAUTH_TOKEN (from claude setup-token) in its Edit form, which is what a sandbox needs. Then restart the agent" });
+    else if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Edit form" });
   });
   pi.on("before_agent_start", async (event: any, ctx: any) => {
     said = "";
@@ -202,11 +207,28 @@ export default function gonogo(pi: any): void {
     }
     await post("UserPromptSubmit", { prompt: typeof event.prompt === "string" ? event.prompt : "", ...(typeof session === "string" ? { session_id: session } : {}) });
   });
+  // a call that never ran still ends: the hub gets it as a failed call. One in here at its end had no tool_result: it did not reach the gate (no such tool,
+  // bad arguments, blocked by an extension before this one), or it passed the gate (gated) and an extension after this one blocked it
+  const open = new Map<string, { input: unknown; gated: boolean }>();
+  pi.on("tool_execution_start", async (event: any) => {
+    open.set(event.toolCallId, { input: event.args, gated: false });
+  });
+  pi.on("tool_execution_end", async (event: any) => {
+    const call = open.get(event.toolCallId);
+    open.delete(event.toolCallId);
+    if (call === undefined || event.isError !== true) return;
+    const body = { tool_name: tool(event.toolName), tool_input: call.input };
+    if (!call.gated) await post("PreToolUse", body);
+    await post("PostToolUseFailure", body);
+  });
   pi.on("tool_call", async (event: any, ctx: any) => {
     const name = tool(event.toolName);
+    const call = open.get(event.toolCallId);
+    if (call !== undefined) call.gated = true;
     const answer = decide(name, event.input);
     await post("PreToolUse", { tool_name: name, tool_input: event.input });
     if (answer.permission === "deny") {
+      open.delete(event.toolCallId);
       await post("PostToolUseFailure", { tool_name: name, tool_input: event.input });
       return { block: true, reason: "gonogo: " + answer.reason };
     }
@@ -214,9 +236,13 @@ export default function gonogo(pi: any): void {
     await post("PermissionRequest", { tool_name: name, tool_input: event.input });
     const yes = ctx?.hasUI === true ? await ctx.ui.confirm("gonogo: allow " + name + "?", short(event.input)) : false;
     await post("Notification", { notification_type: "permission_answered" });
-    return yes ? undefined : { block: true, reason: "The Director did not allow this call (" + answer.reason + ")." };
+    if (yes) return undefined;
+    // his no is not a failure of the agent, as in Claude Code
+    open.delete(event.toolCallId);
+    return { block: true, reason: "The Director did not allow this call (" + answer.reason + ")." };
   });
   pi.on("tool_result", async (event: any) => {
+    open.delete(event.toolCallId);
     await post(event.isError ? "PostToolUseFailure" : "PostToolUse", { tool_name: tool(event.toolName), tool_input: event.input });
   });
   // the end of a turn: mail the hub hands over continues the run, as a Stop block does in Claude Code

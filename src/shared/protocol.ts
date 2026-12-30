@@ -124,9 +124,14 @@ const MODES: Readonly<Record<'claude' | 'gemini' | 'antigravity' | 'codex' | 'op
   pi: {
     default: { label: 'ASK', hint: 'Reads any file without asking, .env files too; asks before commands, edits, the web and other tools' },
     acceptEdits: { label: 'ACCEPT EDITS', hint: 'As Ask, but edits files in its working folder without asking; every command still asks' },
-    bypassPermissions: { label: 'BYPASS', hint: 'Runs every tool without asking unless a deny or ask rule matches' },
+    bypassPermissions: { label: 'BYPASS', hint: 'Runs every tool without asking unless a deny or ask rule matches or the safety net blocks it' },
   },
 };
+/** What the models of a Claude subscription start with in pi (pi-claude-code, docs/features/pi-extras.md). */
+export const CLAUDE_CODE_PREFIX = 'claude-code/';
+/** What pi-claude-code refuses in the agent's environment: with one of these Claude Code would not use the subscription. */
+export const CLAUDE_CODE_CONFLICTS: readonly string[] = ['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_FOUNDRY_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
+
 export const PROVIDER_INFO: Readonly<Record<Provider, ProviderInfo>> = {
   claude: { label: 'Claude Code', bin: 'claude', hooks: true, mcp: true, modes: MODES.claude, modesBy: 'Claude Code enforces this.', payload: 'all', check: 'run', model: ['sonnet', 'opus', 'haiku', 'fable'], install: 'npm install -g @anthropic-ai/claude-code@latest', docs: 'https://code.claude.com/docs/en/setup' },
   gemini: { label: 'Gemini CLI', bin: 'gemini', hooks: true, mcp: true, modes: MODES.gemini, modesBy: 'Gemini CLI enforces this. It has no auto mode.', payload: 'servers', check: 'local', model: ['auto', 'pro', 'flash', 'flash-lite'], install: 'npm install -g @google/gemini-cli', docs: 'https://github.com/google-gemini/gemini-cli' },
@@ -1083,7 +1088,7 @@ export interface FuelBreakdownRow {
   unpriced: number;
   /** The model has a price row of zeros: free to use, which is not the same as unpriced. */
   free: boolean;
-  /** Claude Code with a claude.ai plan quota in the room: this use counts against the plan. Everything else is API or another provider. */
+  /** Claude Code, or pi through it (provider `claude-code`), with a claude.ai plan quota in the room: this use counts against the plan. Everything else is API or another provider. */
   claudePlan: boolean;
   /** The model has no price in the table or the snapshot: `usd` is an estimate at the provider's highest price. */
   estimated?: boolean;
@@ -2021,6 +2026,8 @@ export interface EngineCheck {
   version: string | null;
   /** Claude Code only: whether its `--help` lists `--effort` (false: an effort setting stops the start), or null when it could not be asked. */
   effort?: boolean | null;
+  /** pi only: the extensions gonogo gives it (`cc-safety-net 2.12.7`, `@earendil-works/pi-claude-code 0.1.0+53f46bb`); empty when they are missing from this install. */
+  adds?: string[];
   /** The vendor's documented install command, or null when none was checked. Shown, never run. */
   install: string | null;
   docs: string;
@@ -3047,6 +3054,8 @@ export interface LauncherOptions {
   };
   /** Subagents: the room's setting, read at each start. Default: allowed. */
   subagents?: () => SubagentSettings;
+  /** The pi extensions gonogo ships (pipackages.ts): whether a feature is on, and where to say that one was left out. Absent: none is given to pi. */
+  piPackages?: { on(feature: string): boolean; problem(text: string): void; /** Default: the ones of this install. */ source?: string };
   log?: Logger;
 }
 

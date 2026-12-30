@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import type { CleanRoomEngine, Payload, Provider, SubagentSettings } from '../shared/protocol.js';
-import { CLEAN_ROOM_ENGINES, cleanRoomBranch, HOOK_EVENTS, MCP_SERVER_NAME, PERMISSION_MODES, PR_FOOTER, PROVIDER_INFO, takesEffort } from '../shared/protocol.js';
+import { CLAUDE_CODE_PREFIX, CLEAN_ROOM_ENGINES, cleanRoomBranch, HOOK_EVENTS, MCP_SERVER_NAME, PERMISSION_MODES, PR_FOOTER, PROVIDER_INFO, takesEffort } from '../shared/protocol.js';
 import type {
   AgentIdentity,
   AgentRecord,
@@ -69,7 +69,8 @@ import { cleanRoomStart, engineCopy, cleanRoomFlavor, cleanRoomImage, containerU
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
-import { buildProviderStart, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
+import { claudeCodeRefusal, PI_CLAUDE_CODE, PI_OWN_EXTENSIONS, preparePiPackages } from './pipackages.js';
+import { buildProviderStart, findOnPath, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
 import { HANDOFF_FILE, handoffNote, handoffText, opencodeExporter, opencodeLister, readTranscript } from './handoff.js';
@@ -681,6 +682,28 @@ export function createLauncher(options: LauncherOptions): Launcher {
     mergePayload(agent.cleanRoom === undefined ? options.payloadDefaults?.() : undefined, agent.payload, agent.payloadOff, PROVIDER_INFO[provider].payload);
 
   const prepareOther = async (agent: AgentRecord, provider: OtherProvider, base: string, hubUrl: string, memoryPath: string, token: string, generation: number): Promise<PreparedStart> => {
+    const env0 = options.env ?? process.env;
+    const egress = agent.cleanRoom !== undefined && (agent.cleanRoom.egress ?? options.egress?.enabled()) === true ? options.egress : undefined;
+    const anthropicKey = (): string | undefined => {
+      const key = keysOf(agent).ANTHROPIC_API_KEY ?? env0.ANTHROPIC_API_KEY;
+      return hasText(key) ? key : undefined;
+    };
+    const model = agent.model ?? options.defaultModel?.(provider, agent.position);
+    // pi with a model of the Claude subscription (pipackages.ts); with your own extensions on, the provider may be yours
+    const claudeCode = provider === 'pi' && model?.startsWith(CLAUDE_CODE_PREFIX) === true;
+    const ownExtensions = options.piPackages?.on(PI_OWN_EXTENSIONS) === true;
+    if (claudeCode && options.piPackages !== undefined) {
+      const keys = keysOf(agent);
+      const env = agent.cleanRoom === undefined ? buildChildEnv({ base: env0, token: null, seed: false, keys }) : keys;
+      const why = claudeCodeRefusal({
+        model,
+        on: ownExtensions || options.piPackages.on(PI_CLAUDE_CODE),
+        env,
+        claude: agent.cleanRoom === undefined ? hasText(env.PI_CLAUDE_CODE_COMMAND) || findOnPath('claude', env.PATH) !== null : null,
+        keyKeptOut: egress !== undefined && anthropicKey() !== undefined,
+      });
+      if (why !== null) throw new Error(why);
+    }
     // Clean Room (pi and opencode, as Claude Code): the same container, worktree and network; the engine's files are in the agent's folder, mounted at the same path
     if (agent.cleanRoom !== undefined) await removals.get(agent.name);
     const clean = agent.cleanRoom === undefined ? null : await prepareCleanRoom(agent, homeDir, base, options.env ?? process.env, options.defaultSandbox?.(), options.defaultSandboxEngine?.());
@@ -690,20 +713,28 @@ export function createLauncher(options: LauncherOptions): Launcher {
     const agentUrl = clean === null ? hubUrl : containerUrl(hubUrl);
     // Egress (egress.ts), as for Claude Code: with an Anthropic API key, the container gets a placeholder and the proxy's base URL, never the key
     let anthropicBaseUrl: string | undefined;
-    if (clean !== null && options.egress !== undefined && (agent.cleanRoom?.egress ?? options.egress.enabled())) {
-      const real = (): string | undefined => {
-        const key = keysOf(agent).ANTHROPIC_API_KEY ?? (options.env ?? process.env).ANTHROPIC_API_KEY;
-        return hasText(key) ? key : undefined;
-      };
-      if (real() !== undefined) anthropicBaseUrl = `${agentUrl}${options.egress.basePath(options.egress.issue(agent.name, real))}`;
+    if (egress !== undefined) {
+      if (anthropicKey() !== undefined) anthropicBaseUrl = `${agentUrl}${egress.basePath(egress.issue(agent.name, anthropicKey))}`;
       else log.warn(`egress is on for ${agent.name} but it has no Anthropic API key to keep out of its container: nothing changes`);
     }
     const door = doorText(provider, options.rules?.() ?? '', await projectFile(where));
-    const env0 = options.env ?? process.env;
     const payload = payloadOf(agent, provider);
     // the servers of `claude mcp add --scope user` reach every engine that takes servers, as they reach Claude Code: global, room, agent; the later name wins
     const globals = PROVIDER_INFO[provider].payload !== null && options.globalMcp?.enabled(clean !== null) === true ? await readGlobalMcp(join(hasText(env0.CLAUDE_CONFIG_DIR) ? env0.CLAUDE_CONFIG_DIR : homedir(), CLAUDE_JSON), log.child('global mcp')) : {};
     const servers = PROVIDER_INFO[provider].payload === null ? undefined : mergeGlobal(globals, agent.payloadOff?.mcpServers, payload?.mcpServers);
+    const shipped = options.piPackages;
+    const piPackages = provider !== 'pi' || shipped === undefined ? undefined : await preparePiPackages({
+      agentDir: base,
+      on: (feature) => shipped.on(feature) && (feature !== PI_CLAUDE_CODE || claudeCode),
+      pi: clean === null ? (updatedEngine(env0.GONOGO_ENGINES_DIR, PROVIDER_INFO.pi.bin)?.program ?? findOnPath(PROVIDER_INFO.pi.bin, env0.PATH)) : null,
+      env: env0,
+      problem: shipped.problem,
+      log: log.child('pi packages'),
+      source: shipped.source,
+    });
+    if (claudeCode && piPackages !== undefined && !ownExtensions && !piPackages.after.some((path) => path.includes('/pi-claude-code/'))) {
+      throw new Error(`${model} needs pi-claude-code, which is missing from this install or cannot be loaded by this pi (the Inbox and gonogo doctor say which): update pi, reinstall gonogo, or pick another model`);
+    }
     const ctx = {
       name: agent.name,
       mode: agent.mode,
@@ -723,6 +754,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       // opencode keeps its sessions in the agent's own database: an id recorded before that folder existed (the owner's shared one) is not there to resume
       ...(agent.engineSession?.for === agent.sessionId && (provider !== 'opencode' || existsSync(join(base, OPENCODE_DATA_DIR, 'opencode', 'opencode.db'))) ? { engineSession: agent.engineSession.id } : {}),
       policy: gatePolicy(agent, memoryPath, where, clean?.home),
+      ...(piPackages === undefined ? {} : { piPackages }),
       subagentLimit: options.subagents?.().mode === 'limit' ? (options.subagents?.().limit ?? null) : null,
       ...(takesEffort(provider) && (agent.effort ?? options.defaultEffort?.()) ? { effort: agent.effort ?? options.defaultEffort?.() } : {}),
       hubUrl: agentUrl,
@@ -731,7 +763,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       tokenFile: join(base, AGENT_TOKEN_FILE),
       token,
       seed: options.seed,
-      model: agent.model ?? options.defaultModel?.(provider, agent.position),
+      model,
     };
     const start = buildProviderStart(provider, ctx);
     if (start.skipped !== undefined) log.warn(`${agent.name}: ${PROVIDER_INFO[provider].label} cannot run these MCP servers (no SSE transport): ${start.skipped.join(', ')}`);

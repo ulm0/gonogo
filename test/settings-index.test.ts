@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUDGET_ROW, DOCKING_ROW, openRules, ROOM_VIEW_ROW, takeRulesTarget } from '../src/client/rulesTarget.js';
 import { emptyState, showRules, store } from '../src/client/store.js';
-import { featureById } from '../src/shared/features.js';
+import { featureById, FEATURES } from '../src/shared/features.js';
 import { GROUPS, SCOPE_TEXT, SETTINGS, groupAlias, groupById, groupOnOpen, groupStep, rowAbout, scopeNote, searchSettings, settingById, shownGroup } from '../src/client/settingsIndex.js';
 
 /** The brief's table: group, row id, name, in its order. */
@@ -199,6 +199,11 @@ describe('Find a setting', () => {
     ['bedrock', 'room-keys'],
     ['log out', 'sessions'],
   ])('%s finds %s first', (text, id) => expect(first(text)).toBe(id));
+
+  it('the pi switches are found by their name, in the Features row', () => {
+    for (const { id, label } of FEATURES.filter((f) => f.id.startsWith('pi-'))) expect(searchSettings(label).map((s) => s.id), id).toContain('features');
+    for (const text of ['safety net', 'cc-safety-net', 'claude subscription']) expect(first(text), text).toBe('features');
+  });
 
   it('nothing typed finds nothing, and so does a word no row has', () => {
     expect(searchSettings('')).toEqual([]);

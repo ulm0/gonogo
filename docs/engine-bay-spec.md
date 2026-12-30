@@ -60,6 +60,30 @@ those four, and lets the owner pick the CLI in the hire form.
   and `agent_before_settle` (Stop, or StopFailure for an aborted or failed run) to the hook URLs with `GONOGO_TOKEN`. A Stop block
   becomes a `custom_message` entry with `continue: true`, pi's own continuation. Sessions: `--session-dir agents/<name>/pi-sessions
   --session-id <sessionId>` (made or resumed). Skills: `--skill <folder>`. Checked in real runs of pi 1.6.0.
+  A call that ends without a `tool_call` (no such tool, bad arguments, a block by an extension that runs first) is posted from
+  `tool_execution_end` as PreToolUse and PostToolUseFailure. One that passed the gate and was blocked by a later extension has no
+  `tool_result`: its PostToolUseFailure comes from there too. A no of the Director is not a failure.
+- **pi extensions of others, shipped with gonogo.** `scripts/pi-packages.mjs` holds the table: the files of each package that pi loads, by
+  name. They are devDependencies; `build:server` copies the files into `dist/pi-packages/` with a `manifest.json`. A start (`src/server/pipackages.ts`)
+  deletes and rewrites `agents/<name>/pi-packages/` and passes the files with `--extension`: the safety net before gonogo's own, so nobody is
+  asked about a call that is blocked anyway, the others after it. Local files, because an `npm:` source that cannot be downloaded lets pi start without the extension. A pi that
+  cannot load an extension exits, so each pi version is asked first (`pi --list-models --no-extensions --extension <file>`, its error output:
+  the exit code is 0 either way) and the extension is left out, with a line in the Inbox. Today three packages: cc-safety-net, switched by
+  the feature `pi-safety-net`, and of pi-code `todo.ts` and `context-usage.ts`, switched by `pi-todo`. gonogo loads those two through a file of its
+  own (`pi-code/gonogo.ts`) that adds the `todo` tool and the commands at the start of the session, each only when nothing else has one of that name: pi renames both of two commands, and exits on two tools of
+  one name. The gate and the hub know the tool as `TodoWrite`.
+- **A Claude subscription through pi.** The third package, pi-claude-code (feature `pi-claude-code`, on by default), has no releases: `package.json` names its `main`, the lock file
+  holds the commit, and the manifest adds it to the version (`0.1.0+53f46bb`). It is copied and loaded only when the model the agent starts with (its own, its position's or
+  the room's) begins with `claude-code/`: pi matches short names across providers, and `sonnet` would pick the subscription. `claudeCodeRefusal` stops a start that cannot
+  work, before anything is made: the switch off, no `claude` on the PATH (host), one of the variables the extension refuses (`CLAUDE_CODE_CONFLICTS`; in a sandbox only the keys
+  count), or egress with an Anthropic key. Egress is not dropped in silence. The form shows the same as a warning. The gonogo extension asks for a Claude login, not
+  pi's, when the provider has no model available. `pi --list-models` gets the extension when `claude` is on the PATH; `claude-code/default` is dropped, because a model named
+  `default` has no price. Usage arrives with provider `claude-code` and the plain model id, so the price table applies.
+- **The user's own pi extensions stay out** unless the feature `pi-own-extensions` (off by default) is on: `--no-extensions`, which drops those of `~/.pi`, of installed
+  packages and of the project. It drops pi's built-in ones too, and gonogo's tools need `mcp`, so each is named after gonogo's own:
+  `--extension builtin:llama.cpp`, `codemode`, `tool-search`, `mcp` (the same four in 1.6.0 and 1.12.0; a test compares the list with the pi we ship). pi exits
+  on a name it does not know, so the check above asks about them too. `pi --list-models` gets the same arguments: a model of an extension's provider is
+  listed only when an agent can use it. User page: `docs/features/pi-extras.md`.
 - **MCP config only through a documented per-run way.** Gemini: the settings file. Codex: `-c mcp_servers.gonogo.*`
   overrides (rather than a per-agent `CODEX_HOME`, which would hide the owner's login). opencode: `OPENCODE_CONFIG`.
   Kimi: `--mcp-config-file`. Copilot: `--additional-mcp-config @file`. Kimi and Copilot files hold the token itself

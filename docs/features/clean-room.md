@@ -65,6 +65,7 @@ sbx is refused when `GONOGO_CLEANROOM_NETWORK` is set (gonogo in a container can
 - **The container:** `docker run --rm -i -t --init --name gonogo-<name>-<hash>` as your user, with `--cap-drop ALL --security-opt no-new-privileges` (no capability; setuid gains none; inside gonogo's own container it shares the network namespace, so `NET_RAW` or `NET_ADMIN` would reach it). `claude`, `git`, `gh`, `npm install` work as before. gonogo runs `docker rm -f` after it ends and before every start.
 - **Mounted at the same paths:** only the worktree (its `.git` file read-only) and `~/.gonogo/agents/<name>/`, and, with the default image once the agent's engine was [updated from the page](engine-updates.md), the engines folder, read-only. Claude's home is `agents/<name>/cleanroom-home/`; your `~/.claude` is not shared.
 - **Passed by name** (never on the command line): the agent's token and, if set, `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` (as `GONOGO_API_KEY`); nothing else from gonogo's environment.
+- **pi agents** have their [safety net, todo list and Claude subscription](./pi-extras.md) in here too: the files are in the agent's folder. A `claude-code/` model needs `CLAUDE_CODE_OAUTH_TOKEN`.
 - The panel of the agent shows the branch and worktree under the word SANDBOX.
 
 ## The way back

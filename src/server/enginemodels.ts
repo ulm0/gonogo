@@ -3,6 +3,8 @@
  * for it, so that the hire form, the Edit form and the room's defaults can offer real names instead of guesses.
  *
  * - pi: `pi --list-models` prints a table (provider, model, ...); the names are `provider/model`, which pi's `--model` takes.
+ *   Without the user's own extensions when pi agents start without them, and with pi-claude-code (pipackages.ts) when it is on and `claude` is
+ *   installed: pi then runs `claude auth status` and, with a login, lists the names pi-claude-code knows. pi takes others too, typed.
  * - opencode: `opencode models --standalone` prints one `provider/model` per line. `--standalone` runs a private server that ends with
  *   it: without it opencode starts (or joins) its background service, which outlives the call and writes into its config folder.
  * - every other engine has no listing command that was checked: the names PROVIDER_INFO suggests (`static`).
@@ -16,8 +18,9 @@
 import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { MODEL_PATTERN, PROVIDER_INFO } from '../shared/protocol.js';
+import { CLAUDE_CODE_PREFIX, MODEL_PATTERN, PROVIDER_INFO } from '../shared/protocol.js';
 import type { EngineModels, Provider } from '../shared/protocol.js';
+import { PI_WITHOUT_OWN } from './pipackages.js';
 import { findOnPath, updatedEngine, versionOf } from './providers.js';
 
 /** How long one listing may take. opencode answered in 1.6 s and pi in under 1 s here (2.4.1 and 1.6.0); a first opencode run fetches its catalog. */
@@ -42,7 +45,8 @@ export function parsePiModels(stdout: string): string[] {
   if (header < 0) return [];
   return lines.slice(header + 1).flatMap((line) => {
     const [provider, model] = line.trim().split(/\s+/);
-    return provider && model ? [`${provider}/${model}`] : [];
+    // the subscription's "default" is another name for one of its models, and a model named "default" has no price
+    return provider && model && !(provider === CLAUDE_CODE_PREFIX.slice(0, -1) && model === 'default') ? [`${provider}/${model}`] : [];
   });
 }
 
@@ -88,6 +92,16 @@ export function listEnv(env: Record<string, string | undefined>, room: Record<st
     if (value !== undefined && value !== '') out[name] = AWS_LIST_PLACEHOLDER;
   }
   return out;
+}
+
+/**
+ * What `claude auth status` needs more, to say whether there is a login: where it is, and that there is a token (never the token). No telemetry: a list is not
+ * a session.
+ */
+function claudeListEnv(env: Record<string, string | undefined>, room: Record<string, string>): Record<string, string> {
+  const dir = room.CLAUDE_CONFIG_DIR ?? env.CLAUDE_CONFIG_DIR;
+  const token = room.CLAUDE_CODE_OAUTH_TOKEN ?? env.CLAUDE_CODE_OAUTH_TOKEN;
+  return { DISABLE_TELEMETRY: '1', ...(dir ? { CLAUDE_CONFIG_DIR: dir } : {}), ...(token ? { CLAUDE_CODE_OAUTH_TOKEN: AWS_LIST_PLACEHOLDER } : {}) };
 }
 
 /** Runs `file args` in its own process group and gives its standard output; the group is killed when it ends or runs out of time. */
@@ -138,8 +152,12 @@ export interface EngineModelLists {
   get(provider: Provider, refresh?: boolean): Promise<EngineModels>;
 }
 
-/** `room`: the room's keys a host agent gets (values), for the AWS settings of a listing. */
-export function createEngineModelLists(options: { env: Record<string, string | undefined>; room?: () => Record<string, string>; now?: () => number; run?: typeof runListing }): EngineModelLists {
+/**
+ * `room`: the room's keys a host agent gets (values), for the AWS settings of a listing. `piOwn`: whether pi agents load the user's own extensions: one can
+ * bring a provider, whose models are listed only when an agent has them too. Default: they do. `piClaudeCode`: the file of pi-claude-code, null when it is off
+ * or missing.
+ */
+export function createEngineModelLists(options: { env: Record<string, string | undefined>; piOwn?: () => boolean; piClaudeCode?: () => string | null; room?: () => Record<string, string>; now?: () => number; run?: typeof runListing }): EngineModelLists {
   const now = options.now ?? Date.now;
   const run = options.run ?? runListing;
   const cache = new Map<Provider, { key: string; value: EngineModels }>();
@@ -161,10 +179,13 @@ export function createEngineModelLists(options: { env: Record<string, string | u
     } catch {
       // gone between the two looks: asked anyway
     }
-    // the AWS settings are part of what a list depends on: a room key added or removed lists again
-    const env = listEnv(options.env, options.room?.() ?? {});
-    const aws = Object.entries(env).filter(([name]) => name.startsWith('AWS_')).map(([name, value]) => `${name}=${value}`).sort().join('\0');
-    const key = `${path}\0${mtime}\0${version ?? ''}\0${aws}`;
+    // the AWS and Claude settings are part of what a list depends on: a room key added or removed lists again
+    const room = options.room?.() ?? {};
+    const claude = provider === 'pi' && findOnPath(PROVIDER_INFO.claude.bin, options.env.PATH) !== null ? (options.piClaudeCode?.() ?? null) : null;
+    const env = { ...listEnv(options.env, room), ...(claude === null ? {} : claudeListEnv(options.env, room)) };
+    const aws = Object.entries(env).filter(([name]) => /^(AWS|CLAUDE)_/.test(name)).map(([name, value]) => `${name}=${value}`).sort().join('\0');
+    const more = [...(provider === 'pi' && options.piOwn?.() === false ? PI_WITHOUT_OWN : []), ...(claude === null ? [] : ['--extension', claude])];
+    const key = `${path}\0${mtime}\0${version ?? ''}\0${aws}\0${more.join(' ')}`;
     const known = cache.get(provider);
     if (!refresh && known && known.key === key && (known.value.source !== 'error' || now() - known.value.at < MODEL_LIST_RETRY_MS)) return known.value;
     let value: EngineModels;
@@ -173,7 +194,7 @@ export function createEngineModelLists(options: { env: Record<string, string | u
     } else {
       const command = `${info.bin} ${lister.args.join(' ')}`;
       try {
-        value = { provider, source: 'cli', models: clean(lister.parse(await run(path, lister.args, env))), command, version, at: now() };
+        value = { provider, source: 'cli', models: clean(lister.parse(await run(path, [...lister.args, ...more], env))), command, version, at: now() };
       } catch (error) {
         value = { provider, source: 'error', models: hints, command, version, error: error instanceof Error ? error.message : String(error), at: now() };
       }

@@ -48,7 +48,7 @@
   "scripts": {
     "build": "pnpm run build:client && pnpm run build:server",
     "build:client": "vite build",
-    "build:server": "tsc -p tsconfig.server.json",
+    "build:server": "tsc -p tsconfig.server.json && node scripts/pi-packages.mjs",
     "start": "node bin/gonogo.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
@@ -57,6 +57,7 @@
     "knowledge:bench": "node scripts/knowledge-bench.mjs",
     "check:pack": "node scripts/check-pack.mjs",
     "changelog:release": "node scripts/changelog-release.mjs",
+    "pi:update": "node scripts/pi-packages.mjs update",
     "docs:dev": "vitepress dev",
     "docs:build": "vitepress build",
     "docs:preview": "vitepress preview",
@@ -73,6 +74,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@earendil-works/pi-claude-code": "github:earendil-works/pi-claude-code#main",
+    "@earendil-works/pi-coding-agent": "1.12.0",
     "@fontsource/doto": "6.0.0",
     "@fontsource/geist": "6.0.0",
     "@fontsource/geist-mono": "6.0.0",
@@ -88,9 +91,11 @@
     "@vitejs/plugin-react": "6.4.0",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
+    "cc-safety-net": "2.12.7",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "motion": "15.0.3",
+    "pi-code": "1.10.5",
     "radix-ui": "1.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

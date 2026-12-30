@@ -435,7 +435,7 @@ The catch exists because `terminal.ts` loads the pty library at import time, and
 H writes no TypeScript. Start from `docs/facts/Dockerfile.probe` (never built: the Docker daemon was down) and keep its structure.
 
 **Dockerfile** (multi-stage, `ARG NODE_IMAGE=node:24-bookworm-slim`):
-1. Stage `build`: `WORKDIR /src`, `corepack enable pnpm` (it runs the pnpm that `packageManager` pins), copy `package.json pnpm-lock.yaml`, `pnpm install --frozen-lockfile`, copy the rest, `pnpm pack --pack-destination /out` (the `prepack` script builds client and server, so a packaging error fails the image build); then unpack the tarball into `/app`, copy `pnpm-lock.yaml` there and run `pnpm --dir /app install --prod --frozen-lockfile` (the tarball has no lock: this gives the image the tested versions and no devDependency).
+1. Stage `build`: `WORKDIR /src`, `corepack enable pnpm` (it runs the pnpm that `packageManager` pins), copy `package.json pnpm-lock.yaml pnpm-workspace.yaml`, `pnpm install --frozen-lockfile`, copy the rest, `pnpm pack --pack-destination /out` (the `prepack` script builds client and server, so a packaging error fails the image build); then unpack the tarball into `/app`, copy `pnpm-lock.yaml` and `pnpm-workspace.yaml` there and run `pnpm --dir /app install --prod --frozen-lockfile` (the tarball has no lock: this gives the image the tested versions and no devDependency).
 2. Stage `runtime`: Debian slim, never Alpine (the pty binaries need glibc). `apt-get install -y --no-install-recommends ca-certificates git tini` (+ cleanup; `tini` reaps the orphans that agents' tools leave behind, 3.5 of `toolchain-docker.md`, and forwards signals even when the user forgets `--init`); `git config --system --add safe.directory '*'`;
    `corepack pnpm@${PNPM_VERSION} add --global --config.global-dir=/usr/local/share/pnpm --config.global-bin-dir=/usr/local/bin --config.enable-global-virtual-store=false --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}` (default `2.1.325`, as an `ARG`; `PNPM_VERSION` is an `ARG` equal to the `packageManager` release) **followed by `claude --version`** in the same `RUN` (pnpm skips the postinstall without `--allow-build`, and the check then fails the build), then remove pnpm's store and corepack's cache; this layer comes before the gonogo layer.
    `COPY --from=build /app /opt/gonogo`, `ln -s /opt/gonogo/bin/gonogo.js /usr/local/bin/gonogo`. `mkdir -p /state /projects && chown node:node /state /projects`.
@@ -2352,3 +2352,45 @@ Spec `docs/engine-bay-spec.md`, "Permission modes". Protocol: `ProviderInfo.mode
 - 8 client: the hire form draws the tiles of the engine and, under them, who enforces the mode and the flags (on a phone, where the tiles hide their hints, the hint of the chosen mode too).
 
 Checked in Chromium with the stand-in agent at 1280, 390 and 360 px. Not run: Codex, Gemini CLI or Antigravity signed in, a real pi or opencode session, Firefox, WebKit, a real phone.
+
+### The safety net of pi agents (2026-12-30)
+
+Spec `docs/engine-bay-spec.md`, "pi extensions of others, shipped with gonogo". Protocol: `EngineCheck.adds?` (pi only) and `LauncherOptions.piPackages?`. New feature `pi-safety-net`, on by default. No route, frame or saved format changed.
+
+- 3.3 REST: `GET /api/engines` has `adds` on the entry of pi.
+- 4 hub: an extension of pi posts PreToolUse and PostToolUseFailure for a call that never reached the gate, and PostToolUseFailure for one that a later extension blocked. The exit text of a pi that does not know its model names the switch `pi-own-extensions` while it is off.
+- The card and the Inbox line of a hire request name the model that was asked for.
+- 7 launcher: `agents/<name>/pi-packages/` (deleted and written at each start), one more `--extension` before gonogo's own and five `CC_SAFETY_NET_*` variables, in a Clean Room too.
+- 10.8: the tarball holds `dist/pi-packages/`; the root has a `pnpm-workspace.yaml` (`allowBuilds`), which the Dockerfile copies.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model. Not run: a real model, a real Clean Room, the page.
+
+### The todo list and /context of pi agents (2026-12-30)
+
+Same spec section. New feature `pi-todo`, on by default. No route, frame or saved format changed.
+
+- 3.3 REST: `adds` of pi has a second entry, `pi-code <version>`.
+- 7 launcher: one more `--extension` after gonogo's own, `agents/<name>/pi-packages/pi-code/gonogo.ts`. The tool `todo` reaches the hooks as `TodoWrite`.
+- 10.8: the tarball holds four files of pi-code in `dist/pi-packages/pi-code/`.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model, and in a real terminal (1.12.0) with /todos, /context and /reload. Not run: a real model, a real Clean Room, the page, a phone.
+
+### Your own pi extensions stay out (2026-12-30)
+
+Same spec section. New feature `pi-own-extensions`, off by default: `GET /api/features` of a room that never changed them lists it in `off`. No route, frame or saved format changed. **Changes what an agent gets after the update:** extensions in `~/.pi` that loaded before do not, until the switch is on.
+
+- 7 launcher: `--no-extensions` first, and four `--extension builtin:<name>` last, in a Clean Room too.
+- `GET /api/engines/pi/models`: `pi --list-models` runs with the same arguments; the answer still names the command `pi --list-models`.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model. Not run: a real login, a real Clean Room, the page.
+
+### A Claude subscription through pi (2026-12-30)
+
+Same spec section, "A Claude subscription through pi". New feature `pi-claude-code`, on by default. Protocol: the constants `CLAUDE_CODE_PREFIX` and `CLAUDE_CODE_CONFLICTS`. No route, frame or saved format changed.
+
+- 3.3 REST: `adds` of pi has a third entry, `@earendil-works/pi-claude-code <version>+<commit>`. `claudePlan` of a cost row is also true for the provider `claude-code`. `GET /api/engines/pi/models` has the `claude-code/` names when `claude` is signed in.
+- 7 launcher: for a model that starts with `claude-code/`, one more `--extension` after gonogo's own and `claudeCode: true` in `gonogo-pi.json`; a start that cannot work is refused.
+- 8 client: a warning under the model field.
+- 10.8: the tarball holds `src/` and the licence of pi-claude-code in `dist/pi-packages/@earendil-works/pi-claude-code/`.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in for `claude`. Not run: a real Claude login, a real Clean Room, a phone.

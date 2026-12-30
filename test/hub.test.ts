@@ -4109,6 +4109,21 @@ describe('the exit event (4.9)', () => {
     expect(h.view('ana').exit?.text).toBe('exited with code 3');
   });
 
+  it('a pi that does not know its model: names the switch for your own extensions while it is off', async () => {
+    const h = await started();
+    let own = false;
+    h.io.featureOn = (id) => id !== 'pi-own-extensions' || own;
+    await h.hub.hire({ name: 'p', role: 'r', dir: '/work/p', mode: 'default', provider: 'pi', model: 'myprov/foo' });
+    // as the screen has it: cut at its width, and a path last
+    const tail = 'Error: Model "myprov/f\noo" not found. Use --list-models to see available models.\nWarning: No models available\n/x/docs/models.md';
+    h.exit('p', { code: 1, tail });
+    expect(h.view('p').exit?.text).toMatch(/^exited with code 1: pi does not know the model myprov\/foo\. .*"pi: load your own extensions" in Settings, Room, Features/);
+    own = true;
+    await h.hub.restart('p');
+    h.exit('p', { code: 1, tail });
+    expect(h.view('p').exit?.text).toBe('exited with code 1: /x/docs/models.md');
+  });
+
   it('converts every unread message of a crashed agent into undelivered', async () => {
     const h = await withAna();
     h.work('ana');

@@ -178,6 +178,11 @@ describe('a request', () => {
     expect(told).toEqual([]);
   });
 
+  it('names the model in the Inbox, and says when it is your Claude subscription', async () => {
+    await ask({ engine: 'pi', model: 'claude-code/claude-opus-5-5' });
+    expect(events[0]?.[1]).toBe(`flight asks to hire guido-1 as GUIDO: pi, model claude-code/claude-opus-5-5 (uses your Claude subscription), default, ${project}`);
+  });
+
   it('takes a role of its own over the position text, trimmed, with no position', async () => {
     await relief.request(BOSS, { name: 'ana', role: '  Reads the logs.  ', dir: project });
     expect(relief.view().requests[0]).toMatchObject({ role: 'Reads the logs.', position: null, mode: 'default', provider: 'claude' });
