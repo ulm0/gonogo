@@ -69,7 +69,7 @@ import { cleanRoomStart, engineCopy, cleanRoomFlavor, cleanRoomImage, containerU
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
-import { PI_SAFETY_NET, preparePiPackages } from './pipackages.js';
+import { preparePiPackages } from './pipackages.js';
 import { buildProviderStart, findOnPath, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
@@ -707,7 +707,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     const servers = PROVIDER_INFO[provider].payload === null ? undefined : mergeGlobal(globals, agent.payloadOff?.mcpServers, payload?.mcpServers);
     const piPackages = provider !== 'pi' || options.piPackages === undefined ? undefined : await preparePiPackages({
       agentDir: base,
-      on: options.piPackages.on(PI_SAFETY_NET),
+      on: options.piPackages.on,
       pi: clean === null ? (updatedEngine(env0.GONOGO_ENGINES_DIR, PROVIDER_INFO.pi.bin)?.program ?? findOnPath(PROVIDER_INFO.pi.bin, env0.PATH)) : null,
       env: env0,
       problem: options.piPackages.problem,

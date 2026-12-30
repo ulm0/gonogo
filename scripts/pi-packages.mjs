@@ -20,6 +20,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * releases, whose package.json line names a branch (`github:owner/repo#main`): the lock file holds the commit, and an update moves it to the head. */
 export const PI_PACKAGES = {
   'cc-safety-net': { files: ['dist/pi/index.js', 'dist/chunks', 'LICENSE'], repo: 'https://github.com/kenryu42/cc-safety-net' },
+  // the todo list and /context only: the rest of pi-code runs commands and starts agents that gonogo's rules do not see
+  'pi-code': { files: ['extensions/todo.ts', 'extensions/context-usage.ts', 'extensions/internal/string-enum.ts', 'LICENSE'], repo: 'https://github.com/ilovepixelart/pi-code' },
 };
 
 /** Copies the shipped files of every package into `out`, which is emptied first. Throws when one is missing. */

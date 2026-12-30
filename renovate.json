@@ -64,7 +64,7 @@
     },
     {
       "description": "The pi extensions gonogo ships run inside every pi agent, and release often: a week old, and never merged without a person reading the diff. A release takes the newest itself (pnpm pi:update)",
-      "matchPackageNames": ["cc-safety-net"],
+      "matchPackageNames": ["cc-safety-net", "pi-code"],
       "automerge": false,
       "minimumReleaseAge": "7 days",
       "labels": ["needs-real-smoke"]

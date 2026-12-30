@@ -2363,3 +2363,13 @@ Spec `docs/engine-bay-spec.md`, "pi extensions of others, shipped with gonogo". 
 - 10.8: the tarball holds `dist/pi-packages/`; the root has a `pnpm-workspace.yaml` (`allowBuilds`), which the Dockerfile copies.
 
 Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model. Not run: a real model, a real Clean Room, the page.
+
+### The todo list and /context of pi agents (2026-12-30)
+
+Same spec section. New feature `pi-todo`, on by default. No route, frame or saved format changed.
+
+- 3.3 REST: `adds` of pi has a second entry, `pi-code <version>`.
+- 7 launcher: one more `--extension` after gonogo's own, `agents/<name>/pi-packages/pi-code/gonogo.ts`. The tool `todo` reaches the hooks as `TodoWrite`.
+- 10.8: the tarball holds four files of pi-code in `dist/pi-packages/pi-code/`.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model, and in a real terminal (1.12.0) with /todos, /context and /reload. Not run: a real model, a real Clean Room, the page, a phone.

@@ -68,6 +68,10 @@ export function listProblems(entries, serverModules) {
     'package/dist/pi-packages/manifest.json',
     'package/dist/pi-packages/cc-safety-net/LICENSE',
     'package/dist/pi-packages/cc-safety-net/dist/pi/index.js',
+    'package/dist/pi-packages/pi-code/LICENSE',
+    'package/dist/pi-packages/pi-code/extensions/todo.ts',
+    'package/dist/pi-packages/pi-code/extensions/context-usage.ts',
+    'package/dist/pi-packages/pi-code/extensions/internal/string-enum.ts',
     ...serverModules.map((m) => `package/dist/server/${m}.js`),
   ];
   for (const r of required) if (!have.has(r)) problems.push(`missing ${r}`);
@@ -78,7 +82,7 @@ export function listProblems(entries, serverModules) {
     /^package\/licen[cs]e(\.[^/]+)?$/i,
     /^package\/dist\/shared\/(protocol|positions|fuel|controls|cron|details|diff|layout|livery|longtext|prices|litellm-prices|features|registry|useragent|wire-words)\.js$/,
     /^package\/dist\/client\/.+/,
-    /^package\/dist\/pi-packages\/(manifest\.json|cc-safety-net\/(LICENSE|dist\/(pi\/index|chunks\/[^/]+)\.js))$/,
+    /^package\/dist\/pi-packages\/(manifest\.json|cc-safety-net\/(LICENSE|dist\/(pi\/index|chunks\/[^/]+)\.js)|pi-code\/(LICENSE|extensions\/(todo|context-usage|internal\/string-enum)\.ts))$/,
   ];
   for (const e of entries) {
     if (fixed.some((re) => re.test(e))) continue;

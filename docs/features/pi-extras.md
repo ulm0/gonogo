@@ -1,16 +1,23 @@
 ---
-description: "gonogo gives every pi agent cc-safety-net: commands that destroy work and reads of secret files are blocked, in Bypass too. It comes with gonogo; nothing is downloaded."
+description: "gonogo gives every pi agent a safety net, which blocks commands that destroy work and reads of secret files, a todo list and /context. They come with gonogo; nothing is downloaded."
 ---
 
-# pi extras: the safety net
+# pi extras: safety net, todo list, /context
 
-pi has no permission modes and no protection of its own. gonogo already gives it [tool rules](./permissions.md). It also starts every pi agent with **[cc-safety-net](https://github.com/kenryu42/cc-safety-net)** (MIT), an extension that blocks commands that destroy work.
+pi has no permission modes, no protection and no todo list of its own. gonogo already gives it [tool rules](./permissions.md). It also starts every pi agent with parts of two extensions of other projects:
 
-- **On for every pi agent, in every mode, Bypass too.** A block is final: no GO and no `allow` rule lets the call through.
+| What | From | Switch |
+|---|---|---|
+| **Safety net**: blocks commands that destroy work | [cc-safety-net](https://github.com/kenryu42/cc-safety-net) (MIT) | **pi: block destructive commands** |
+| **Todo list** and **`/context`** | [pi-code](https://github.com/ilovepixelart/pi-code) (MIT), these two parts only | **pi: todo list and /context** |
+
+- **Both are on.** Each switch ([Settings](./flight-rules.md), **Room**, **Features**) is one for the room and applies at each agent's next start.
 - **Nothing is downloaded.** The files come inside gonogo. At each start they are copied to `~/.gonogo/agents/<name>/pi-packages/`, so an edit there does not last. `~/.pi` and your project are not touched.
-- **Which version:** `gonogo doctor` prints it under pi (`gonogo adds: cc-safety-net …`). Each gonogo release takes the newest one.
+- **Which version:** `gonogo doctor` prints it under pi (`gonogo adds: …`). Each gonogo release takes the newest ones.
 
-## What it blocks
+## The safety net
+
+It works in every mode, Bypass too. A block is final: no GO and no `allow` rule lets the call through.
 
 | | In the main checkout | In a linked worktree ([Worktrees](./worktrees.md), [Sandbox](./clean-room.md)) |
 |---|---|---|
@@ -22,22 +29,26 @@ pi has no permission modes and no protection of its own. gonogo already gives it
 
 A policy file of cc-safety-net in the repository can only make it stricter. Your own `~/.cc-safety-net` is not read for these agents.
 
-## What you see
+What you see:
 
 - The blocked call in [Tool calls](./telemetry.md), marked failed. Many in a short time trip [Auto-stop](./redline.md), as any failed call does.
 - The reason, in the agent's terminal. The agent reads it too. Its log of blocked calls is in `agents/<name>/.cc-safety-net/` (kept 7 days).
 
-## Switch it off
+## The todo list and /context
 
-[Settings](./flight-rules.md), **Room**, **Features**, **pi: block destructive commands**. It is one switch for the room and applies at each agent's next start.
+- **The agent keeps a list** with its `todo` tool when the work has several steps. pi shows it in the terminal, above the input box. It is not the room's [Tasks](./flight-plan.md), and the page does not show it.
+- **You can type in the terminal:** `/todos` shows the whole list, `/todos-widget off|compact|full` says how much of it stays on the screen, `/context` says how much of the model's context is used. Close `/todos` with Escape: a message to the agent that arrives while it is open can get lost.
+- **It never asks you.** The gate knows the tool as `TodoWrite`, as in Claude Code: a `deny` rule with that name stops it, and Tool calls shows it so.
+- **If you have pi-code or another `todo` tool in your own pi**, that one is used.
+- **The rest of pi-code is not shipped.** Its subagents, monitor, hooks and MCP support run commands that your tool rules do not see.
 
-## When it cannot load
+## When one cannot load
 
-An agent still starts. gonogo asks each new pi version once whether it can load the extension. If it cannot, or the files cannot be copied, agents start without it and the Inbox says so. If the files are missing from the install, the log and `gonogo doctor` say so: reinstall gonogo.
+An agent still starts. gonogo asks each new pi version once whether it can load the extensions. One that it cannot load, or whose files cannot be copied, is left out and the Inbox says so. If the files are missing from the install, the log and `gonogo doctor` say so: reinstall gonogo.
 
 ## Limits
 
-- **It is a seat belt, not a wall.** It reads the command line. A script (`bash x.sh`) or a program (`python3 -c …`) that deletes files is not seen, and an agent that runs scripts can edit the policy file in its own folder. For a wall, use a [Sandbox](./clean-room.md).
-- In a Sandbox the pi of the image is not asked whether it can load the extension. If it cannot, that agent does not start.
-- Only pi agents have it. Claude Code and opencode do not.
+- **The safety net is a seat belt, not a wall.** It reads the command line. A script (`bash x.sh`) or a program (`python3 -c …`) that deletes files is not seen, and an agent that runs scripts can edit the policy file in its own folder. For a wall, use a [Sandbox](./clean-room.md).
+- In a Sandbox the pi of the image is not asked whether it can load the extensions. If it cannot, that agent does not start.
+- Only pi agents have them. Claude Code and opencode do not.
 - Not run: a real Sandbox, a real model. See [What was not verified](../reference/not-verified.md).

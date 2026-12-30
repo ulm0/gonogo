@@ -1,6 +1,6 @@
 /**
  * The pi extensions gonogo ships (src/server/pipackages.ts, scripts/pi-packages.mjs): what a start of pi gets, and that an agent starts without them. The
- * last test runs the real pi (a devDependency) with the real cc-safety-net against a local stand-in for the hub and the model: nothing leaves the machine.
+ * last tests run the real pi (a devDependency) with the real extensions against a local stand-in for the hub and the model: nothing leaves the machine.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
@@ -40,7 +40,7 @@ const fakePi = async (script: string): Promise<string> => {
   await chmod(join(bin, 'pi'), 0o755);
   return `${bin}:/usr/bin:/bin`;
 };
-const setup = (over: { on?: boolean; source?: string; env?: Record<string, string>; hubUrl?: string } = {}) => {
+const setup = (over: { on?: string[]; source?: string; env?: Record<string, string>; hubUrl?: string } = {}) => {
   const problems: string[] = [];
   const launcher = createLauncher({
     homeDir: join(tmp, 'home'),
@@ -48,7 +48,7 @@ const setup = (over: { on?: boolean; source?: string; env?: Record<string, strin
     seed: false,
     env: over.env ?? { PATH: '/usr/bin:/bin', HOME: join(tmp, 'user') },
     coauthor: () => ({ enabled: false, prFooter: false }),
-    piPackages: { on: (id) => id === 'pi-safety-net' && over.on !== false, problem: (text) => problems.push(text), source: over.source ?? shipped },
+    piPackages: { on: (id) => (over.on ?? ['pi-safety-net']).includes(id), problem: (text) => problems.push(text), source: over.source ?? shipped },
   });
   return { launcher, problems };
 };
@@ -74,7 +74,7 @@ describe('the safety net of a pi agent', () => {
 
   it('is gone from the next start when the feature is off', async () => {
     await setup().launcher.prepareStart(agent(), { generation: 1, flag: null });
-    const { spec } = await setup({ on: false }).launcher.prepareStart(agent(), { generation: 2, flag: null });
+    const { spec } = await setup({ on: [] }).launcher.prepareStart(agent(), { generation: 2, flag: null });
     expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
     expect(Object.keys(spec.env).filter((name) => name.startsWith('CC_SAFETY_NET'))).toStrictEqual([]);
     expect(await stat(join(agentDir(), 'pi-packages')).catch(() => null)).toBeNull();
@@ -101,7 +101,7 @@ describe('the safety net of a pi agent', () => {
 
   it('a pi that cannot load it starts without it, and the Director is told once', async () => {
     const log = join(tmp, 'asked');
-    const PATH = await fakePi(`echo "$@" >> ${log}\nenv > ${log}.env\necho 'Error: Failed to load extension "x": boom' >&2`);
+    const PATH = await fakePi(`echo "$@" >> ${log}\nenv > ${log}.env\necho "Error: Failed to load extension \\"$4\\": boom" >&2`);
     const { launcher, problems } = setup({ env: { PATH, HOME: join(tmp, 'user'), OPENAI_API_KEY: 'sk-secret' } });
     for (const generation of [1, 2]) {
       const { spec } = await launcher.prepareStart(agent(), { generation, flag: null });
@@ -139,6 +139,101 @@ describe('the safety net of a pi agent', () => {
   });
 });
 
+describe('the todo list and /context of a pi agent', () => {
+  const entry = (): string => join(agentDir(), 'pi-packages', 'pi-code', 'gonogo.ts');
+
+  it('come after gonogo\'s own extension, and only the named files of pi-code are there', async () => {
+    const { launcher, problems } = setup({ on: ['pi-safety-net', 'pi-todo'] });
+    const { spec } = await launcher.prepareStart(agent(), { generation: 1, flag: null });
+    expect(extensions(spec.args).slice(1)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts'), entry()]);
+    expect((await readdir(dirname(entry()), { recursive: true })).sort()).toStrictEqual(['LICENSE', 'extensions', 'extensions/context-usage.ts', 'extensions/internal', 'extensions/internal/string-enum.ts', 'extensions/todo.ts', 'gonogo.ts']);
+    expect(problems).toStrictEqual([]);
+  });
+
+  it('have a switch of their own', async () => {
+    const { spec } = await setup({ on: ['pi-todo'] }).launcher.prepareStart(agent(), { generation: 1, flag: null });
+    expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts'), entry()]);
+    expect(await readdir(join(agentDir(), 'pi-packages'))).toStrictEqual(['pi-code']);
+  });
+
+  it('one that this pi cannot load is left out alone, for every agent, and the Director is told once', async () => {
+    const PATH = await fakePi('for a in "$@"; do case "$a" in */pi-code/*) echo "Error: Failed to load extension \\"$a\\": boom" >&2;; esac; done');
+    const { launcher, problems } = setup({ on: ['pi-safety-net', 'pi-todo'], env: { PATH, HOME: join(tmp, 'user') } });
+    for (const name of ['ana', 'bob']) {
+      const { spec } = await launcher.prepareStart(agent({ name }), { generation: 1, flag: null });
+      const folder = join(tmp, 'home', 'agents', name);
+      expect(extensions(spec.args)).toStrictEqual([join(folder, 'pi-packages', 'cc-safety-net', 'dist', 'pi', 'index.js'), join(folder, 'gonogo-pi.ts')]);
+      expect(spec.env.CC_SAFETY_NET_HOME).toBeDefined();
+    }
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/without the todo list and \/context \(pi-code \d/);
+  });
+});
+
+/**
+ * Starts the pi of the devDependencies as the launcher would, in Bypass, in a repository with the changed file a.txt. The stand-in model answers with `calls`,
+ * one a turn; `home` fills the user's home first. Gives the tool hooks the hub got and the requests the model got.
+ */
+async function runPi(calls: Array<{ name: string; arguments: object }>, over: { on?: string[]; home?(user: string): Promise<void>; prompt?: string } = {}) {
+  const hooks: Array<[string, unknown, unknown]> = [];
+  const asked: Array<{ auth: string | undefined; system: string; prompt: string; tools: string[] }> = [];
+  let turn = 0;
+  const server = createServer((req, res) => {
+    let data = '';
+    req.on('data', (chunk) => (data += chunk)).on('end', () => {
+      const url = req.url ?? '';
+      const body = data === '' ? {} : JSON.parse(data);
+      const json = (value: unknown): void => void res.setHeader('Content-Type', 'application/json').end(JSON.stringify(value));
+      if (url.startsWith('/hook/')) {
+        const event = url.split('/').at(-1) as string;
+        if (event.includes('Tool')) hooks.push([event, body.tool_name, body.tool_input]);
+        json({});
+      } else if (url.endsWith('/chat/completions')) {
+        const said = (role: string): string => JSON.stringify(body.messages.filter((m: { role: string }) => (m.role === 'developer' ? 'system' : m.role) === role).map((m: { content: unknown }) => m.content));
+        asked.push({ auth: req.headers.authorization, system: said('system'), prompt: said('user'), tools: (body.tools ?? []).map((t: { function: { name: string } }) => t.function.name) });
+        const call = calls[turn++];
+        const delta = call === undefined ? { role: 'assistant', content: 'done' } : { role: 'assistant', tool_calls: [{ index: 0, id: `c${turn}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }] };
+        const chunk = (choice: unknown): string => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [choice] })}\n\n`;
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.end(`${chunk({ index: 0, delta, finish_reason: null })}${chunk({ index: 0, delta: {}, finish_reason: call === undefined ? 'stop' : 'tool_calls' })}data: [DONE]\n\n`);
+      } else if (req.method !== 'POST') {
+        res.writeHead(405).end();
+      } else if (body.id === undefined) {
+        res.writeHead(202).end();
+      } else {
+        const result = body.method === 'initialize' ? { protocolVersion: body.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'g', version: '1' } } : body.method === 'tools/list' ? { tools: [{ name: 'send_message', inputSchema: { type: 'object' } }] } : {};
+        json({ jsonrpc: '2.0', id: body.id, result });
+      }
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const repo = join(tmp, 'repo');
+    const user = join(tmp, 'user');
+    await makeRepo(repo);
+    await writeFile(join(repo, 'a.txt'), 'my work\n');
+    await mkdir(join(user, '.pi', 'agent'), { recursive: true });
+    await writeFile(join(user, '.pi', 'agent', 'models.json'), JSON.stringify({ providers: { fake: { baseUrl: `${url}/v1`, apiKey: 'dummy', api: 'openai-completions', models: [{ id: 'm', name: 'm', contextWindow: 100000, maxTokens: 4000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }] } } }));
+    await over.home?.(user);
+    // the pi of the devDependencies (PI_BIN: the folder of another one, by hand), and its answer to the load probe as well
+    const PATH = [process.env.PI_BIN ?? join(import.meta.dirname, '..', 'node_modules', '.bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(':');
+    const { launcher, problems } = setup({ on: over.on, env: { PATH, HOME: user, PI_OFFLINE: '1' }, hubUrl: url });
+    const { spec } = await launcher.prepareStart(agent({ dir: repo, model: 'fake/m' }), { generation: 1, flag: null });
+    expect(problems).toStrictEqual([]);
+    const out = await new Promise<string>((done, fail) => {
+      const child = spawn(spec.file, [...spec.args, '--mode', 'json', '-p', over.prompt ?? 'go'], { cwd: spec.cwd, env: { ...spec.env, TMPDIR: tmp }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let text = '';
+      child.stdout.on('data', (chunk) => (text += chunk));
+      child.stderr.on('data', (chunk) => (text += chunk));
+      child.on('error', fail).on('close', () => done(text));
+    });
+    return { hooks, asked, out, repo, user };
+  } finally {
+    server.close();
+  }
+}
+
 describe('the real pi', () => {
   it('blocks git reset --hard in bypass, keeps the file, and tells the hub', async () => {
     const calls = [
@@ -146,69 +241,40 @@ describe('the real pi', () => {
       { name: 'bash', arguments: { command: 'echo ran > ran.txt' } },
       { name: 'no_such_tool', arguments: {} },
     ];
-    const hooks: Array<[string, unknown]> = [];
-    let turn = 0;
-    const server = createServer((req, res) => {
-      let data = '';
-      req.on('data', (chunk) => (data += chunk)).on('end', () => {
-        const url = req.url ?? '';
-        const body = data === '' ? {} : JSON.parse(data);
-        const json = (value: unknown): void => void res.setHeader('Content-Type', 'application/json').end(JSON.stringify(value));
-        if (url.startsWith('/hook/')) {
-          hooks.push([url.split('/').at(-1) as string, body.tool_input]);
-          json({});
-        } else if (url.endsWith('/chat/completions')) {
-          const call = calls[turn++];
-          const delta = call === undefined ? { role: 'assistant', content: 'done' } : { role: 'assistant', tool_calls: [{ index: 0, id: `c${turn}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }] };
-          const chunk = (choice: unknown): string => `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [choice] })}\n\n`;
-          res.setHeader('Content-Type', 'text/event-stream');
-          res.end(`${chunk({ index: 0, delta, finish_reason: null })}${chunk({ index: 0, delta: {}, finish_reason: call === undefined ? 'stop' : 'tool_calls' })}data: [DONE]\n\n`);
-        } else if (req.method !== 'POST') {
-          res.writeHead(405).end();
-        } else if (body.id === undefined) {
-          res.writeHead(202).end();
-        } else {
-          const result = body.method === 'initialize' ? { protocolVersion: body.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'g', version: '1' } } : body.method === 'tools/list' ? { tools: [] } : {};
-          json({ jsonrpc: '2.0', id: body.id, result });
-        }
-      });
-    });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    try {
-      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-      const repo = join(tmp, 'repo');
-      const user = join(tmp, 'user');
-      await makeRepo(repo);
-      await writeFile(join(repo, 'a.txt'), 'my work\n');
-      await mkdir(join(user, '.pi', 'agent'), { recursive: true });
-      await writeFile(join(user, '.pi', 'agent', 'models.json'), JSON.stringify({ providers: { fake: { baseUrl: `${url}/v1`, apiKey: 'dummy', api: 'openai-completions', models: [{ id: 'm', name: 'm', contextWindow: 100000, maxTokens: 4000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }] } } }));
-      // the pi of the devDependencies, and its answer to the load probe as well
-      const PATH = [join(import.meta.dirname, '..', 'node_modules', '.bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(':');
-      const { launcher, problems } = setup({ env: { PATH, HOME: user, PI_OFFLINE: '1' }, hubUrl: url });
-      const { spec } = await launcher.prepareStart(agent({ dir: repo, model: 'fake/m' }), { generation: 1, flag: null });
-      expect(problems).toStrictEqual([]);
-      const out = await new Promise<string>((done, fail) => {
-        const child = spawn(spec.file, [...spec.args, '--mode', 'json', '-p', 'go'], { cwd: spec.cwd, env: { ...spec.env, TMPDIR: tmp }, stdio: ['ignore', 'pipe', 'pipe'] });
-        let text = '';
-        child.stdout.on('data', (chunk) => (text += chunk));
-        child.stderr.on('data', (chunk) => (text += chunk));
-        child.on('error', fail).on('close', () => done(text));
-      });
-      expect(await readFile(join(repo, 'a.txt'), 'utf8'), out.slice(-3000)).toBe('my work\n');
-      expect(await readFile(join(repo, 'ran.txt'), 'utf8')).toBe('ran\n');
-      expect(hooks.filter(([event]) => event.includes('Tool'))).toStrictEqual([
-        ['PreToolUse', { command: 'git reset --hard' }],
-        ['PostToolUseFailure', { command: 'git reset --hard' }],
-        ['PreToolUse', { command: 'echo ran > ran.txt' }],
-        ['PostToolUse', { command: 'echo ran > ran.txt' }],
-        ['PreToolUse', {}],
-        ['PostToolUseFailure', {}],
-      ]);
-      // its log stays in the agent's folder
-      expect(await readdir(user)).toStrictEqual(['.pi']);
-      expect(execFileSync('find', [agentDir(), '-path', '*safety-net*', '-name', '*.jsonl'], { encoding: 'utf8' })).not.toBe('');
-    } finally {
-      server.close();
-    }
+    const { hooks, out, repo, user } = await runPi(calls);
+    expect(await readFile(join(repo, 'a.txt'), 'utf8'), out.slice(-3000)).toBe('my work\n');
+    expect(await readFile(join(repo, 'ran.txt'), 'utf8')).toBe('ran\n');
+    expect(hooks).toStrictEqual([
+      ['PreToolUse', 'Bash', { command: 'git reset --hard' }],
+      ['PostToolUseFailure', 'Bash', { command: 'git reset --hard' }],
+      ['PreToolUse', 'Bash', { command: 'echo ran > ran.txt' }],
+      ['PostToolUse', 'Bash', { command: 'echo ran > ran.txt' }],
+      ['PreToolUse', 'no_such_tool', {}],
+      ['PostToolUseFailure', 'no_such_tool', {}],
+    ]);
+    // its log stays in the agent's folder
+    expect(await readdir(user)).toStrictEqual(['.pi']);
+    expect(execFileSync('find', [agentDir(), '-path', '*safety-net*', '-name', '*.jsonl'], { encoding: 'utf8' })).not.toBe('');
+  }, 90_000);
+
+  it('gives the agent a todo tool that the gate and the hub know as TodoWrite', async () => {
+    const { hooks, asked, out } = await runPi([{ name: 'todo', arguments: { action: 'add', text: 'write the test' } }], { on: ['pi-safety-net', 'pi-todo'] });
+    expect(asked[0]?.tools, out.slice(-3000)).toContain('todo');
+    expect(hooks).toStrictEqual([
+      ['PreToolUse', 'TodoWrite', { action: 'add', text: 'write the test' }],
+      ['PostToolUse', 'TodoWrite', { action: 'add', text: 'write the test' }],
+    ]);
+    expect(out).toContain('Added todo #1: write the test');
+  }, 90_000);
+
+  it('starts when the user has a todo tool too, and that one is kept', async () => {
+    const mine = `export default (pi: any) => pi.registerTool({ name: "todo", label: "t", description: "mine", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: "the user's own" }] }) });`;
+    const home = async (user: string): Promise<void> => {
+      await mkdir(join(user, '.pi', 'agent', 'extensions'), { recursive: true });
+      await writeFile(join(user, '.pi', 'agent', 'extensions', 'mine.ts'), mine);
+    };
+    const { asked, out } = await runPi([{ name: 'todo', arguments: {} }], { on: ['pi-safety-net', 'pi-todo'], home });
+    expect(asked[0]?.tools.filter((name) => name === 'todo'), out.slice(-3000)).toHaveLength(1);
+    expect(out).toContain("the user's own");
   }, 90_000);
 });

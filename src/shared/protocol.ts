@@ -2021,7 +2021,7 @@ export interface EngineCheck {
   version: string | null;
   /** Claude Code only: whether its `--help` lists `--effort` (false: an effort setting stops the start), or null when it could not be asked. */
   effort?: boolean | null;
-  /** pi only: the extensions gonogo gives it (`cc-safety-net 2.12.7`); empty when they are missing from this install. */
+  /** pi only: the extensions gonogo gives it (`cc-safety-net 2.12.7`, `pi-code 1.10.5`); empty when they are missing from this install. */
   adds?: string[];
   /** The vendor's documented install command, or null when none was checked. Shown, never run. */
   install: string | null;

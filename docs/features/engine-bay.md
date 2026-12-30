@@ -72,7 +72,7 @@ pi (1.6) and opencode (2.4, the package `@opencode/cli`; 1.x is not supported) w
 
 - **The tool gate** (`src/server/toolgate.ts`) is Claude Code's rule: deny, then ask, then allow, then the mode (`default` asks for commands, edits, the web and other MCP tools; `acceptEdits` accepts edits inside the working folder; bypass runs everything a deny or ask rule does not stop). It has no Auto: nothing in it judges whether a call is safe. Rules use Claude Code's syntax (`Bash(git:*)`, `Read(./.env)`, `WebFetch(domain:x)`, `mcp__server__tool`). Every command of a line is judged, paths are resolved first, and in doubt it asks; it does not see through `sudo`, scripts, redirections or links ([how it reads a call, and its limits](./permissions.md#how-gonogo-s-gate-reads-a-call-pi-and-opencode)). gonogo's own tools are allowed, except those of a feature that is off.
 - **opencode** asks about every tool (`"permission": { "*": "ask" }`) so that the gate answers each call whatever your own opencode config allows; a project's `opencode.json` can still change that. A `session.permissions: "autoaccept"` in your own `cli.json` is off for agents, or opencode would answer the gate's questions itself.
-- **pi** also gets [cc-safety-net](./pi-extras.md), which blocks commands that destroy work, in every mode.
+- **pi** also gets [cc-safety-net](./pi-extras.md), which blocks commands that destroy work, in every mode, and a [todo list and `/context`](./pi-extras.md#the-todo-list-and-context).
 - **pi** in seed mode starts with `--approve` (it trusts the project's own pi files, as Claude Code's folder trust is recorded). That decides which files of the project pi loads. It is not a permission mode and approves no tool call.
 
 ## Chips and defaults

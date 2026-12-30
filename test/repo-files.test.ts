@@ -454,6 +454,10 @@ describe('scripts/check-pack.mjs file list', () => {
     'package/dist/pi-packages/cc-safety-net/LICENSE',
     'package/dist/pi-packages/cc-safety-net/dist/pi/index.js',
     'package/dist/pi-packages/cc-safety-net/dist/chunks/index-abc.js',
+    'package/dist/pi-packages/pi-code/LICENSE',
+    'package/dist/pi-packages/pi-code/extensions/todo.ts',
+    'package/dist/pi-packages/pi-code/extensions/context-usage.ts',
+    'package/dist/pi-packages/pi-code/extensions/internal/string-enum.ts',
     'package/dist/server/cli.js',
     'package/dist/server/hub.js',
   ];
@@ -462,7 +466,7 @@ describe('scripts/check-pack.mjs file list', () => {
     expect(listProblems(complete, server)).toStrictEqual([]);
   });
 
-  it.each(['package/LICENSE', 'package/dist/pi-packages/manifest.json', 'package/dist/pi-packages/cc-safety-net/dist/pi/index.js', 'package/dist/client/THIRD-PARTY-NOTICES.md', 'package/dist/shared/positions.js', 'package/dist/shared/fuel.js', 'package/dist/shared/controls.js', 'package/dist/shared/cron.js', 'package/dist/shared/diff.js', 'package/dist/shared/layout.js', 'package/dist/shared/livery.js', 'package/dist/shared/longtext.js', 'package/dist/shared/prices.js', 'package/dist/shared/features.js', 'package/dist/shared/registry.js', 'package/dist/shared/useragent.js', 'package/dist/shared/wire-words.js'])('fails when %s is not packed', (gone) => {
+  it.each(['package/LICENSE', 'package/dist/pi-packages/manifest.json', 'package/dist/pi-packages/cc-safety-net/dist/pi/index.js', 'package/dist/pi-packages/pi-code/extensions/todo.ts', 'package/dist/client/THIRD-PARTY-NOTICES.md', 'package/dist/shared/positions.js', 'package/dist/shared/fuel.js', 'package/dist/shared/controls.js', 'package/dist/shared/cron.js', 'package/dist/shared/diff.js', 'package/dist/shared/layout.js', 'package/dist/shared/livery.js', 'package/dist/shared/longtext.js', 'package/dist/shared/prices.js', 'package/dist/shared/features.js', 'package/dist/shared/registry.js', 'package/dist/shared/useragent.js', 'package/dist/shared/wire-words.js'])('fails when %s is not packed', (gone) => {
     expect(listProblems(complete.filter((entry) => entry !== gone), server)).toStrictEqual([`missing ${gone}`]);
   });
 

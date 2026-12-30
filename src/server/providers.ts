@@ -252,7 +252,7 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
       const session = ctx.sessionId ? ['--session-dir', file(PI_SESSIONS_DIR), '--session-id', ctx.sessionId] : [];
       return {
         // the safety net comes first: you are not asked about a call it blocks anyway
-        args: [...(ctx.piPackages?.extensions ?? []).flatMap((path) => ['--extension', path]), '--extension', file(PI_EXTENSION_FILE), ...session, ...(ctx.seed ? ['--approve'] : []), '--append-system-prompt', ctx.roleText, ...(ctx.skills ?? []).flatMap((path) => ['--skill', path]), ...model, ...(ctx.effort ? ['--thinking', ctx.effort] : [])],
+        args: [...[...(ctx.piPackages?.before ?? []), file(PI_EXTENSION_FILE), ...(ctx.piPackages?.after ?? [])].flatMap((path) => ['--extension', path]), ...session, ...(ctx.seed ? ['--approve'] : []), '--append-system-prompt', ctx.roleText, ...(ctx.skills ?? []).flatMap((path) => ['--skill', path]), ...model, ...(ctx.effort ? ['--thinking', ctx.effort] : [])],
         env: { ...ctx.piPackages?.env, [PI_CONFIG_ENV]: file(PI_CONFIG_FILE) },
         files: { [PI_EXTENSION_FILE]: PI_EXTENSION_SOURCE, [PI_CONFIG_FILE]: JSON.stringify(config, null, 2) },
         ...(skipped.length > 0 ? { skipped } : {}),
@@ -391,7 +391,7 @@ export function formatDoctor(checks: readonly EngineCheck[], agentCmd: string | 
     if (check.path !== null) {
       lines.push(`ok  ${check.label} (${check.bin})  ${check.version ?? 'no version printed'}  ${check.path}`);
       if (check.effort === false) lines.push('    this claude does not list --effort: an agent with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
-      if (check.adds !== undefined) lines.push(check.adds.length > 0 ? `    gonogo adds: ${check.adds.join(', ')}` : '    the safety net gonogo adds is missing from this install: reinstall gonogo');
+      if (check.adds !== undefined) lines.push(check.adds.length > 0 ? `    gonogo adds: ${check.adds.join(', ')}` : '    the extensions gonogo adds are missing from this install: reinstall gonogo');
       continue;
     }
     lines.push(`--  ${check.label} (${check.bin})  not found`);
