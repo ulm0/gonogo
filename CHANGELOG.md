@@ -4,6 +4,16 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.34.0 (2026-12-30)
+
+gonogo works inside pi: messages and your GO / NO-GO reach a pi agent directly, and its console shows its tasks and the room's plan.
+
+- **Fewer questions from gonogo's own tools.** `mission_list`, `knowledge_list` and `review_read` only read, and run without a GO on every engine. On pi, `web_fetch` and `web_search` follow your `WebFetch` and `WebSearch` rules.
+- **Tool calls blames the right call.** When a pi or opencode agent ran several calls of one tool at once, a failure and its duration could be shown on another of them.
+- **gonogo works inside pi.** Messages go straight into a pi agent, past text left half typed in its input box; GO and NO-GO answer exactly the question you saw; a NO-GO can carry a reason the agent reads. If the direct line drops, gonogo types into the terminal as before.
+- **Tasks and plan in pi's console.** A line with the agent's task and waiting messages, the commands `/tasks`, `/inbox`, `/done` and `/log`, and the agent's tasks and the room's plan at the start of a turn when they changed. New switch **pi: tasks and plan in its console**, on by default; the last part costs some tokens.
+- Restart running pi agents to get all of this.
+
 ## 0.33.0 (2026-12-30)
 
 pi agents get a safety net, a todo list and, if you choose it, your Claude subscription.
