@@ -51,7 +51,8 @@ those four, and lets the owner pick the CLI in the hire form.
   older gonogo with `opencode session list --format json`. Checked in real runs of opencode 2.4.1 with its free model (state from hooks, mail at idle and mid-turn, GO and NO-GO of a shell
   command, the agent's own folder).
 - **The tool gate** (`src/server/toolgate.ts`): Claude Code's permission order and rule syntax, in one self-contained function copied
-  into the extension and the plugin (`GATE_SOURCE`).
+  into the extension and the plugin (`GATE_SOURCE`). It judges every command of a line and resolves `~`, `file://`, `.` and `..` in paths and rules;
+  a line it cannot read for certain asks. Limits: `docs/features/permissions.md`.
 - **pi (1.6) through an extension.** `src/server/piextension.ts` writes `gonogo-pi.ts` and `gonogo-pi.json` (0600) into the
   agent's folder and starts pi with `--extension`. The extension registers the gonogo server and the Payload and global servers
   (`pi.registerMcpServer`, every tool `direct`, SSE left out), and posts `session_start` (Notification: the agent is up),

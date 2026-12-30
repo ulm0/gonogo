@@ -168,9 +168,12 @@ const setup = async (ctx) => {
     try {
       // a call that names several files (a patch) is judged file by file: one denied is denied, one asked is asked, all allowed is allowed
       const list = Array.isArray(resources) && resources.length > 1 && (tool === "Edit" || tool === "Write" || tool === "Read") ? resources : [Array.isArray(resources) ? resources[0] : undefined];
+      let calls = list.map((one) => callOf(tool, one === undefined ? resources : [one], meta));
+      // a shell call names one resource per command of its line: each is judged, and the line itself when it is given
+      if (tool === "Bash" && Array.isArray(resources) && resources.length > 0) calls = [...(typeof meta?.command === "string" ? [meta.command] : []), ...resources].map((command) => ({ tool, command: typeof command === "string" ? command : undefined }));
       let answer = null;
-      for (const one of list) {
-        const next = gateDecision(settings.policy, callOf(tool, one === undefined ? resources : [one], meta));
+      for (const call of calls) {
+        const next = gateDecision(settings.policy, call);
         if (next.permission === "deny") return next;
         if (answer === null || (next.permission === "ask" && answer.permission !== "ask")) answer = next;
       }
