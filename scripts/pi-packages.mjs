@@ -53,16 +53,23 @@ const locked = (name) => new RegExp(`^      '?${name}'?:\\n        specifier: .*
 function update() {
   const work = mkdtempSync(join(tmpdir(), 'gonogo-pi-packages-'));
   const before = Object.fromEntries(Object.keys(PI_PACKAGES).map((name) => [name, locked(name)]));
+  const settings = () => readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8');
+  const settingsBefore = settings();
   copyPiPackages(join(work, 'before'));
+  const failed = [];
   for (const [name, { branch }] of Object.entries(PI_PACKAGES)) {
     // `pnpm add` leaves a branch at the commit the lock file has; only `pnpm update` asks for its head
     let args = ['update', name];
     if (branch !== true) {
       const newest = run('pnpm', ['view', name, 'version']);
-      if (newest.status !== 0 || !/^\d+\.\d+\.\d+$/.test(newest.stdout.trim())) throw new Error(`the registry did not name a newest ${name}`);
+      if (newest.status !== 0 || !/^\d+\.\d+\.\d+$/.test(newest.stdout.trim())) {
+        failed.push(`${name}: the registry did not name a newest release`);
+        continue;
+      }
       args = ['add', '--save-dev', '--save-exact', `${name}@${newest.stdout.trim()}`];
     }
-    if (run('pnpm', args, { stdio: 'inherit' }).status !== 0) throw new Error(`pnpm ${args.join(' ')} failed`);
+    // one that fails does not keep the others old
+    if (run('pnpm', args, { stdio: 'inherit' }).status !== 0) failed.push(`${name}: pnpm ${args.join(' ')} failed`);
   }
   copyPiPackages(join(work, 'after'));
   console.log('\nThe pi extensions gonogo ships:');
@@ -73,6 +80,9 @@ function update() {
   const stat = run('git', ['diff', '--no-index', '--stat', 'before', 'after'], { cwd: work }).stdout;
   if (stat === '') rmSync(work, { recursive: true });
   else console.log(`\n${stat}\nRead it before you commit: git -C ${work} diff --no-index before after`);
+  if (settings() !== settingsBefore) console.log('\npnpm-workspace.yaml changed (pnpm lists a release less than a day old there): commit it too, or every `pnpm install --frozen-lockfile` fails.');
+  for (const line of failed) console.error(`\nNOT UPDATED  ${line}`);
+  if (failed.length > 0) process.exitCode = 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {

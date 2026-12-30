@@ -14,7 +14,7 @@ pi has no permission modes, no protection and no todo list of its own. gonogo al
 
 - **All three are on.** Each switch ([Settings](./flight-rules.md), **Room**, **Features**) is one for the room and applies at each agent's next start.
 - **Nothing is downloaded.** The files come inside gonogo. At each start they are copied to `~/.gonogo/agents/<name>/pi-packages/`, so an edit there does not last. `~/.pi` and your project are not touched.
-- **Which version:** `gonogo doctor` prints it under pi (`gonogo adds: …`). Each gonogo release takes the newest release of the first two. pi-claude-code has no releases: it takes the head of its `main` branch, and doctor shows the commit after the `+`.
+- **Which version:** `gonogo doctor` prints it under pi (`pi extensions in this install: …`). Each gonogo release takes the newest release of the first two. pi-claude-code has no releases: it takes the head of its `main` branch, and doctor shows the commit after the `+`.
 
 ## The safety net
 
@@ -40,7 +40,7 @@ What you see:
 - **The agent keeps a list** with its `todo` tool when the work has several steps. pi shows it in the terminal, above the input box. It is not the room's [Tasks](./flight-plan.md), and the page does not show it.
 - **You can type in the terminal:** `/todos` shows the whole list, `/todos-widget off|compact|full` says how much of it stays on the screen, `/context` says how much of the model's context is used. Close `/todos` with Escape: a message to the agent that arrives while it is open can get lost.
 - **It never asks you.** The gate knows the tool as `TodoWrite`, as in Claude Code: a `deny` rule with that name stops it, and Tool calls shows it so.
-- **If you have pi-code or another `todo` tool in your own pi** and [your own extensions load](#your-own-extensions), that one is used.
+- **If you have pi-code, another `todo` tool or a command of one of these names in your own pi** and [your own extensions load](#your-own-extensions), yours is used.
 - **The rest of pi-code is not shipped.** Its subagents, monitor, hooks and MCP support run commands that your tool rules do not see.
 
 ## Your Claude subscription
@@ -82,14 +82,14 @@ To load yours too: [Settings](./flight-rules.md), **Room**, **Features**, **pi: 
 |---|---|
 | Extensions in `~/.pi/agent/extensions`, in `settings.json`, and in packages you installed | not loaded |
 | Extensions of the project (`.pi/extensions`, `.pi/settings.json`), in a [Sandbox](./clean-room.md) too | not loaded |
-| What such an extension adds: tools, commands, shortcuts, a model provider or its login | gone. An agent whose model comes from such a provider does not start: pick another model or turn the switch on. The model list leaves those models out |
+| What such an extension adds: tools, commands, shortcuts, a model provider or its login | gone. An agent whose model comes from such a provider does not start, and its panel names this switch: pick another model or turn the switch on. The model list leaves those models out |
 | Your logins, `models.json`, `settings.json`, `mcp.json` and its servers | work |
 | Skills, prompt templates and themes, also those in packages you installed | work |
 | pi's built-in extensions (`mcp`, `codemode`, `tool-search`, `llama.cpp`) | load, also one that you disabled in `pi config` |
 
 ## When one cannot load
 
-An agent still starts. gonogo asks each new pi version once whether it can load the extensions. One that it cannot load, or whose files cannot be copied, is left out and the Inbox says so. The same goes for a built-in extension that a later pi no longer has. The one exception is an agent with a `claude-code/` model, which does not start without [its extension](#your-claude-subscription). If the files are missing from the install, the log and `gonogo doctor` say so: reinstall gonogo.
+An agent still starts. gonogo asks each new pi version once whether it can load the extensions. One that it cannot load, or whose files cannot be copied, is left out and the Inbox says so. The same goes for a built-in extension that a later pi no longer has. The one exception is an agent with a `claude-code/` model, which does not start without [its extension](#your-claude-subscription). If the files are missing from the install, the Inbox and the log say so. That can happen when an update replaced gonogo's folder while it ran: restart gonogo. If it comes back, reinstall it. (`gonogo doctor` looks at the install it is run from, not at the gonogo that runs.)
 
 ## Limits
 

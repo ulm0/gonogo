@@ -207,24 +207,28 @@ export default function gonogo(pi: any): void {
     }
     await post("UserPromptSubmit", { prompt: typeof event.prompt === "string" ? event.prompt : "", ...(typeof session === "string" ? { session_id: session } : {}) });
   });
-  // a call that never reaches the gate (no such tool, bad arguments, another extension blocked it) still ends: the hub gets it as a failed call
-  const unseen = new Map<string, unknown>();
+  // a call that never ran still ends: the hub gets it as a failed call. One in here at its end had no tool_result: it did not reach the gate (no such tool,
+  // bad arguments, blocked by an extension before this one), or it passed the gate (gated) and an extension after this one blocked it
+  const open = new Map<string, { input: unknown; gated: boolean }>();
   pi.on("tool_execution_start", async (event: any) => {
-    unseen.set(event.toolCallId, event.args);
+    open.set(event.toolCallId, { input: event.args, gated: false });
   });
   pi.on("tool_execution_end", async (event: any) => {
-    const input = unseen.get(event.toolCallId);
-    if (!unseen.delete(event.toolCallId) || event.isError !== true) return;
-    const name = tool(event.toolName);
-    await post("PreToolUse", { tool_name: name, tool_input: input });
-    await post("PostToolUseFailure", { tool_name: name, tool_input: input });
+    const call = open.get(event.toolCallId);
+    open.delete(event.toolCallId);
+    if (call === undefined || event.isError !== true) return;
+    const body = { tool_name: tool(event.toolName), tool_input: call.input };
+    if (!call.gated) await post("PreToolUse", body);
+    await post("PostToolUseFailure", body);
   });
   pi.on("tool_call", async (event: any, ctx: any) => {
     const name = tool(event.toolName);
-    unseen.delete(event.toolCallId);
+    const call = open.get(event.toolCallId);
+    if (call !== undefined) call.gated = true;
     const answer = decide(name, event.input);
     await post("PreToolUse", { tool_name: name, tool_input: event.input });
     if (answer.permission === "deny") {
+      open.delete(event.toolCallId);
       await post("PostToolUseFailure", { tool_name: name, tool_input: event.input });
       return { block: true, reason: "gonogo: " + answer.reason };
     }
@@ -232,9 +236,13 @@ export default function gonogo(pi: any): void {
     await post("PermissionRequest", { tool_name: name, tool_input: event.input });
     const yes = ctx?.hasUI === true ? await ctx.ui.confirm("gonogo: allow " + name + "?", short(event.input)) : false;
     await post("Notification", { notification_type: "permission_answered" });
-    return yes ? undefined : { block: true, reason: "The Director did not allow this call (" + answer.reason + ")." };
+    if (yes) return undefined;
+    // his no is not a failure of the agent, as in Claude Code
+    open.delete(event.toolCallId);
+    return { block: true, reason: "The Director did not allow this call (" + answer.reason + ")." };
   });
   pi.on("tool_result", async (event: any) => {
+    open.delete(event.toolCallId);
     await post(event.isError ? "PostToolUseFailure" : "PostToolUse", { tool_name: tool(event.toolName), tool_input: event.input });
   });
   // the end of a turn: mail the hub hands over continues the run, as a Stop block does in Claude Code

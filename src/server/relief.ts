@@ -14,7 +14,7 @@
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { positionById, POSITION_IDS } from '../shared/positions.js';
-import { modeFor, MODEL_PATTERN, AGENT_NAME_PATTERN, CLEAN_ROOM_FLAVORS, effectiveFlavor, DIR_MAX_CHARS, MAX_AGENTS, PERMISSION_MODES, PROVIDERS, RELIEF_ASK_MODES, RESERVED_NAMES, ROLE_MAX_CHARS } from '../shared/protocol.js';
+import { modeFor, MODEL_PATTERN, AGENT_NAME_PATTERN, CLAUDE_CODE_PREFIX, CLEAN_ROOM_FLAVORS, effectiveFlavor, DIR_MAX_CHARS, MAX_AGENTS, PERMISSION_MODES, PROVIDERS, RELIEF_ASK_MODES, RESERVED_NAMES, ROLE_MAX_CHARS } from '../shared/protocol.js';
 import type { AgentView, CleanRoom, CleanRoomEngine, CleanRoomFlavor, DownlinkNotify, DownlinkRef, Hub, HireRequest, Logger, PermissionMode, Provider, ReliefRequest, ReliefView, ReliefFrame } from '../shared/protocol.js';
 import { providerInfo, takesCleanRoom } from '../shared/protocol.js';
 import type { ReliefRules } from '../shared/protocol.js';
@@ -356,7 +356,7 @@ export function createRelief(options: ReliefOptions): Relief {
       pending.set(id, { request, timer: options.setTimer(sweep, RELIEF_TTL_MS + 1) });
       changed();
       if (typeof asks === 'string') notify(`${requester.name}'s hire of ${name} is outside the rules (${asks}): it waits for your GO`);
-      notify(`${requester.name} asks to hire ${name}${request.position === null ? '' : ` as ${request.position.toUpperCase()}`}: ${provider}, ${mode}${modeFromRoom ? " (the room's default)" : ''}, ${checked.path}${wantsWorktree ? ', in its own git worktree' : ''}${flavor === undefined ? '' : `, sandbox type ${flavor}${sandboxEngine === undefined || sandboxEngine === 'docker' ? '' : ` on ${sandboxEngine}`}${flavorBelowRoom ? " (below the room's default)" : ''}`}`, { kind: 'relief', id });
+      notify(`${requester.name} asks to hire ${name}${request.position === null ? '' : ` as ${request.position.toUpperCase()}`}: ${provider}${model === undefined ? '' : `, model ${model}${provider === 'pi' && model.startsWith(CLAUDE_CODE_PREFIX) ? ' (uses your Claude subscription)' : ''}`}, ${mode}${modeFromRoom ? " (the room's default)" : ''}, ${checked.path}${wantsWorktree ? ', in its own git worktree' : ''}${flavor === undefined ? '' : `, sandbox type ${flavor}${sandboxEngine === undefined || sandboxEngine === 'docker' ? '' : ` on ${sandboxEngine}`}${flavorBelowRoom ? " (below the room's default)" : ''}`}`, { kind: 'relief', id });
       return { id, status: 'pending', note: `${typeof asks === 'string' ? `needs the Director's GO: ${asks}; ` : ''}waiting for the Director; you get a message with his answer, and the request expires after ${MINUTES(RELIEF_TTL_MS)} minutes` };
     },
 

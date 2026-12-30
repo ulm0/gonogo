@@ -61,7 +61,8 @@ those four, and lets the owner pick the CLI in the hire form.
   becomes a `custom_message` entry with `continue: true`, pi's own continuation. Sessions: `--session-dir agents/<name>/pi-sessions
   --session-id <sessionId>` (made or resumed). Skills: `--skill <folder>`. Checked in real runs of pi 1.6.0.
   A call that ends without a `tool_call` (no such tool, bad arguments, a block by an extension that runs first) is posted from
-  `tool_execution_end` as PreToolUse and PostToolUseFailure; one the gate saw is not posted again.
+  `tool_execution_end` as PreToolUse and PostToolUseFailure. One that passed the gate and was blocked by a later extension has no
+  `tool_result`: its PostToolUseFailure comes from there too. A no of the Director is not a failure.
 - **pi extensions of others, shipped with gonogo.** `scripts/pi-packages.mjs` holds the table: the files of each package that pi loads, by
   name. They are devDependencies; `build:server` copies the files into `dist/pi-packages/` with a `manifest.json`. A start (`src/server/pipackages.ts`)
   deletes and rewrites `agents/<name>/pi-packages/` and passes the files with `--extension`: the safety net before gonogo's own, so nobody is
@@ -69,7 +70,7 @@ those four, and lets the owner pick the CLI in the hire form.
   cannot load an extension exits, so each pi version is asked first (`pi --list-models --no-extensions --extension <file>`, its error output:
   the exit code is 0 either way) and the extension is left out, with a line in the Inbox. Today three packages: cc-safety-net, switched by
   the feature `pi-safety-net`, and of pi-code `todo.ts` and `context-usage.ts`, switched by `pi-todo`. gonogo loads those two through a file of its
-  own (`pi-code/gonogo.ts`) that adds the `todo` tool at the start of the session and only when no other extension has one: pi exits on two tools of
+  own (`pi-code/gonogo.ts`) that adds the `todo` tool and the commands at the start of the session, each only when nothing else has one of that name: pi renames both of two commands, and exits on two tools of
   one name. The gate and the hub know the tool as `TodoWrite`.
 - **A Claude subscription through pi.** The third package, pi-claude-code (feature `pi-claude-code`, on by default), has no releases: `package.json` names its `main`, the lock file
   holds the commit, and the manifest adds it to the version (`0.1.0+53f46bb`). It is copied and loaded only when the model the agent starts with (its own, its position's or

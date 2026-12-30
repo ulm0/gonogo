@@ -4,7 +4,7 @@
  */
 import { positionById } from '../shared/positions.js';
 import { flavorText } from './models.js';
-import { CLEAN_ROOM_ENGINE_LABELS, providerInfo } from '../shared/protocol.js';
+import { CLAUDE_CODE_PREFIX, CLEAN_ROOM_ENGINE_LABELS, providerInfo } from '../shared/protocol.js';
 import type { ReliefRequest } from '../shared/protocol.js';
 
 export interface ReliefRow {
@@ -42,6 +42,8 @@ export function reliefRows(request: ReliefRequest, now: number): ReliefRow[] {
     { label: 'Mode', value: mode ? `${mode.label}: ${mode.hint}${request.modeFromRoom === true ? " (the room's default)" : ''}` : 'none: this engine has no permission modes in gonogo, its own rules apply' },
     { label: 'Folder', value: request.dir },
   ];
+  // the name of a model can put the agent on the Director's own Claude plan
+  if (request.model !== undefined) rows.splice(3, 0, { label: 'Model', value: `${request.model}${request.provider === 'pi' && request.model.startsWith(CLAUDE_CODE_PREFIX) ? ': uses your Claude subscription' : ''}` });
   if (request.cleanRoom !== null) rows.push({ label: 'Sandbox', value: `${request.cleanRoom.image === undefined ? 'yes: its own container and branch' : `yes: its own container and branch, image ${request.cleanRoom.image}`}${request.flavor === undefined ? '' : `, type ${flavorText(request.flavor, request.engine)}${request.flavorBelowRoom === true ? " (below the room's default)" : ''}`}${request.engine === undefined ? '' : `, engine ${CLEAN_ROOM_ENGINE_LABELS[request.engine]}`}` });
   if (request.worktree !== undefined && request.worktree !== null) rows.push({ label: 'Worktree', value: 'yes: its own git worktree and branch of the repository of the folder' });
   rows.push({ label: 'Waits', value: expiresText(request, now) });

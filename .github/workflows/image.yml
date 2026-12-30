@@ -14,6 +14,8 @@ on:
       - packaging/docker/**
       - package.json
       - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - scripts/pi-packages.mjs
       - .github/workflows/image.yml
   push:
     branches: [main]

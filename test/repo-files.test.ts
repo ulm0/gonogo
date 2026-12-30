@@ -99,6 +99,10 @@ describe('Dockerfile', () => {
     for (const file of copied) expect(existsSync(join(root, file))).toBe(true);
   });
 
+  it('gives the second install both files too: pnpm refuses a locked release less than a day old that pnpm-workspace.yaml does not name', () => {
+    expect(text).toContain('&& cp pnpm-lock.yaml pnpm-workspace.yaml /app/ ');
+  });
+
   it('installs Claude Code with the pnpm release that package.json pins', () => {
     expect(/^ARG PNPM_VERSION=(\S+)$/m.exec(text)?.[1]).toBe(/^pnpm@([^+]+)/.exec(pkg.packageManager)?.[1]);
   });

@@ -195,6 +195,11 @@ describe('the extension against a hook server', () => {
       await gated.fire('tool_call', { toolCallId: 'c5', toolName: 'bash', input: { command: 'rm x' } });
       await end('c5', 'bash', true);
       expect(posts.splice(before).map((post) => post.url.slice('/hook/ana/'.length))).toStrictEqual(['PreToolUse', 'PostToolUseFailure', 'PreToolUse', 'PostToolUseFailure', 'PreToolUse', 'PermissionRequest', 'Notification']);
+      // one the gate let through and a later extension blocked: pi ends it with no tool_result
+      await start('c6', 'read', { path: 'a' });
+      await gated.fire('tool_call', { toolCallId: 'c6', toolName: 'read', input: { path: 'a' } });
+      await end('c6', 'read', true);
+      expect(posts.splice(before).map((post) => post.url.slice('/hook/ana/'.length))).toStrictEqual(['PreToolUse', 'PostToolUseFailure']);
 
       expect(posts.every((post) => post.auth === 'Bearer tok-123')).toBe(true);
       expect(posts.map((post) => [post.url, post.body])).toStrictEqual([

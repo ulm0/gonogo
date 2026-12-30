@@ -47,6 +47,13 @@ describe('what the Director reads', () => {
     ]);
   });
 
+  it('names the model that was asked for, and says when it is your Claude subscription', () => {
+    const model = (over: Partial<ReliefRequest>): unknown => reliefRows(request(over), 1_000).filter((r) => r.label === 'Model').map((r) => r.value);
+    expect(reliefRows(request({ model: 'opus' }), 1_000)[3]).toEqual({ label: 'Model', value: 'opus' });
+    expect(model({ provider: 'pi', model: 'claude-code/claude-opus-5-5' })).toEqual(['claude-code/claude-opus-5-5: uses your Claude subscription']);
+    expect(model({ provider: 'pi', model: 'anthropic/claude-opus-5-5' })).toEqual(['anthropic/claude-opus-5-5']);
+  });
+
   it('says so when there is no position, another engine, a default mode or a sandbox', () => {
     const rows = reliefRows(request({ position: null, provider: 'gemini', mode: 'default', cleanRoom: { image: 'img:1' } }), 1_000);
     expect(rows.map((r) => r.value)).toEqual(['guido-1', 'none: a role of its own', 'Gemini CLI', 'ASK: Gemini asks before edits and commands', '/work/app', 'yes: its own container and branch, image img:1', '30 minutes left']);

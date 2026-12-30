@@ -105,10 +105,11 @@ COPY . .
 RUN mkdir -p /out && pnpm pack --pack-destination /out
 # The tarball carries no lock file, so its dependencies are installed here from pnpm-lock.yaml: the image gets the
 # versions and checksums the tests ran on, and --prod leaves every devDependency out. No dependency build script runs
-# (pnpm 10 skips them): the pty library loads its prebuilt binary.
+# (pnpm 10 skips them): the pty library loads its prebuilt binary. pnpm-workspace.yaml names the releases that may be
+# less than a day old: without it the install refuses them.
 RUN mkdir /app \
  && tar -xzf /out/*.tgz -C /app --strip-components=1 \
- && cp pnpm-lock.yaml /app/ \
+ && cp pnpm-lock.yaml pnpm-workspace.yaml /app/ \
  && pnpm --dir /app install --prod --frozen-lockfile
 
 # ---------------------------------------------------------------------------

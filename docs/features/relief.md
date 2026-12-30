@@ -20,7 +20,7 @@ Any other field (`confirmBypass`, `command`, `payload`, `cleanRoom`) is refused.
 
 ## What you see
 
-**FLIGHT ASKS TO HIRE guido-1**: name, position, engine, mode, folder, minutes left, the whole role text in a scrolling box (length in the label). Keys **NO-GO**, **GO**. The [Inbox](./downlink.md) gets a HIRE REQUEST line when asked and when answered or expired. FLIGHT hears each answer as a message from you: `Relief: guido-1 is hired`, `request for guido-1 refused`, `request for guido-1 expired`, or `guido-1 could not be hired` with the reason.
+**FLIGHT ASKS TO HIRE guido-1**: name, position, engine, model (when FLIGHT asked for one; it says when that uses your Claude subscription), mode, folder, minutes left, the whole role text in a scrolling box (length in the label). Keys **NO-GO**, **GO**. The [Inbox](./downlink.md) gets a HIRE REQUEST line when asked and when answered or expired. FLIGHT hears each answer as a message from you: `Relief: guido-1 is hired`, `request for guido-1 refused`, `request for guido-1 expired`, or `guido-1 could not be hired` with the reason.
 
 ## Limits
 

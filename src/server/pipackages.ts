@@ -8,7 +8,7 @@
  */
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, lstat, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,8 +50,8 @@ const SAFETY_POLICY = {
 };
 
 /**
- * What pi loads of pi-code. pi does not start on two tools of one name, and the user may have pi-code too: the todo tool is added when the session starts,
- * and only when no other extension has one.
+ * What pi loads of pi-code. pi does not start on two tools of one name, and gives two commands of one name others (todos:1), and the user may have pi-code
+ * too: the todo tool and the commands are added when the session starts, and only those that nothing else has.
  */
 const PI_CODE_ENTRY = `// Written by gonogo at every start of this agent: an edit is lost at the next start.
 import context from "./extensions/context-usage.ts";
@@ -59,11 +59,17 @@ import todo from "./extensions/todo.ts";
 
 export default function extras(pi: any): void {
   const tools: any[] = [];
-  todo(new Proxy(pi, { get: (target, key) => (key === "registerTool" ? (tool: any) => tools.push(tool) : target[key]) }));
-  context(pi);
+  const commands: Array<[string, any]> = [];
+  const held: any = { registerTool: (tool: any) => tools.push(tool), registerCommand: (name: string, command: any) => commands.push([name, command]) };
+  const later = new Proxy(pi, { get: (target, key) => held[key] ?? target[key] });
+  todo(later);
+  context(later);
   pi.on("session_start", () => {
     const taken = new Set(pi.getAllTools().map((tool: any) => tool.name));
     for (const tool of tools.splice(0)) if (!taken.has(tool.name)) pi.registerTool(tool);
+    // two of one name are listed as name:1 and name:2
+    const named = new Set(pi.getCommands().map((command: any) => command.name.replace(/:\\d+$/, "")));
+    for (const [name, command] of commands.splice(0)) if (!named.has(name)) pi.registerCommand(name, command);
   });
 }
 `;
@@ -183,6 +189,20 @@ function loadProblems(pi: string, extensions: readonly string[], key: string, en
   return problems;
 }
 
+/** Deletes a folder, also one whose folders the agent made read-only: a chmod must not keep the safety net out of every later start. No link is followed. */
+async function clear(dir: string): Promise<void> {
+  const unlock = async (path: string): Promise<void> => {
+    if (!(await lstat(path)).isDirectory()) return;
+    await chmod(path, DIR_MODE);
+    for (const name of await readdir(path)) await unlock(join(path, name));
+  };
+  await rm(dir, { recursive: true, force: true }).catch(async () => {
+    await chmod(dirname(dir), DIR_MODE);
+    await unlock(dir);
+    await rm(dir, { recursive: true, force: true });
+  });
+}
+
 /** The program and when it changed: a new pi is asked again. */
 function piKey(pi: string): string {
   try {
@@ -202,13 +222,18 @@ export async function preparePiPackages(options: { agentDir: string; on(feature:
   const source = options.source ?? BUNDLED;
   const dir = join(agentDir, PI_PACKAGES_DIR);
   const versions = piPackageVersions(source);
-  const cleared = await rm(dir, { recursive: true, force: true }).then(() => null, (error: unknown) => error);
+  const cleared = await clear(dir).then(() => null, (error: unknown) => error);
   const ready: Array<Extra & { version: string; path: string }> = [];
   for (const extra of EXTRAS) {
     if (!options.on(extra.feature)) continue;
     const version = versions.find((line) => line.startsWith(`${extra.name} `));
     if (version === undefined) {
-      log.warn(`${extra.label} for pi: missing from this install, so pi agents start without it: reinstall gonogo`);
+      // also after an update that removed the folder this gonogo runs from
+      const text = `pi agents start without ${extra.label}: its files are missing from this install. Restart gonogo; if this comes back, reinstall it.${extra.without}`;
+      log.warn(text);
+      const tell = `${source}\0${extra.name}`;
+      if (!told.has(tell)) options.problem(text);
+      told.add(tell);
       continue;
     }
     try {

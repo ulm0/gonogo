@@ -435,7 +435,7 @@ The catch exists because `terminal.ts` loads the pty library at import time, and
 H writes no TypeScript. Start from `docs/facts/Dockerfile.probe` (never built: the Docker daemon was down) and keep its structure.
 
 **Dockerfile** (multi-stage, `ARG NODE_IMAGE=node:24-bookworm-slim`):
-1. Stage `build`: `WORKDIR /src`, `corepack enable pnpm` (it runs the pnpm that `packageManager` pins), copy `package.json pnpm-lock.yaml`, `pnpm install --frozen-lockfile`, copy the rest, `pnpm pack --pack-destination /out` (the `prepack` script builds client and server, so a packaging error fails the image build); then unpack the tarball into `/app`, copy `pnpm-lock.yaml` there and run `pnpm --dir /app install --prod --frozen-lockfile` (the tarball has no lock: this gives the image the tested versions and no devDependency).
+1. Stage `build`: `WORKDIR /src`, `corepack enable pnpm` (it runs the pnpm that `packageManager` pins), copy `package.json pnpm-lock.yaml pnpm-workspace.yaml`, `pnpm install --frozen-lockfile`, copy the rest, `pnpm pack --pack-destination /out` (the `prepack` script builds client and server, so a packaging error fails the image build); then unpack the tarball into `/app`, copy `pnpm-lock.yaml` and `pnpm-workspace.yaml` there and run `pnpm --dir /app install --prod --frozen-lockfile` (the tarball has no lock: this gives the image the tested versions and no devDependency).
 2. Stage `runtime`: Debian slim, never Alpine (the pty binaries need glibc). `apt-get install -y --no-install-recommends ca-certificates git tini` (+ cleanup; `tini` reaps the orphans that agents' tools leave behind, 3.5 of `toolchain-docker.md`, and forwards signals even when the user forgets `--init`); `git config --system --add safe.directory '*'`;
    `corepack pnpm@${PNPM_VERSION} add --global --config.global-dir=/usr/local/share/pnpm --config.global-bin-dir=/usr/local/bin --config.enable-global-virtual-store=false --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}` (default `2.1.325`, as an `ARG`; `PNPM_VERSION` is an `ARG` equal to the `packageManager` release) **followed by `claude --version`** in the same `RUN` (pnpm skips the postinstall without `--allow-build`, and the check then fails the build), then remove pnpm's store and corepack's cache; this layer comes before the gonogo layer.
    `COPY --from=build /app /opt/gonogo`, `ln -s /opt/gonogo/bin/gonogo.js /usr/local/bin/gonogo`. `mkdir -p /state /projects && chown node:node /state /projects`.
@@ -2358,7 +2358,8 @@ Checked in Chromium with the stand-in agent at 1280, 390 and 360 px. Not run: Co
 Spec `docs/engine-bay-spec.md`, "pi extensions of others, shipped with gonogo". Protocol: `EngineCheck.adds?` (pi only) and `LauncherOptions.piPackages?`. New feature `pi-safety-net`, on by default. No route, frame or saved format changed.
 
 - 3.3 REST: `GET /api/engines` has `adds` on the entry of pi.
-- 4 hub: an extension of pi posts PreToolUse and PostToolUseFailure for a call that never reached the gate.
+- 4 hub: an extension of pi posts PreToolUse and PostToolUseFailure for a call that never reached the gate, and PostToolUseFailure for one that a later extension blocked. The exit text of a pi that does not know its model names the switch `pi-own-extensions` while it is off.
+- The card and the Inbox line of a hire request name the model that was asked for.
 - 7 launcher: `agents/<name>/pi-packages/` (deleted and written at each start), one more `--extension` before gonogo's own and five `CC_SAFETY_NET_*` variables, in a Clean Room too.
 - 10.8: the tarball holds `dist/pi-packages/`; the root has a `pnpm-workspace.yaml` (`allowBuilds`), which the Dockerfile copies.
 

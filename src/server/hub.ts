@@ -2028,8 +2028,11 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     return '';
   }
 
-  function exitText(info: ExitInfo): string {
+  function exitText(rt: Rt, info: ExitInfo): string {
     if (info.requested) return 'stopped';
+    // the lines of the screen are cut anywhere at its width
+    const unknown = rt.record.provider === 'pi' && info.code === 1 && io.featureOn?.('pi-own-extensions') === false ? /Error: Model ?"([^"]+)" ?not ?found/.exec(info.tail.replaceAll('\n', '')) : null;
+    if (unknown !== null) return `exited with code 1: pi does not know the model ${unknown[1]}. If one of your own pi extensions brings it, turn on "pi: load your own extensions" in Settings, Room, Features. If not, pick another model`;
     const base =
       info.signal !== null
         ? `killed by signal ${info.signal}`
@@ -2087,7 +2090,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     setState(rt, 'stopped');
     pollEntryStopped(name);
     rt.subagents.clear();
-    rt.exit = { code: info.code, signal: info.signal, at: io.now(), requested: info.requested, text: exitText(info) };
+    rt.exit = { code: info.code, signal: info.signal, at: io.now(), requested: info.requested, text: exitText(rt, info) };
     if (!closing) {
       if (rt.transition === 'restarting') {
         keepQueueForRestart(rt);

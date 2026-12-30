@@ -2,7 +2,7 @@
  * The pi extensions gonogo ships (src/server/pipackages.ts, scripts/pi-packages.mjs): what a start of pi gets, and that an agent starts without them. The
  * last tests run the real pi (a devDependency) with the real extensions against a local stand-in for the hub and the model: nothing leaves the machine.
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -87,9 +87,31 @@ describe('the safety net of a pi agent', () => {
     expect(await stat(join(agentDir(), 'pi-packages')).catch(() => null)).toBeNull();
   });
 
-  it('missing from the install: the agent starts without it', async () => {
-    const { spec } = await setup({ source: join(tmp, 'none') }).launcher.prepareStart(agent(), { generation: 1, flag: null });
-    expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
+  it('missing from the install: the agent starts without it, and the Director is told once', async () => {
+    const { launcher, problems } = setup({ source: join(tmp, 'none') });
+    for (const generation of [1, 2]) {
+      const { spec } = await launcher.prepareStart(agent(), { generation, flag: null });
+      expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
+    }
+    expect(problems).toStrictEqual([expect.stringMatching(/without the safety net: its files are missing from this install\. Restart gonogo/)]);
+  });
+
+  it('a folder the agent made read-only does not keep it out of the next start, and a link in there is not followed', async () => {
+    const { launcher, problems } = setup();
+    await launcher.prepareStart(agent(), { generation: 1, flag: null });
+    const outside = join(tmp, 'outside');
+    await mkdir(outside, { mode: 0o755 });
+    const packages = join(agentDir(), 'pi-packages');
+    await symlink(outside, join(packages, 'link'));
+    const policy = join(packages, 'safety-net', 'policy.json');
+    await writeFile(policy, '{}');
+    await chmod(join(packages, 'cc-safety-net', 'dist', 'pi'), 0o000);
+    for (const path of [join(packages, 'cc-safety-net'), join(packages, 'safety-net'), packages, agentDir()]) await chmod(path, 0o555);
+    const { spec } = await launcher.prepareStart(agent(), { generation: 2, flag: null });
+    expect(problems).toStrictEqual([]);
+    expect(extensions(spec.args)[0]).toBe(join(packages, 'cc-safety-net', 'dist', 'pi', 'index.js'));
+    expect(await readFile(policy, 'utf8')).toContain('"standard"');
+    expect((await stat(outside)).mode & 0o777).toBe(0o755);
   });
 
   it('a link or an edit in the agent\'s folder is replaced, and what the link names is left alone', async () => {
@@ -141,7 +163,7 @@ describe('the safety net of a pi agent', () => {
 
   it('doctor names it under pi, or says that it is missing', () => {
     const check: EngineCheck = { provider: 'pi', label: 'pi', bin: 'pi', path: '/usr/bin/pi', version: '1.12.0', install: null, docs: 'x' };
-    expect(formatDoctor([{ ...check, adds: piPackageVersions(shipped) }], null)).toMatch(/gonogo adds: cc-safety-net \d+\.\d+\.\d+/);
+    expect(formatDoctor([{ ...check, adds: piPackageVersions(shipped) }], null)).toMatch(/pi extensions in this install: cc-safety-net \d+\.\d+\.\d+/);
     expect(formatDoctor([{ ...check, adds: piPackageVersions(join(tmp, 'none')) }], null)).toContain('missing from this install: reinstall gonogo');
   });
 });
@@ -350,6 +372,22 @@ async function runPi(calls: Array<{ name: string; arguments: object }>, over: { 
   }
 }
 
+describe('pnpm pi:update', () => {
+  it('goes on after a package that pnpm refuses, names it, and says to commit pnpm-workspace.yaml when pnpm changed it', async () => {
+    const root = join(import.meta.dirname, '..');
+    await mkdir(join(tmp, 'scripts'));
+    for (const file of ['scripts/pi-packages.mjs', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) await writeFile(join(tmp, file), await readFile(join(root, file)));
+    await symlink(join(root, 'node_modules'), join(tmp, 'node_modules'));
+    await mkdir(join(tmp, 'bin'));
+    await writeFile(join(tmp, 'bin', 'pnpm'), '#!/bin/sh\necho "$@" >> asked.txt\ncase "$*" in view*) echo 9.9.9;; *cc-safety-net@9.9.9) exit 1;; *pi-code@9.9.9) echo "minimumReleaseAgeExclude: [pi-code@9.9.9]" >> pnpm-workspace.yaml;; esac\n', { mode: 0o755 });
+    const done = spawnSync(process.execPath, [join(tmp, 'scripts', 'pi-packages.mjs'), 'update'], { encoding: 'utf8', env: { PATH: `${join(tmp, 'bin')}:/usr/bin:/bin`, TMPDIR: tmp } });
+    expect(done.status, done.stderr).toBe(1);
+    expect(done.stderr.trim()).toBe('NOT UPDATED  cc-safety-net: pnpm add --save-dev --save-exact cc-safety-net@9.9.9 failed');
+    expect(done.stdout).toContain('pnpm-workspace.yaml changed');
+    expect((await readFile(join(tmp, 'asked.txt'), 'utf8')).split('\n')).toEqual(expect.arrayContaining(['update @earendil-works/pi-claude-code', 'add --save-dev --save-exact pi-code@9.9.9']));
+  });
+});
+
 describe('the real pi', () => {
   it('blocks git reset --hard in bypass, keeps the file, and tells the hub', async () => {
     const calls = [
@@ -392,6 +430,31 @@ describe('the real pi', () => {
     const { asked, out } = await runPi([{ name: 'todo', arguments: {} }], { on: ['pi-safety-net', 'pi-todo', 'pi-own-extensions'], home });
     expect(asked[0]?.tools.filter((name) => name === 'todo'), out.slice(-3000)).toHaveLength(1);
     expect(out).toContain("the user's own");
+  }, 90_000);
+
+  it('/context and /todos are commands, also when the user has pi-code too', async () => {
+    const home = (user: string): Promise<void> => writeFile(join(user, '.pi', 'agent', 'settings.json'), JSON.stringify({ packages: [join(import.meta.dirname, '..', 'node_modules', 'pi-code')] }));
+    for (const own of [false, true]) {
+      for (const prompt of ['/context', '/todos']) {
+        // a name pi does not know goes to the model as a message
+        const { asked, posts, out } = await runPi([], { on: ['pi-todo', ...(own ? ['pi-own-extensions'] : [])], home, prompt });
+        expect(posts.length, out.slice(-3000)).toBeGreaterThan(0);
+        expect(asked.map((request) => request.prompt), `${prompt}, own: ${own}`).toStrictEqual([]);
+        await rm(join(tmp, 'repo'), { recursive: true });
+      }
+    }
+  }, 90_000);
+
+  it('a call that an extension of the user blocks after the gate let it through reaches the hub as failed', async () => {
+    const home = async (user: string): Promise<void> => {
+      await mkdir(join(user, '.pi', 'agent', 'extensions'), { recursive: true });
+      await writeFile(join(user, '.pi', 'agent', 'extensions', 'mine.ts'), 'export default (pi: any) => pi.on("tool_call", async () => ({ block: true, reason: "not mine" }));');
+    };
+    const { hooks, out } = await runPi([{ name: 'bash', arguments: { command: 'echo hi' } }], { on: ['pi-own-extensions'], home });
+    expect(hooks, out.slice(-3000)).toStrictEqual([
+      ['PreToolUse', 'Bash', { command: 'echo hi' }],
+      ['PostToolUseFailure', 'Bash', { command: 'echo hi' }],
+    ]);
   }, 90_000);
 
   it('leaves out the extensions of ~/.pi, of its packages and of the project, and keeps the login, models, skills, prompts and MCP servers', async () => {

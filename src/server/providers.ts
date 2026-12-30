@@ -391,7 +391,7 @@ export function formatDoctor(checks: readonly EngineCheck[], agentCmd: string | 
     if (check.path !== null) {
       lines.push(`ok  ${check.label} (${check.bin})  ${check.version ?? 'no version printed'}  ${check.path}`);
       if (check.effort === false) lines.push('    this claude does not list --effort: an agent with an effort setting (its own or the room\'s) will not start; update claude or clear the effort');
-      if (check.adds !== undefined) lines.push(check.adds.length > 0 ? `    gonogo adds: ${check.adds.join(', ')}` : '    the extensions gonogo adds are missing from this install: reinstall gonogo');
+      if (check.adds !== undefined) lines.push(check.adds.length > 0 ? `    pi extensions in this install: ${check.adds.join(', ')} (switches: Settings, Room, Features)` : '    the extensions gonogo adds are missing from this install: reinstall gonogo');
       continue;
     }
     lines.push(`--  ${check.label} (${check.bin})  not found`);
