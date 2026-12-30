@@ -51,6 +51,8 @@ export interface StartContext {
   subagentLimit?: number | null;
   /** The pi extensions gonogo ships (pipackages.ts), in the agent's folder. */
   piPackages?: PiPackages;
+  /** pi: the panel, the commands and the context of each turn (feature `pi-room`). */
+  piRoom?: boolean;
 }
 export interface ProviderStart {
   args: string[];
@@ -248,7 +250,7 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
     case 'pi': {
       // pi 1.6: gonogo's own extension (piextension.ts) brings the MCP servers, the hooks and mail at the end of a turn. The role with the preamble about
       // the gonogo tools goes in as Claude Code's does; the sessions live in the agent's folder and a session id names the one to resume.
-      const { config, skipped } = buildPiConfig({ hubUrl: ctx.hubUrl, name: ctx.name, servers: ctx.servers, policy: ctx.policy ?? { mode: ctx.mode, rules: {}, allowed: [], cwd: '/', home: '/' }, claudeCode: ctx.model?.startsWith(CLAUDE_CODE_PREFIX) });
+      const { config, skipped } = buildPiConfig({ hubUrl: ctx.hubUrl, name: ctx.name, servers: ctx.servers, policy: ctx.policy ?? { mode: ctx.mode, rules: {}, allowed: [], cwd: '/', home: '/' }, claudeCode: ctx.model?.startsWith(CLAUDE_CODE_PREFIX), room: ctx.piRoom });
       const session = ctx.sessionId ? ['--session-dir', file(PI_SESSIONS_DIR), '--session-id', ctx.sessionId] : [];
       return {
         // the safety net comes first: you are not asked about a call it blocks anyway

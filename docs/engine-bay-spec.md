@@ -63,6 +63,10 @@ those four, and lets the owner pick the CLI in the hire form.
   A call that ends without a `tool_call` (no such tool, bad arguments, a block by an extension that runs first) is posted from
   `tool_execution_end` as PreToolUse and PostToolUseFailure. One that passed the gate and was blocked by a later extension has no
   `tool_result`: its PostToolUseFailure comes from there too. A no of the Director is not a failure.
+- **The direct line (`src/server/pilink.ts`).** The extension keeps `GET /hook/<name>/Link` open with its token, one JSON object a line: `ping` (every 15 s; 45 s of silence and it
+  connects again), `mail` (a pointer for `pi.sendUserMessage`; while pi is busy it waits for `agent_settled`), `answer` (`call`, `go`, `reason`: closes the dialog of that tool call through
+  its AbortSignal) and `panel`. The hub still waits for UserPromptSubmit to call mail delivered; after `LINK_CONFIRM_MS` without it, or without the end of an answered dialog, it closes the
+  line and uses the terminal: a pointer is typed, a question is left for the Director. `POST /hook/<name>/Room` answers the commands and the context (feature `pi-room`).
 - **pi extensions of others, shipped with gonogo.** `scripts/pi-packages.mjs` holds the table: the files of each package that pi loads, by
   name. They are devDependencies; `build:server` copies the files into `dist/pi-packages/` with a `manifest.json`. A start (`src/server/pipackages.ts`)
   deletes and rewrites `agents/<name>/pi-packages/` and passes the files with `--extension`: the safety net before gonogo's own, so nobody is

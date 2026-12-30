@@ -927,8 +927,9 @@ export async function clearPoll(): Promise<void> {
 }
 
 /** The Director's go or no-go on a permission prompt, as if Enter or Escape was typed in the terminal. */
-export async function answer(name: string, go: boolean): Promise<AgentView> {
-  const request: AnswerRequest = { go };
+export async function answer(name: string, go: boolean, needSeq: number | null, reason = ''): Promise<AgentView> {
+  // the number says which dialog was on the page: a click for one that is gone answers nothing
+  const request: AnswerRequest = { go, ...(needSeq === null ? {} : { needSeq }), ...(reason.trim() === '' ? {} : { reason: reason.trim() }) };
   return toAgentView(await call('POST', `${agentPath(name)}/answer`, request));
 }
 

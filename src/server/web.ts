@@ -66,6 +66,7 @@ import {
 import {
   bearerToken,
   createHookHandler,
+  type HookDeps,
   hubErrorInfo,
   isRecord,
   readBody,
@@ -211,6 +212,9 @@ export interface WebOptions {
   /** Default models; absent in tests that do not need it (the routes answer 404). The page asks again after each change; no frame. */
   /** Plan quota: a status-line post of an agent (docs/quota-spec.md). */
   statusLine?: (agent: string, body: unknown) => void;
+  /** gonogo's extension inside pi (hooks.ts HookDeps). */
+  piLink?: HookDeps['link'];
+  piRoom?: HookDeps['room'];
   /** Test clock of the status-line rate limit. */
   statusLineNow?: () => number;
   /** Payload defaults (docs/payload-spec.md): absent in tests that do not need it (the routes answer 404). The page asks again after each change; no frame, and no value is ever sent. */
@@ -552,9 +556,12 @@ function parseGovernor(o: Record<string, unknown>): Parsed<GovernorRequest> {
 
 function parseAnswer(o: Record<string, unknown>): Parsed<AnswerRequest> {
   if (typeof o.go !== 'boolean') return fieldError('go', 'true or false');
-  if (o.needSeq === undefined) return { ok: true, value: { go: o.go } };
+  // the length and the state are the hub's to judge
+  if (o.reason !== undefined && typeof o.reason !== 'string') return fieldError('reason', 'text');
+  const reason = o.reason === undefined ? {} : { reason: o.reason };
+  if (o.needSeq === undefined) return { ok: true, value: { go: o.go, ...reason } };
   if (typeof o.needSeq !== 'number' || !Number.isSafeInteger(o.needSeq) || o.needSeq < 0) return fieldError('needSeq', 'a whole number');
-  return { ok: true, value: { go: o.go, needSeq: o.needSeq } };
+  return { ok: true, value: { go: o.go, needSeq: o.needSeq, ...reason } };
 }
 
 function parseEdit(o: Record<string, unknown>): Parsed<EditRequest> {
@@ -682,7 +689,7 @@ export function createWebServer(options: WebOptions): WebServer {
   const { hub, terminals, log } = options;
   const nameRe = new RegExp(AGENT_NAME_PATTERN);
   const tokenDigest = sha256(options.browserToken);
-  const hookHandler = createHookHandler({ hub, resolveToken: options.resolveToken, statusLine: options.statusLine, now: options.statusLineNow, log: log.child('hook') });
+  const hookHandler = createHookHandler({ hub, resolveToken: options.resolveToken, statusLine: options.statusLine, link: options.piLink, room: options.piRoom, now: options.statusLineNow, log: log.child('hook') });
   const mcpHandler = createMcpHandler({
     hub,
     resolveToken: options.resolveToken,

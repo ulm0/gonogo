@@ -11,6 +11,10 @@
  * - the permission mode and the tool rules (toolgate.ts): a call the gate denies is blocked with the reason, one it asks about opens pi's own
  *   confirmation (Enter allows, Escape refuses: the page's GO / NO-GO and the phone press those) and tells the hub it needs the Director.
  *
+ * - the direct line (pilink.ts): a GET that stays open, on which the hub hands over a pointer as a user message and answers one permission dialog; with
+ *   the line down the hub types into the terminal,
+ * - with the feature `pi-room`: a line with the agent's task and mail, /tasks, /inbox, /done and /log, and its tasks and the plan at the start of a turn.
+ *
  * The extension reads its settings from the file named by GONOGO_PI_CONFIG (mode 0600: a Payload server's env and headers can hold a key) and the
  * token from GONOGO_TOKEN, which gonogo sets for every agent. It never throws into pi: a hub that does not answer lets pi go on.
  */
@@ -44,6 +48,8 @@ export interface PiConfig {
   policy: GatePolicy;
   /** The agent's model is one of the Claude subscription: its login is Claude Code's, not pi's. */
   claudeCode?: boolean;
+  /** The panel, the commands and the context of each turn. */
+  room?: boolean;
 }
 
 /**
@@ -70,10 +76,10 @@ export function piServers(servers: Record<string, McpServer> | undefined): { ser
   return { servers: out, skipped };
 }
 
-export function buildPiConfig(input: { hubUrl: string; name: string; servers?: Record<string, McpServer>; policy: GatePolicy; /** The agent's model is one of the Claude subscription (pipackages.ts). */ claudeCode?: boolean }): { config: PiConfig; skipped: string[] } {
+export function buildPiConfig(input: { hubUrl: string; name: string; servers?: Record<string, McpServer>; policy: GatePolicy; /** The agent's model is one of the Claude subscription (pipackages.ts). */ claudeCode?: boolean; room?: boolean }): { config: PiConfig; skipped: string[] } {
   const { servers, skipped } = piServers(input.servers);
   return {
-    config: { hookUrl: `${input.hubUrl}${HOOK_PATH_PREFIX}${input.name}/`, mcpUrl: `${input.hubUrl}${MCP_PATH}`, timeoutMs: HOOK_TIMEOUT_S * 1000, servers, policy: input.policy, ...(input.claudeCode === true ? { claudeCode: true } : {}) },
+    config: { hookUrl: `${input.hubUrl}${HOOK_PATH_PREFIX}${input.name}/`, mcpUrl: `${input.hubUrl}${MCP_PATH}`, timeoutMs: HOOK_TIMEOUT_S * 1000, servers, policy: input.policy, ...(input.claudeCode === true ? { claudeCode: true } : {}), ...(input.room === true ? { room: true } : {}) },
     skipped,
   };
 }
@@ -87,10 +93,10 @@ import { readFileSync } from "node:fs";
 
 ${GATE_SOURCE}
 
-const TOOLS: Record<string, string> = { bash: "Bash", read: "Read", edit: "Edit", write: "Write", grep: "Grep", find: "Glob", ls: "LS", todo: "TodoWrite", list_mcp_resources: "ListMcpResourcesTool", list_mcp_resource_templates: "ListMcpResourcesTool", read_mcp_resource: "ReadMcpResourceTool" };
+const TOOLS: Record<string, string> = { bash: "Bash", read: "Read", edit: "Edit", write: "Write", grep: "Grep", find: "Glob", ls: "LS", todo: "TodoWrite", web_fetch: "WebFetch", web_search: "WebSearch", list_mcp_resources: "ListMcpResourcesTool", list_mcp_resource_templates: "ListMcpResourcesTool", read_mcp_resource: "ReadMcpResourceTool" };
 
 export default function gonogo(pi: any): void {
-  let config: { hookUrl: string; mcpUrl: string; timeoutMs: number; servers: Record<string, unknown>; policy: any; claudeCode?: boolean };
+  let config: { hookUrl: string; mcpUrl: string; timeoutMs: number; servers: Record<string, unknown>; policy: any; claudeCode?: boolean; room?: boolean };
   try {
     config = JSON.parse(readFileSync(process.env.${PI_CONFIG_ENV} ?? "", "utf8"));
   } catch (error) {
@@ -139,6 +145,12 @@ export default function gonogo(pi: any): void {
     try {
       const call = callOf(name, input);
       const answer = gateDecision(config.policy, call);
+      // a rule with pi's own name for a web tool still counts, unless WebFetch or WebSearch is stricter
+      const own = name === "WebFetch" ? "web_fetch" : name === "WebSearch" ? "web_search" : null;
+      if (own !== null && answer.permission !== "deny") {
+        const named = gateDecision(config.policy, { ...call, tool: own });
+        if (named.permission === "deny" || (/rule /.test(named.reason) && !/^the rule /.test(answer.reason))) return named;
+      }
       // older pi (1.6) opens "@x" as "x", newer pi as it is written: the stricter answer holds
       if (!call.path?.startsWith("@")) return answer;
       const other = gateDecision(config.policy, { ...call, path: call.path.slice(1) });
@@ -151,6 +163,94 @@ export default function gonogo(pi: any): void {
     const text = JSON.stringify(input ?? {});
     return text.length > 300 ? text.slice(0, 300) + "..." : text;
   };
+
+  // the direct line: the hub hands over mail and answers dialogs here instead of typing them. A dialog is answered by its call, and only from here
+  const headers = { Authorization: "Bearer " + token };
+  const asked = new Map<string, (go: boolean, reason: string) => void>();
+  const allowed = new Set<string>();
+  let line: AbortController | null = null;
+  let mail: string[] = [];
+  const deliver = (ctx: any): void => {
+    // a message that starts a run is confirmed by before_agent_start; one queued into a run is not, so it waits for the end of it
+    if (mail.length === 0) return;
+    // a compaction ends with no agent_settled
+    if (!ctx.isIdle()) setTimeout(() => deliver(ctx), 500).unref();
+    else pi.sendUserMessage(mail.splice(0).join("\\n"));
+  };
+  const heard = (event: any, ctx: any): void => {
+    if (event.t === "mail" && typeof event.text === "string") {
+      mail.push(event.text);
+      deliver(ctx);
+    } else if (event.t === "answer") {
+      asked.get(event.call)?.(event.go === true, typeof event.reason === "string" ? event.reason : "");
+    } else if (event.t === "panel" && Array.isArray(event.rows) && ctx.hasUI) {
+      ctx.ui.setWidget("gonogo", event.rows.length > 0 ? event.rows : undefined);
+    }
+  };
+  const listen = async (ctx: any): Promise<void> => {
+    const mine = new AbortController();
+    line = mine;
+    while (!mine.signal.aborted) {
+      const one = new AbortController();
+      const end = (): void => one.abort();
+      mine.signal.addEventListener("abort", end);
+      // the hub writes every 15 s: silence is a connection that is gone
+      let quiet = setTimeout(end, 45_000);
+      let wait = 1_000;
+      try {
+        const response = await fetch(config.hookUrl + "Link", { headers, signal: one.signal });
+        // a gonogo without the line (an older one took over), or a token that is no longer good
+        if (!response.ok || response.body === null) wait = 30_000;
+        else {
+          let rest = "";
+          const text = new TextDecoder();
+          for await (const chunk of response.body as any) {
+            clearTimeout(quiet);
+            quiet = setTimeout(end, 45_000);
+            const rows = (rest + text.decode(chunk, { stream: true })).split("\\n");
+            rest = rows.pop() ?? "";
+            for (const row of rows) {
+              try {
+                heard(JSON.parse(row), ctx);
+              } catch (error) {
+                console.error("gonogo: " + String(error));
+              }
+            }
+          }
+        }
+      } catch {
+        // the hub is away: again in a moment
+      }
+      clearTimeout(quiet);
+      // the hub still has what was not handed over, and sends it again its own way
+      mail = [];
+      mine.signal.removeEventListener("abort", end);
+      if (!mine.signal.aborted) await new Promise<void>((done) => { setTimeout(done, wait).unref(); });
+    }
+  };
+  pi.on("agent_settled", async (_event: any, ctx: any) => deliver(ctx));
+  pi.on("session_shutdown", async () => line?.abort());
+
+  const room = async (command: string, args = ""): Promise<string | null> => {
+    try {
+      const response = await fetch(config.hookUrl + "Room", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ command, args }), signal: AbortSignal.timeout(config.timeoutMs) });
+      const answer: any = response.ok ? await response.json() : null;
+      return typeof answer?.text === "string" ? answer.text : null;
+    } catch {
+      return null;
+    }
+  };
+  if (config.room === true) {
+    const commands: Array<[string, string]> = [["tasks", "gonogo: the open tasks of the room"], ["inbox", "gonogo: the messages waiting for this agent"], ["done", "gonogo: mark this agent's task done: /done [t12] [note]"], ["log", "gonogo: search the Shared notes: /log <words>"]];
+    for (const [name, description] of commands) {
+      pi.registerCommand(name, { description, handler: async (args: string, ctx: any) => ctx.ui.notify((await room(name, args)) ?? "gonogo does not answer", "info") });
+    }
+  }
+  // the tasks and the plan go to the model when they are not what it was told last; a compaction forgets them
+  let told = "";
+  pi.on("session_compact", async () => {
+    told = "";
+  });
 
   // what the agent said last goes with its end-of-turn hook, as Claude Code's Stop has it
   let said = "";
@@ -183,6 +283,8 @@ export default function gonogo(pi: any): void {
 
   // the hub holds a new agent in "starting" until a hook proves it is up
   pi.on("session_start", async (_event: any, ctx: any) => {
+    line?.abort();
+    if (ctx?.isIdle !== undefined) void listen(ctx);
     await post("Notification", { notification_type: "session_start" });
     // no provider signed in and no key: every prompt would fail, so the Director is asked first (as gonogo does for a Claude Code without a login)
     let usable = 1;
@@ -206,6 +308,11 @@ export default function gonogo(pi: any): void {
       session = undefined;
     }
     await post("UserPromptSubmit", { prompt: typeof event.prompt === "string" ? event.prompt : "", ...(typeof session === "string" ? { session_id: session } : {}) });
+    if (config.room !== true) return;
+    const now = await room("context");
+    if (now === null || now === told) return;
+    told = now;
+    return { message: { customType: "gonogo", content: now === "" ? "gonogo: you have no open task now, and the room has no plan." : now, display: false } };
   });
   // a call that never ran still ends: the hub gets it as a failed call. One in here at its end had no tool_result: it did not reach the gate (no such tool,
   // bad arguments, blocked by an extension before this one), or it passed the gate (gated) and an extension after this one blocked it
@@ -216,8 +323,9 @@ export default function gonogo(pi: any): void {
   pi.on("tool_execution_end", async (event: any) => {
     const call = open.get(event.toolCallId);
     open.delete(event.toolCallId);
+    allowed.delete(event.toolCallId);
     if (call === undefined || event.isError !== true) return;
-    const body = { tool_name: tool(event.toolName), tool_input: call.input };
+    const body = { tool_name: tool(event.toolName), tool_input: call.input, tool_use_id: event.toolCallId };
     if (!call.gated) await post("PreToolUse", body);
     await post("PostToolUseFailure", body);
   });
@@ -226,24 +334,46 @@ export default function gonogo(pi: any): void {
     const call = open.get(event.toolCallId);
     if (call !== undefined) call.gated = true;
     const answer = decide(name, event.input);
-    await post("PreToolUse", { tool_name: name, tool_input: event.input });
+    // calls run side by side: the id says which one a result belongs to
+    await post("PreToolUse", { tool_name: name, tool_input: event.input, tool_use_id: event.toolCallId });
     if (answer.permission === "deny") {
       open.delete(event.toolCallId);
-      await post("PostToolUseFailure", { tool_name: name, tool_input: event.input });
+      await post("PostToolUseFailure", { tool_name: name, tool_input: event.input, tool_use_id: event.toolCallId });
       return { block: true, reason: "gonogo: " + answer.reason };
     }
     if (answer.permission === "allow") return undefined;
-    await post("PermissionRequest", { tool_name: name, tool_input: event.input });
-    const yes = ctx?.hasUI === true ? await ctx.ui.confirm("gonogo: allow " + name + "?", short(event.input)) : false;
+    // open before the hub hears of it: its answer can come at once
+    const dialog = new AbortController();
+    let answered: { go: boolean; reason: string } | null = null;
+    asked.set(event.toolCallId, (go, reason) => {
+      answered = { go, reason };
+      dialog.abort();
+    });
+    await post("PermissionRequest", { tool_name: name, tool_input: event.input, tool_use_id: event.toolCallId });
+    let yes = false;
+    try {
+      if (answered === null && ctx?.hasUI === true) yes = (await ctx.ui.confirm("gonogo: allow " + name + "?", short(event.input), { signal: dialog.signal })) === true;
+    } finally {
+      asked.delete(event.toolCallId);
+    }
+    const remote = answered as { go: boolean; reason: string } | null;
+    if (remote !== null) yes = remote.go;
     await post("Notification", { notification_type: "permission_answered" });
-    if (yes) return undefined;
+    if (yes) {
+      allowed.add(event.toolCallId);
+      return undefined;
+    }
     // his no is not a failure of the agent, as in Claude Code
     open.delete(event.toolCallId);
-    return { block: true, reason: "The Director did not allow this call (" + answer.reason + ")." };
+    return { block: true, reason: "The Director did not allow this call (" + answer.reason + ")." + (remote !== null && remote.reason !== "" ? " The reason given: " + remote.reason : "") };
   });
   pi.on("tool_result", async (event: any) => {
     open.delete(event.toolCallId);
-    await post(event.isError ? "PostToolUseFailure" : "PostToolUse", { tool_name: tool(event.toolName), tool_input: event.input });
+    const byDirector = allowed.delete(event.toolCallId);
+    await post(event.isError ? "PostToolUseFailure" : "PostToolUse", { tool_name: tool(event.toolName), tool_input: event.input, tool_use_id: event.toolCallId });
+    // the agent cannot see a dialog: without this it does not know that it was one
+    if (byDirector && Array.isArray(event.content)) return { content: [...event.content, { type: "text", text: "[gonogo: this call waited for the Director, who allowed it]" }], ...(event.structuredContent === undefined ? {} : { structuredContent: event.structuredContent }) };
+    return undefined;
   });
   // the end of a turn: mail the hub hands over continues the run, as a Stop block does in Claude Code
   pi.on("agent_before_settle", async (event: any) => {

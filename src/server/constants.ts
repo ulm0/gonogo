@@ -73,6 +73,8 @@ export const SHUTDOWN_MAX_MS = 12_000;
 /* ---- delivery ---- */
 /** Design: the pointer must be confirmed by UserPromptSubmit within 2 s (measured 60-120 ms). */
 export const PROMPT_SUBMIT_CONFIRM_MS = 2_000;
+/** The same for what goes down the direct line to pi (pilink.ts): no hook in this time and the line is closed, and the terminal is typed into. */
+export const LINK_CONFIRM_MS = 5_000;
 /** Design: a draft latch that nobody releases stops holding mail after 30 minutes (60 s fired while users only paused). */
 export const DRAFT_EXPIRY_MS = 30 * 60_000;
 /** The screen may clear a draft latch (never set one): the box row must have been empty this long after the last browser input (echo grace; prior-art lesson 27). */
@@ -235,6 +237,9 @@ export const ALLOWED_TOOLS = [
   'mcp__gonogo__hire_agent',
   'mcp__gonogo__start_agent',
   'mcp__gonogo__fire_agent',
+  'mcp__gonogo__mission_list',
+  'mcp__gonogo__knowledge_list',
+  'mcp__gonogo__review_read',
 ] as const;
 /** claude's own cross-session messaging tools, denied so agents use gonogo's tools. */
 export const DENIED_TOOLS = ['SendMessage', 'ListAgents'] as const;

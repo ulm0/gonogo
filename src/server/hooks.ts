@@ -17,6 +17,10 @@ export interface HookDeps {
   resolveToken(token: string): AgentIdentity | null;
   /** Plan quota: the body of a status-line post (docs/quota-spec.md). Not a hook event, so the hub never sees it. */
   statusLine?(agent: string, body: unknown): void;
+  /** The direct line of gonogo's extension inside pi (pilink.ts): a GET that stays open. Absent: 404. */
+  link?(identity: AgentIdentity, res: ServerResponse): void;
+  /** What a command in pi's console asks, and the context of a turn. Absent: 404. */
+  room?(identity: AgentIdentity, asked: Record<string, unknown>): Promise<{ text: string }>;
   /** The clock of the status-line rate limit; default Date.now. */
   now?(): number;
   log: Logger;
@@ -149,6 +153,9 @@ export function readBody(req: IncomingMessage, limit: number): Promise<BodyResul
 
 /** The name of the status-line post beside the hook events. */
 const STATUS_LINE = 'StatusLine';
+/** The two of the extension inside pi. */
+const LINK = 'Link';
+const ROOM = 'Room';
 const STATUS_LINE_MIN_MS = 10_000;
 
 function isHookEvent(event: string): event is HookEvent {
@@ -179,11 +186,17 @@ export function createHookHandler(
       sendUnauthorized(res);
       return;
     }
+    if (event === LINK && deps.link !== undefined) {
+      if (req.method !== 'GET') sendMethodNotAllowed(res, 'GET');
+      else if (identity.agent !== agentName) sendApiError(res, 403, 'token does not belong to this agent', 'forbidden');
+      else deps.link(identity, res);
+      return;
+    }
     if (req.method !== 'POST') {
       sendMethodNotAllowed(res, 'POST');
       return;
     }
-    if (!nameRe.test(agentName) || !(isHookEvent(event) || event === STATUS_LINE)) {
+    if (!nameRe.test(agentName) || !(isHookEvent(event) || event === STATUS_LINE || (event === ROOM && deps.room !== undefined))) {
       sendNotFound(res);
       return;
     }
@@ -224,6 +237,15 @@ export function createHookHandler(
       lastStatusLine.set(agentName, clock());
       deps.statusLine?.(agentName, payload);
       sendJson(res, 200, {});
+      return;
+    }
+    if (event === ROOM) {
+      try {
+        sendJson(res, 200, (await deps.room?.(identity, payload)) ?? {});
+      } catch (e) {
+        log.error(`${ROOM} of ${agentName} failed`, e);
+        sendApiError(res, 500, 'internal error', 'internal');
+      }
       return;
     }
     let reply: HookReply;

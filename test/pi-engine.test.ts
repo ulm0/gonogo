@@ -178,10 +178,10 @@ describe('the extension against a hook server', () => {
       await end('c1', 'bash', true);
       await end('c2', 'nope', true);
       expect(posts.splice(before).map((post) => [post.url, post.body])).toStrictEqual([
-        ['/hook/ana/PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git reset --hard' } }],
-        ['/hook/ana/PostToolUseFailure', { tool_name: 'Bash', tool_input: { command: 'git reset --hard' } }],
-        ['/hook/ana/PreToolUse', { tool_name: 'nope', tool_input: {} }],
-        ['/hook/ana/PostToolUseFailure', { tool_name: 'nope', tool_input: {} }],
+        ['/hook/ana/PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git reset --hard' }, tool_use_id: 'c1' }],
+        ['/hook/ana/PostToolUseFailure', { tool_name: 'Bash', tool_input: { command: 'git reset --hard' }, tool_use_id: 'c1' }],
+        ['/hook/ana/PreToolUse', { tool_name: 'nope', tool_input: {}, tool_use_id: 'c2' }],
+        ['/hook/ana/PostToolUseFailure', { tool_name: 'nope', tool_input: {}, tool_use_id: 'c2' }],
       ]);
       // one the gate saw is reported once: it ran and failed, the gate denied it, the Director refused it
       await start('c3', 'read', { path: 'a' });
@@ -200,6 +200,27 @@ describe('the extension against a hook server', () => {
       await gated.fire('tool_call', { toolCallId: 'c6', toolName: 'read', input: { path: 'a' } });
       await end('c6', 'read', true);
       expect(posts.splice(before).map((post) => post.url.slice('/hook/ana/'.length))).toStrictEqual(['PreToolUse', 'PostToolUseFailure']);
+
+      // two calls side by side: each result names its own call, on every way it can end
+      for (const id of ['p1', 'p2']) await gated.fire('tool_call', { toolCallId: id, toolName: 'read', input: { path: id } });
+      await gated.fire('tool_result', { toolCallId: 'p2', toolName: 'read', input: { path: 'p2' }, isError: true });
+      await gated.fire('tool_result', { toolCallId: 'p1', toolName: 'read', input: { path: 'p1' }, isError: false });
+      await gated.fire('tool_call', { toolCallId: 'p3', toolName: 'read', input: { path: '/work/.env' } });
+      expect(posts.splice(before).map((post) => [post.url.slice('/hook/ana/'.length), post.body.tool_use_id])).toStrictEqual([['PreToolUse', 'p1'], ['PreToolUse', 'p2'], ['PostToolUseFailure', 'p2'], ['PostToolUse', 'p1'], ['PreToolUse', 'p3'], ['PostToolUseFailure', 'p3']]);
+      // pi's web tools follow the WebFetch and WebSearch rules
+      const web = fakePi();
+      await writeFile(join(tmp, 'gonogo-pi.json'), JSON.stringify({ ...config, policy: { ...BYPASS, mode: 'default', rules: { allow: ['WebFetch(domain:ok.example)', 'WebSearch'] } } }));
+      mod.default(web.api);
+      expect(await web.fire('tool_call', { toolName: 'web_search', input: { query: 'x' } })).toBeUndefined();
+      expect(await web.fire('tool_call', { toolName: 'web_fetch', input: { url: 'https://ok.example/a' } })).toBeUndefined();
+      expect(await web.fire('tool_call', { toolName: 'web_fetch', input: { url: 'https://other.example/' } })).toMatchObject({ block: true });
+      // a rule written with pi's own name still holds, in Bypass too
+      const named = fakePi();
+      await writeFile(join(tmp, 'gonogo-pi.json'), JSON.stringify({ ...config, policy: { ...BYPASS, rules: { deny: ['web_fetch'], allow: ['WebFetch'] } } }));
+      mod.default(named.api);
+      expect(await named.fire('tool_call', { toolName: 'web_fetch', input: { url: 'https://ok.example/a' } })).toMatchObject({ block: true });
+      expect(await named.fire('tool_call', { toolName: 'web_search', input: {} })).toBeUndefined();
+      posts.splice(before);
 
       expect(posts.every((post) => post.auth === 'Bearer tok-123')).toBe(true);
       expect(posts.map((post) => [post.url, post.body])).toStrictEqual([

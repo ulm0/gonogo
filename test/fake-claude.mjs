@@ -51,6 +51,9 @@ const ALLOWED_TOOLS = [
   'mcp__gonogo__hire_agent',
   'mcp__gonogo__start_agent',
   'mcp__gonogo__fire_agent',
+  'mcp__gonogo__mission_list',
+  'mcp__gonogo__knowledge_list',
+  'mcp__gonogo__review_read',
 ];
 const PERMISSION_MODES = ['default', 'acceptEdits', 'auto', 'bypassPermissions'];
 const POINTER_RE = /^gonogo: (\d+) new messages? from (.+)\. Call read_messages\.(?: \[p[0-9a-f]{6}\])?$/;

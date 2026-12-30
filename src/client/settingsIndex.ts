@@ -77,7 +77,7 @@ const ROWS = [
   row('room', 'ritual-template', 'Closing checklist template', 'The lines a new mission gets in its closing checklist.', 'ritual missions close done', { ...ASKS, feature: 'missions' }),
   row('room', 'startup', 'Start again after a restart', 'Which agents start again by themselves after gonogo restarts.', 'autostart boot reboot resume startup'),
   row('room', 'get-started', 'Get started', 'The first steps above the room. Show them again here.', 'commissioning first run onboarding welcome checklist', { scope: 'browser' }),
-  row('room', 'features', 'Features', 'Switch off the parts of gonogo this room does not use.', 'feature switches toggles turn on turn off hide pi: safety net block destructive commands cc-safety-net todo list and /context claude subscription load your own extensions', ASKS),
+  row('room', 'features', 'Features', 'Switch off the parts of gonogo this room does not use.', 'feature switches toggles turn on turn off hide pi: safety net block destructive commands cc-safety-net todo list and /context tasks and plan in its console claude subscription load your own extensions', ASKS),
 
   // the Edit form of an agent asks for the password for some fields; the row itself changes nothing
   row('agents', 'agents', 'Hired agents', 'Every agent of this room, with a key to its Edit form.', 'edit agent list call sign position auto-stop', { open: true }),
