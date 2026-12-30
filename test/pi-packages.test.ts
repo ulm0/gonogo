@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { copyPiPackages } from '../scripts/pi-packages.mjs';
 import { createLauncher } from '../src/server/launcher.js';
 import { formatDoctor } from '../src/server/providers.js';
-import { piPackageVersions } from '../src/server/pipackages.js';
+import { PI_BUILTINS, piPackageVersions } from '../src/server/pipackages.js';
 import type { AgentRecord, EngineCheck } from '../src/shared/protocol.js';
 import { cleanRoomEnv, fakeDockerBin, makeRepo } from './clean-room-helpers.js';
 
@@ -40,19 +40,21 @@ const fakePi = async (script: string): Promise<string> => {
   await chmod(join(bin, 'pi'), 0o755);
   return `${bin}:/usr/bin:/bin`;
 };
-const setup = (over: { on?: string[]; source?: string; env?: Record<string, string>; hubUrl?: string } = {}) => {
+const setup = (over: { on?: string[]; seed?: boolean; source?: string; env?: Record<string, string>; hubUrl?: string } = {}) => {
   const problems: string[] = [];
   const launcher = createLauncher({
     homeDir: join(tmp, 'home'),
     hubUrl: () => over.hubUrl ?? 'http://127.0.0.1:7777',
-    seed: false,
+    seed: over.seed === true,
     env: over.env ?? { PATH: '/usr/bin:/bin', HOME: join(tmp, 'user') },
     coauthor: () => ({ enabled: false, prFooter: false }),
     piPackages: { on: (id) => (over.on ?? ['pi-safety-net']).includes(id), problem: (text) => problems.push(text), source: over.source ?? shipped },
   });
   return { launcher, problems };
 };
-const extensions = (args: readonly string[]): string[] => args.flatMap((arg, i) => (args[i - 1] === '--extension' ? [arg] : []));
+const allExtensions = (args: readonly string[]): string[] => args.flatMap((arg, i) => (args[i - 1] === '--extension' ? [arg] : []));
+/** Those that are files: without pi's own, which start with `builtin:`. */
+const extensions = (args: readonly string[]): string[] => allExtensions(args).filter((path) => !path.startsWith('builtin:'));
 
 describe('the safety net of a pi agent', () => {
   it('is copied into the agent\'s folder and loaded before gonogo\'s own extension, with its own policy and environment', async () => {
@@ -170,11 +172,45 @@ describe('the todo list and /context of a pi agent', () => {
   });
 });
 
+describe('your own extensions of pi', () => {
+  const named = ['builtin:llama.cpp', 'builtin:codemode', 'builtin:tool-search', 'builtin:mcp'];
+
+  it('are kept out, and pi\'s built-in ones are named, also when everything gonogo ships is off or missing', async () => {
+    for (const over of [{}, { on: [] }, { source: join(tmp, 'none') }]) {
+      const { spec } = await setup(over).launcher.prepareStart(agent(), { generation: 1, flag: null });
+      expect(spec.args).toContain('--no-extensions');
+      expect(allExtensions(spec.args).slice(-5)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts'), ...named]);
+    }
+  });
+
+  it('load when the feature is on', async () => {
+    const { spec } = await setup({ on: ['pi-safety-net', 'pi-own-extensions'] }).launcher.prepareStart(agent(), { generation: 1, flag: null });
+    expect(spec.args).not.toContain('--no-extensions');
+    expect(allExtensions(spec.args).slice(1)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
+  });
+
+  it('a built-in one that this pi does not have is not named, because pi would not start, and the Director is told once', async () => {
+    const PATH = await fakePi('case "$*" in *builtin:codemode*) echo "Error: Failed to load extension \\"builtin:codemode\\": Unknown built-in extension: builtin:codemode" >&2;; esac');
+    const { launcher, problems } = setup({ env: { PATH, HOME: join(tmp, 'user') } });
+    for (const generation of [1, 2]) {
+      const { spec } = await launcher.prepareStart(agent(), { generation, flag: null });
+      expect(allExtensions(spec.args).slice(2)).toStrictEqual(named.filter((name) => name !== 'builtin:codemode'));
+    }
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('without pi\'s builtin:codemode');
+  });
+
+  it('the list of built-in ones is that of the pi we ship', async () => {
+    const list = await readFile(join(import.meta.dirname, '..', 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'extensions', 'index.js'), 'utf8');
+    expect([...list.matchAll(/name: "([^"]+)"/g)].map((match) => match[1])).toStrictEqual([...PI_BUILTINS]);
+  });
+});
+
 /**
  * Starts the pi of the devDependencies as the launcher would, in Bypass, in a repository with the changed file a.txt. The stand-in model answers with `calls`,
  * one a turn; `home` fills the user's home first. Gives the tool hooks the hub got and the requests the model got.
  */
-async function runPi(calls: Array<{ name: string; arguments: object }>, over: { on?: string[]; home?(user: string): Promise<void>; prompt?: string } = {}) {
+async function runPi(calls: Array<{ name: string; arguments: object }>, over: { on?: string[]; seed?: boolean; home?(user: string, url: string, repo: string): Promise<void>; prompt?: string } = {}) {
   const hooks: Array<[string, unknown, unknown]> = [];
   const asked: Array<{ auth: string | undefined; system: string; prompt: string; tools: string[] }> = [];
   let turn = 0;
@@ -215,10 +251,10 @@ async function runPi(calls: Array<{ name: string; arguments: object }>, over: { 
     await writeFile(join(repo, 'a.txt'), 'my work\n');
     await mkdir(join(user, '.pi', 'agent'), { recursive: true });
     await writeFile(join(user, '.pi', 'agent', 'models.json'), JSON.stringify({ providers: { fake: { baseUrl: `${url}/v1`, apiKey: 'dummy', api: 'openai-completions', models: [{ id: 'm', name: 'm', contextWindow: 100000, maxTokens: 4000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }] } } }));
-    await over.home?.(user);
+    await over.home?.(user, url, repo);
     // the pi of the devDependencies (PI_BIN: the folder of another one, by hand), and its answer to the load probe as well
     const PATH = [process.env.PI_BIN ?? join(import.meta.dirname, '..', 'node_modules', '.bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(':');
-    const { launcher, problems } = setup({ on: over.on, env: { PATH, HOME: user, PI_OFFLINE: '1' }, hubUrl: url });
+    const { launcher, problems } = setup({ on: over.on, seed: over.seed, env: { PATH, HOME: user, PI_OFFLINE: '1' }, hubUrl: url });
     const { spec } = await launcher.prepareStart(agent({ dir: repo, model: 'fake/m' }), { generation: 1, flag: null });
     expect(problems).toStrictEqual([]);
     const out = await new Promise<string>((done, fail) => {
@@ -273,8 +309,46 @@ describe('the real pi', () => {
       await mkdir(join(user, '.pi', 'agent', 'extensions'), { recursive: true });
       await writeFile(join(user, '.pi', 'agent', 'extensions', 'mine.ts'), mine);
     };
-    const { asked, out } = await runPi([{ name: 'todo', arguments: {} }], { on: ['pi-safety-net', 'pi-todo'], home });
+    const { asked, out } = await runPi([{ name: 'todo', arguments: {} }], { on: ['pi-safety-net', 'pi-todo', 'pi-own-extensions'], home });
     expect(asked[0]?.tools.filter((name) => name === 'todo'), out.slice(-3000)).toHaveLength(1);
     expect(out).toContain("the user's own");
+  }, 90_000);
+
+  it('leaves out the extensions of ~/.pi, of its packages and of the project, and keeps the login, models, skills, prompts and MCP servers', async () => {
+    const tool = (name: string): string => `export default (pi: any) => pi.registerTool({ name: "${name}", label: "t", description: "d", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [] }) });`;
+    const skill = (name: string): string => `---\nname: ${name}\ndescription: a skill of the user\n---\nhi\n`;
+    const home = async (user: string, url: string, repo: string): Promise<void> => {
+      const pi = join(user, '.pi', 'agent');
+      const put = async (path: string, text: string): Promise<void> => {
+        await mkdir(dirname(path), { recursive: true });
+        await writeFile(path, text);
+      };
+      await put(join(pi, 'extensions', 'mine.ts'), tool('tool_of_home'));
+      await put(join(repo, '.pi', 'extensions', 'its.ts'), tool('tool_of_project'));
+      await put(join(user, 'pack', 'package.json'), JSON.stringify({ name: 'pack', version: '1.0.0', pi: { extensions: ['./e.ts'], skills: ['./skills'] } }));
+      await put(join(user, 'pack', 'e.ts'), tool('tool_of_package'));
+      await put(join(user, 'pack', 'skills', 'skill-of-package', 'SKILL.md'), skill('skill-of-package'));
+      await put(join(pi, 'settings.json'), JSON.stringify({ packages: [join(user, 'pack')] }));
+      await put(join(pi, 'skills', 'skill-of-home', 'SKILL.md'), skill('skill-of-home'));
+      await put(join(pi, 'prompts', 'hello.md'), 'the text of the template');
+      await put(join(pi, 'mcp.json'), JSON.stringify({ mcpServers: { mine: { url: `${url}/mine`, exposure: 'direct' } } }));
+      // the key of the login, not one in models.json
+      await put(join(pi, 'auth.json'), JSON.stringify({ fake: { type: 'api_key', key: 'key-of-the-login' } }));
+      const models = JSON.parse(await readFile(join(pi, 'models.json'), 'utf8'));
+      delete models.providers.fake.apiKey;
+      await put(join(pi, 'models.json'), JSON.stringify(models));
+    };
+    const mine = ['tool_of_home', 'tool_of_package', 'tool_of_project'];
+    for (const own of [false, true]) {
+      const { asked, out } = await runPi([], { on: ['pi-safety-net', ...(own ? ['pi-own-extensions'] : [])], seed: true, home, prompt: '/hello' });
+      const first = asked[0];
+      expect(first?.tools.filter((name) => name.startsWith('tool_of')).sort(), out.slice(-3000)).toStrictEqual(own ? mine : []);
+      expect(first?.tools).toEqual(expect.arrayContaining(['bash', 'mcp__gonogo__send_message', 'mcp__mine__send_message']));
+      expect(first?.system).toContain('skill-of-home');
+      expect(first?.system).toContain('skill-of-package');
+      expect(first?.prompt).toContain('the text of the template');
+      expect(first?.auth).toBe('Bearer key-of-the-login');
+      await rm(join(tmp, 'repo'), { recursive: true });
+    }
   }, 90_000);
 });

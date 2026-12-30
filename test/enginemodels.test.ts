@@ -74,6 +74,15 @@ describe('createEngineModelLists', () => {
     expect(await lists.get('opencode')).toMatchObject({ source: 'cli', models: ['anthropic/claude-opus-5-5', 'openai/gpt-x'], command: 'opencode models --standalone', version: 'opencode v2.4.1' });
   });
 
+  it('lists pi without the user\'s own extensions when its agents start without them, and again when that changes', async () => {
+    await program('pi', '1.12.0', `printf 'provider model\\n'\ncase "$*" in *--no-extensions*builtin:llama.cpp*) echo 'anthropic a';; *) echo 'mine b';; esac`);
+    let own = false;
+    const lists = createEngineModelLists({ env: { PATH: `${bin}:/usr/bin:/bin`, HOME: tmp }, piOwn: () => own });
+    expect(await lists.get('pi')).toMatchObject({ models: ['anthropic/a'] });
+    own = true;
+    expect(await lists.get('pi')).toMatchObject({ models: ['mine/b'] });
+  });
+
   it('an engine without a listing command gives the names it suggests; one not installed says so', async () => {
     await program('claude', '2.1.325 (Claude Code)', 'exit 1');
     const lists = createEngineModelLists({ env: { PATH: `${bin}:/usr/bin:/bin`, HOME: tmp } });

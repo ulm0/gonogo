@@ -70,7 +70,12 @@ those four, and lets the owner pick the CLI in the hire form.
   the exit code is 0 either way) and the extension is left out, with a line in the Inbox. Today two packages: cc-safety-net, switched by
   the feature `pi-safety-net`, and of pi-code `todo.ts` and `context-usage.ts`, switched by `pi-todo`. gonogo loads those two through a file of its
   own (`pi-code/gonogo.ts`) that adds the `todo` tool at the start of the session and only when no other extension has one: pi exits on two tools of
-  one name. The gate and the hub know the tool as `TodoWrite`. User page: `docs/features/pi-extras.md`.
+  one name. The gate and the hub know the tool as `TodoWrite`.
+- **The user's own pi extensions stay out** unless the feature `pi-own-extensions` (off by default) is on: `--no-extensions`, which drops those of `~/.pi`, of installed
+  packages and of the project. It drops pi's built-in ones too, and gonogo's tools need `mcp`, so each is named after gonogo's own:
+  `--extension builtin:llama.cpp`, `codemode`, `tool-search`, `mcp` (the same four in 1.6.0 and 1.12.0; a test compares the list with the pi we ship). pi exits
+  on a name it does not know, so the check above asks about them too. `pi --list-models` gets the same arguments: a model of an extension's provider is
+  listed only when an agent can use it. User page: `docs/features/pi-extras.md`.
 - **MCP config only through a documented per-run way.** Gemini: the settings file. Codex: `-c mcp_servers.gonogo.*`
   overrides (rather than a per-agent `CODEX_HOME`, which would hide the owner's login). opencode: `OPENCODE_CONFIG`.
   Kimi: `--mcp-config-file`. Copilot: `--additional-mcp-config @file`. Kimi and Copilot files hold the token itself

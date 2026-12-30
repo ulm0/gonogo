@@ -2373,3 +2373,12 @@ Same spec section. New feature `pi-todo`, on by default. No route, frame or save
 - 10.8: the tarball holds four files of pi-code in `dist/pi-packages/pi-code/`.
 
 Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model, and in a real terminal (1.12.0) with /todos, /context and /reload. Not run: a real model, a real Clean Room, the page, a phone.
+
+### Your own pi extensions stay out (2026-12-30)
+
+Same spec section. New feature `pi-own-extensions`, off by default: `GET /api/features` of a room that never changed them lists it in `off`. No route, frame or saved format changed. **Changes what an agent gets after the update:** extensions in `~/.pi` that loaded before do not, until the switch is on.
+
+- 7 launcher: `--no-extensions` first, and four `--extension builtin:<name>` last, in a Clean Room too.
+- `GET /api/engines/pi/models`: `pi --list-models` runs with the same arguments; the answer still names the command `pi --list-models`.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model. Not run: a real login, a real Clean Room, the page.

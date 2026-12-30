@@ -1,5 +1,5 @@
 ---
-description: "gonogo gives every pi agent a safety net, which blocks commands that destroy work and reads of secret files, a todo list and /context. They come with gonogo; nothing is downloaded."
+description: "gonogo gives every pi agent a safety net, which blocks commands that destroy work and reads of secret files, a todo list and /context. They come with gonogo; nothing is downloaded. The extensions of your own ~/.pi stay out until you switch them on."
 ---
 
 # pi extras: safety net, todo list, /context
@@ -39,16 +39,33 @@ What you see:
 - **The agent keeps a list** with its `todo` tool when the work has several steps. pi shows it in the terminal, above the input box. It is not the room's [Tasks](./flight-plan.md), and the page does not show it.
 - **You can type in the terminal:** `/todos` shows the whole list, `/todos-widget off|compact|full` says how much of it stays on the screen, `/context` says how much of the model's context is used. Close `/todos` with Escape: a message to the agent that arrives while it is open can get lost.
 - **It never asks you.** The gate knows the tool as `TodoWrite`, as in Claude Code: a `deny` rule with that name stops it, and Tool calls shows it so.
-- **If you have pi-code or another `todo` tool in your own pi**, that one is used.
+- **If you have pi-code or another `todo` tool in your own pi** and [your own extensions load](#your-own-extensions), that one is used.
 - **The rest of pi-code is not shipped.** Its subagents, monitor, hooks and MCP support run commands that your tool rules do not see.
+
+## Your own extensions
+
+**gonogo's pi agents do not load the extensions you installed in pi.** An extension can run commands, add tools and start other agents, and gonogo's rules do not see what it does by itself. Only pi's built-in extensions and those of gonogo load. The pi you start yourself is not changed.
+
+To load yours too: [Settings](./flight-rules.md), **Room**, **Features**, **pi: load your own extensions**. It is off until you turn it on, is one switch for the room, and applies at each agent's next start.
+
+| With the switch off | |
+|---|---|
+| Extensions in `~/.pi/agent/extensions`, in `settings.json`, and in packages you installed | not loaded |
+| Extensions of the project (`.pi/extensions`, `.pi/settings.json`), in a [Sandbox](./clean-room.md) too | not loaded |
+| What such an extension adds: tools, commands, shortcuts, a model provider or its login | gone. An agent whose model comes from such a provider does not start: pick another model or turn the switch on. The model list leaves those models out |
+| Your logins, `models.json`, `settings.json`, `mcp.json` and its servers | work |
+| Skills, prompt templates and themes, also those in packages you installed | work |
+| pi's built-in extensions (`mcp`, `codemode`, `tool-search`, `llama.cpp`) | load, also one that you disabled in `pi config` |
 
 ## When one cannot load
 
-An agent still starts. gonogo asks each new pi version once whether it can load the extensions. One that it cannot load, or whose files cannot be copied, is left out and the Inbox says so. If the files are missing from the install, the log and `gonogo doctor` say so: reinstall gonogo.
+An agent still starts. gonogo asks each new pi version once whether it can load the extensions. One that it cannot load, or whose files cannot be copied, is left out and the Inbox says so. The same goes for a built-in extension that a later pi no longer has. If the files are missing from the install, the log and `gonogo doctor` say so: reinstall gonogo.
 
 ## Limits
 
 - **The safety net is a seat belt, not a wall.** It reads the command line. A script (`bash x.sh`) or a program (`python3 -c …`) that deletes files is not seen, and an agent that runs scripts can edit the policy file in its own folder. For a wall, use a [Sandbox](./clean-room.md).
 - In a Sandbox the pi of the image is not asked whether it can load the extensions. If it cannot, that agent does not start.
+- With your own extensions switched on, a call one of their tools makes is judged by its name only, and what an extension does outside a tool call is not judged at all.
+- A built-in extension that a later pi adds loads only after a gonogo release that knows it.
 - Only pi agents have them. Claude Code and opencode do not.
 - Not run: a real Sandbox, a real model. See [What was not verified](../reference/not-verified.md).

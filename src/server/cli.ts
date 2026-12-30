@@ -101,6 +101,7 @@ import { checkEngines, formatDoctor, installedProviders, onPath } from './provid
 import { isMusl, MUSL_DOCTOR_LINE, ptySpawnTest } from './libc.js';
 import { takeHandover } from './handover.js';
 import { createEngineModelLists } from './enginemodels.js';
+import { PI_OWN_EXTENSIONS } from './pipackages.js';
 import { createClearance } from './clearance.js';
 import { createRoomKeys } from './roomkeys.js';
 import { createModelDefaults } from './models.js';
@@ -1791,7 +1792,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         return { ok: true, note: remote ? 'reloading: the agents keep running' : 'reloading: no pty host here (start gonogo with --pty-host to keep agents running), so the agents stop and resume' };
       },
       engines: () => checkEngines(env),
-      engineModels: createEngineModelLists({ env, room: () => roomKeys.values(false) }).get,
+      engineModels: createEngineModelLists({ env, room: () => roomKeys.values(false), piOwn: () => features.isOn(PI_OWN_EXTENSIONS) }).get,
       cleanRoomFlavors: (engine) => cleanRoomFlavors(env, modelDefaults.sandbox(), engine ?? modelDefaults.sandboxEngine()),
       hangar: createHangar(roots),
       worktrees: {

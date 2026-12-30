@@ -18,6 +18,16 @@ import { DIR_MODE, FILE_MODE } from './constants.js';
 /** The features that switch them (src/shared/features.ts). */
 export const PI_SAFETY_NET = 'pi-safety-net';
 export const PI_TODO = 'pi-todo';
+export const PI_OWN_EXTENSIONS = 'pi-own-extensions';
+/**
+ * pi's built-in extensions (1.6.0 to 1.12.0). `--no-extensions` keeps out the ones in ~/.pi and in the project, which run code and tools the gate does not
+ * judge, but these too: gonogo needs `mcp` for its own tools. So each is named. shortcut: one that a later pi adds is missing until it is in this list
+ * (test/pi-packages.test.ts compares it with the pi we ship).
+ */
+export const PI_BUILTINS = ['llama.cpp', 'codemode', 'tool-search', 'mcp'] as const;
+const builtin = (name: string): string => `builtin:${name}`;
+/** The arguments that start pi with its built-in extensions and none of the user's. */
+export const PI_WITHOUT_OWN: readonly string[] = ['--no-extensions', ...PI_BUILTINS.flatMap((name) => ['--extension', builtin(name)])];
 export const PI_PACKAGES_DIR = 'pi-packages';
 /** Where `pnpm build` puts the packages: dist/pi-packages. A run from src has none. */
 const BUNDLED = fileURLToPath(new URL('../pi-packages/', import.meta.url));
@@ -96,6 +106,8 @@ const EXTRAS: readonly Extra[] = [
 
 /** What pi is started with: the extensions that come before and after gonogo's own, and their environment. */
 export interface PiPackages {
+  /** The user's own extensions load too: `--no-extensions` is not given. */
+  own: boolean;
   before: string[];
   after: string[];
   env: Record<string, string>;
@@ -181,9 +193,17 @@ export async function preparePiPackages(options: { agentDir: string; on(feature:
       options.problem(`A pi agent started without ${extra.label}: ${text}.${extra.without}`);
     }
   }
-  const out: PiPackages = { before: [], after: [], env: {} };
+  const own = options.on(PI_OWN_EXTENSIONS);
+  const builtins = own ? [] : PI_BUILTINS.map(builtin);
+  const out: PiPackages = { own, before: [], after: [], env: {} };
   const pi = options.pi === null ? null : { file: options.pi, key: piKey(options.pi) };
-  const problems = pi === null || ready.length === 0 ? [] : await loadProblems(pi.file, ready.map((extra) => extra.path), [pi.key, ...ready.map((extra) => extra.version)].join('\0'), options.env);
+  const problems = pi === null || ready.length + builtins.length === 0 ? [] : await loadProblems(pi.file, [...ready.map((extra) => extra.path), ...builtins], [pi.key, ...ready.map((extra) => extra.version), ...builtins].join('\0'), options.env);
+  const leaveOut = (what: string, why: string, text: string): void => {
+    log.warn(`${what} left out: ${why}`);
+    const tell = `${pi?.key}\0${what}`;
+    if (!told.has(tell)) options.problem(`${text} ${why}`);
+    told.add(tell);
+  };
   for (const extra of ready) {
     // the answer may be the one another agent got: its path differs in the agent's folder only
     const why = problems.find((line) => line.includes(`/${PI_PACKAGES_DIR}/${extra.name}/`));
@@ -192,10 +212,13 @@ export async function preparePiPackages(options: { agentDir: string; on(feature:
       Object.assign(out.env, extra.env(agentDir));
       continue;
     }
-    log.warn(`${extra.version} left out: ${why}`);
-    const tell = `${pi?.key}\0${extra.version}`;
-    if (!told.has(tell)) options.problem(`pi agents start without ${extra.label} (${extra.version}): this pi cannot load it.${extra.without} ${why}`);
-    told.add(tell);
+    leaveOut(extra.version, why, `pi agents start without ${extra.label} (${extra.version}): this pi cannot load it.${extra.without}`);
+  }
+  // last, as pi orders them itself
+  for (const name of builtins) {
+    const why = problems.find((line) => line.includes(`"${name}"`));
+    if (why === undefined) out.after.push(name);
+    else leaveOut(name, why, `pi agents start without pi's ${name}: this pi cannot load it. If they miss it, turn on "pi: load your own extensions", which starts pi with everything of its own.`);
   }
   return out;
 }

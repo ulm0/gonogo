@@ -13,7 +13,7 @@
 - **Core, locked:** Agents and messages, Inbox, Audit log, Auto-stop and Hold (so ALL STOP and ALL RESUME stay), and the controls (Settings, Jump to, keys and engines). The detectors of Auto-stop have their own switch, `GONOGO_REDLINE=off`.
 - **A poll that is open** blocks turning off Poll and Stress test: abort or clear it first.
 - **Turning on** reaches a running agent at its next start (the plan names the agents to restart). Turning **Agents at once** off releases the messages that wait for it.
-- **Saved** in `~/.gonogo/features.json`: the ids that are off, and `on`, the off-by-default features you switched on (new features are on, except Knowledge anchors and Search by meaning, which are off until you turn them on; unknown ids ignored). An unreadable file is kept as `.bad` and everything is on.
+- **Saved** in `~/.gonogo/features.json`: the ids that are off, and `on`, the off-by-default features you switched on (new features are on, except pi: load your own extensions, Knowledge anchors and Search by meaning, which are off until you turn them on; unknown ids ignored). An unreadable file is kept as `.bad` and everything is on.
 - `start_agent` (FLIGHT's tool for a stopped agent) is not a feature: its switch is *FLIGHT may start agents*, in Start again after a restart.
 
 ## What off does
@@ -23,11 +23,11 @@
 | Page | Keys and menu lines, lines of Jump to, panels of the room and keys of an agent are hidden; an open view falls back to the Room. The panels POLL and AGENTS AT ONCE of the [room editor](../guide/the-room.md) are not drawn (the layout keeps their place); the tray shows them "off in Features" with no RESTORE |
 | Server | `404` with code `feature_off` and `"... is off"`, before the handler. The address of a webhook and the calls of a linked server answer as an id that is not there |
 | Agents | Tools are not listed and a call is refused (by the MCP library, in its own words). A new agent also gets them left out of `--allowedTools`; a running one keeps its list but its calls are refused |
-| Background | Agents at once off: the limit is ignored, no message waits for load. Your messages as user turns off: your messages reach an agent as the pointer only, and it reads your words as data. pi: block destructive commands off: a pi agent starts without the [safety net](./pi-extras.md) from its next start. pi: todo list and /context off: the same for [these two](./pi-extras.md#the-todo-list-and-context). Tool calls off: they are not recorded. Schedules off: they do not fire, and **one that came due is not caught up**. Chat integrations off: nothing is forwarded. Stress test off: a poll with a subject is refused |
+| Background | Agents at once off: the limit is ignored, no message waits for load. Your messages as user turns off: your messages reach an agent as the pointer only, and it reads your words as data. pi: block destructive commands off: a pi agent starts without the [safety net](./pi-extras.md) from its next start. pi: todo list and /context off: the same for [these two](./pi-extras.md#the-todo-list-and-context). pi: load your own extensions off: a pi agent starts without [the extensions of your `~/.pi` and of the project](./pi-extras.md#your-own-extensions). Tool calls off: they are not recorded. Schedules off: they do not fire, and **one that came due is not caught up**. Chat integrations off: nothing is forwarded. Stress test off: a poll with a subject is refused |
 
 ## What can be switched
 
-- **Switchable:** Your messages as user turns, pi: block destructive commands, pi: todo list and /context, Agents at once, Poll, Stress test, Hire requests, Tasks, Missions, Shared notes, Knowledge anchors and Search by meaning (both off until you turn them on), Graph, Plan, Tool calls, Review, Memory, Files, Git, Schedules, Webhooks, Chat integrations, Linked servers, Theme.
+- **Switchable:** Your messages as user turns, pi: block destructive commands, pi: todo list and /context, pi: load your own extensions (off until you turn it on), Agents at once, Poll, Stress test, Hire requests, Tasks, Missions, Shared notes, Knowledge anchors and Search by meaning (both off until you turn them on), Graph, Plan, Tool calls, Review, Memory, Files, Git, Schedules, Webhooks, Chat integrations, Linked servers, Theme.
 - **Listed, not switchable** (the server refuses): Threads, Budget and Cost, Phone approvals.
 
 ## Limits

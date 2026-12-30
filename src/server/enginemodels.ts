@@ -3,6 +3,7 @@
  * for it, so that the hire form, the Edit form and the room's defaults can offer real names instead of guesses.
  *
  * - pi: `pi --list-models` prints a table (provider, model, ...); the names are `provider/model`, which pi's `--model` takes.
+ *   Without the user's own extensions when pi agents start without them.
  * - opencode: `opencode models --standalone` prints one `provider/model` per line. `--standalone` runs a private server that ends with
  *   it: without it opencode starts (or joins) its background service, which outlives the call and writes into its config folder.
  * - every other engine has no listing command that was checked: the names PROVIDER_INFO suggests (`static`).
@@ -18,6 +19,7 @@ import { statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { MODEL_PATTERN, PROVIDER_INFO } from '../shared/protocol.js';
 import type { EngineModels, Provider } from '../shared/protocol.js';
+import { PI_WITHOUT_OWN } from './pipackages.js';
 import { findOnPath, updatedEngine, versionOf } from './providers.js';
 
 /** How long one listing may take. opencode answered in 1.6 s and pi in under 1 s here (2.4.1 and 1.6.0); a first opencode run fetches its catalog. */
@@ -138,8 +140,11 @@ export interface EngineModelLists {
   get(provider: Provider, refresh?: boolean): Promise<EngineModels>;
 }
 
-/** `room`: the room's keys a host agent gets (values), for the AWS settings of a listing. */
-export function createEngineModelLists(options: { env: Record<string, string | undefined>; room?: () => Record<string, string>; now?: () => number; run?: typeof runListing }): EngineModelLists {
+/**
+ * `room`: the room's keys a host agent gets (values), for the AWS settings of a listing. `piOwn`: whether pi agents load the user's own extensions: one can
+ * bring a provider, whose models are listed only when an agent has them too. Default: they do.
+ */
+export function createEngineModelLists(options: { env: Record<string, string | undefined>; piOwn?: () => boolean; room?: () => Record<string, string>; now?: () => number; run?: typeof runListing }): EngineModelLists {
   const now = options.now ?? Date.now;
   const run = options.run ?? runListing;
   const cache = new Map<Provider, { key: string; value: EngineModels }>();
@@ -164,7 +169,8 @@ export function createEngineModelLists(options: { env: Record<string, string | u
     // the AWS settings are part of what a list depends on: a room key added or removed lists again
     const env = listEnv(options.env, options.room?.() ?? {});
     const aws = Object.entries(env).filter(([name]) => name.startsWith('AWS_')).map(([name, value]) => `${name}=${value}`).sort().join('\0');
-    const key = `${path}\0${mtime}\0${version ?? ''}\0${aws}`;
+    const more = provider === 'pi' && options.piOwn?.() === false ? PI_WITHOUT_OWN : [];
+    const key = `${path}\0${mtime}\0${version ?? ''}\0${aws}\0${more.join(' ')}`;
     const known = cache.get(provider);
     if (!refresh && known && known.key === key && (known.value.source !== 'error' || now() - known.value.at < MODEL_LIST_RETRY_MS)) return known.value;
     let value: EngineModels;
@@ -173,7 +179,7 @@ export function createEngineModelLists(options: { env: Record<string, string | u
     } else {
       const command = `${info.bin} ${lister.args.join(' ')}`;
       try {
-        value = { provider, source: 'cli', models: clean(lister.parse(await run(path, lister.args, env))), command, version, at: now() };
+        value = { provider, source: 'cli', models: clean(lister.parse(await run(path, [...lister.args, ...more], env))), command, version, at: now() };
       } catch (error) {
         value = { provider, source: 'error', models: hints, command, version, error: error instanceof Error ? error.message : String(error), at: now() };
       }
