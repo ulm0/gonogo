@@ -5817,6 +5817,115 @@ describe('AgentView.doing', () => {
   });
 });
 
+describe('the direct line to pi', () => {
+  const linked = async () => {
+    const h = await withAna();
+    await h.hub.edit('ana', { provider: 'pi' });
+    await h.hub.restart('ana');
+    h.ready('ana');
+    h.hook('ana', 'Notification', { notification_type: 'session_start' });
+    const state = { up: true, takes: true, mail: [] as string[], answers: [] as unknown[], drops: 0 };
+    h.io.link = {
+      up: (name) => state.up && name === 'ana',
+      mail: (_name, _generation, text) => (state.takes ? (state.mail.push(text), true) : false),
+      answer: (_name, _generation, answer) => (state.takes ? (state.answers.push(answer), true) : false),
+      drop: () => {
+        state.drops += 1;
+        state.up = false;
+      },
+    };
+    h.hub.linkChanged('ana');
+    h.typed.length = 0;
+    return { h, state };
+  };
+  const asks = { ...PERMISSION_PAYLOAD, tool_use_id: 'c1' };
+
+  it('takes the pointer, past text that is half typed, and the hook confirms it', async () => {
+    const { h, state } = await linked();
+    expect(h.view('ana').linked).toBe(true);
+    h.hub.onUserInput('ana', 'half');
+    const { id } = h.hub.sendFromUser({ to: 'ana', subject: '', body: 'hello' });
+    await h.advance(1500);
+    expect(state.mail).toHaveLength(1);
+    expect(h.typed).toHaveLength(0);
+    h.hook('ana', 'UserPromptSubmit', { prompt: state.mail[0] });
+    expect(h.hub.message(id)?.status).toBe('delivered');
+    expect(h.hub.waiting('ana').map((m) => m.id)).toStrictEqual([id]);
+  });
+
+  it('a pointer that pi does not confirm closes the line and is typed into the terminal instead', async () => {
+    const { h, state } = await linked();
+    h.hub.sendFromUser({ to: 'ana', subject: '', body: 'hello' });
+    await h.advance(1500);
+    expect(state.mail).toHaveLength(1);
+    await h.advance(8000);
+    expect(state.drops).toBe(1);
+    expect(h.typed.length).toBeGreaterThan(0);
+    expect(h.view('ana').linked).toBeUndefined();
+  });
+
+  it('a late confirmation is still ours: the mail is delivered once and a Hold stays', async () => {
+    const { h, state } = await linked();
+    let n = 0;
+    h.io.nonce = () => `p00000${(n += 1)}`;
+    const { id } = h.hub.sendFromUser({ to: 'ana', subject: '', body: 'hello' });
+    await h.advance(8000);
+    const [late] = state.mail;
+    const second = h.typed.at(-1)?.text;
+    expect(second).not.toBe(late);
+    h.hub.hold('ana');
+    h.hook('ana', 'UserPromptSubmit', { prompt: late });
+    expect(h.hub.message(id)?.status).toBe('delivered');
+    h.hook('ana', 'UserPromptSubmit', { prompt: second });
+    // the turn runs, and what comes next is still held
+    const next = h.hub.sendFromUser({ to: 'ana', subject: '', body: 'next' });
+    expect(h.hub.message(next.id)?.note).toBe('held: ana is on hold');
+  });
+
+  it('only a pi agent has a line, whoever opens one', async () => {
+    const h = await withAna();
+    h.io.link = { up: () => true, mail: () => true, answer: () => true, drop: () => undefined };
+    expect(h.view('ana').linked).toBeUndefined();
+  });
+
+  it('answers the dialog by its call, with the reason, and presses no key', async () => {
+    const { h, state } = await linked();
+    h.work('ana');
+    h.hook('ana', 'PermissionRequest', asks);
+    h.hub.answer('ana', { go: false, reason: '  not on\nproduction ' });
+    expect(state.answers).toStrictEqual([{ call: 'c1', go: false, reason: 'not on production' }]);
+    expect(h.pressed).toEqual([]);
+    h.hook('ana', 'Notification', { notification_type: 'permission_answered' });
+    await h.advance(8000);
+    expect(state.drops).toBe(0);
+  });
+
+  it('an answer that does not arrive closes the line and leaves the question open: the next one presses the key', async () => {
+    const { h, state } = await linked();
+    h.work('ana');
+    h.hook('ana', 'PermissionRequest', asks);
+    h.hub.answer('ana', { go: true });
+    await h.advance(6000);
+    expect(state.drops).toBe(1);
+    expect(h.pressed).toEqual([]);
+    expect(h.view('ana')).toMatchObject({ state: 'needs_you', needsKind: 'permission' });
+    h.hub.answer('ana', { go: true });
+    expect(h.pressed.map((key) => key.data)).toEqual(['\r']);
+  });
+
+  it('a reason with no line is refused and answers nothing; so is one for a GO or one too long', async () => {
+    const { h, state } = await linked();
+    h.work('ana');
+    h.hook('ana', 'PermissionRequest', asks);
+    expect(() => h.hub.answer('ana', { go: true, reason: 'x' })).toThrow(/for a NO-GO/);
+    expect(() => h.hub.answer('ana', { go: false, reason: 'x'.repeat(501) })).toThrow(/at most 500/);
+    state.up = false;
+    expect(() => h.hub.answer('ana', { go: false, reason: 'x' })).toThrow(/cannot be told a reason now/);
+    expect(h.pressed).toEqual([]);
+    expect(state.answers).toEqual([]);
+  });
+});
+
 describe('Hub.answer', () => {
   it('presses Enter for a go and Escape for a no-go, in the generation of the agent, and changes no state', async () => {
     const h = await withAna();

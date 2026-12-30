@@ -238,7 +238,7 @@ const setup = async (ctx) => {
   ctx.tool.hook("execute.before", async (input) => {
     const tool = toolName(input?.tool);
     const helper = (await isChild(input?.sessionID)) ? { agent_id: input.sessionID } : {};
-    await post("PreToolUse", { tool_name: tool, tool_input: input?.input, ...helper });
+    await post("PreToolUse", { tool_name: tool, tool_input: input?.input, tool_use_id: input?.id, ...helper });
     if (tool === "Task" && typeof input?.id === "string") {
       running.add(input.id);
       await post("SubagentStart", { agent_id: input.id, agent_type: typeof input?.input?.agent === "string" ? input.input.agent : "task" });
@@ -247,7 +247,7 @@ const setup = async (ctx) => {
   ctx.tool.hook("execute.after", async (input) => {
     const tool = toolName(input?.tool);
     if (tool === "Task" && typeof input?.id === "string" && running.delete(input.id)) await post("SubagentStop", { agent_id: input.id });
-    await post(input?.status === "error" ? "PostToolUseFailure" : "PostToolUse", { tool_name: tool, tool_input: input?.input, ...((await isChild(input?.sessionID)) ? { agent_id: input.sessionID } : {}) });
+    await post(input?.status === "error" ? "PostToolUseFailure" : "PostToolUse", { tool_name: tool, tool_input: input?.input, tool_use_id: input?.id, ...((await isChild(input?.sessionID)) ? { agent_id: input.sessionID } : {}) });
   });
   // the tool gate: allow and deny at once, ask is left to opencode's own question (the console, the page or the phone answer it)
   ctx.permission.hook("evaluate", async (input) => {

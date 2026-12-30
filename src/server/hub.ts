@@ -83,6 +83,7 @@ import { ENGINE_SESSION_PATTERN,
   HISTORY_WINDOW_MS,
   HOLD_REASON,
   isHoldReason,
+  ANSWER_REASON_MAX_CHARS,
   HOOK_EVENTS,
   MODEL_PATTERN,
   modelFormProblem,
@@ -136,6 +137,7 @@ import {
   POINTER_MAX_ATTEMPTS,
   POINTER_MAX_SENDERS,
   POLL_REASON_MAX_CHARS,
+  LINK_CONFIRM_MS,
   PROMPT_SUBMIT_CONFIRM_MS,
   READ_MAX_CHARS,
   READ_MAX_MESSAGES,
@@ -444,6 +446,8 @@ interface PendingConfirm {
   ids: string[];
   at: number;
   timer: TimerBox;
+  /** It went down the direct line, not into the terminal. */
+  linked?: true;
 }
 /** The pointer was typed but never confirmed: nothing more is typed until a person acts (contract 5.4). */
 interface Unconfirmed {
@@ -492,6 +496,8 @@ interface Rt {
   flipAvailable: boolean;
   draft: { lastKeyAt: number } | null;
   unconfirmed: Unconfirmed | null;
+  /** Pointers the direct line took and pi had not confirmed in time: a late hook of one is still gonogo's own turn, not the Director typing. */
+  lateLinks: Array<Pick<Unconfirmed, 'text' | 'nonce' | 'ids'>>;
   pendingConfirm: PendingConfirm | null;
   stopBlocks: number;
   trigger: { ids: string[]; maxHops: number } | null;
@@ -535,6 +541,8 @@ interface Rt {
   authError: string | null;
   /** The needSeq of the permission dialog gonogo itself answered (its own key): only then may the screen alone say the dialog is gone. */
   answeredSeq: number | null;
+  /** The tool call whose dialog is open, when the engine names it (pi). */
+  needsCall: string | null;
   /** The report (OSC 7501) that was written to the Black Box as a guess, once per episode. */
   reportLogged: string | null;
   /** opencode's screen says it has no model it may use ("Connect an integration" at start): held at needs_you until it is gone. */
@@ -737,6 +745,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       flipAvailable: false,
       draft: null,
       unconfirmed: null,
+      lateLinks: [],
       pendingConfirm: null,
       stopBlocks: 0,
       trigger: null,
@@ -765,6 +774,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       authRejected: false,
       authError: null,
       answeredSeq: null,
+      needsCall: null,
       reportLogged: null,
       noModel: false,
       repeat: new Map(),
@@ -792,7 +802,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
   function heldInfo(rt: Rt): HeldInfo | null {
     if (rt.queue.length === 0) return null;
     if (rt.redline !== null) return { kind: 'redline', text: redlineNote(rt) };
-    if (rt.draft) return { kind: 'draft', text: draftNote(rt) };
+    if (draftHolds(rt)) return { kind: 'draft', text: draftNote(rt) };
     if (rt.unconfirmed) return { kind: 'unconfirmed', text: rt.unconfirmed.note };
     return null;
   }
@@ -814,6 +824,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       needsKind: rt.needsKind,
       needsReason: rt.needsReason,
       needSeq: rt.needsKind === 'permission' ? rt.needSeq : null,
+      ...(linked(rt) ? { linked: true as const } : {}),
       transition: rt.transition,
       draft: rt.draft !== null,
       held: heldInfo(rt),
@@ -1069,6 +1080,10 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
 
   /* ---- queue, notes and latches ---- */
 
+  const linked = (rt: Rt): boolean => rt.record.provider === 'pi' && io.link?.up(rt.record.name, rt.generation) === true;
+  /** Text in the input box is in the way of a typed pointer only: the direct line leaves it alone. */
+  const draftHolds = (rt: Rt): boolean => rt.draft !== null && !linked(rt);
+
   function draftNote(rt: Rt): string {
     return `held: text in ${rt.record.name}'s input`;
   }
@@ -1079,7 +1094,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
 
   function holdNote(rt: Rt): string | null {
     if (rt.redline !== null) return redlineNote(rt);
-    if (rt.draft) return draftNote(rt);
+    if (draftHolds(rt)) return draftNote(rt);
     if (rt.unconfirmed) return rt.unconfirmed.note;
     return null;
   }
@@ -1269,6 +1284,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (needSeq !== undefined && (typeof needSeq !== 'number' || !Number.isSafeInteger(needSeq) || needSeq < 0)) {
       throw new HubError('bad_request', 'needSeq must be a whole number', 'needSeq');
     }
+    const reason = asked.reason === undefined ? '' : typeof asked.reason === 'string' ? collapseWhitespace(asked.reason).trim() : null;
+    if (reason === null || reason.length > ANSWER_REASON_MAX_CHARS || (go && reason !== '')) throw new HubError('bad_request', `reason is a text of at most ${ANSWER_REASON_MAX_CHARS} characters, for a NO-GO`, 'reason');
     if (rt.state !== 'needs_you' || rt.needsKind !== 'permission' || rt.transition !== null) {
       throw new HubError('conflict', `${rt.record.name} is not asking for a go`);
     }
@@ -1276,10 +1293,22 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     if (needSeq !== undefined && needSeq !== rt.needSeq) {
       throw new HubError('conflict', `${rt.record.name} is asking about something else now: that dialog was answered or replaced`, 'needSeq');
     }
-    if (!io.press?.(rt.record.name, rt.generation, go ? '\r' : '\x1b')) {
-      throw new HubError('conflict', `could not reach the terminal of ${rt.record.name}`);
+    const seq = rt.needSeq;
+    const direct = rt.needsCall !== null && linked(rt) && io.link?.answer(rt.record.name, rt.generation, { call: rt.needsCall, go, ...(reason === '' ? {} : { reason }) }) === true;
+    if (direct) {
+      // the answer names its call, so a line that lost it is closed and nothing is pressed for the Director: the dialog is still there to answer
+      armTimer(rt, LINK_CONFIRM_MS, () => {
+        if (rt.state !== 'needs_you' || rt.needsKind !== 'permission' || rt.needSeq !== seq) return;
+        log.warn(`the answer for ${rt.record.name} did not arrive on the direct line: answer again, in its terminal or here`);
+        io.link?.drop(rt.record.name, rt.generation);
+      });
+    } else {
+      if (reason !== '') throw new HubError('conflict', `${rt.record.name} cannot be told a reason now: answer without it, or send a message`, 'reason');
+      if (!io.press?.(rt.record.name, rt.generation, go ? '\r' : '\x1b')) {
+        throw new HubError('conflict', `could not reach the terminal of ${rt.record.name}`);
+      }
     }
-    rt.answeredSeq = rt.needSeq;
+    rt.answeredSeq = seq;
     if (!go && rt.record.provider === 'gemini') {
       // Gemini CLI ends the turn on Escape and no hook says so, and its screen is not read (Claude has R2 for this).
       // shortcut: an Escape typed in the terminal itself still leaves needs_you until the next prompt, upgrade when its screen is read.
@@ -1536,8 +1565,9 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const nonce = io.nonce?.();
     const text = typedText(rt, records, nonce);
     let typed = false;
+    const direct = linked(rt);
     try {
-      typed = io.typePointer(name, rt.generation, text);
+      typed = direct ? io.link?.mail(name, rt.generation, text) === true : io.typePointer(name, rt.generation, text);
     } catch (error) {
       log.warn(`could not type the pointer into ${name}`, error);
     }
@@ -1555,8 +1585,8 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       markDelivered(rt, [...rt.queue], 'pointer typed');
       return;
     }
-    const confirm: PendingConfirm = { text, ...(nonce === undefined ? {} : { nonce }), ids: [...rt.queue], at: io.now(), timer: { handle: undefined } };
-    confirm.timer = armTimer(rt, PROMPT_SUBMIT_CONFIRM_MS, () => confirmTimedOut(rt, confirm));
+    const confirm: PendingConfirm = { text, ...(nonce === undefined ? {} : { nonce }), ids: [...rt.queue], at: io.now(), timer: { handle: undefined }, ...(direct ? { linked: true as const } : {}) };
+    confirm.timer = armTimer(rt, direct ? LINK_CONFIRM_MS : PROMPT_SUBMIT_CONFIRM_MS, () => confirmTimedOut(rt, confirm));
     rt.pendingConfirm = confirm;
     for (const id of confirm.ids) {
       const record = messages.get(id);
@@ -1571,6 +1601,16 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     const ids = confirm.ids.filter((id) => rt.queue.includes(id));
     if (ids.length === 0) return;
     const name = rt.record.name;
+    if (confirm.linked === true) {
+      // nothing is in the input box, so nothing is held: the terminal gets the pointer next
+      log.warn(`the direct line to ${name} took a pointer and pi did not: the terminal is used instead`);
+      rt.lateLinks = [...rt.lateLinks.slice(-4), confirm];
+      io.link?.drop(name, rt.generation);
+      syncHolds(rt);
+      setWaitNotes(rt, waitNote(rt));
+      scheduleDelivery(rt, DELIVERY_SETTLE_MS);
+      return;
+    }
     const info = titleOf(rt);
     let note = 'held: pointer not confirmed within 2 s';
     if (!rt.hooksSeen && info !== null && info.glyph === 'working' && info.since >= confirm.at) {
@@ -1648,6 +1688,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
         // the same dialog twice (a repeated hook) is one dialog: no new number, no new event
         const repeated = rt.state === 'needs_you' && rt.needsKind === 'permission' && rt.needsReason === reason;
         if (!repeated) rt.needSeq += 1;
+        rt.needsCall = typeof payload.tool_use_id === 'string' ? payload.tool_use_id : null;
         setState(rt, 'needs_you', { kind: 'permission', reason });
         // one event for each dialog, unless a Hold or a trip has taken over the state (that one is not a dialog the Director can answer)
         if (!repeated && rt.needsKind === 'permission') io.notify?.('permission', `${rt.record.name} asks: ${reason.slice(PERMISSION_PREFIX.length)}`, { kind: 'permission', agent: rt.record.name, seq: rt.needSeq });
@@ -1720,6 +1761,16 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
     } else if (rt.unconfirmed && carries(rt.unconfirmed)) {
       confirmPointer(rt, rt.unconfirmed.ids);
       ours = true;
+    } else {
+      const late = rt.lateLinks.find(carries);
+      if (late !== undefined) {
+        // the second pointer for the same mail is on its way too, and is no more the Director's than this one
+        rt.lateLinks = rt.lateLinks.filter((one) => one !== late);
+        const second = rt.pendingConfirm ?? rt.unconfirmed;
+        if (second !== null) rt.lateLinks.push(second);
+        confirmPointer(rt, late.ids);
+        ours = true;
+      }
     }
     if (!ours && !selfStarted(payload, prompt)) {
       // The Director typed into the terminal of a tripped agent: they took over, so the trip is over.
@@ -1800,7 +1851,7 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       return {};
     }
     expireDraft(rt, now);
-    if (rt.draft) {
+    if (draftHolds(rt)) {
       syncHolds(rt);
       setState(rt, 'idle');
       scheduleDelivery(rt, DELIVERY_SETTLE_MS);
@@ -3843,6 +3894,14 @@ export function createHub(io: HubIo, options: HubOptions): Hub {
       return said[0]?.at === answeredAt ? { said: said[0] ?? null, earlier: said.slice(1) } : { said: null, earlier: [...said] };
     },
     message: (id) => messages.get(id),
+    waiting: (name) => unreadFor(name),
+    linkChanged: (name) => {
+      const rt = agents.get(name);
+      if (rt === undefined || rt.removed) return;
+      syncHolds(rt);
+      if (rt.queue.length > 0) scheduleDelivery(rt, DELIVERY_SETTLE_MS);
+      flush(rt);
+    },
     hire,
     edit: async (name, request) => {
       assertOpen();

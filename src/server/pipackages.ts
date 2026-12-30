@@ -19,6 +19,7 @@ import { DIR_MODE, FILE_MODE } from './constants.js';
 /** The features that switch them (src/shared/features.ts). */
 export const PI_SAFETY_NET = 'pi-safety-net';
 export const PI_TODO = 'pi-todo';
+export const PI_ROOM = 'pi-room';
 export const PI_CLAUDE_CODE = 'pi-claude-code';
 export const PI_OWN_EXTENSIONS = 'pi-own-extensions';
 /**

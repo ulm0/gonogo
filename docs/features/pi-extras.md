@@ -16,6 +16,27 @@ pi has no permission modes, no protection and no todo list of its own. gonogo al
 - **Nothing is downloaded.** The files come inside gonogo. At each start they are copied to `~/.gonogo/agents/<name>/pi-packages/`, so an edit there does not last. `~/.pi` and your project are not touched.
 - **Which version:** `gonogo doctor` prints it under pi (`pi extensions in this install: …`). Each gonogo release takes the newest release of the first two. pi-claude-code has no releases: it takes the head of its `main` branch, and doctor shows the commit after the `+`.
 
+## gonogo inside pi
+
+gonogo's own extension is in every pi agent and keeps a direct line to gonogo. Nothing to set up.
+
+- **Your messages go straight in.** They do not pass through the input box, so text you left half typed there stays as it is and holds nothing back. While pi works, a message waits for the end of the turn.
+- **GO and NO-GO answer one question**, the one you saw, and not whatever is on the screen by then. You can still answer in the terminal.
+- **A NO-GO can say why.** Write it in the field beside the keys (500 characters): the agent reads it as the reason. After a GO the agent reads that the call waited for you.
+- **When the line is down**, gonogo types into the terminal as before, and the reason field is not there. A question is never answered because a line dropped: it stays open.
+
+With the switch **pi: tasks and plan in its console** (on; [Settings](./flight-rules.md), **Room**, **Features**; from the agent's next start):
+
+| In pi's terminal | |
+|---|---|
+| A line above the input box | the agent's task in hand and how many messages wait |
+| `/tasks` | the open [tasks](./flight-plan.md) of the room |
+| `/inbox` | the messages waiting for this agent; they stay unread |
+| `/done [t12] [note]` | marks a task of this agent done; without a number, the one it is doing |
+| `/log <words>` | searches the [Shared notes](./mission-log.md) |
+
+The commands use no tokens. At the start of a turn that a message begins, the agent also gets its open tasks and the room's [plan](./plot-board.md) (its first 1,500 characters), only when they changed since it last got them. That costs those tokens; the switch turns it off.
+
 ## The safety net
 
 It works in every mode, Bypass too. A block is final: no GO and no `allow` rule lets the call through.

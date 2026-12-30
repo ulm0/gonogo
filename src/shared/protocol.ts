@@ -826,6 +826,8 @@ export interface AgentView {
   needsReason: string | null;
   /** Which permission dialog is open: counts up with every PermissionRequest of this agent, null unless needsKind is 'permission'. `AnswerRequest.needSeq` names it. */
   needSeq: number | null;
+  /** The agent's pi keeps a direct line to gonogo: a NO-GO can carry a reason. Absent: no. */
+  linked?: true;
   /** Non-null while a stop, restart or remove is running. Routing treats 'stopping' and 'removing' as stopped. */
   transition: Transition | null;
   /** The user typed text into this agent's input and has not pressed Enter or Ctrl-C yet, and the box has not been empty for a second (30 min expiry). A lone Escape does not end it. */
@@ -2305,9 +2307,12 @@ export interface MissionPatch {
 /** The Director's answer to a permission prompt, given outside the terminal (POST /api/agents/:name/answer). */
 export interface AnswerRequest {
   go: boolean;
-  /** The dialog the answer is for (`AgentView.needSeq`). When it is not the open dialog, the answer is a 409 and nothing is typed. Absent: whatever dialog is open (the page). */
+  /** The dialog the answer is for (`AgentView.needSeq`). When it is not the open dialog, the answer is a 409 and nothing is typed. Absent: whatever dialog is open. */
   needSeq?: number;
+  /** With `go: false`: why, for the agent. Only an agent with `AgentView.linked` can be told; for another it is a 409 and nothing is answered. At most ANSWER_REASON_MAX_CHARS. */
+  reason?: string;
 }
+export const ANSWER_REASON_MAX_CHARS = 500;
 
 export interface VoteResult {
   ok: boolean;
@@ -3216,6 +3221,8 @@ export interface HubIo {
   typePointer(name: string, generation: number, text: string): boolean;
   /** TerminalHost.write for that generation: raw keys for Hub.answer. false = not written. Optional for fakes. */
   press?(name: string, generation: number, data: string): boolean;
+  /** The direct line to gonogo's extension inside pi (pilink.ts). Absent, or down: the terminal is typed into. */
+  link?: PiLinkIo;
   /** Propellant: count the tokens of that agent's transcript since the last call (a Stop, or a tool call at most every METER_INTERVAL_MS). */
   meter?(name: string, generation: number, transcriptPath: string): void;
   /** Propellant for pi and opencode: the `usage` list their extension sends with a hook (propellant.ts reportedUsage reads it). Optional for fakes. */
@@ -3240,6 +3247,17 @@ export interface HubIo {
   /** Docking: the stations this one is docked with. Optional: without it "name@station" is not an address. */
   dock?: DockLink;
   log: Logger;
+}
+
+/** What the hub needs of the direct line to pi. Each call is for one process (`generation`); false: not written. */
+export interface PiLinkIo {
+  up(name: string, generation: number): boolean;
+  /** Hands pi a pointer as a user message. Its UserPromptSubmit hook confirms it, as for a typed one. */
+  mail(name: string, generation: number, text: string): boolean;
+  /** Answers the dialog of one tool call, and no other. */
+  answer(name: string, generation: number, answer: { call: string; go: boolean; reason?: string }): boolean;
+  /** The line does not do what it says: close it. The extension opens another. */
+  drop(name: string, generation: number): void;
 }
 
 /** What the hub needs of Clearance: the secret values of an agent's keys (keys.json, mode 0600). */
@@ -3342,6 +3360,10 @@ export interface Hub {
   lastSaid(name: string): SaidAnswers;
   /** One message with its whole body (activity() cuts it), or undefined when the hub no longer has it. */
   message(id: string): MessageRecord | undefined;
+  /** The messages an agent has not read yet, oldest first. They stay unread. */
+  waiting(name: string): MessageRecord[];
+  /** The direct line of a pi agent opened or closed (HubIo.link): its view and its waiting mail are looked at again. */
+  linkChanged(name: string): void;
   /**
    * Validate, create, save, spawn. Resolves with the view after io.spawn resolved (state starting) or failed (state stopped,
    * exit.text "could not start: ..."). Once shutdown() has begun, hire, edit, restart, stop and remove reject with

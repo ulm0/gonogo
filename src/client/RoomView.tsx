@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactElement, RefObject } from 'react';
 import type { AgentView, ReliefRequest, WorktreeStatus } from '../shared/protocol.js';
-import { MAX_AGENTS, reportsSpend, resumesSession } from '../shared/protocol.js';
+import { ANSWER_REASON_MAX_CHARS, MAX_AGENTS, reportsSpend, resumesSession } from '../shared/protocol.js';
 import type { Position } from '../shared/positions.js';
 import { ConsoleTraffic } from './Activity.js';
 import { AgentFuel } from './Propellant.js';
@@ -220,8 +220,16 @@ export function Operations({ phone }: { phone: boolean }): ReactElement {
 
 /* ---- your console: what needs the Director ---- */
 
+/** Why not, for the agent: only a pi agent with its direct line open can be told (`AgentView.linked`). */
+function NoGoReason({ agent, value, onChange }: { agent: AgentView; value: string; onChange: (value: string) => void }): ReactElement | null {
+  // what was written stays to be seen when the line drops: the server then says it cannot be told
+  if (agent.linked !== true && value === '') return null;
+  return <Input type="text" className="no-go-reason" aria-label={`Reason for a NO-GO to ${agent.name}`} placeholder="Reason for a NO-GO (optional)" maxLength={ANSWER_REASON_MAX_CHARS} value={value} onChange={(event) => onChange(event.target.value)} />;
+}
+
 function GoButtons({ agent, size }: { agent: AgentView; size: 'row' | 'phone' }): ReactElement {
   const { busy, error, run } = useRun();
+  const [reason, setReason] = useState('');
   return (
     <>
       {error !== null && (
@@ -229,11 +237,12 @@ function GoButtons({ agent, size }: { agent: AgentView; size: 'row' | 'phone' })
           {error}
         </p>
       )}
+      <NoGoReason agent={agent} value={reason} onChange={setReason} />
       <div className="go-buttons" data-size={size}>
-        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false))}>
+        <Button type="button" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false, agent.needSeq, reason))}>
           NO-GO
         </Button>
-        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true))}>
+        <Button type="button" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true, agent.needSeq))}>
           GO
         </Button>
       </div>
@@ -276,7 +285,7 @@ export function Need({ agent, legend, phone }: { agent: AgentView; legend: strin
       {tripped(agent) ? (
         <RedlineButtons agent={agent} size={phone ? 'phone' : 'row'} />
       ) : ask && !phone ? (
-        <GoButtons agent={agent} size="row" />
+        <GoButtons key={agent.needSeq} agent={agent} size="row" />
       ) : (
         <Button type="button" data-kind="primary" data-size={phone ? undefined : 'big'} onClick={() => pick(agent.name, phone)}>
           {phone ? (ask ? 'Answer' : 'Open') : 'Open the terminal'}
@@ -460,7 +469,7 @@ export function Foot({ agent, run, locked, over = false, start = true }: { agent
           ASKS FOR A GO
         </h3>
         <p className="need-detail">{tool === null ? detail : `${tool} · ${detail}`}</p>
-        <GoButtons agent={agent} size="row" />
+        <GoButtons key={agent.needSeq} agent={agent} size="row" />
       </div>
     );
   }
@@ -875,6 +884,7 @@ function PhoneGo({ agent, legend, onTerminal }: { agent: AgentView; legend: stri
   const now = useNow();
   const { tool, detail } = splitReason(reasonText(agent));
   const { busy, error, run } = useRun();
+  const [reason, setReason] = useState('');
   return (
     <div className="phone-go">
       <header className="phone-go-head">
@@ -903,12 +913,13 @@ function PhoneGo({ agent, legend, onTerminal }: { agent: AgentView; legend: stri
           </p>
         )}
       </section>
+      <NoGoReason agent={agent} value={reason} onChange={setReason} />
       <div className="phone-go-buttons">
-        <Button type="button" className="phone-go-no" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false))}>
+        <Button type="button" className="phone-go-no" data-kind="danger" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, false, agent.needSeq, reason))}>
           <span className="led" aria-hidden="true" />
           NO-GO
         </Button>
-        <Button type="button" className="phone-go-yes" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true))}>
+        <Button type="button" className="phone-go-yes" data-kind="primary" data-size="big" aria-disabled={busy || undefined} onClick={() => run(() => api.answer(agent.name, true, agent.needSeq))}>
           <span className="led" aria-hidden="true" />
           GO
         </Button>
@@ -936,7 +947,7 @@ function PhoneConsole({ agent, legend, position }: { agent: AgentView; legend: s
   const memory = useMemoryFile(agent, massOn && more);
   const stopped = consoleMode(agent) === 'stopped';
 
-  if (asksForGo(agent) && terminalFor !== promptKey) return <PhoneGo agent={agent} legend={legend} onTerminal={() => setTerminalFor(promptKey)} />;
+  if (asksForGo(agent) && terminalFor !== promptKey) return <PhoneGo key={promptKey} agent={agent} legend={legend} onTerminal={() => setTerminalFor(promptKey)} />;
 
   return (
     <div className="phone-console" data-mode={consoleMode(agent)}>

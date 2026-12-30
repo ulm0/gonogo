@@ -471,7 +471,8 @@ function expectedArgv(h: Harness, name: string, role: string, flag: 'session-id'
     '--system-prompt-snapshot',
     'off',
     '--allowedTools',
-    ...ALLOWED_TOOLS,
+    // knowledge_list is of a feature that is off until it is turned on
+    ...ALLOWED_TOOLS.filter((tool) => tool !== 'mcp__gonogo__knowledge_list'),
   ];
 }
 

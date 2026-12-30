@@ -2394,3 +2394,14 @@ Same spec section, "A Claude subscription through pi". New feature `pi-claude-co
 - 10.8: the tarball holds `src/` and the licence of pi-claude-code in `dist/pi-packages/@earendil-works/pi-claude-code/`.
 
 Checked with the real pi 1.12.0 and 1.6.0 against a stand-in for `claude`. Not run: a real Claude login, a real Clean Room, a phone.
+
+### gonogo inside pi (2026-12-30)
+
+[engine-bay-spec.md](./engine-bay-spec.md), "The direct line". New feature `pi-room`, on by default. No saved format changed.
+
+- 3.3 REST: `POST /api/agents/:name/answer` takes `reason` (with `go: false`, at most `ANSWER_REASON_MAX_CHARS`); 409 with the field `reason`, and nothing answered, when the agent has no line. `AgentView.linked` is true while it has one.
+- 4.4 hook endpoint: `GET /hook/<name>/Link` (a stream) and `POST /hook/<name>/Room`, with the agent's token. The tool hooks of pi and opencode carry `tool_use_id`.
+- 5.4: a pointer that went down the line and is not confirmed in `LINK_CONFIRM_MS` is not held: it is typed next.
+- 7 launcher: `--allowedTools` also has `mission_list`, `knowledge_list` and `review_read`; `room: true` in `gonogo-pi.json`.
+
+Checked with a gonogo of this branch, the real pi 1.12.0 and a stand-in model: mail, GO, NO-GO with a reason, the context. Not run: another pi, a real model, a Clean Room, the page in front of a real pi, a phone.

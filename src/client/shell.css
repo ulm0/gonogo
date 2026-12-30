@@ -809,6 +809,11 @@
   flex: 1 1 100%;
 }
 
+.no-go-reason {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
 .go-buttons {
   display: flex;
   gap: 8px;

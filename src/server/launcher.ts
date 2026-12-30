@@ -69,7 +69,7 @@ import { cleanRoomStart, engineCopy, cleanRoomFlavor, cleanRoomImage, containerU
 import { parseAgentCmd } from './command.js';
 import { isRecord } from './hooks.js';
 import { doorText, projectFile } from './door.js';
-import { claudeCodeRefusal, PI_CLAUDE_CODE, PI_OWN_EXTENSIONS, preparePiPackages } from './pipackages.js';
+import { PI_ROOM, claudeCodeRefusal, PI_CLAUDE_CODE, PI_OWN_EXTENSIONS, preparePiPackages } from './pipackages.js';
 import { buildProviderStart, findOnPath, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
@@ -755,6 +755,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       ...(agent.engineSession?.for === agent.sessionId && (provider !== 'opencode' || existsSync(join(base, OPENCODE_DATA_DIR, 'opencode', 'opencode.db'))) ? { engineSession: agent.engineSession.id } : {}),
       policy: gatePolicy(agent, memoryPath, where, clean?.home),
       ...(piPackages === undefined ? {} : { piPackages }),
+      piRoom: options.piPackages?.on(PI_ROOM) === true,
       subagentLimit: options.subagents?.().mode === 'limit' ? (options.subagents?.().limit ?? null) : null,
       ...(takesEffort(provider) && (agent.effort ?? options.defaultEffort?.()) ? { effort: agent.effort ?? options.defaultEffort?.() } : {}),
       hubUrl: agentUrl,

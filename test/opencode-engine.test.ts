@@ -254,7 +254,7 @@ describe('the plugin against a hook server (opencode 2: the plugin context is a 
       expect(posts[1]?.body).toStrictEqual({ prompt: 'hello', session_id: 'ses_main' });
       expect(posts[3]?.body).toStrictEqual({ tool_name: 'Bash', tool_input: {} });
       expect(posts[4]?.body).toStrictEqual({ notification_type: 'permission_answered' });
-      expect(posts[7]?.body).toStrictEqual({ tool_name: 'mcp__my-files__read_file', tool_input: {} });
+      expect(posts[7]?.body).toStrictEqual({ tool_name: 'mcp__my-files__read_file', tool_input: {}, tool_use_id: 'c4' });
       expect(posts[10]?.body).toStrictEqual({ agent_id: 't1', agent_type: 'general' });
       expect(posts[14]?.body).toMatchObject({ session_id: 'ses_main', usage: [{ id: 'ses_main:e0', at: 5, model: 'm', i: 10, cw: 3, o: 25, cr: 7 }] });
     } finally {

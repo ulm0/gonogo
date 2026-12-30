@@ -93,6 +93,8 @@ import { createReview } from './review.js';
 import { createRoomLayout } from './roomlayout.js';
 import { createPageMode } from './pagemode.js';
 import { createTabName } from './tabname.js';
+import { createPiLinks, piPanel, piRoom } from './pilink.js';
+import type { PiRoomDeps } from './pilink.js';
 import { createTasks } from './tasks.js';
 import { createTriggers } from './triggers.js';
 import { createTelegramFiles } from './telegramfiles.js';
@@ -1052,6 +1054,12 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
 
     let seq = home.lastMessageSeq();
     // arrow functions on purpose: nothing here relies on `this` of the object it came from
+    let piDeps: PiRoomDeps | null = null;
+    const piLinks = createPiLinks({
+      panel: (name) => (piDeps === null || !features.isOn('pi-room') ? [] : piPanel(piDeps, name)),
+      changed: (name) => hub?.linkChanged(name),
+      log: log.child('pi link'),
+    });
     const io: HubIo = {
       now: () => Date.now(),
       setTimer: (fn, ms) => setTimeout(fn, ms).unref(),
@@ -1124,6 +1132,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
           }
         : undefined,
       typePointer: (name, generation, text) => terminalHost.submit(name, generation, text),
+      link: piLinks,
       // TerminalHost.write has no generation: only keys for the running process of that generation may be typed.
       press: (name, generation, data) => {
         const info = terminalHost.info(name);
@@ -1157,6 +1166,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
       forget: (name) => terminalHost.forget?.(name),
       emit: (event) => {
         web?.broadcast(event);
+        piLinks.refresh();
         downlink.observe(event);
         if (features.isOn('relay')) relay.observe(event);
         push.send(pushEventOfHub(event));
@@ -1255,7 +1265,10 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
           : actor.kind === 'agent'
             ? hubInstance.sendFromAgent(actor.name, actor.generation, request)
             : hubInstance.sendFromStation(actor.station, { from: 'director', to: request.to, subject: request.subject ?? '', body: request.body, hops: 0 }),
-      emit: (list) => web?.broadcast({ t: 'tasks', tasks: list }),
+      emit: (list) => {
+        web?.broadcast({ t: 'tasks', tasks: list });
+        piLinks.refresh();
+      },
       notify: tell,
       log: log.child('flight plan'),
     }), blackBox.record, TASKS_AUDIT);
@@ -1696,7 +1709,18 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
     });
     for (const text of autoReview.startupNotices()) downlink.post('startup', text);
     void reviewRunner.drain();
+    piDeps = {
+      tasks: () => (features.isOn('flight-plan') ? tasks.list() : null),
+      board: () => (features.isOn('plot-board') ? board.get() : null),
+      waiting: (name) => hubInstance.waiting(name),
+      finish: (name, generation, id, note) => tasks.update({ kind: 'agent', name, generation }, id, { status: 'done', ...(note === '' ? {} : { note }) }),
+      search: async (query, name) => (features.isOn('mission-log') ? (await missionLog.searchMeaning(query, undefined, name)).hits : null),
+    };
+    const roomDeps = piDeps;
     const webServer = createWebServer({
+      piLink: (identity, res) => piLinks.open(identity, res),
+      // a reviewer has two tools and nothing of the room (mcp.ts)
+      piRoom: async (identity, asked) => (reviewRunner.isReviewer(identity.agent) ? { text: '' } : piRoom(roomDeps, identity, asked)),
       statusLine: (name, body) => {
         reported.record(name, body);
         if (quota.report(name, body)) web?.broadcast({ t: 'propellant', propellant: propellant.view() });
@@ -1872,6 +1896,7 @@ export async function startGonogo(options: StartOptions = {}): Promise<Running> 
         await step('terminal shutdown', () => terminalHost.stopAll());
         if (remote) await step('pty host quit', async () => void (await remote.quitHost()));
       }
+      piLinks.close();
       await step('web server close', () => webServer.close());
       await step('docking close', () => docking.close());
       await step('uplinks close', () => uplinks.close());

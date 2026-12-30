@@ -186,6 +186,9 @@ function expectedArgs(
     'mcp__gonogo__hire_agent',
     'mcp__gonogo__start_agent',
     'mcp__gonogo__fire_agent',
+    'mcp__gonogo__mission_list',
+    'mcp__gonogo__knowledge_list',
+    'mcp__gonogo__review_read',
   ];
 }
 
@@ -412,6 +415,9 @@ describe('buildArgv', () => {
       'mcp__gonogo__hire_agent',
       'mcp__gonogo__start_agent',
       'mcp__gonogo__fire_agent',
+      'mcp__gonogo__mission_list',
+      'mcp__gonogo__knowledge_list',
+      'mcp__gonogo__review_read',
     ]);
   });
 
@@ -1727,7 +1733,7 @@ describe('Payload: MCP servers and skills', () => {
     expect(buildArgv(input)).toStrictEqual(buildArgv({ ...input, pluginDir: null }));
     const argv = buildArgv({ ...input, pluginDir: '/h/agents/ana/payload-plugin' });
     expect(argv.slice(argv.indexOf('--mcp-config'), argv.indexOf('--append-system-prompt'))).toStrictEqual(['--mcp-config', '/m', '--plugin-dir', '/h/agents/ana/payload-plugin']);
-    expect(argv.slice(argv.indexOf('--allowedTools'))).toStrictEqual(['--allowedTools', ...expectedArgs('--session-id').slice(-19)]);
+    expect(argv.slice(argv.indexOf('--allowedTools'))).toStrictEqual(['--allowedTools', ...expectedArgs('--session-id').slice(-22)]);
   });
 
   it('writes the servers into mcp.json (mode 0600) and the skills as a plugin of symlinks, loaded with --plugin-dir', async () => {
