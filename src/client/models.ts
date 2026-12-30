@@ -4,7 +4,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import type { CleanRoomEngine, CleanRoomFlavor, EngineModels, ModelDefaults, Provider } from '../shared/protocol.js';
-import { PROVIDERS, providerInfo } from '../shared/protocol.js';
+import { CLAUDE_CODE_CONFLICTS, CLAUDE_CODE_PREFIX, PROVIDERS, providerInfo } from '../shared/protocol.js';
 import { effectiveModel as startModel } from '../shared/details.js';
 import * as api from './api.js';
 
@@ -216,5 +216,19 @@ export function bedrockModelWarning(provider: Provider, model: string, keys: rea
   if (provider === 'pi' && aws.length === 0) {
     return `${model} needs an AWS credential for this agent: AWS_PROFILE, AWS_ACCESS_KEY_ID with AWS_SECRET_ACCESS_KEY, or AWS_BEARER_TOKEN_BEDROCK, with AWS_REGION, among its keys or the room's (unless gonogo's own environment has them).`;
   }
+  return null;
+}
+
+/**
+ * A Claude subscription through pi (docs/features/pi-extras.md): what stops a pi agent whose model starts with `claude-code/`, as the launcher refuses it
+ * (pipackages.ts), or null. `keys` are the key names it gets, its own and the room's; the values are not known here, nor gonogo's own environment.
+ */
+export function claudeCodeWarning(provider: Provider, model: string, keys: readonly string[], on: boolean, sandbox: { egress: '' | 'on' | 'off' } | null): string | null {
+  if (provider !== 'pi' || !model.startsWith(CLAUDE_CODE_PREFIX)) return null;
+  if (!on) return `${model} uses your Claude subscription through pi, and "pi: your Claude subscription" is off in Settings, Room, Features: the agent does not start.`;
+  const set = CLAUDE_CODE_CONFLICTS.filter((name) => keys.includes(name));
+  if (set.length > 0) return `${model} uses your Claude subscription, and does not start with ${set.join(', ')} among its keys or the room's: remove ${set.length === 1 ? 'it' : 'them'} or pick another model.`;
+  if (sandbox !== null && sandbox.egress !== 'off' && keys.includes('ANTHROPIC_API_KEY')) return `${model} uses your Claude subscription, which cannot go through the proxy that keeps the Anthropic API key out of a sandbox${sandbox.egress === '' ? '. If the room has that setting on, the agent does not start' : ': the agent does not start'}. Choose "Leave it in the container" under Sandbox, or an anthropic/ model.`;
+  if (sandbox !== null && !keys.includes('CLAUDE_CODE_OAUTH_TOKEN')) return `${model} needs a Claude login in the sandbox, which does not have yours: give this agent CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`), unless gonogo's own environment has it.`;
   return null;
 }

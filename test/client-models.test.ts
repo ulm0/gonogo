@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bedrockModelWarning, effectiveModel, MODEL_PROVIDERS, modelListText, modelNames, modelNote, OPENCODE_KEY_NOTE, opencodeKeyWarning, publishEngineModels, resetEngineModels } from '../src/client/models.js';
+import { bedrockModelWarning, claudeCodeWarning, effectiveModel, MODEL_PROVIDERS, modelListText, modelNames, modelNote, OPENCODE_KEY_NOTE, opencodeKeyWarning, publishEngineModels, resetEngineModels } from '../src/client/models.js';
 import { ModelListStatus } from '../src/client/EngineModelList.js';
 import { HireForm } from '../src/client/HireForm.js';
 import { emptyState, store } from '../src/client/store.js';
@@ -132,5 +132,24 @@ describe('Amazon Bedrock with pi and opencode (t144)', () => {
     // other engines and other models are not this check's
     expect(bedrockModelWarning('claude', 'anthropic/x', ['AWS_PROFILE'], false)).toBeNull();
     expect(bedrockModelWarning('pi', 'openai/gpt-x', ['AWS_PROFILE'], false)).toBeNull();
+  });
+});
+
+describe('a Claude subscription through pi', () => {
+  const model = 'claude-code/claude-opus-5-5';
+  it('warns about what stops the start, as the launcher refuses it', () => {
+    expect(claudeCodeWarning('pi', model, [], true, null)).toBeNull();
+    expect(claudeCodeWarning('pi', model, [], false, null)).toContain('is off in Settings, Room, Features');
+    expect(claudeCodeWarning('pi', model, ['ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK'], true, null)).toContain('does not start with ANTHROPIC_BASE_URL, CLAUDE_CODE_USE_BEDROCK');
+    // outside a sandbox an API key is not in the way
+    expect(claudeCodeWarning('pi', model, ['ANTHROPIC_API_KEY'], true, null)).toBeNull();
+    const keys = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'];
+    expect(claudeCodeWarning('pi', model, keys, true, { egress: 'on' })).toContain(': the agent does not start');
+    expect(claudeCodeWarning('pi', model, keys, true, { egress: '' })).toContain('If the room has that setting on');
+    expect(claudeCodeWarning('pi', model, keys, true, { egress: 'off' })).toBeNull();
+    expect(claudeCodeWarning('pi', model, [], true, { egress: '' })).toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    // other models and other engines are not this check's
+    expect(claudeCodeWarning('pi', 'anthropic/claude-opus-5-5', ['ANTHROPIC_BASE_URL'], false, null)).toBeNull();
+    expect(claudeCodeWarning('opencode', model, [], false, null)).toBeNull();
   });
 });

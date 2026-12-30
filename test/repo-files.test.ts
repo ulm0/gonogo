@@ -69,14 +69,17 @@ describe('pnpm-lock.yaml', () => {
   it('describes the dependencies of package.json exactly, so `pnpm install --frozen-lockfile` agrees with the tests', () => {
     for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
       const key = name.startsWith('@') ? `'${name}'` : name;
-      expect(lock, name).toContain(`\n      ${key}:\n        specifier: ${version}\n        version: ${version}`);
+      // one that follows a branch (pi-claude-code): the lock has the commit
+      const branch = /^github:([^#]+)#/.exec(version);
+      const locked = branch === null ? version : `https://codeload.github.com/${branch[1]}/tar.gz/`;
+      expect(lock, name).toContain(`\n      ${key}:\n        specifier: ${version}\n        version: ${locked}`);
     }
   });
 
   it('pins every package with a checksum', () => {
     const resolutions = lock.split('\n').filter((line) => /^\s+resolution:/.test(line));
     expect(resolutions.length).toBeGreaterThan(100);
-    for (const line of resolutions) expect(line).toMatch(/^\s+resolution: \{integrity: sha512-[A-Za-z0-9+/=]+\}$/);
+    for (const line of resolutions) expect(line).toMatch(/^\s+resolution: \{(integrity: sha512-[A-Za-z0-9+/=]+|gitHosted: true, integrity: sha512-[A-Za-z0-9+/=]+, tarball: https:\/\/codeload\.github\.com\/earendil-works\/pi-claude-code\/tar\.gz\/[0-9a-f]{40})\}$/);
   });
 
   it('is the only lock, and it is committed', () => {
@@ -454,6 +457,9 @@ describe('scripts/check-pack.mjs file list', () => {
     'package/dist/pi-packages/cc-safety-net/LICENSE',
     'package/dist/pi-packages/cc-safety-net/dist/pi/index.js',
     'package/dist/pi-packages/cc-safety-net/dist/chunks/index-abc.js',
+    'package/dist/pi-packages/@earendil-works/pi-claude-code/LICENSE',
+    'package/dist/pi-packages/@earendil-works/pi-claude-code/src/index.ts',
+    'package/dist/pi-packages/@earendil-works/pi-claude-code/src/inert-mcp.mjs',
     'package/dist/pi-packages/pi-code/LICENSE',
     'package/dist/pi-packages/pi-code/extensions/todo.ts',
     'package/dist/pi-packages/pi-code/extensions/context-usage.ts',
@@ -466,7 +472,7 @@ describe('scripts/check-pack.mjs file list', () => {
     expect(listProblems(complete, server)).toStrictEqual([]);
   });
 
-  it.each(['package/LICENSE', 'package/dist/pi-packages/manifest.json', 'package/dist/pi-packages/cc-safety-net/dist/pi/index.js', 'package/dist/pi-packages/pi-code/extensions/todo.ts', 'package/dist/client/THIRD-PARTY-NOTICES.md', 'package/dist/shared/positions.js', 'package/dist/shared/fuel.js', 'package/dist/shared/controls.js', 'package/dist/shared/cron.js', 'package/dist/shared/diff.js', 'package/dist/shared/layout.js', 'package/dist/shared/livery.js', 'package/dist/shared/longtext.js', 'package/dist/shared/prices.js', 'package/dist/shared/features.js', 'package/dist/shared/registry.js', 'package/dist/shared/useragent.js', 'package/dist/shared/wire-words.js'])('fails when %s is not packed', (gone) => {
+  it.each(['package/LICENSE', 'package/dist/pi-packages/manifest.json', 'package/dist/pi-packages/cc-safety-net/dist/pi/index.js', 'package/dist/pi-packages/pi-code/extensions/todo.ts', 'package/dist/pi-packages/@earendil-works/pi-claude-code/src/inert-mcp.mjs', 'package/dist/client/THIRD-PARTY-NOTICES.md', 'package/dist/shared/positions.js', 'package/dist/shared/fuel.js', 'package/dist/shared/controls.js', 'package/dist/shared/cron.js', 'package/dist/shared/diff.js', 'package/dist/shared/layout.js', 'package/dist/shared/livery.js', 'package/dist/shared/longtext.js', 'package/dist/shared/prices.js', 'package/dist/shared/features.js', 'package/dist/shared/registry.js', 'package/dist/shared/useragent.js', 'package/dist/shared/wire-words.js'])('fails when %s is not packed', (gone) => {
     expect(listProblems(complete.filter((entry) => entry !== gone), server)).toStrictEqual([`missing ${gone}`]);
   });
 

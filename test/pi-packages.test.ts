@@ -12,7 +12,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { copyPiPackages } from '../scripts/pi-packages.mjs';
 import { createLauncher } from '../src/server/launcher.js';
 import { formatDoctor } from '../src/server/providers.js';
-import { PI_BUILTINS, piPackageVersions } from '../src/server/pipackages.js';
+import { mergePrices, resolvePrice } from '../src/shared/prices.js';
+import { createEngineModelLists } from '../src/server/enginemodels.js';
+import { claudeCodeExtension, PI_BUILTINS, piPackageVersions } from '../src/server/pipackages.js';
 import type { AgentRecord, EngineCheck } from '../src/shared/protocol.js';
 import { cleanRoomEnv, fakeDockerBin, makeRepo } from './clean-room-helpers.js';
 
@@ -40,7 +42,7 @@ const fakePi = async (script: string): Promise<string> => {
   await chmod(join(bin, 'pi'), 0o755);
   return `${bin}:/usr/bin:/bin`;
 };
-const setup = (over: { on?: string[]; seed?: boolean; source?: string; env?: Record<string, string>; hubUrl?: string } = {}) => {
+const setup = (over: { on?: string[]; seed?: boolean; source?: string; env?: Record<string, string>; hubUrl?: string; keys?: Record<string, string>; egress?: boolean; roomModel?: string } = {}) => {
   const problems: string[] = [];
   const launcher = createLauncher({
     homeDir: join(tmp, 'home'),
@@ -48,6 +50,9 @@ const setup = (over: { on?: string[]; seed?: boolean; source?: string; env?: Rec
     seed: over.seed === true,
     env: over.env ?? { PATH: '/usr/bin:/bin', HOME: join(tmp, 'user') },
     coauthor: () => ({ enabled: false, prFooter: false }),
+    keys: () => over.keys ?? {},
+    ...(over.roomModel === undefined ? {} : { defaultModel: () => over.roomModel }),
+    ...(over.egress === undefined ? {} : { egress: { enabled: () => over.egress === true, issue: () => 'tok', revoke: () => undefined, basePath: (token: string) => `/egress/${token}/anthropic` } }),
     piPackages: { on: (id) => (over.on ?? ['pi-safety-net']).includes(id), problem: (text) => problems.push(text), source: over.source ?? shipped },
   });
   return { launcher, problems };
@@ -172,6 +177,79 @@ describe('the todo list and /context of a pi agent', () => {
   });
 });
 
+describe('a Claude subscription through pi', () => {
+  const MODEL = 'claude-code/claude-opus-5-5';
+  const entry = (): string => join(agentDir(), 'pi-packages', '@earendil-works', 'pi-claude-code', 'src', 'index.ts');
+  /** A PATH with a `claude`, and no pi: its load is not asked. */
+  const withClaude = async (extra: Record<string, string> = {}): Promise<Record<string, string>> => {
+    const bin = join(tmp, 'claudebin');
+    await mkdir(bin, { recursive: true });
+    await writeFile(join(bin, 'claude'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    return { PATH: `${bin}:/usr/bin:/bin`, HOME: join(tmp, 'user'), ...extra };
+  };
+  const start = (over: Parameters<typeof setup>[0], record: Partial<AgentRecord> = {}) => setup({ on: ['pi-claude-code'], ...over }).launcher.prepareStart(agent({ model: MODEL, ...record }), { generation: 1, flag: null });
+
+  it('is loaded after gonogo\'s own extension for a model that starts with claude-code/, the room\'s default too', async () => {
+    const env = await withClaude();
+    for (const { spec } of [await start({ env }), await start({ env, roomModel: MODEL }, { model: undefined })]) {
+      expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts'), entry()]);
+      expect(spec.args).toContain(MODEL);
+      expect(JSON.parse(await readFile(join(agentDir(), 'gonogo-pi.json'), 'utf8')).claudeCode).toBe(true);
+    }
+  });
+
+  it('is not loaded or copied for any other model, so a short name cannot land on the subscription', async () => {
+    const env = await withClaude();
+    for (const model of [undefined, 'sonnet', 'anthropic/claude-opus-5-5', 'claude-codex/x']) {
+      const { spec } = await start({ env }, { model });
+      expect(extensions(spec.args), String(model)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
+      expect(await stat(join(agentDir(), 'pi-packages')).catch(() => null)).toBeNull();
+    }
+  });
+
+  it('refuses a start that could never work, and says why', async () => {
+    const env = await withClaude();
+    await expect(start({ env, on: [] })).rejects.toThrow(/"pi: your Claude subscription", which is off/);
+    await expect(start({ env: { PATH: '/nowhere', HOME: tmp } })).rejects.toThrow(/claude is not on the PATH/);
+    for (const name of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']) {
+      await expect(start({ env: { ...env, [name]: '1' } }), name).rejects.toThrow(new RegExp(`${name} sends Claude Code elsewhere`));
+      await expect(start({ env, keys: { [name]: '1' } }), name).rejects.toThrow(name);
+    }
+    await expect(start({ env, source: join(tmp, 'none') })).rejects.toThrow(/pi-claude-code, which is missing from this install or cannot be loaded/);
+    // a flag that says no, and an API key, which the extension keeps from Claude Code, are no reason
+    await start({ env: { ...env, CLAUDE_CODE_USE_BEDROCK: '0', ANTHROPIC_API_KEY: 'dummy' } });
+    // the same settings do not stop another model
+    await start({ env: { ...env, ANTHROPIC_BASE_URL: 'http://x' }, on: [] }, { model: 'anthropic/claude-opus-5-5' });
+  });
+
+  it('a pi that cannot load it: this agent does not start, and the Inbox says so', async () => {
+    const PATH = `${await fakePi('echo "Error: Failed to load extension \\"$4\\": boom" >&2')}:${(await withClaude()).PATH}`;
+    const { launcher, problems } = setup({ on: ['pi-claude-code'], env: { PATH, HOME: join(tmp, 'user') } });
+    await expect(launcher.prepareStart(agent({ model: MODEL }), { generation: 1, flag: null })).rejects.toThrow(/cannot be loaded by this pi/);
+    expect(problems[0]).toMatch(/without your Claude subscription .*An agent with a claude-code\/ model does not start/);
+  });
+
+  it('with your own extensions on, the switch being off stops nothing: the provider may be yours', async () => {
+    const { spec } = await start({ env: await withClaude(), on: ['pi-own-extensions'] });
+    expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
+  });
+
+  it('in a sandbox: gonogo\'s own environment does not count, the token is passed by name, and the proxy for the API key refuses', async () => {
+    const repo = join(tmp, 'repo');
+    await makeRepo(repo);
+    const env = cleanRoomEnv(await fakeDockerBin(tmp), { HOME: join(tmp, 'user'), ANTHROPIC_BASE_URL: 'http://x', CLAUDE_CODE_OAUTH_TOKEN: 'dummy' });
+    const room = { dir: repo, cleanRoom: {} };
+    const { spec } = await start({ env, egress: true }, room);
+    const named = spec.args.flatMap((arg, i) => (spec.args[i - 1] === '-e' ? [arg] : []));
+    expect(named).toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    expect(named).not.toContain('ANTHROPIC_BASE_URL');
+    expect(extensions(spec.args)).toContain(entry());
+    await expect(start({ env, egress: true, keys: { ANTHROPIC_API_KEY: 'dummy' } }, room)).rejects.toThrow(/cannot go through the proxy/);
+    await expect(start({ env, keys: { ANTHROPIC_BASE_URL: 'http://y' } }, room)).rejects.toThrow(/ANTHROPIC_BASE_URL/);
+    await start({ env, egress: true, keys: { ANTHROPIC_API_KEY: 'dummy' } }, { dir: repo, cleanRoom: { egress: false } });
+  });
+});
+
 describe('your own extensions of pi', () => {
   const named = ['builtin:llama.cpp', 'builtin:codemode', 'builtin:tool-search', 'builtin:mcp'];
 
@@ -210,7 +288,8 @@ describe('your own extensions of pi', () => {
  * Starts the pi of the devDependencies as the launcher would, in Bypass, in a repository with the changed file a.txt. The stand-in model answers with `calls`,
  * one a turn; `home` fills the user's home first. Gives the tool hooks the hub got and the requests the model got.
  */
-async function runPi(calls: Array<{ name: string; arguments: object }>, over: { on?: string[]; seed?: boolean; home?(user: string, url: string, repo: string): Promise<void>; prompt?: string } = {}) {
+async function runPi(calls: Array<{ name: string; arguments: object }>, over: { on?: string[]; seed?: boolean; home?(user: string, url: string, repo: string): Promise<void>; prompt?: string; model?: string; bin?: string } = {}) {
+  const posts: Array<{ event: string; body: Record<string, any> }> = [];
   const hooks: Array<[string, unknown, unknown]> = [];
   const asked: Array<{ auth: string | undefined; system: string; prompt: string; tools: string[] }> = [];
   let turn = 0;
@@ -222,6 +301,7 @@ async function runPi(calls: Array<{ name: string; arguments: object }>, over: { 
       const json = (value: unknown): void => void res.setHeader('Content-Type', 'application/json').end(JSON.stringify(value));
       if (url.startsWith('/hook/')) {
         const event = url.split('/').at(-1) as string;
+        posts.push({ event, body });
         if (event.includes('Tool')) hooks.push([event, body.tool_name, body.tool_input]);
         json({});
       } else if (url.endsWith('/chat/completions')) {
@@ -253,9 +333,9 @@ async function runPi(calls: Array<{ name: string; arguments: object }>, over: { 
     await writeFile(join(user, '.pi', 'agent', 'models.json'), JSON.stringify({ providers: { fake: { baseUrl: `${url}/v1`, apiKey: 'dummy', api: 'openai-completions', models: [{ id: 'm', name: 'm', contextWindow: 100000, maxTokens: 4000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }] } } }));
     await over.home?.(user, url, repo);
     // the pi of the devDependencies (PI_BIN: the folder of another one, by hand), and its answer to the load probe as well
-    const PATH = [process.env.PI_BIN ?? join(import.meta.dirname, '..', 'node_modules', '.bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(':');
+    const PATH = [...(over.bin === undefined ? [] : [over.bin]), process.env.PI_BIN ?? join(import.meta.dirname, '..', 'node_modules', '.bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(':');
     const { launcher, problems } = setup({ on: over.on, seed: over.seed, env: { PATH, HOME: user, PI_OFFLINE: '1' }, hubUrl: url });
-    const { spec } = await launcher.prepareStart(agent({ dir: repo, model: 'fake/m' }), { generation: 1, flag: null });
+    const { spec } = await launcher.prepareStart(agent({ dir: repo, model: over.model ?? 'fake/m' }), { generation: 1, flag: null });
     expect(problems).toStrictEqual([]);
     const out = await new Promise<string>((done, fail) => {
       const child = spawn(spec.file, [...spec.args, '--mode', 'json', '-p', over.prompt ?? 'go'], { cwd: spec.cwd, env: { ...spec.env, TMPDIR: tmp }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -264,7 +344,7 @@ async function runPi(calls: Array<{ name: string; arguments: object }>, over: { 
       child.stderr.on('data', (chunk) => (text += chunk));
       child.on('error', fail).on('close', () => done(text));
     });
-    return { hooks, asked, out, repo, user };
+    return { hooks, posts, asked, out, repo, user };
   } finally {
     server.close();
   }
@@ -350,5 +430,80 @@ describe('the real pi', () => {
       expect(first?.auth).toBe('Bearer key-of-the-login');
       await rm(join(tmp, 'repo'), { recursive: true });
     }
+  }, 90_000);
+
+  /**
+   * A stand-in for `claude`: `auth status`, the account's models, and a first reply that calls bash, then text. It
+   * writes its arguments and environment to claude.log.
+   */
+  const fakeClaude = async (signedOut = false): Promise<string> => {
+    const bin = join(tmp, 'claudebin');
+    await mkdir(bin, { recursive: true });
+    await writeFile(join(bin, 'claude'), `#!${process.execPath}
+const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+require('fs').appendFileSync(${JSON.stringify(join(tmp, 'claude.log'))}, JSON.stringify({ args: process.argv.slice(2), env: process.env }) + '\\n');
+if (process.argv[2] === 'auth') { out(${signedOut} ? { loggedIn: false } : { loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max' }); process.exit(0); }
+require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line);
+  if (m.type === 'control_request') return out({ type: 'control_response', response: { request_id: m.request_id, subtype: 'success', response: { models: [{ value: 'default', resolvedModel: 'claude-opus-5-5[1m]', displayName: 'Default', description: 'x' }, { value: 'opus[1m]', resolvedModel: 'claude-opus-5-5[1m]', displayName: 'Opus', description: 'x' }, { value: 'sonnet', resolvedModel: 'claude-sonnet-5', displayName: 'Sonnet', description: 'x' }] } } });
+  if (m.type !== 'user') return;
+  if (m.shouldQuery === false) return out({ type: 'result', subtype: 'success', num_turns: 0, is_error: false });
+  const again = m.message.content.some((b) => b.type === 'tool_result');
+  const block = again ? { type: 'text', text: 'done' } : { type: 'tool_use', id: 't1', name: 'mcp__pi__bash', input: { command: 'git reset --hard' } };
+  const usage = { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  const message = { id: 'msg_' + (again ? 2 : 1), type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [block], stop_reason: again ? 'end_turn' : 'tool_use', usage };
+  const ev = (event) => out({ type: 'stream_event', event });
+  ev({ type: 'message_start', message: { ...message, content: [], stop_reason: null } });
+  ev({ type: 'content_block_start', index: 0, content_block: again ? { type: 'text', text: '' } : { ...block, input: {} } });
+  ev({ type: 'content_block_delta', index: 0, delta: again ? { type: 'text_delta', text: 'done' } : { type: 'input_json_delta', partial_json: JSON.stringify(block.input) } });
+  ev({ type: 'content_block_stop', index: 0 });
+  ev({ type: 'message_delta', delta: { stop_reason: message.stop_reason }, usage });
+  ev({ type: 'message_stop' });
+  out({ type: 'assistant', message });
+  out({ type: 'result', subtype: again ? 'success' : 'error_max_turns', num_turns: 1, is_error: !again, usage, user_message_uuids: [m.uuid] });
+}).on('close', () => process.exit(0));
+`, { mode: 0o755 });
+    return bin;
+  };
+
+  it('answers with a claude-code/ model through claude: the safety net and the hub see the call, and the tokens have a list price', async () => {
+    const { hooks, posts, asked, out, repo } = await runPi([], { on: ['pi-safety-net', 'pi-todo', 'pi-claude-code'], model: 'claude-code/claude-opus-5-5', bin: await fakeClaude() });
+    expect(hooks, out.slice(-3000)).toStrictEqual([
+      ['PreToolUse', 'Bash', { command: 'git reset --hard' }],
+      ['PostToolUseFailure', 'Bash', { command: 'git reset --hard' }],
+    ]);
+    expect(await readFile(join(repo, 'a.txt'), 'utf8')).toBe('my work\n');
+    expect(asked).toStrictEqual([]);
+    const usage = posts.flatMap(({ body }) => body.usage ?? []);
+    expect(usage).toHaveLength(2);
+    for (const reply of usage) {
+      expect(reply).toMatchObject({ provider: 'claude-code', model: 'claude-opus-5-5', i: 1000, o: 100 });
+      expect(resolvePrice(mergePrices(), reply.model, reply.provider)).toMatchObject({ kind: 'table', price: { input: 4, output: 20 } });
+    }
+    expect(posts.filter(({ body }) => body.notification_type === 'agent_needs_input')).toStrictEqual([]);
+  }, 90_000);
+
+  it('says that Claude Code has no login, not pi, though another provider has one', async () => {
+    const { posts, out } = await runPi([], { on: ['pi-claude-code'], model: 'claude-code/claude-opus-5-5', bin: await fakeClaude(true) });
+    expect(posts.find(({ body }) => body.notification_type === 'agent_needs_input')?.body.message, out.slice(-3000)).toMatch(/^Claude Code has no login .*claude auth login.*CLAUDE_CODE_OAUTH_TOKEN/);
+  }, 90_000);
+
+  it('lists the models of the subscription, without "default", and gives claude a placeholder for the token', async () => {
+    const PATH = [await fakeClaude(), process.env.PI_BIN ?? join(import.meta.dirname, '..', 'node_modules', '.bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(':');
+    const user = join(tmp, 'user');
+    await mkdir(user);
+    let on = true;
+    const lists = createEngineModelLists({ env: { PATH, HOME: user, CLAUDE_CODE_OAUTH_TOKEN: 'the-real-token', ANTHROPIC_API_KEY: 'the-real-key' }, piOwn: () => false, piClaudeCode: () => (on ? claudeCodeExtension(shipped) : null) });
+    const list = await lists.get('pi');
+    expect(list).toMatchObject({ source: 'cli', command: 'pi --list-models' });
+    // the names pi-claude-code comes with
+    expect(list.models).toContain('claude-code/claude-opus-5-5');
+    expect(list.models.filter((name) => !name.startsWith('claude-code/claude-'))).toStrictEqual([]);
+    const log = await readFile(join(tmp, 'claude.log'), 'utf8');
+    expect(log).toContain('"CLAUDE_CODE_OAUTH_TOKEN":"gonogo-listing-placeholder"');
+    expect(log).toContain('"DISABLE_TELEMETRY":"1"');
+    expect(log).not.toMatch(/the-real/);
+    on = false;
+    expect((await lists.get('pi')).models).toStrictEqual([]);
   }, 90_000);
 });

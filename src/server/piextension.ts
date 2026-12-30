@@ -42,6 +42,8 @@ export interface PiConfig {
   timeoutMs: number;
   servers: Record<string, PiServer>;
   policy: GatePolicy;
+  /** The agent's model is one of the Claude subscription: its login is Claude Code's, not pi's. */
+  claudeCode?: boolean;
 }
 
 /**
@@ -68,10 +70,10 @@ export function piServers(servers: Record<string, McpServer> | undefined): { ser
   return { servers: out, skipped };
 }
 
-export function buildPiConfig(input: { hubUrl: string; name: string; servers?: Record<string, McpServer>; policy: GatePolicy }): { config: PiConfig; skipped: string[] } {
+export function buildPiConfig(input: { hubUrl: string; name: string; servers?: Record<string, McpServer>; policy: GatePolicy; /** The agent's model is one of the Claude subscription (pipackages.ts). */ claudeCode?: boolean }): { config: PiConfig; skipped: string[] } {
   const { servers, skipped } = piServers(input.servers);
   return {
-    config: { hookUrl: `${input.hubUrl}${HOOK_PATH_PREFIX}${input.name}/`, mcpUrl: `${input.hubUrl}${MCP_PATH}`, timeoutMs: HOOK_TIMEOUT_S * 1000, servers, policy: input.policy },
+    config: { hookUrl: `${input.hubUrl}${HOOK_PATH_PREFIX}${input.name}/`, mcpUrl: `${input.hubUrl}${MCP_PATH}`, timeoutMs: HOOK_TIMEOUT_S * 1000, servers, policy: input.policy, ...(input.claudeCode === true ? { claudeCode: true } : {}) },
     skipped,
   };
 }
@@ -88,7 +90,7 @@ ${GATE_SOURCE}
 const TOOLS: Record<string, string> = { bash: "Bash", read: "Read", edit: "Edit", write: "Write", grep: "Grep", find: "Glob", ls: "LS", todo: "TodoWrite", list_mcp_resources: "ListMcpResourcesTool", list_mcp_resource_templates: "ListMcpResourcesTool", read_mcp_resource: "ReadMcpResourceTool" };
 
 export default function gonogo(pi: any): void {
-  let config: { hookUrl: string; mcpUrl: string; timeoutMs: number; servers: Record<string, unknown>; policy: any };
+  let config: { hookUrl: string; mcpUrl: string; timeoutMs: number; servers: Record<string, unknown>; policy: any; claudeCode?: boolean };
   try {
     config = JSON.parse(readFileSync(process.env.${PI_CONFIG_ENV} ?? "", "utf8"));
   } catch (error) {
@@ -186,11 +188,13 @@ export default function gonogo(pi: any): void {
     let usable = 1;
     try {
       const found = await ctx?.modelRegistry?.getAvailable?.();
-      if (Array.isArray(found)) usable = found.length;
+      // a model of the Claude subscription: another provider's login is of no use to it
+      if (Array.isArray(found)) usable = (config.claudeCode === true ? found.filter((m: any) => m?.provider === "claude-code") : found).length;
     } catch {
       usable = 1;
     }
-    if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Edit form" });
+    if (usable === 0 && config.claudeCode === true) await post("Notification", { notification_type: "agent_needs_input", message: "Claude Code has no login this agent can use: run claude auth login in a terminal of this machine, or set CLAUDE_CODE_OAUTH_TOKEN (from claude setup-token) in its Edit form, which is what a sandbox needs. Then restart the agent" });
+    else if (usable === 0) await post("Notification", { notification_type: "agent_needs_input", message: "pi has no model it can use: sign in with /login in its console, or set a provider's key in its Edit form" });
   });
   pi.on("before_agent_start", async (event: any, ctx: any) => {
     said = "";

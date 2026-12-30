@@ -85,15 +85,18 @@ describe('the ledger carries the engine and the provider', () => {
     expect(rows.find((r) => r.model === 'mystery-1')!.usd).toBeGreaterThan(0);
   });
 
-  it('claudePlan is set for Claude Code only when the room has a plan quota', async () => {
+  it('claudePlan is set for Claude Code, and pi through it, only when the room has a plan quota', async () => {
     const withPlan = createPropellant({ dir: join(root, 'home'), projectsRoot: join(root, 'projects'), now: () => NOW, log: quiet, engineOf: (a) => engines[a], plan: () => ({ session: { used: 0.1, resetsAt: NOW } }) as never });
     made.push(withPlan);
     await withPlan.load();
     await withPlan.recordUsage('ana', [use('1', 'claude-sonnet-5-5', 'anthropic', 10, 1)]);
     await withPlan.recordUsage('pip', [use('2', 'claude-sonnet-5-5', 'anthropic', 10, 1)]);
+    await withPlan.recordUsage('pip', [use('3', 'claude-opus-5-5', 'claude-code', 1_000_000, 0)]);
     const rows = withPlan.view().cost.breakdown?.day ?? [];
     expect(rows.find((r) => r.engine === 'claude')?.claudePlan).toBe(true);
-    expect(rows.find((r) => r.engine === 'pi')?.claudePlan).toBe(false);
+    expect(rows.find((r) => r.engine === 'pi' && r.provider === 'anthropic')?.claudePlan).toBe(false);
+    // and it counts in dollars at the list price
+    expect(rows.find((r) => r.provider === 'claude-code')).toMatchObject({ engine: 'pi', claudePlan: true, usd: 4 });
   });
 
   it('the report for the days carries the same rows', async () => {

@@ -1,23 +1,25 @@
 /**
- * The pi extensions gonogo ships (docs/features/pi-extras.md, scripts/pi-packages.mjs): cc-safety-net, which blocks destructive commands, and
- * two parts of pi-code, the todo list and /context. They come inside gonogo's own package. At each start they are copied into the agent's folder, which a
+ * The pi extensions gonogo ships (docs/features/pi-extras.md, scripts/pi-packages.mjs): cc-safety-net, which blocks destructive commands,
+ * two parts of pi-code, the todo list and /context, and pi-claude-code, the models of a Claude subscription, for an agent that has one of them. They come inside gonogo's own package. At each start they are copied into the agent's folder, which a
  * Clean Room mounts at the same path, so an agent downloads nothing and ~/.pi is not touched.
  *
  * An agent must still start: files that are missing or cannot be copied, or a pi that cannot load them, leave the extension out and say so. pi itself would
- * exit on an extension it cannot load.
+ * exit on an extension it cannot load. The one exception is an agent with a claude-code/ model that cannot work (claudeCodeRefusal).
  */
 import { execFile } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CLAUDE_CODE_CONFLICTS } from '../shared/protocol.js';
 import type { Logger } from '../shared/protocol.js';
 import { DIR_MODE, FILE_MODE } from './constants.js';
 
 /** The features that switch them (src/shared/features.ts). */
 export const PI_SAFETY_NET = 'pi-safety-net';
 export const PI_TODO = 'pi-todo';
+export const PI_CLAUDE_CODE = 'pi-claude-code';
 export const PI_OWN_EXTENSIONS = 'pi-own-extensions';
 /**
  * pi's built-in extensions (1.6.0 to 1.12.0). `--no-extensions` keeps out the ones in ~/.pi and in the project, which run code and tools the gate does not
@@ -101,6 +103,16 @@ const EXTRAS: readonly Extra[] = [
       CC_SAFETY_NET_BLOCK_ON_HOOK_FAILURE: '1',
     }),
   },
+  {
+    feature: PI_CLAUDE_CODE,
+    name: '@earendil-works/pi-claude-code',
+    label: 'your Claude subscription',
+    entry: 'src/index.ts',
+    before: false,
+    files: {},
+    without: ' An agent with a claude-code/ model does not start.',
+    env: () => ({}),
+  },
   { feature: PI_TODO, name: 'pi-code', label: 'the todo list and /context', entry: 'gonogo.ts', before: false, files: { 'pi-code/gonogo.ts': PI_CODE_ENTRY }, without: '', env: () => ({}) },
 ];
 
@@ -120,6 +132,27 @@ export function piPackageVersions(source = BUNDLED): string[] {
   } catch {
     return [];
   }
+}
+
+/** The file of pi-claude-code in this install, for the model list; null when it is missing. */
+export function claudeCodeExtension(source = BUNDLED): string | null {
+  const file = join(source, '@earendil-works/pi-claude-code', 'src', 'index.ts');
+  return existsSync(file) ? file : null;
+}
+
+/**
+ * Why an agent with a claude-code/ model cannot start, or null. pi would start and fail at the first message, or say only "Model not found".
+ * `env`: what the agent gets; in a sandbox its keys only. `claude`: whether the program is there; null for a sandbox, whose image has its own.
+ */
+export function claudeCodeRefusal(options: { model: string; on: boolean; env: Record<string, string | undefined>; claude: boolean | null; keyKeptOut: boolean }): string | null {
+  const { model, env } = options;
+  if (!options.on) return `${model} needs "pi: your Claude subscription", which is off: turn it on in Settings, Room, Features, or pick another model`;
+  if (options.claude === false) return `${model} needs Claude Code, and claude is not on the PATH: install it, or pick another model`;
+  // the extension refuses these itself: the CLAUDE_CODE_USE_ ones are flags, and "0" or "false" is off
+  const set = CLAUDE_CODE_CONFLICTS.filter((name) => (name.startsWith('CLAUDE_CODE_USE_') ? !['', '0', 'false', 'no', 'off'].includes((env[name] ?? '').trim().toLowerCase()) : Boolean(env[name])));
+  if (set.length > 0) return `${model} uses your Claude subscription, and ${set.join(', ')} ${set.length === 1 ? 'sends' : 'send'} Claude Code elsewhere: take ${set.length === 1 ? 'it' : 'them'} out of the agent's keys, the room's keys or gonogo's environment, or pick another model`;
+  if (options.keyKeptOut) return `${model} uses your Claude subscription, which cannot go through the proxy that keeps the Anthropic API key out of this sandbox: choose "Leave it in the container" for this agent, remove the key, or pick an anthropic/ model`;
+  return null;
 }
 
 const probes = new Map<string, Promise<string[]>>();

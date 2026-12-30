@@ -127,7 +127,7 @@ export default defineConfig({
             collapsed: true,
             items: [
               { text: 'Engine · which AI program an agent runs', link: '/features/engine-bay' },
-              { text: 'pi extras · safety net, todo list', link: '/features/pi-extras' },
+              { text: 'pi extras · safety net, todo list, Claude plan', link: '/features/pi-extras' },
               { text: 'Engine switch', link: '/features/engine-switch' },
               { text: 'Engine updates from the page', link: '/features/engine-updates' },
               { text: 'Tools and skills per agent', link: '/features/payload' },

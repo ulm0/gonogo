@@ -210,6 +210,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@earendil-works/pi-claude-code':
+        specifier: github:earendil-works/pi-claude-code#main
+        version: https://codeload.github.com/earendil-works/pi-claude-code/tar.gz/53f46bb5f05ac97c01f077b5bc7b6bb765ce415f(@earendil-works/pi-ai@1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(ws@8.23.4)(zod@4.6.7))
       '@earendil-works/pi-coding-agent':
         specifier: 1.12.0
         version: 1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(ws@8.23.4)(zod@4.6.7)
@@ -433,6 +436,14 @@ packages:
     resolution: {integrity: sha512-JaQvaX24cTrreTFmMI9MvU2ISXCHlUe+S5NYRLhdjXkwpUEwUF8JWhNig3bqcZmQqWVj5Mvx+hMqkeWL28zSMw==}
     engines: {node: '>=22.19.0'}
     hasBin: true
+
+  '@earendil-works/pi-claude-code@https://codeload.github.com/earendil-works/pi-claude-code/tar.gz/53f46bb5f05ac97c01f077b5bc7b6bb765ce415f':
+    resolution: {gitHosted: true, integrity: sha512-zKppyR49w+Vc9sXOs32y6OWlWTVdPasjcZL3xvTts46sgmq/xnqggEvUN6eMhPqg4fAv65nEgXLZnDoo1B3msA==, tarball: https://codeload.github.com/earendil-works/pi-claude-code/tar.gz/53f46bb5f05ac97c01f077b5bc7b6bb765ce415f}
+    version: 0.1.0
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      '@earendil-works/pi-ai': '*'
+      '@earendil-works/pi-coding-agent': '*'
 
   '@earendil-works/pi-codemode@1.12.0':
     resolution: {integrity: sha512-A3P5B7VwJIIa3MC+dLklNwKu6JIp4UYK5a+Ue8/a3bCIfmDXZgRYp0KeBGB7AVuC5zyRTsoW2xO3pFfIPH3/Ag==}
@@ -3438,6 +3449,11 @@ snapshots:
       - utf-8-validate
       - ws
       - zod
+
+  '@earendil-works/pi-claude-code@https://codeload.github.com/earendil-works/pi-claude-code/tar.gz/53f46bb5f05ac97c01f077b5bc7b6bb765ce415f(@earendil-works/pi-ai@1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.4)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(ws@8.23.4)(zod@4.6.7))':
+    dependencies:
+      '@earendil-works/pi-ai': 1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.4)(zod@4.6.7)
+      '@earendil-works/pi-coding-agent': 1.12.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1)(ws@8.23.4)(zod@4.6.7)
 
   '@earendil-works/pi-codemode@1.12.0':
     dependencies:

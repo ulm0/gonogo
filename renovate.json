@@ -63,7 +63,7 @@
       "prBodyNotes": ["Before merging: `pnpm build && node scripts/smoke-real.mjs --spend` (real claude, haiku; spends a little quota)."]
     },
     {
-      "description": "The pi extensions gonogo ships run inside every pi agent, and release often: a week old, and never merged without a person reading the diff. A release takes the newest itself (pnpm pi:update)",
+      "description": "The pi extensions gonogo ships run inside every pi agent, and release often: a week old, and never merged without a person reading the diff. A release takes the newest itself (pnpm pi:update). pi-claude-code follows a branch, which Renovate skips: pi:update or the lock file refresh moves it",
       "matchPackageNames": ["cc-safety-net", "pi-code"],
       "automerge": false,
       "minimumReleaseAge": "7 days",

@@ -7,7 +7,7 @@ import type { Position } from '../shared/positions.js';
 import * as api from './api.js';
 import { PermissionsEditor } from './PermissionsEditor.js';
 import { effectiveEffort, effectiveModel as startModel } from '../shared/details.js';
-import { FLAVOR_TEXT, flavorText, modelNames, SBX_HINT, modelNote, opencodeKeyWarning, bedrockModelWarning, useEngineModels, useModelDefaults } from './models.js';
+import { claudeCodeWarning, FLAVOR_TEXT, flavorText, modelNames, SBX_HINT, modelNote, opencodeKeyWarning, bedrockModelWarning, useEngineModels, useModelDefaults } from './models.js';
 import { ModelListStatus } from './EngineModelList.js';
 import { hasServer, mergeServer } from './registry.js';
 import { RegistryPicker } from './RegistryPicker.js';
@@ -469,6 +469,8 @@ function Staff({ form }: { form: Target }): ReactElement {
       live = false;
     };
   }, []);
+  // with your own extensions on, the provider may be yours
+  const claudeCodeOn = useStore((s) => !s.features.includes('pi-claude-code') || !s.features.includes('pi-own-extensions'));
   const worktreeError = shown('worktree');
   const modelError = shown('model');
   const keysError = shown('keys');
@@ -480,6 +482,7 @@ function Staff({ form }: { form: Target }): ReactElement {
   const keyNames = [...storedKeys.filter((n) => !values.keysRemoved.includes(n)), ...values.keys.map((row) => row.name.trim()).filter((n) => n !== ''), ...(roomKeys ?? []).filter((k) => !values.cleanRoom || k.cleanRoom).map((k) => k.name)];
   const keyWarningOfModel = values.provider === 'opencode' && roomKeys !== null && startsWith !== '' ? opencodeKeyWarning(startsWith, keyNames, values.cleanRoom && values.egress !== 'off') : null;
   const bedrockWarning = roomKeys !== null ? bedrockModelWarning(values.provider, startsWith, keyNames, values.cleanRoom) : null;
+  const claudeWarning = roomKeys !== null ? claudeCodeWarning(values.provider, startsWith, keyNames, claudeCodeOn, values.cleanRoom ? { egress: values.egress } : null) : null;
   const setRows = (keys: Values['keys']): void => change({ keys }, 'keys');
   const toggleRemoved = (name: string): void =>
     change({ keysRemoved: values.keysRemoved.includes(name) ? values.keysRemoved.filter((n) => n !== name) : [...values.keysRemoved, name] }, 'keys');
@@ -645,6 +648,11 @@ function Staff({ form }: { form: Target }): ReactElement {
       {bedrockWarning !== null && (
         <p className="hint" role="status">
           {bedrockWarning}
+        </p>
+      )}
+      {claudeWarning !== null && (
+        <p className="hint" role="status">
+          {claudeWarning}
         </p>
       )}
     </Control>

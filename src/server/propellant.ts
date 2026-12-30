@@ -516,7 +516,7 @@ export function createPropellant(options: PropellantOptions): Propellant {
       let row = rows.get(key);
       if (row === undefined) {
         const found = resolvePrice(table, e.model, e.provider);
-        row = { engine, provider, model, tokens: 0, cacheRead: 0, usd: 0, unpriced: 0, free: found !== null && found.kind !== 'highest' && isFree(found.price), ...(found?.kind === 'highest' ? { estimated: true } : {}), claudePlan: plan && engine === 'claude', agents: {} };
+        row = { engine, provider, model, tokens: 0, cacheRead: 0, usd: 0, unpriced: 0, free: found !== null && found.kind !== 'highest' && isFree(found.price), ...(found?.kind === 'highest' ? { estimated: true } : {}), claudePlan: plan && (engine === 'claude' || provider === 'claude-code'), agents: {} };
         rows.set(key, row);
       }
       const p = priced(e, table);

@@ -2382,3 +2382,14 @@ Same spec section. New feature `pi-own-extensions`, off by default: `GET /api/fe
 - `GET /api/engines/pi/models`: `pi --list-models` runs with the same arguments; the answer still names the command `pi --list-models`.
 
 Checked with the real pi 1.12.0 and 1.6.0 against a stand-in hub and model. Not run: a real login, a real Clean Room, the page.
+
+### A Claude subscription through pi (2026-12-30)
+
+Same spec section, "A Claude subscription through pi". New feature `pi-claude-code`, on by default. Protocol: the constants `CLAUDE_CODE_PREFIX` and `CLAUDE_CODE_CONFLICTS`. No route, frame or saved format changed.
+
+- 3.3 REST: `adds` of pi has a third entry, `@earendil-works/pi-claude-code <version>+<commit>`. `claudePlan` of a cost row is also true for the provider `claude-code`. `GET /api/engines/pi/models` has the `claude-code/` names when `claude` is signed in.
+- 7 launcher: for a model that starts with `claude-code/`, one more `--extension` after gonogo's own and `claudeCode: true` in `gonogo-pi.json`; a start that cannot work is refused.
+- 8 client: a warning under the model field.
+- 10.8: the tarball holds `src/` and the licence of pi-claude-code in `dist/pi-packages/@earendil-works/pi-claude-code/`.
+
+Checked with the real pi 1.12.0 and 1.6.0 against a stand-in for `claude`. Not run: a real Claude login, a real Clean Room, a phone.

@@ -74,6 +74,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@earendil-works/pi-claude-code": "github:earendil-works/pi-claude-code#main",
     "@earendil-works/pi-coding-agent": "1.12.0",
     "@fontsource/doto": "6.0.0",
     "@fontsource/geist": "6.0.0",

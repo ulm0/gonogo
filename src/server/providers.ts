@@ -7,7 +7,7 @@
 import { execFile } from 'node:child_process';
 import { accessSync, constants as fsConstants, existsSync, readlinkSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { BUNDLED_ENGINES, DOCS_URL, MCP_SERVER_NAME, PROVIDER_INFO, PROVIDERS } from '../shared/protocol.js';
+import { BUNDLED_ENGINES, CLAUDE_CODE_PREFIX, DOCS_URL, MCP_SERVER_NAME, PROVIDER_INFO, PROVIDERS } from '../shared/protocol.js';
 import type { BundledEngine, EngineCheck, HookEvent, McpServer, PermissionMode, Provider } from '../shared/protocol.js';
 import { ENGINE_VERSION_CHARS, ENGINE_VERSION_MS, HOOK_PATH_PREFIX, HOOK_TIMEOUT_S, MCP_PATH } from './constants.js';
 import { buildOpencodeConfig, buildOpencodeSettings, opencodeFreeModels, OPENCODE_CONFIG_FILE, OPENCODE_DATA_DIR, OPENCODE_PLUGIN_DIR, OPENCODE_PLUGIN_FILE, OPENCODE_PLUGIN_PACKAGE, OPENCODE_PLUGIN_PACKAGE_FILE, OPENCODE_PLUGIN_SOURCE, OPENCODE_ROLE_FILE, OPENCODE_SETTINGS_ENV, OPENCODE_SETTINGS_FILE } from './opencodeplugin.js';
@@ -248,7 +248,7 @@ export function buildProviderStart(provider: OtherProvider, ctx: StartContext): 
     case 'pi': {
       // pi 1.6: gonogo's own extension (piextension.ts) brings the MCP servers, the hooks and mail at the end of a turn. The role with the preamble about
       // the gonogo tools goes in as Claude Code's does; the sessions live in the agent's folder and a session id names the one to resume.
-      const { config, skipped } = buildPiConfig({ hubUrl: ctx.hubUrl, name: ctx.name, servers: ctx.servers, policy: ctx.policy ?? { mode: ctx.mode, rules: {}, allowed: [], cwd: '/', home: '/' } });
+      const { config, skipped } = buildPiConfig({ hubUrl: ctx.hubUrl, name: ctx.name, servers: ctx.servers, policy: ctx.policy ?? { mode: ctx.mode, rules: {}, allowed: [], cwd: '/', home: '/' }, claudeCode: ctx.model?.startsWith(CLAUDE_CODE_PREFIX) });
       const session = ctx.sessionId ? ['--session-dir', file(PI_SESSIONS_DIR), '--session-id', ctx.sessionId] : [];
       return {
         // the safety net comes first: you are not asked about a call it blocks anyway

@@ -67,10 +67,17 @@ those four, and lets the owner pick the CLI in the hire form.
   deletes and rewrites `agents/<name>/pi-packages/` and passes the files with `--extension`: the safety net before gonogo's own, so nobody is
   asked about a call that is blocked anyway, the others after it. Local files, because an `npm:` source that cannot be downloaded lets pi start without the extension. A pi that
   cannot load an extension exits, so each pi version is asked first (`pi --list-models --no-extensions --extension <file>`, its error output:
-  the exit code is 0 either way) and the extension is left out, with a line in the Inbox. Today two packages: cc-safety-net, switched by
+  the exit code is 0 either way) and the extension is left out, with a line in the Inbox. Today three packages: cc-safety-net, switched by
   the feature `pi-safety-net`, and of pi-code `todo.ts` and `context-usage.ts`, switched by `pi-todo`. gonogo loads those two through a file of its
   own (`pi-code/gonogo.ts`) that adds the `todo` tool at the start of the session and only when no other extension has one: pi exits on two tools of
   one name. The gate and the hub know the tool as `TodoWrite`.
+- **A Claude subscription through pi.** The third package, pi-claude-code (feature `pi-claude-code`, on by default), has no releases: `package.json` names its `main`, the lock file
+  holds the commit, and the manifest adds it to the version (`0.1.0+53f46bb`). It is copied and loaded only when the model the agent starts with (its own, its position's or
+  the room's) begins with `claude-code/`: pi matches short names across providers, and `sonnet` would pick the subscription. `claudeCodeRefusal` stops a start that cannot
+  work, before anything is made: the switch off, no `claude` on the PATH (host), one of the variables the extension refuses (`CLAUDE_CODE_CONFLICTS`; in a sandbox only the keys
+  count), or egress with an Anthropic key. Egress is not dropped in silence. The form shows the same as a warning. The gonogo extension asks for a Claude login, not
+  pi's, when the provider has no model available. `pi --list-models` gets the extension when `claude` is on the PATH; `claude-code/default` is dropped, because a model named
+  `default` has no price. Usage arrives with provider `claude-code` and the plain model id, so the price table applies.
 - **The user's own pi extensions stay out** unless the feature `pi-own-extensions` (off by default) is on: `--no-extensions`, which drops those of `~/.pi`, of installed
   packages and of the project. It drops pi's built-in ones too, and gonogo's tools need `mcp`, so each is named after gonogo's own:
   `--extension builtin:llama.cpp`, `codemode`, `tool-search`, `mcp` (the same four in 1.6.0 and 1.12.0; a test compares the list with the pi we ship). pi exits

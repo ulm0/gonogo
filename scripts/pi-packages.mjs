@@ -16,10 +16,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** `files`: what is shipped, by name, so that a new file or folder of a package never ships by itself. `branch: true`: a package without
+/** `files`: the files and folders that are shipped, by name, so that nothing else of a package ships by itself. `branch: true`: a package without
  * releases, whose package.json line names a branch (`github:owner/repo#main`): the lock file holds the commit, and an update moves it to the head. */
 export const PI_PACKAGES = {
   'cc-safety-net': { files: ['dist/pi/index.js', 'dist/chunks', 'LICENSE'], repo: 'https://github.com/kenryu42/cc-safety-net' },
+  // no releases: it follows main. `src` whole: its files import each other, and all of it is the provider
+  '@earendil-works/pi-claude-code': { files: ['src', 'LICENSE'], repo: 'https://github.com/earendil-works/pi-claude-code', branch: true },
   // the todo list and /context only: the rest of pi-code runs commands and starts agents that gonogo's rules do not see
   'pi-code': { files: ['extensions/todo.ts', 'extensions/context-usage.ts', 'extensions/internal/string-enum.ts', 'LICENSE'], repo: 'https://github.com/ilovepixelart/pi-code' },
 };
@@ -28,14 +30,16 @@ export const PI_PACKAGES = {
 export function copyPiPackages(out) {
   rmSync(out, { recursive: true, force: true });
   const manifest = {};
-  for (const [name, { files }] of Object.entries(PI_PACKAGES)) {
+  for (const [name, { files, branch }] of Object.entries(PI_PACKAGES)) {
     const from = join(ROOT, 'node_modules', name);
     for (const file of files) {
       if (!existsSync(join(from, file))) throw new Error(`${name} has no ${file}: its layout changed, or \`pnpm install\` was not run`);
       mkdirSync(dirname(join(out, name, file)), { recursive: true });
       cpSync(join(from, file), join(out, name, file), { recursive: true });
     }
-    manifest[name] = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')).version;
+    const { version } = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8'));
+    // a branch keeps its version from commit to commit
+    manifest[name] = branch === true ? `${version}+${locked(name).slice(0, 7)}` : version;
   }
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
@@ -44,7 +48,7 @@ export function copyPiPackages(out) {
 const run = (cmd, args, options = {}) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...options });
 
 /** What the lock file resolved a package to: for one that follows a branch, the only place that names the commit. */
-const locked = (name) => new RegExp(`^      '?${name}'?:\\n        specifier: .*\\n        version: ([^(\\n]*)`, 'm').exec(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'))?.[1] ?? 'none';
+const locked = (name) => new RegExp(`^      '?${name}'?:\\n        specifier: .*\\n        version: (?:https:[^(\\n]*/)?([^(\\n]*)`, 'm').exec(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'))?.[1] ?? 'none';
 
 function update() {
   const work = mkdtempSync(join(tmpdir(), 'gonogo-pi-packages-'));
