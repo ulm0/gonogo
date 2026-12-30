@@ -21,10 +21,10 @@ Claude Code takes the rules in its settings; pi and opencode through gonogo's to
 
 ### How gonogo's gate reads a call (pi and opencode)
 
-- **Command lines.** A line with several commands (`;`, `&&`, `||`, `|`, `&`, a new line, `$( )`, backticks) is judged command by command: one denied and the line is denied, one asked and it asks, and it runs without a question only when every command is allowed. With `allow Bash(git:*)`, `git log | head` asks unless `head` is allowed too. Quoted text, comments and here-documents are not commands. To allow one exact line, write it as the rule: `allow Bash(cd web && npm test)`.
+- **Command lines.** A line with several commands (`;`, `&&`, `||`, `|`, `&`, a new line, `$( )`, backticks) is judged command by command: one denied and the line is denied, one asked and it asks, and it runs without a question only when every command is allowed. With `allow Bash(git:*)`, `git log | head` asks unless `head` is allowed too. Quoted text, comments and here-documents are not commands. On pi, to allow one exact line, write it as the rule: `allow Bash(cd web && npm test)`. opencode hands over each command on its own and not the line, so there every command needs a rule (`allow Bash(npm test)`).
 - **`Bash(git:*)`** is `git` alone or `git ...`, not `gitk`. A `deny` or `ask` rule asks about a command that only starts with the same letters (`deny Bash(rm:*)` and `rmdir x`), in bypass too.
-- **In doubt it asks.** A line gonogo cannot read for certain (an open quote, `${x:-a b}`, a `case` inside `$( )`) asks, in bypass too when a `deny` or `ask` rule names a command.
-- **Paths.** `~`, `file://`, `.` and `..` are resolved in the call and in the rule, so `src/../../x` is outside the working folder and `deny Read(./.env)` holds for `src/../.env`.
+- **In doubt it asks.** A line gonogo cannot read for certain (an open quote, `${x:-a b}`, a `case` inside `$( )`, a comment or here-document after `(( ))` or `[[ ]]`) asks, in bypass too when a `deny` or `ask` rule names a command.
+- **Paths.** `~`, `file://`, `.` and `..` are resolved in the call and in the rule, so `src/../../x` is outside the working folder and `deny Read(./.env)` holds for `src/../.env`. A `deny` or `ask` for what is in a folder (`Read(~/.ssh/**)`) also covers a search or listing of the folder itself, and other spellings of a name that pi tries (a no-break space, a curly apostrophe, split accents).
 
 ### Limits
 
@@ -33,7 +33,7 @@ The gate reads text. It stops mistakes, not an agent that wants around it: use a
 - A `deny` or `ask` rule sees a command's name as written. `deny Bash(rm:*)` does not see `sudo rm`, `/bin/rm`, `X=1 rm`, `"rm"`, `>f rm`, `$X`, `bash -c "rm x"`, `xargs rm`, or a script that runs `rm`. In a mode that asks, these still ask.
 - Where a command writes is not judged: `git log > ~/.bashrc` runs under `allow Bash(git:*)`. `Read` and `Edit` rules do not apply to commands.
 - Links are not followed: a link inside the working folder that leads out of it counts as inside.
-- A search is judged by its folder: `deny Read(./.env)` does not stop a `Grep` of the whole folder.
+- A search is judged by the folder it names: `deny Read(./.env)` does not stop a `Grep` of the whole folder, nor `deny Read(~/.ssh/**)` a `Grep` of `~`.
 - A line is read as bash reads it. Another shell can read it differently.
 
 ## Not verified

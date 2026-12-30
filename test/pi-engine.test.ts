@@ -159,13 +159,16 @@ describe('the extension against a hook server', () => {
       expect(await pi.fire('agent_before_settle', { entries: [], continue: false, outcome: 'aborted' })).toBeUndefined();
       // the gate, in default mode: a command asks (no console here, so it is refused), a deny rule refuses at once, gonogo's own tools run
       const gated = fakePi();
-      await writeFile(join(tmp, 'gonogo-pi.json'), JSON.stringify({ ...config, policy: { ...BYPASS, mode: 'default', rules: { deny: ['Read(./.env)'] }, allowed: ['mcp__gonogo__send_message'] } }));
+      await writeFile(join(tmp, 'gonogo-pi.json'), JSON.stringify({ ...config, policy: { ...BYPASS, mode: 'default', rules: { deny: ['Read(./.env)'], ask: ['Read(../secret)'] }, allowed: ['mcp__gonogo__send_message'] } }));
       mod.default(gated.api);
       const before = posts.length;
       expect(await gated.fire('tool_call', { toolName: 'bash', input: { command: 'rm x' } })).toMatchObject({ block: true });
       expect(await gated.fire('tool_call', { toolName: 'read', input: { path: '/work/.env' } })).toStrictEqual({ block: true, reason: 'gonogo: denied by the rule Read(./.env)' });
       expect(await gated.fire('tool_call', { toolName: 'mcp__gonogo__send_message', input: {} })).toBeUndefined();
       expect(posts.slice(before).map((post) => post.url)).toStrictEqual(['/hook/ana/PreToolUse', '/hook/ana/PermissionRequest', '/hook/ana/Notification', '/hook/ana/PreToolUse', '/hook/ana/PostToolUseFailure', '/hook/ana/PreToolUse']);
+      // pi 1.6 opens "@x" as "x": the stricter answer of both holds
+      for (const path of ['@.env', '@../secret']) expect(await gated.fire('tool_call', { toolName: 'read', input: { path } }), path).toMatchObject({ block: true });
+      expect(await gated.fire('tool_call', { toolName: 'read', input: { path: '@a' } })).toBeUndefined();
       posts.splice(before);
 
       expect(posts.every((post) => post.auth === 'Bearer tok-123')).toBe(true);

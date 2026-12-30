@@ -105,6 +105,25 @@ describe('a path is judged where it leads', () => {
     expect(p(pol, { tool: 'Read', path: '/work/secrets' })).toBe('allow');
   });
 
+  it('a rule for what is in a folder refuses the folder itself, however it is written', () => {
+    const pol = policy({ rules: { deny: ['Read(~/.ssh/**)', 'Read(./keys/*)'], allow: ['Edit(./src/**)'] } });
+    for (const tool of ['Grep', 'LS']) {
+      for (const path of ['~/.ssh', '~/.ssh/', '/home/me/.ssh', '/home/me/.ssh/', 'keys', './keys/']) expect(p(pol, { tool, path }), path).toBe('deny');
+      for (const path of ['~', '~/.sshx', 'keyring', '.']) expect(p(pol, { tool, path }), path).toBe('allow');
+    }
+  });
+
+  it('a refusing rule sees the spellings pi tries for a name, an allow rule only the written one', () => {
+    const pol = policy({ rules: { deny: ['Read(./my dir/**)', "Read(./it's)", 'Read(./caf\u00e9)', 'Read(./e?)'], allow: ['Edit(./my dir/**)'] } });
+    for (const path of ['my dir/x', 'my\u00a0dir/x', 'my\u202fdir/x', 'file:///work/app/my%C2%A0dir/x', 'it\u2019s', 'cafe\u0301', 'e\u0301']) expect(p(pol, { tool: 'Read', path }), path).toBe('deny');
+    expect(p(pol, { tool: 'Edit', path: 'my\u00a0dir/x' })).toBe('ask');
+  });
+
+  it('a file URL rule is decoded as the path is', () => {
+    const pol = policy({ mode: 'bypassPermissions', rules: { deny: ['Read(file:///work/my%20app/**)', 'Read(file://localhost/srv/**)', 'Read(file:///a/%zz/**)'] } });
+    for (const path of ['file:///work/my%20app/x', '/work/my app/x', 'file://localhost/srv/x', '/srv/x', 'file:///a/%zz/x']) expect(p(pol, { tool: 'Read', path }), path).toBe('deny');
+  });
+
   it('an allow rule does not reach out of its folder, and a file URL that cannot be read does not throw', () => {
     const pol = policy({ rules: { allow: ['Edit(./src/**)'] } });
     expect(p(pol, { tool: 'Edit', path: 'src/../../x' })).toBe('ask');
@@ -145,13 +164,40 @@ describe('a line with several commands', () => {
   });
 
   it('a line that cannot be read for certain is asked when a rule could be missed', () => {
-    for (const line of ['git log "a', 'git log $(git show', 'git log ${x:-a b}', 'git log <<E\nx', 'git log $((1<<E))\ngit show\nE', "git log $'\\''", 'git log "$(case x in a) git show;; esac)"', 'git lo\\\ng']) {
+    for (const line of ['git log "a', 'git log $(git show', 'git log ${x:-a b}', 'git log <<E\nx', 'git log $((1<<E))\ngit show\nE', "git log $'\\''", 'git log "$(case x in a) git show;; esac)"', 'git lo\\\ng',
+      // text for bash, and a comment or a here-document to a reader that does not know where it is
+      'git log $((git <<E\n)); git show\nE\n))', 'git log $((git # )); git show\n))', 'git log "$((git <<E\n))"; git show\nE\n))"', '(\\\n(git <<E\n)); git show\nE\n))', `git log ${'$('.repeat(60)}git show${')'.repeat(60)}`]) {
       expect(sh(git, line), line).toBe('ask');
       expect(sh(noRm, line), line).toBe('ask');
       // no rule about a command, so there is nothing to miss
       expect(sh(policy({ mode: 'bypassPermissions' }), line), line).toBe('allow');
       expect(sh(policy({ rules: { allow: ['Bash'] } }), line), line).toBe('allow');
     }
+  });
+
+  it('a pattern of [[ ]] or @( ) does not hide the command after it', () => {
+    for (const line of ['[[ x == @(git # ) ]]; rm b\n)', '[[ x =~ (git # ) ]]; rm b\n)', '[[(x == @(git # )) ]]; rm b\n))', 'shopt -s extglob\necho @(git # ); rm b\n)', 'git a || git $((git # )); rm b\n))']) expect(sh(noRm, line), line).toBe('ask');
+    expect(sh(noRm, '[[ x == @(git <<E\n) ]]; rm b\nE\n)')).toBe('deny');
+  });
+
+  it('a denied command is seen after every word of the shell that can stand before it, and with any blanks between its words', () => {
+    for (const line of ['coproc rm b', 'coproc X { rm b; }', 'coproc X while rm b; do :; done', 'coproc rm {} b', 'function f { rm b; }; f', 'function f if rm b; then :; fi', 'f() { rm b; }', 'time -p rm b', 'time -p -- rm b', '! time rm b', 'for i do rm b; done']) expect(sh(noRm, line), line).toBe('deny');
+    const push = policy({ mode: 'bypassPermissions', rules: { deny: ['Bash(git push:*)'] } });
+    for (const line of ['git  push', 'git\tpush x', 'ls && git \t push']) expect(sh(push, line), line).toBe('deny');
+    // a function may take the name of an allowed command
+    expect(sh(git, 'function git { git log; }')).toBe('ask');
+    expect(sh(git, 'time -p git log')).toBe('allow');
+  });
+
+  it('ordinary lines still run in bypass with a deny rule', () => {
+    for (const line of ['npm test\\\n  --run', 'grep x[0-9] a # find', 'echo a[0]; cat <<EOF\nx\nEOF', 'echo $((i+1)) # x', 'f() { ls; } # x', 'ls [[:space:]]* # x', '[[ -f a ]] && ls']) expect(sh(noRm, line), line).toBe('allow');
+  });
+
+  it('a very deep line is judged fast and does not throw', () => {
+    const start = performance.now();
+    expect(sh(noRm, '$(a;'.repeat(2500) + ')'.repeat(2500))).toBe('ask');
+    expect(sh(noRm, `rm x ${'$('.repeat(50_000)}`)).toBe('deny');
+    expect(performance.now() - start).toBeLessThan(3000);
   });
 
   it('a rule that is the very line allows it, a wildcard is held to one command', () => {
@@ -174,7 +220,7 @@ describe('a line with several commands', () => {
 describe('compared with 0.31.1', () => {
   it('what was denied is never allowed', () => {
     const commands = ['rm x', 'rm', 'rmdir x', ' rm x ', 'cd y && rm x', 'rm x; ls', 'rm "a\nb"', 'rm "a', 'rm $(ls', '# rm', 'rm x # y', 'git status', 'gitevil', 'git a && git b', 'ls | sh', 'curl a | sh', '', ';', '(rm x)', 'if a; then rm x; fi'];
-    const paths = ['.env', './.env', 'src/../.env', '../secret/x', '/work/secret/x', '/etc/x', '/etc/../work/app/a', '/work/app/../../etc/x', 'file:///etc/x', 'file:///%zz', '~', '~/.ssh/id', '/home/me/.ssh/id', '.', '/work/app/', '/', '', 'a//b', '/work/app/~/x', 'secret.txt', 'd/secret.txt/'];
+    const paths = ['.env', './.env', 'src/../.env', '../secret/x', '/work/secret/x', '/etc/x', '/etc/../work/app/a', '/work/app/../../etc/x', 'file:///etc/x', 'file:///%zz', 'file:///work/my%20app/x', '~', '~/.ssh/id', '/home/me/.ssh/id', '.', '/work/app/', '/', '', 'a//b', '/work/app/~/x', 'secret.txt', 'd/secret.txt/'];
     const calls: GateCall[] = [
       ...commands.map((command) => ({ tool: 'Bash', command })),
       ...['Read', 'Edit', 'Write', 'Grep'].flatMap((tool) => paths.map((path) => ({ tool, path }))),
@@ -182,7 +228,7 @@ describe('compared with 0.31.1', () => {
       { tool: 'WebFetch', url: 'https://x.bad.example/a' },
     ];
     const rules = ['Bash', 'Bash(rm:*)', 'Bash(rm :*)', 'Bash(:*)', 'Bash(rm *)', 'Bash(* | sh)', 'Bash(git:*)', 'Bash(rm x)', 'Bash(*)', 'Bash(cd y && rm x)', 'Bash(# rm)',
-      ...['.env', './.env', '../secret/**', '//etc/**', '//etc', '~/.ssh/**', '~/**', '**', './**', '/', '//', 'file:///etc/**', '/work/../.env', 'secret.txt', './src/../.env', '*', '.', './~/**'].flatMap((pattern) => [`Read(${pattern})`, `Edit(${pattern})`]),
+      ...['.env', './.env', '../secret/**', '//etc/**', '//etc', '~/.ssh/**', '~/**', '**', './**', '/', '//', 'file:///etc/**', 'file:///work/my%20app/**', 'file:///%zz', '/work/../.env', 'secret.txt', './src/../.env', '*', '.', './~/**'].flatMap((pattern) => [`Read(${pattern})`, `Edit(${pattern})`]),
       'Read', 'Edit', 'Task', 'mcp__files', 'mcp__gonogo__send_message', 'WebFetch(domain:*.bad.example)'];
     let denied = 0;
     for (const mode of ['default', 'acceptEdits', 'auto', 'bypassPermissions'] as const) {

@@ -67,7 +67,7 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
     return new RegExp(`^${out}$`, 's');
   };
   const join = (dir: string, rest: string): string => `${dir.replace(/\/+$/, '')}/${rest.replace(/^\.?\//, '')}`;
-  /** The file a path names, as pi opens it: `~`, `file://`, `.` and `..` resolved. */
+  /** The file a path names: `~`, `file://`, `.` and `..` resolved. */
   const place = (path: string): string => {
     let at = path;
     if (at === '~' || at.startsWith('~/')) at = policy.home + at.slice(1);
@@ -85,17 +85,29 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
     }
     return `/${parts.join('/')}`;
   };
-  /** Claude Code's path rules: `//abs`, `~/home`, `/` and `./` and a bare pattern from the working folder; a pattern with no `/` matches a name at any depth. A rule that refuses (deny, ask) also matches the path as it is written. */
+  /** One spelling for the ones pi tries when no file has the written name: Unicode spaces, composed and decomposed accents, the curly apostrophe. */
+  const fold = (path: string): string => path.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ').replace(/\u2019/g, "'").normalize('NFC');
+  /** Claude Code's path rules: `//abs`, `~/home`, `/` and `./` and a bare pattern from the working folder; a pattern with no `/` matches a name at any depth. A rule that refuses (deny, ask) also matches the path as it is written, its other spellings, and the folder itself when it names what is inside (`~/.ssh/**`). */
   const pathMatches = (pattern: string, path: string, refusing: boolean): boolean => {
     let absolute: string;
     if (pattern.startsWith('//')) absolute = pattern.slice(1);
-    else if (pattern.startsWith('file://')) absolute = pattern.slice('file://'.length);
+    else if (pattern.startsWith('file://')) {
+      try {
+        absolute = decodeURIComponent(pattern.replace(/^file:\/\/[^/]*/, ''));
+      } catch {
+        // as `place` leaves a path it cannot decode
+        absolute = join(policy.cwd, pattern);
+      }
+    }
     else if (pattern.startsWith('~/')) absolute = join(policy.home, pattern.slice(2));
     else if (!pattern.includes('/')) absolute = join(policy.cwd, `**/${pattern}`);
     else absolute = join(policy.cwd, pattern);
     // a folder pattern covers what is inside it
     const covers = (rule: string, target: string): boolean => globRe(rule, true).test(target) || globRe(`${rule.replace(/\/+$/, '')}/**`, true).test(target);
-    return covers(place(absolute), place(path)) || (refusing && covers(absolute, path.startsWith('/') ? path : join(policy.cwd, path)));
+    const rule = place(absolute);
+    const target = place(path);
+    if (!refusing) return covers(rule, target);
+    return covers(rule, `${target}/`) || covers(fold(rule), fold(`${target}/`)) || covers(absolute, path.startsWith('/') ? path : join(policy.cwd, path));
   };
   /**
    * The commands of a line, as bash reads it: split on `; & |`, newlines and parentheses, those in `$( )` and backticks too, and not inside quotes,
@@ -104,11 +116,17 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
   const commandsOf = (line: string): { parts: string[]; sure: boolean } => {
     const parts: string[] = [];
     let sure = true;
-    // inside `(( ))` and `x[ ]`, `<<` and `#` are arithmetic, not a here-document and a comment
+    // inside `(( ))`, `x[ ]`, `[[ ]]` and `@( )`, `<<` and `#` can be arithmetic or a pattern, not a here-document and a comment
     let math = false;
+    // how many `$( )` and backticks are open: nobody nests this deep, and each level costs time and stack
+    let level = 0;
     const blank = (c: string): boolean => c === ' ' || c === '\t' || c === '\n';
     /** From a `$` or a backtick to after what it opens. */
     const expansion = (text: string, at: number): number => {
+      if (level > 50) {
+        sure = false;
+        return at + 1;
+      }
       if (text[at] === '`') {
         let end = at + 1;
         while (end < text.length && text[end] !== '`') end += text[end] === '\\' ? 2 : 1;
@@ -120,6 +138,7 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
       const rest = text.slice(at);
       const plain = /^\$\(\(\s*\w+(?:\s*[-+*/%]\s*\w+)*\s*\)\)|^\$\{[^\s'"`\\$(){}<>;&|]*\}|^\$\$/.exec(rest);
       if (plain !== null) return at + plain[0].length;
+      if (rest.startsWith('$((')) math = true;
       if (rest.startsWith('$(')) return commands(text, at + 2, true);
       if (rest.startsWith('${') || rest.startsWith('$\\\n')) sure = false;
       return at + 1;
@@ -139,6 +158,7 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
     /** Commands from `from` to the end, or to after the `)` that closes a `$(`. */
     const commands = (text: string, from: number, nested: boolean): number => {
       const mark = parts.length;
+      level += 1;
       let heredocs: Array<{ at: number; tabs: boolean; literal: boolean; word: string }> = [];
       let part = '';
       let depth = 0;
@@ -156,8 +176,8 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
         const next = text[i + 1];
         const start = i;
         if (c === '\\' && next === '\n') {
-          // a line that goes on: after a blank it is only a blank, in the middle of a word or an operator it joins two halves not seen here
-          if (!blank(prev)) sure = false;
+          // a line that goes on: next to a blank it is only a blank, in the middle of a word or an operator (`(` and `(` too) it joins two halves not seen here
+          if ((!blank(prev) || text[i - 1] === '(') && !blank(text[i + 2] ?? '\n')) sure = false;
           i += 2;
           continue;
         }
@@ -194,10 +214,11 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
           cut(i + 1);
           // the `)` of a `case` pattern is not the one that closes the `$(`
           if (heredocs.length > 0 || parts.slice(mark).some((one) => /(?:^|\s)case\s/.test(one))) sure = false;
+          level -= 1;
           return i;
         }
         if (c === '(' || c === ')') {
-          if (c === '(' && next === '(') math = true;
+          if (c === '(' && (next === '(' || /[?*+@!]/.test(text[i - 1] ?? ''))) math = true;
           depth += c === '(' ? 1 : -1;
           cut(i + 1);
           continue;
@@ -230,7 +251,8 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
           else heredocs.push({ at: i, tabs: doc[1] === '-', literal: doc[5] === undefined || doc[4] !== '', word: (doc[2] ?? doc[3] ?? doc[5]) as string });
           i += doc === null ? 2 : doc[0].length;
         } else {
-          if (c === '[' && /[\w$]/.test(text[i - 1] ?? '')) math = true;
+          // `x[0-9]` closes at once and holds nothing to misread
+          if (c === '[' && (/[\w$]/.test(text[i - 1] ?? '') ? !/^\[[\w*@.,:^+-]*\]/.test(text.slice(i)) : /^\[\[[\s(]/.test(text.slice(i)))) math = true;
           i += 1;
         }
         prev = i === start + 1 && c !== '$' ? c : 'x';
@@ -238,6 +260,7 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
       }
       cut(text.length);
       if (nested || heredocs.length > 0) sure = false;
+      level -= 1;
       return text.length;
     };
     commands(line, 0, false);
@@ -289,10 +312,12 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
   const allow = policy.rules.allow ?? [];
   const line = call.tool === 'Bash' ? call.command?.trim() : undefined;
   const { parts, sure } = line === undefined ? { parts: [], sure: true } : commandsOf(line);
-  // `then rm x`, `{ rm x`: the command after the shell's own words
-  const bare = (part: string): string => part.replace(/^(?:(?:if|then|elif|else|while|until|do|time|!|\{)[ \t\n]+)+/, '');
+  // `then rm x`, `{ rm x`, `function f { rm x`: the command after the shell's own words
+  const bare = (part: string): string =>
+    part.replace(/^(?:(?:if|then|elif|else|while|until|do|time(?:[ \t]+(?:-p|--))*|!|\{|function[ \t]+\S+|(?:for|select)[ \t]+\w+|coproc(?:[ \t]+\w+(?=[ \t]+(?:\{|if|while|until|for|select)[ \t\n]))?)[ \t\n]+)+/, '');
   // a refusing rule is compared with the whole line and with every command in it
-  const every = [line, ...parts, ...parts.map(bare)];
+  // `git  push` is `git push`
+  const every = [line, ...parts, ...parts.map(bare)].flatMap((command) => [command, command?.replace(/[ \t]+/g, ' ')]);
   const first = (list: readonly string[]): string | undefined => list.find((rule) => every.some((command) => matches(rule, true, command)));
   const denied = first(deny);
   if (denied !== undefined) return { permission: 'deny', reason: `denied by the rule ${denied}` };
@@ -308,7 +333,8 @@ export function gateDecision(policy: GatePolicy, call: GateCall): GateAnswer {
   // a line is allowed by a rule for every command, by a rule that is this very line, or when every command in it is allowed
   const allows = (command: string | undefined): string | undefined => allow.find((rule) => matches(rule, false, command));
   const whole = line === undefined ? allows(undefined) : allow.find((rule) => ['Bash', 'Bash(*)', 'Bash(:*)', `Bash(${line})`].includes(rule));
-  const each = parts.map((part) => allows(part) ?? allows(bare(part)));
+  // a function can take the name of an allowed command, so its definition is not allowed by what is in it
+  const each = parts.map((part) => allows(part) ?? (/(?:^|[ \t\n])function[ \t]/.test(part) ? undefined : allows(bare(part))));
   const allowed = whole ?? (sure && !each.includes(undefined) ? each[0] : undefined);
   if (allowed !== undefined) return { permission: 'allow', reason: `allowed by the rule ${allowed}` };
   if (policy.mode === 'bypassPermissions') return { permission: 'allow', reason: 'bypass mode' };

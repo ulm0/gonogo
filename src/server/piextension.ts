@@ -134,7 +134,12 @@ export default function gonogo(pi: any): void {
   });
   const decide = (name: string, input: unknown): { permission: string; reason: string } => {
     try {
-      return gateDecision(config.policy, callOf(name, input));
+      const call = callOf(name, input);
+      const answer = gateDecision(config.policy, call);
+      // older pi (1.6) opens "@x" as "x", newer pi as it is written: the stricter answer holds
+      if (!call.path?.startsWith("@")) return answer;
+      const other = gateDecision(config.policy, { ...call, path: call.path.slice(1) });
+      return other.permission === "deny" || answer.permission === "allow" ? other : answer;
     } catch (error) {
       return { permission: "ask", reason: "the gate failed: " + String(error) };
     }
