@@ -35,12 +35,4 @@ export function stampText(at: number): string {
 
 export const countText = (shown: number): string => (shown === 0 ? 'Nothing recorded yet.' : `${shown} newest event${shown === 1 ? '' : 's'}. Older ones are in the repository.`);
 
-/** Puts text on the clipboard; false when the browser refuses (a page that is not a secure context has no clipboard). */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { copyText } from './uplink.js';

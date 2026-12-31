@@ -23,7 +23,7 @@ const MEASURE_RETRY_MS = 50;
 const MAX_SANE_DIMENSION = 1000;
 /** xterm's own test for macOS (macOptionIsMeta applies only there). */
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-/** An agent may put text on the clipboard (OSC 52) only this long after a key the Director pressed in its terminal (Claude's "c to copy"), never on its own. */
+/** An agent may put text on the clipboard (OSC 52) only this long after a key the Director pressed in its terminal (Claude's "c to copy") or text selected there with the mouse (pi, opencode), never on its own. */
 const COPY_AFTER_KEY_MS = 5000;
 /** How long the line that says what was copied stays. */
 const TOAST_MS = 4000;
@@ -82,6 +82,8 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     fontSize: 13,
     scrollback: 2000,
     macOptionIsMeta: true,
+    // the Mac's Shift+drag: selects here while the agent has the mouse
+    macOptionClickForcesSelection: true,
     theme: liveryTheme(),
   });
   // a livery chosen on any device repaints the screen in place
@@ -250,12 +252,32 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     const text = osc52Text(data);
     if (text === null) return true;
     if (Date.now() - lastKeyAt > COPY_AFTER_KEY_MS || !document.hasFocus()) {
-      toast('Not copied: the agent asked to copy without a key from you just before.');
+      toast('Not copied: the agent asked to copy without a key or a selection from you just before.');
       return true;
     }
-    void copyText(text).then((ok) => toast(ok ? `Copied: ${preview(text)}` : 'Not copied: this browser refused the clipboard. Select the text and copy it, or use COPY.'));
+    void copyText(text).then((ok) => {
+      picked = text;
+      if (ok) toast(`Copied: ${preview(text)}`);
+      else toast(MAC ? 'Not copied yet: press ⌘C.' : 'Not copied: this browser refused the clipboard. Select the text with Shift and the mouse, or use COPY.');
+    });
     return true;
   });
+  /** What the agent asked to copy last, until the next key or press: ⌘C and Copy of the browser's menu take it (Ctrl+C is the agent's). xterm knows nothing of a selection the agent draws. */
+  let picked: string | null = null;
+  const copied = (event: ClipboardEvent): void => {
+    if (picked === null || term.hasSelection()) return;
+    event.clipboardData?.setData('text/plain', picked);
+    event.preventDefault();
+    toast(`Copied: ${preview(picked)}`);
+  };
+  // after xterm's own listener, which fills its textarea for the browser's menu: with nothing selected in it, Copy would be grey
+  const menu = (): void => {
+    if (picked === null || term.hasSelection() || !term.textarea) return;
+    term.textarea.value = picked;
+    term.textarea.select();
+  };
+  host.addEventListener('contextmenu', menu);
+  host.addEventListener('copy', copied);
 
   /** Rows of the buffer from `from` up to `to`, as they are drawn (untrimmed, so a full row is seen as full). */
   const rowsOf = (from: number, to: number): Row[] => {
@@ -301,14 +323,31 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
     }, 200);
   };
 
-  /** When the Director last pressed a key or pasted in this terminal. Not onData: xterm answers queries in the output (ESC [6n) through it too, with no key pressed. */
+  /** When the Director last pressed a key, pasted or selected with the mouse in this terminal. Not onData: xterm answers queries in the output (ESC [6n) through it too, with no key pressed. */
   let lastKeyAt = 0;
   const pasted = (): void => {
     lastKeyAt = Date.now();
   };
   term.textarea?.addEventListener('paste', pasted);
+  // An agent that has the mouse draws the selection itself and asks to copy when the button goes up. A plain click selects nothing and does not count.
+  let pressedAt: { x: number; y: number } | null = null;
+  const pressed = (event: MouseEvent): void => {
+    pressedAt = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+    if (event.button === 0) picked = null;
+    // a right click takes the word under it on a Mac, which would replace what the agent selected
+    term.options.rightClickSelectsWord = MAC && picked === null;
+  };
+  const released = (event: MouseEvent): void => {
+    if (pressedAt !== null && (event.detail > 1 || Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 4)) lastKeyAt = Date.now();
+    pressedAt = null;
+  };
+  host.addEventListener('mousedown', pressed, true);
+  document.addEventListener('mouseup', released, true);
   term.attachCustomKeyEventHandler((event) => {
-    if (event.type === 'keydown') lastKeyAt = Date.now();
+    if (event.type === 'keydown') {
+      lastKeyAt = Date.now();
+      if (!event.metaKey) picked = null;
+    }
     if (event.isComposing) return true;
     // a character the Mac layout types with Option (@, ~, [ on Spanish) is sent as typed, not as Meta (optionKey)
     const option = optionKey(event, MAC);
@@ -443,6 +482,10 @@ export function createPaneController(host: HTMLElement, onSizeHint: (show: boole
       clearTimeout(toastTimer);
       clearTimeout(loginTimer);
       term.textarea?.removeEventListener('paste', pasted);
+      host.removeEventListener('copy', copied);
+      host.removeEventListener('contextmenu', menu);
+      host.removeEventListener('mousedown', pressed, true);
+      document.removeEventListener('mouseup', released, true);
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       stopListening();

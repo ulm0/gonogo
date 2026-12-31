@@ -57,12 +57,32 @@ export function validate(v: Values): Problems {
 
 export const requestOf = (v: Values): UplinkRequest => ({ name: v.name.trim(), to: v.to, enabled: v.enabled });
 
-/** Puts text on the clipboard. false where the browser has none or refuses: the page is not on HTTPS or localhost, or the tab has no focus. */
+/** Puts text on the clipboard. false where the browser refuses: no key or click just before, or the tab has no focus. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
+    return copyByCommand(text);
+  }
+}
+
+/** The old way, for a page on plain http from another machine, which has no navigator.clipboard. It takes no focus and leaves the selection alone. */
+function copyByCommand(text: string): boolean {
+  if (typeof document === 'undefined') return false;
+  let taken = false;
+  const fill = (event: ClipboardEvent): void => {
+    event.clipboardData?.setData('text/plain', text);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    taken = true;
+  };
+  document.addEventListener('copy', fill, true);
+  try {
+    return document.execCommand('copy') && taken;
+  } catch {
     return false;
+  } finally {
+    document.removeEventListener('copy', fill, true);
   }
 }
