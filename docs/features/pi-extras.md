@@ -75,7 +75,7 @@ A pi agent can run on your Claude Pro or Max plan instead of an API key: pi hand
 1. Install Claude Code on this machine and sign in: `claude auth login`.
 2. In the agent's form, choose the engine **pi** and a model that starts with `claude-code/`, such as `claude-code/claude-opus-5-5`. The list has them once `claude` is signed in (**Refresh** asks again). It has the names that pi-claude-code knows; another full name, such as `claude-code/claude-sonnet-5-5`, can be typed.
 
-**The prefix decides.** No other pi agent loads the extension, so a short name such as `sonnet` cannot land on your subscription.
+**The prefix decides.** No other pi agent loads the extension, so a short name such as `sonnet` cannot land on your subscription. An agent with no model in its form or from the room keeps the `claude-code/` model of the conversation it resumes, chosen inside pi with `/model`.
 
 **The agent does not start**, and its panel says why, when it could never work. The form warns about what it can see:
 

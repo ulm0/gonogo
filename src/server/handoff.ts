@@ -12,7 +12,7 @@ import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Provider } from '../shared/protocol.js';
-import { providerInfo } from '../shared/protocol.js';
+import { CLAUDE_CODE_PREFIX, MODEL_PATTERN, providerInfo } from '../shared/protocol.js';
 import { ENGINE_COPY_ENV } from './constants.js';
 import { PI_SESSIONS_DIR } from './piextension.js';
 import { updatedEngine } from './providers.js';
@@ -172,6 +172,19 @@ async function findSessionFile(root: string, sessionId: string): Promise<string 
   for (const name of names) {
     const inner = await readdir(join(root, name)).catch(() => [] as string[]);
     for (const file of inner) if (fits(file) && (await isFile(join(root, name, file)))) return join(root, name, file);
+  }
+  return null;
+}
+
+/** The claude-code/ model of the pi session a start resumes, or null: pi restores it, but only with its extension loaded. */
+export async function resumedClaudeCodeModel(agentDir: string, sessionId: string): Promise<string | null> {
+  const path = await findSessionFile(join(agentDir, PI_SESSIONS_DIR), sessionId);
+  if (path === null) return null;
+  for (const entry of parseLines(await tailLines(path).catch(() => [])).reverse()) {
+    const from = entry.type === 'model_change' ? { provider: entry.provider, model: entry.modelId } : isRecord(entry.message) && entry.message.role === 'assistant' ? entry.message : null;
+    if (from === null || typeof from.provider !== 'string' || typeof from.model !== 'string') continue;
+    const model = `${from.provider}/${from.model}`;
+    return model.startsWith(CLAUDE_CODE_PREFIX) && new RegExp(MODEL_PATTERN).test(model) ? model : null;
   }
   return null;
 }

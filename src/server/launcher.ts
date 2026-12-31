@@ -73,7 +73,7 @@ import { PI_ROOM, claudeCodeRefusal, PI_CLAUDE_CODE, PI_OWN_EXTENSIONS, prepareP
 import { buildProviderStart, findOnPath, knowsEffort, shellQuote, STATUS_LINE_SHIM, updatedEngine } from './providers.js';
 import type { OtherProvider } from './providers.js';
 import { OPENCODE_DATA_DIR } from './opencodeplugin.js';
-import { HANDOFF_FILE, handoffNote, handoffText, opencodeExporter, opencodeLister, readTranscript } from './handoff.js';
+import { HANDOFF_FILE, handoffNote, handoffText, opencodeExporter, opencodeLister, readTranscript, resumedClaudeCodeModel } from './handoff.js';
 import { writeNewFile } from './safewrite.js';
 import type { GatePolicy } from './toolgate.js';
 
@@ -688,7 +688,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
       const key = keysOf(agent).ANTHROPIC_API_KEY ?? env0.ANTHROPIC_API_KEY;
       return hasText(key) ? key : undefined;
     };
-    const model = agent.model ?? options.defaultModel?.(provider, agent.position);
+    // a claude-code/ model chosen inside pi is known only to the session it resumes
+    const model = agent.model ?? options.defaultModel?.(provider, agent.position) ?? (provider === 'pi' ? ((await resumedClaudeCodeModel(base, agent.sessionId)) ?? undefined) : undefined);
     // pi with a model of the Claude subscription (pipackages.ts); with your own extensions on, the provider may be yours
     const claudeCode = provider === 'pi' && model?.startsWith(CLAUDE_CODE_PREFIX) === true;
     const ownExtensions = options.piPackages?.on(PI_OWN_EXTENSIONS) === true;
