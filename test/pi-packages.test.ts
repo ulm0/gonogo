@@ -229,6 +229,28 @@ describe('a Claude subscription through pi', () => {
     }
   });
 
+  it('is loaded for the model of the session pi resumes, when the agent names none', async () => {
+    const env = await withClaude();
+    const record = agent();
+    const file = join(agentDir(), 'pi-sessions', `2026-12-30T01-05-28-288Z_${record.sessionId}.jsonl`);
+    await mkdir(join(agentDir(), 'pi-sessions'), { recursive: true });
+    const change = (provider: string, modelId: string): string => `${JSON.stringify({ type: 'model_change', provider, modelId })}\n`;
+    const said = `${JSON.stringify({ type: 'message', message: { role: 'assistant', provider: 'claude-code', model: 'default', content: [] } })}\n`;
+    for (const lines of [change('openai', 'gpt') + change('claude-code', 'default'), said + JSON.stringify({ type: 'message', message: { role: 'user', content: 'hi' } })]) {
+      await writeFile(file, lines);
+      const { spec } = await start({ env }, { model: undefined });
+      expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts'), entry()]);
+      expect(spec.args).toContain('claude-code/default');
+    }
+    await expect(start({ env, on: [] }, { model: undefined })).rejects.toThrow(/"pi: your Claude subscription", which is off/);
+    // the agent's own model wins, and so does a later choice inside pi
+    expect((await start({ env }, { model: 'anthropic/claude-opus-5-5' })).spec.args).not.toContain(entry());
+    await writeFile(file, said + change('openai', 'gpt'));
+    const { spec } = await start({ env }, { model: undefined });
+    expect(extensions(spec.args)).toStrictEqual([join(agentDir(), 'gonogo-pi.ts')]);
+    expect(spec.args).not.toContain('openai/gpt');
+  });
+
   it('refuses a start that could never work, and says why', async () => {
     const env = await withClaude();
     await expect(start({ env, on: [] })).rejects.toThrow(/"pi: your Claude subscription", which is off/);
