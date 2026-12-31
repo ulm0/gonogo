@@ -394,7 +394,7 @@ test('setup, login with a second factor, styles, a room with a live link and a c
     await page.locator('.xterm-helper-textarea').first().focus();
     await page.keyboard.type('@fake sneakcopy');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.pane-notice')).toContainText('Not copied: the agent asked to copy without a key from you', { timeout: 15_000 });
+    await expect(page.locator('.pane-notice')).toContainText('Not copied: the agent asked to copy without a key or a selection from you', { timeout: 15_000 });
     if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('kept');
     await page.setViewportSize({ width: 1280, height: 720 });
     expectClean('the login URL');
