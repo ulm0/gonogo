@@ -4,6 +4,12 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.34.2 (2026-12-31)
+
+Copying from the terminal of a pi or opencode agent works.
+
+- **Copying from a pi or opencode terminal works.** Select with the mouse and let go: the text is on your clipboard, and a right click and Copy takes all of it, not the word under the pointer. gonogo refused it, because it only took a copy right after a key. It also works on plain `http` from another machine, where browsers give a page no clipboard; if the browser still refuses on a Mac, press ⌘C. Option and drag on a Mac (Shift and drag elsewhere) selects as in any other terminal.
+
 ## 0.34.1 (2026-12-31)
 
 A fix for pi agents that use your Claude subscription.
