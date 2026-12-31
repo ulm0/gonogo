@@ -4,6 +4,12 @@ All notable changes to gonogo. Versions follow [Semantic Versioning](https://sem
 
 ## Unreleased
 
+## 0.34.1 (2026-12-31)
+
+A fix for pi agents that use your Claude subscription.
+
+- **A pi agent keeps the Claude model you chose inside pi.** An agent with no model in its form lost it at the next start, with "Could not restore model claude-code/…" and advice to use `/login`, which does not help. gonogo now reads the model from the conversation it resumes and loads what it needs. If it cannot run, the agent's panel says why.
+
 ## 0.34.0 (2026-12-30)
 
 gonogo works inside pi: messages and your GO / NO-GO reach a pi agent directly, and its console shows its tasks and the room's plan.

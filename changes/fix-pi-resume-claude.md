@@ -1,1 +1,0 @@
-- **A pi agent keeps the Claude model you chose inside pi.** An agent with no model in its form lost it at the next start, with "Could not restore model claude-code/…" and advice to use `/login`, which does not help. gonogo now reads the model from the conversation it resumes and loads what it needs. If it cannot run, the agent's panel says why.
